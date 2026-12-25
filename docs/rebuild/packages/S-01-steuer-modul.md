@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09, W-04]
-status: in-arbeit
+status: fertig
 ---
 
 # S-01 · Modul Steuer: Sätze, Voranmeldung, Meldungen
@@ -111,20 +111,20 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 
 ## Fertig, wenn
 
-- [ ] Reiner Test `VatReturnMathTests.The_return_of_the_mockup_adds_up`: 38.463,00 zu 19 % und 640,00 zu 7 %, Erwerb 4.200,00 zu
+- [x] Reiner Test `VatReturnMathTests.The_return_of_the_mockup_adds_up`: 38.463,00 zu 19 % und 640,00 zu 7 %, Erwerb 4.200,00 zu
       19 %, Vorsteuer 4.134,37 ergeben Umsatzsteuer 8.150,77, Vorsteuer 4.932,37, Zahllast 3.218,40.
-- [ ] Reine Tests `A_self_assessed_case_fills_tax_and_input_tax`, `A_credit_note_lowers_base_and_tax`,
+- [x] Reine Tests `A_self_assessed_case_fills_tax_and_input_tax`, `A_credit_note_lowers_base_and_tax`,
       `A_case_without_report_fields_appears_nowhere`, `Every_field_of_the_tax_cases_exists_in_the_form`.
-- [ ] Test `A_document_belongs_to_the_period_of_its_supply_date` und `Cash_discount_corrects_the_period_of_the_payment`.
-- [ ] Test `The_documents_of_a_field_add_up_to_its_figure` (Summe der aufgeklappten Belege gleich der Kennzahl, für jede Kennzahl).
-- [ ] Test `A_final_return_keeps_its_figures_and_a_late_document_shows_as_difference`.
-- [ ] Test `The_recapitulative_statement_groups_by_vat_id` und `The_oss_overview_groups_by_country_and_rate`.
-- [ ] Test `A_company_rate_overrides_the_profile_and_overlapping_periods_are_refused`; `A_switched_off_case_is_not_offered`;
+- [x] Test `A_document_belongs_to_the_period_of_its_supply_date` und `Cash_discount_corrects_the_period_of_the_payment`.
+- [x] Test `The_documents_of_a_field_add_up_to_its_figure` (Summe der aufgeklappten Belege gleich der Kennzahl, für jede Kennzahl).
+- [x] Test `A_final_return_keeps_its_figures_and_a_late_document_shows_as_difference`.
+- [x] Test `The_recapitulative_statement_groups_by_vat_id` und `The_oss_overview_groups_by_country_and_rate`.
+- [x] Test `A_company_rate_overrides_the_profile_and_overlapping_periods_are_refused`; `A_switched_off_case_is_not_offered`;
       `The_tax_section_of_an_edition_is_applied_only_where_the_company_chose_nothing`.
-- [ ] Test `The_small_business_limits_warn_at_eighty_percent_and_when_exceeded` (Grenzen aus `SmallBusinessLimits`).
-- [ ] API-Tests für `vat-returns`, `recapitulative`, `oss`; ohne `tax.read` 403; Modul aus ergibt 404 `module_off`; Vertragstest
+- [x] Test `The_small_business_limits_warn_at_eighty_percent_and_when_exceeded` (Grenzen aus `SmallBusinessLimits`).
+- [x] API-Tests für `vat-returns`, `recapitulative`, `oss`; ohne `tax.read` 403; Modul aus ergibt 404 `module_off`; Vertragstest
       aktualisiert. Die Umsätze eines Zeitraums stimmen mit `reports` überein, wenn W-05 fertig ist (eigener Test, sonst übersprungen).
-- [ ] Ende zu Ende (Playwright, Demodaten): Seite „Steuer" für den Vormonat, Kennzahl aufklappen, Beleg öffnen, prüfen, abschließen,
+- [x] Ende zu Ende (Playwright, Demodaten): Seite „Steuer" für den Vormonat, Kennzahl aufklappen, Beleg öffnen, prüfen, abschließen,
       CSV laden; bei 390 px bedienbar. Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
@@ -143,3 +143,57 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
   Hinweis auf der Seite.
 - Freigegebene Eingangsrechnungen liest das Modul nur über `IPurchaseInvoiceReader` aus W-04, nie über Tabellen von `purchasing`.
   K-17 ist mit M1 fertig; die Einträge in „Zu erledigen" gehören fest zum Paket.
+
+## Umsetzung
+
+### Wie es rechnet
+
+- **Eine Quelle für jede Zahl:** `VatReturnMath` (Domain) macht aus Einträgen Buchungen „Eintrag → Kennzahl" (`VatPosting`). Kennzahl, Summen, Zahllast, Liste der Belege, CSV, Blatt und
+  Ablage lesen dieselben Buchungen. Gerundet wird hier nichts; jeder Eintrag hat die Cent seines Belegs. Einzige Ausnahme: die selbst geschuldete Steuer auf ein Skonto (`VatReturnMath.Discount`).
+- **Was in einen Zeitraum gehört**, entscheidet nur `TaxReader.LoadAsync`: Verkauf nach dem letzten Leistungstag (sonst Belegdatum), Einkauf nach Eingangsdatum, Skonto nach dem Tag der Zahlung.
+  Ein Zeitraum wird je Aufruf einmal gelesen; die Zahl der Abfragen hängt nicht von der Zahl der Belege ab (Test).
+- **Abschluss:** hinter einer Sperre wird frisch gelesen, dann werden `Return` und `ReturnEntry` angelegt; dazu ein eindeutiger Schlüssel. Zwei gleichzeitig ergeben eine Voranmeldung. `TaxDbContext`
+  lehnt jede Änderung abgelegter Zahlen ab. `Stamp` verhindert, dass man andere Zahlen abschließt, als man gesehen hat. Eine berichtigte entsteht nur, wenn sich eine Zahl geändert hat.
+- **Belegzahl im Kopf:** die Belege, aus denen die Zahlen bestehen, bei einer abgeschlossenen also die abgelegten.
+- **Vordruck:** `VatReturnForm` für Deutschland, Fassung 2026; spätere Jahre nehmen die neueste. Er enthält genau die Kennzahlen der Steuerfälle aus V-03 und die 83. `ToCheck` nennt, was zu prüfen ist.
+- **Österreich, Schweiz und jedes Land ohne Vordruck:** dieselben Summen je Steuerfall und Satz, ohne Kennzahlen, mit einem Satz als Hinweis. Prüfen, CSV und Blatt gehen, Abschließen nicht (`no_form`).
+- **Was fehlt, wird genannt** und nie still weggelassen: Belege nach § 25a, Belege in fremder Währung (nie umgerechnet), Ausbuchungen mit Steuer, Belege ohne Kennzahl, ein ausgeschaltetes Modul, alles,
+  was nie ein Beleg war. Die ersten vier hält auch die Prüfung an; abschließen kann man dann nur mit einer Bestätigung.
+
+### Abweichungen
+
+- `TaxPeriod` liegt in der Domain, nicht in den Verträgen: Die Regeln brauchen ihn.
+- Die Texte stehen weiter in `src/MatBiz.Domain/Resources/Texts/tax.*.json` (V-03 hat die Datei angelegt, ein Schlüssel gehört in eine Datei). Der Katalog liest sie als Quelle mit; der
+  Architekturtest nennt die Ausnahme.
+- Kein Feld „Kennzahl suchen": Der Vordruck hat 18 Zeilen, die vier Filter genügen. „Reihenfolge des Formulars" ist kein Knopf, weil es keine andere gibt.
+- Die Voranmeldung gibt es zusätzlich als PDF über `ILetterOutput`, ohne Änderung am Drucken. Es ist für die eigenen Unterlagen, nicht der Vordruck.
+- Karte „E-Rechnung", „Eingang": die Zahl der freigegebenen Eingangsrechnungen. „Gelesen" und „zu prüfen" kennt der Einkauf nicht.
+- Der Tag der Pflicht zur E-Rechnung (01.01.2028) steht am Vordruck, damit kein Code nach dem Land fragt. Die frühere Pflicht ab 01.01.2027 über 800.000 € Umsatz sagt die Seite nicht.
+- `tax.vat.dueDay` wird nicht auf den nächsten Werktag geschoben.
+- Ein eigener Hinweistext gilt für neue Belege; ausgestellte behalten ihren (`CaseNote` wird nur ergänzt). Ein abgeschalteter Fall verschwindet nur aus der Auswahl.
+- Seit S-01 hat jeder Abschnitt einer Branche seinen Schritt; der Test der Vorschauseite prüft das jetzt andersherum.
+
+### Wartet auf die Steuerberatung (S-04)
+
+1. **Gutschrift und Storno** tragen das Leistungsdatum ihrer Rechnung und zählen darum in deren Zeitraum. § 17 UStG spricht für den Zeitraum der Änderung. Eine Stelle: `TaxReader.LoadAsync`.
+   Ist der Zeitraum schon abgeschlossen, erscheint so eine Gutschrift als Abweichung, nicht im laufenden Monat.
+2. Alle Kennzahlen und ihre Zuordnung, auch die für den Erwerb und § 13b.
+3. Volle Euro: Die Bemessungsgrundlagen behalten hier ihre Cent.
+4. Vorsteuer nach Eingangsdatum; innergemeinschaftlicher Erwerb und § 13b haben eigene Regeln für den Zeitpunkt.
+5. Anzahlungen und Abschlagsrechnungen zählen nach Leistungsdatum, nicht nach Geldeingang. Istversteuerung gibt es nicht.
+6. Ausbuchungen (uneinbringliche Forderungen) mindern nichts, sie werden nur genannt.
+7. Kleinunternehmer: gerechnet nach Leistungsdatum; das Gesetz zählt vereinnahmtes Geld.
+8. Schwelle der Fernverkäufe: Auch Leistungen an Verbraucher im EU-Ausland zählen mit. Die Summe kann zu hoch sein, nie zu niedrig.
+9. Abgabefrist, Dauerfristverlängerung und Meldezeitraum der Zusammenfassenden Meldung.
+
+### Für die nächsten Pakete
+
+- **S-02 (DATEV):** Knopf in `TopActions` von `Areas/tax/Pages/Index.cshtml`, Recht `tax.export`. Die Einträge eines Zeitraums gibt `TaxReader.ReadAsync`, mit Fall, Satz, Quelle und Beleg.
+- **S-03 (Festschreiben):** ein weiterer Punkt in der Karte „Prüfung" (`#tax-check`). Der Abschluss sperrt keine Belege, er legt Zahlen ab. `period_overlaps` verhindert Monat und Quartal zugleich.
+- **S-04:** `VatReturnForm.ToCheck` und die Liste oben. Ein neues Jahr ist ein neuer Eintrag in `VatReturnForm`, abgelegte behalten ihr `FormYear`.
+- **E-01 (§ 25a):** Belege mit dem Fall `margin` haben keine Kennzahl und stehen als Hinweis da (`VatReturnService.Margin`). E-01 gibt `TaxReader.LoadAsync` je Beleg einen Eintrag mit der Marge und
+  braucht dafür eine Kennzahl am Fall; dann entfallen Hinweis und Prüfpunkt.
+- **X-03 (ELSTER):** liest eine abgelegte Voranmeldung (`Return.Figures`, `FormYear`), nie einen Entwurf, und vermerkt die Abgabe mit `MarkSubmittedAsync`. Volle Euro rundet erst X-03.
+- **X-04:** Ein Vordruck für Österreich oder die Schweiz ist ein `VatReturnForm` und die Kennzahlen an den Steuerfällen; die Seite braucht nichts Neues.
+- **D-Pakete:** `GET tax/vat-returns/{period}` hat fertige Namen und Hinweise in der Sprache der Person. `Stamp` beim Abschließen mitgeben.
+- **Auswertungen:** Der Umsatz dort geht nach Rechnungsdatum. Über Mai und Juni zusammen stimmen beide überein, ein einzelner Monat darf abweichen (`The_turnover_agrees_with_the_reports`).
