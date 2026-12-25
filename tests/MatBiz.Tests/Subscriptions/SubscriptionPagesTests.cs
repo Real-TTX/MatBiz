@@ -37,6 +37,9 @@ public sealed class SubscriptionPagesTests(SubscriptionsFactory app)
             Assert.Contains("Einzelpreis (brutto)", await client.AssertPageAsync(page), StringComparison.Ordinal);
         }
 
+        // on the phone the table has no heads: the facts say it, as those of an invoice do
+        Assert.Contains("data-fact=\"prices\">Brutto<", await client.AssertPageAsync($"/subscriptions/Details?id={gross}"), StringComparison.Ordinal);
+
         // what is there stays as it is
         Assert.Equal(PriceMode.Net, (await app.StoredAsync(admin, net)).PriceMode);
     }

@@ -77,6 +77,7 @@ export default async function subscriptions({ page, base, view, check, shot, noO
 
   // started and run now: 200,00 € net are 238,00 €
   check(await page.getAttribute('[data-subscription-facts] [data-state]', 'data-state') === 'New', 'it is not started yet');
+  check((await text('[data-fact="prices"]')) === 'Netto', 'it says that its prices are net');
   await picture('subscriptions-template');
   await go('[data-subscription-resume]');
   check(await page.locator('[data-upcoming]').count() === 6, 'six dates follow');

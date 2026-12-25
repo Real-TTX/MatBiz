@@ -228,6 +228,8 @@
                                 <dt>@L["subscriptions.Fact.Monthly"]</dt>
                                 <dd class="mat-nowrap" data-fact="monthly">@SubscriptionView.Money(s.MonthlyAmount, s.Currency)</dd>
                             }
+                            <dt>@L["doc.Head.PriceMode"]</dt>
+                            <dd data-fact="prices">@L[s.PriceMode == MatBiz.Domain.PriceMode.Gross ? "doc.Head.PriceMode.Gross" : "doc.Head.PriceMode.Net"]</dd>
                             <dt>@L["subscriptions.Fact.Does"]</dt>
                             <dd data-fact="does">@L[s.AutoSend ? "subscriptions.Does.Send" : s.AutoIssue ? "subscriptions.Does.Issue" : "subscriptions.Does.Draft"]</dd>
                         </dl>
