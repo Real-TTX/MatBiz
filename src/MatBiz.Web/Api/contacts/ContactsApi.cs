@@ -30,6 +30,8 @@ public sealed class ContactsApi : IModuleApi
             return Results.Ok(await contacts.ListAsync(ListRequests.Read(request, definition, pageSize: true), ct));
         }).RequireRight(ContactsModule.Read);
 
+        module.MapGet("/defaults", async (ContactService contacts, CancellationToken ct) => Results.Ok(await contacts.DefaultsAsync(ct))).RequireRight(ContactsModule.Read);
+
         module.MapPost(string.Empty, (ContactInput input, ContactService contacts, CancellationToken ct) =>
             ApiRevision.CreateAsync(input.Id, id => contacts.GetAsync(id, ct), () => contacts.CreateAsync(input, ct), c => $"contacts/{c.Id}"))
             .RequireRight(ContactsModule.Write);
@@ -54,15 +56,17 @@ public sealed class ContactsApi : IModuleApi
         module.MapGet("/{appId:guid}/addresses", async (Guid appId, ContactService contacts, AddressService addresses, CancellationToken ct) =>
             await contacts.GetAsync(appId, ct) is null ? NotFound() : Results.Ok(await addresses.ListAsync(appId, ct))).RequireRight(ContactsModule.Read);
 
-        module.MapPost("/{appId:guid}/addresses", async (Guid appId, AddressInput input, AddressService addresses, CancellationToken ct) =>
-        {
-            var address = await addresses.SaveAsync(appId, input with { Id = null }, null, ct);
-            return Results.Created($"contacts/{appId}/addresses/{address.Id}", address);
-        }).RequireRight(ContactsModule.Write);
+        module.MapPost("/{appId:guid}/addresses", (Guid appId, AddressInput input, AddressService addresses, CancellationToken ct) =>
+            ApiRevision.CreateAsync(
+                input.Id,
+                id => addresses.GetAsync(appId, id, ct),
+                () => addresses.SaveAsync(appId, input, null, create: true, ct),
+                a => $"contacts/{appId}/addresses/{a.Id}"))
+            .RequireRight(ContactsModule.Write);
 
         module.MapPut("/{appId:guid}/addresses/{addressId:guid}", (Guid appId, Guid addressId, AddressInput input, AddressService addresses, CancellationToken ct) =>
             ApiRevision.ChangeAsync(
-                async () => Results.Ok(await addresses.SaveAsync(appId, input with { Id = addressId }, input.Revision, ct)),
+                async () => Results.Ok(await addresses.SaveAsync(appId, input with { Id = addressId }, input.Revision, ct: ct)),
                 () => addresses.GetAsync(appId, addressId, ct)))
             .RequireRight(ContactsModule.Write);
 
@@ -97,11 +101,13 @@ public sealed class ContactsApi : IModuleApi
         module.MapGet("/{appId:guid}/notes", async (Guid appId, ContactService contacts, ContactNoteService notes, CancellationToken ct) =>
             await contacts.GetAsync(appId, ct) is null ? NotFound() : Results.Ok(await notes.ListAsync(appId, ct))).RequireRight(ContactsModule.Read);
 
-        module.MapPost("/{appId:guid}/notes", async (Guid appId, NoteInput input, ContactNoteService notes, CancellationToken ct) =>
-        {
-            var note = await notes.AddAsync(appId, input, ct);
-            return Results.Created($"contacts/{appId}/notes/{note.Id}", note);
-        }).RequireRight(ContactsModule.Write);
+        module.MapPost("/{appId:guid}/notes", (Guid appId, NoteInput input, ContactNoteService notes, CancellationToken ct) =>
+            ApiRevision.CreateAsync(
+                input.Id,
+                async id => (await notes.ListAsync(appId, ct)).FirstOrDefault(n => n.Id == id),
+                () => notes.AddAsync(appId, input, ct),
+                n => $"contacts/{appId}/notes/{n.Id}"))
+            .RequireRight(ContactsModule.Write);
 
         module.MapDelete("/{appId:guid}/notes/{noteId:guid}", async (Guid appId, Guid noteId, ContactNoteService notes, CancellationToken ct) =>
         {

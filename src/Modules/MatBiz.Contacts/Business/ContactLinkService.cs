@@ -12,7 +12,7 @@ namespace MatBiz.Contacts.Business;
 /// Contact persons (port of generation 2's <c>PersonService.LinkAsync</c>/<c>UnlinkAsync</c>): a person (a contact of kind
 /// <see cref="ContactKind.Person"/>) works for one or more companies, at each with function, department, e-mail and phone; at most one main
 /// contact per company. Ending a link keeps the person. The name always comes from the person, so a new name shows at every company. Every
-/// change publishes <see cref="ContactsModule.UpdatedEvent"/> of the company.
+/// change publishes <see cref="ContactsModule.UpdatedEvent"/> of the company and shows both sides anew to clients (<see cref="ContactDto.MainContactId"/>).
 /// </summary>
 public sealed class ContactLinkService
 {
@@ -88,12 +88,15 @@ public sealed class ContactLinkService
         link.IsPrimary = input.IsPrimary;
         if (link.IsPrimary)
         {
-            foreach (var other in await _db.ContactLink.Where(l => l.OrganizationId == company.Id && l.IsPrimary && l.AppId != link.AppId).ToListAsync(ct))
+            foreach (var other in await _db.ContactLink.Include(l => l.Person).Where(l => l.OrganizationId == company.Id && l.IsPrimary && l.AppId != link.AppId).ToListAsync(ct))
             {
                 other.IsPrimary = false;
+                _db.ShowAnew(other.Person);
             }
         }
 
+        _db.ShowAnew(company);
+        _db.ShowAnew(person);
         _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(company));
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -119,6 +122,8 @@ public sealed class ContactLinkService
         }
 
         _db.ContactLink.Remove(link);
+        _db.ShowAnew(link.Organization);
+        _db.ShowAnew(link.Person);
         _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(link.Organization));
         await _db.SaveChangesAsync(ct);
     }

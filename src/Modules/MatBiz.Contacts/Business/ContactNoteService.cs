@@ -2,6 +2,7 @@ using MatBiz.Contacts.Data;
 using MatBiz.Contacts.Models;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
+using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Hosting;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,14 +17,16 @@ public sealed class ContactNoteService
 {
     private readonly IBizHost _host;
     private readonly ContactsDbContext _db;
+    private readonly IAccounts _accounts;
 
-    internal ContactNoteService(IBizHost host, ContactsDbContext db)
+    internal ContactNoteService(IBizHost host, ContactsDbContext db, IAccounts accounts)
     {
         _host = host;
         _db = db;
+        _accounts = accounts;
     }
 
-    /// <summary>The entries of a contact, newest first.</summary>
+    /// <summary>The entries of a contact with who wrote them, newest first.</summary>
     public async Task<IReadOnlyList<NoteDto>> ListAsync(Guid contactAppId, CancellationToken ct = default)
     {
         if (_host.Actor.CompanyId is null || !_host.Actor.Has(ContactsModule.Read))
@@ -31,15 +34,18 @@ public sealed class ContactNoteService
             return [];
         }
 
-        return await _db.ContactNote.AsNoTracking()
+        var notes = await _db.ContactNote.AsNoTracking()
             .Where(n => n.Contact.AppId == contactAppId)
             .OrderByDescending(n => n.OccurredAt).ThenByDescending(n => n.Id)
-            .Select(n => new NoteDto(n.AppId, n.Contact.AppId, n.Kind, n.OccurredAt, n.Text, null))
+            .Select(n => new { n.AppId, n.Kind, n.OccurredAt, n.Text, Writer = n.CreateUserId })
             .ToListAsync(ct);
+        long[] writers = [.. notes.Select(n => n.Writer).OfType<long>().Distinct()];
+        var names = writers.Length == 0 ? [] : (await _accounts.FindAsync(writers, ct)).ToDictionary(p => p.Id, p => p.Name);
+        return [.. notes.Select(n => new NoteDto(n.AppId, contactAppId, n.Kind, n.OccurredAt, n.Text, n.Writer is { } writer ? names.GetValueOrDefault(writer) : null))];
     }
 
     /// <summary>Writes an entry to the history of a contact (a locked one too: the history goes on).</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>required</c> (Text), <c>too_long</c> (Text), <c>invalid</c> (Kind).</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>required</c> (Text), <c>too_long</c> (Text), <c>invalid</c> (Kind), <c>id_taken</c>.</exception>
     public async Task<NoteDto> AddAsync(Guid contactAppId, NoteInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -63,7 +69,7 @@ public sealed class ContactNoteService
         var contact = await _db.Contact.FirstOrDefaultAsync(c => c.AppId == contactAppId, ct) ?? throw ContactService.NotFound();
         var note = new ContactNote
         {
-            AppId = Guid.CreateVersion7(),
+            AppId = input.Id is { } chosen && chosen != Guid.Empty ? chosen : Guid.CreateVersion7(),
             Contact = contact,
             ContactId = contact.Id,
             Kind = input.Kind,

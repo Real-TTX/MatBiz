@@ -94,6 +94,9 @@ public sealed class ContactService
         return cases;
     }
 
+    /// <summary>What a new contact starts with (<c>GET contacts/defaults</c>).</summary>
+    public async Task<ContactDefaultsDto> DefaultsAsync(CancellationToken ct = default) => new(await DefaultCountryAsync(ct));
+
     /// <summary>The country of a new contact (<see cref="ContactRules.DefaultCountryAsync"/>).</summary>
     public Task<string> DefaultCountryAsync(CancellationToken ct = default) => ContactRules.DefaultCountryAsync(_settings, _companies, ct);
 
@@ -166,7 +169,7 @@ public sealed class ContactService
         }
 
         var contact = await _db.Contact.AsNoTracking().FirstOrDefaultAsync(c => c.AppId == appId, ct);
-        return contact is null ? null : await ToDtoAsync(contact, [], ct);
+        return contact is null ? null : await ToDtoAsync(contact, [], await MainContactsAsync([contact.Id], ct), ct);
     }
 
     /// <summary>The contacts of <paramref name="ids"/> by id (<c>GET changes</c>); those missing are left out.</summary>
@@ -179,10 +182,11 @@ public sealed class ContactService
         }
 
         var contacts = await _db.Contact.AsNoTracking().Where(c => ids.Contains(c.AppId)).ToListAsync(ct);
+        var mains = await MainContactsAsync([.. contacts.Select(c => c.Id)], ct);
         var result = new List<ContactDto>(contacts.Count);
         foreach (var contact in contacts)
         {
-            result.Add(await ToDtoAsync(contact, [], ct));
+            result.Add(await ToDtoAsync(contact, [], mains, ct));
         }
 
         return result;
@@ -244,7 +248,7 @@ public sealed class ContactService
             await tx.CommitAsync(ct);
         }
 
-        return await ToDtoAsync(contact, warnings, ct);
+        return await ToDtoAsync(contact, warnings, NoMains, ct);
     }
 
     /// <summary>Changes a contact (its number stays) and publishes <see cref="ContactsModule.UpdatedEvent"/>.</summary>
@@ -272,12 +276,20 @@ public sealed class ContactService
             throw new BizException("kind_linked", "contacts.Error.KindLinked") { Field = nameof(ContactInput.Kind) };
         }
 
+        var before = (contact.Name, contact.LastName);
         await ApplyAsync(contact, input, isNew: false, ct);
+        if (before != (contact.Name, contact.LastName))
+        {
+            // its name stands with the contacts it is linked to, and orders them
+            var links = await _db.ContactLink.Include(l => l.Person).Include(l => l.Organization).Where(l => l.PersonId == contact.Id || l.OrganizationId == contact.Id).ToListAsync(ct);
+            links.ForEach(l => _db.ShowAnew(l.PersonId == contact.Id ? l.Organization : l.Person));
+        }
+
         var warnings = await WarningsAsync(contact, ct);
         _db.Publish(ContactsModule.UpdatedEvent, 1, Event(contact));
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return await ToDtoAsync(contact, warnings, ct);
+        return await ToDtoAsync(contact, warnings, await MainContactsAsync([contact.Id], ct), ct);
     }
 
     /// <summary>
@@ -306,11 +318,12 @@ public sealed class ContactService
 
         var addresses = await _db.ContactAddress.Where(a => a.ContactId == contact.Id).ToListAsync(ct);
         var notes = await _db.ContactNote.Where(n => n.ContactId == contact.Id).ToListAsync(ct);
-        var links = await _db.ContactLink.Include(l => l.Organization).Where(l => l.PersonId == contact.Id || l.OrganizationId == contact.Id).ToListAsync(ct);
+        var links = await _db.ContactLink.Include(l => l.Organization).Include(l => l.Person).Where(l => l.PersonId == contact.Id || l.OrganizationId == contact.Id).ToListAsync(ct);
         var children = await _db.Contact.Where(c => c.ParentId == contact.Id).ToListAsync(ct);
         _db.ContactAddress.RemoveRange(addresses);
         _db.ContactNote.RemoveRange(notes);
         _db.ContactLink.RemoveRange(links);
+        links.ForEach(l => _db.ShowAnew(l.PersonId == contact.Id ? l.Organization : l.Person));
         children.ForEach(c => c.ParentId = null);
         _db.Contact.Remove(contact);
         _db.Publish(ContactsModule.DeletedEvent, 1, Event(contact));
@@ -584,9 +597,33 @@ public sealed class ContactService
         }
     }
 
-    /// <summary>The DTO of a contact, with the id of its parent.</summary>
-    private async Task<ContactDto> ToDtoAsync(Contact c, IReadOnlyList<string> warnings, CancellationToken ct)
+    /// <summary>
+    /// By the inner id of a contact the other side of its first link, in the order of <see cref="ContactLinkService"/>: of a company its main contact person,
+    /// of a person the company it mainly works for. One question for all of <paramref name="ids"/>.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<long, (Guid Id, string Name)>> MainContactsAsync(IReadOnlyList<long> ids, CancellationToken ct)
     {
+        var persons = await _db.ContactLink.AsNoTracking().Where(l => ids.Contains(l.OrganizationId))
+            .OrderByDescending(l => l.IsPrimary).ThenBy(l => l.Person.LastName).ThenBy(l => l.Person.Name)
+            .Select(l => new { Of = l.OrganizationId, l.Person.AppId, l.Person.Name }).ToListAsync(ct);
+        var companies = await _db.ContactLink.AsNoTracking().Where(l => ids.Contains(l.PersonId))
+            .OrderByDescending(l => l.IsPrimary).ThenBy(l => l.Organization.Name)
+            .Select(l => new { Of = l.PersonId, l.Organization.AppId, l.Organization.Name }).ToListAsync(ct);
+        var mains = new Dictionary<long, (Guid Id, string Name)>();
+        foreach (var other in persons.Concat(companies))
+        {
+            mains.TryAdd(other.Of, (other.AppId, other.Name));
+        }
+
+        return mains;
+    }
+
+    private static readonly Dictionary<long, (Guid Id, string Name)> NoMains = [];
+
+    /// <summary>The DTO of a contact, with the id of its parent and its main contact.</summary>
+    private async Task<ContactDto> ToDtoAsync(Contact c, IReadOnlyList<string> warnings, IReadOnlyDictionary<long, (Guid Id, string Name)> mains, CancellationToken ct)
+    {
+        (Guid Id, string Name)? main = mains.TryGetValue(c.Id, out var other) ? other : null;
         Guid? parent = c.ParentId is { } parentId
             ? await _db.Contact.AsNoTracking().Where(p => p.Id == parentId).Select(p => (Guid?)p.AppId).FirstOrDefaultAsync(ct)
             : null;
@@ -627,6 +664,8 @@ public sealed class ContactService
             Group = c.Group,
             Source = c.Source,
             ParentId = parent,
+            MainContactId = main?.Id,
+            MainContactName = main?.Name,
             Tags = c.Tags,
             Remarks = c.Remarks,
             CustomFields = CustomFieldJson.Element(c.CustomValues),

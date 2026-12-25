@@ -5,6 +5,8 @@ using MatBiz.Contacts;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Settings;
+using MatBiz.Kernel.Settings;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,5 +133,136 @@ public sealed class ContactsApiTests(BizFactory app)
         var change = Assert.Single(page.Changes, c => c.Id == created.Id);
         Assert.Equal((ContactsModule.ContactType, 2L), (change.Type, change.Revision));
         Assert.Equal("Im Strom geaendert", change.Record!.Value.GetProperty("name").GetString());
+    }
+
+    [DatabaseFact]
+    public async Task Who_may_write_contacts_reads_the_country_a_new_one_starts_with()
+    {
+        var company = await app.CreateCompanyAsync("Vorgaben " + ContactKit.Tag());
+        var writer = app.ClientAs(TestActors.Person(company.Id, ContactsModule.Read, ContactsModule.Write));
+        Assert.Equal("DE", (await writer.GetJsonAsync<ContactDefaultsDto>(ContactKit.Api + "/defaults")).Country);
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<SettingsService>().SaveAsync(
+            ModuleIds.Contacts, SettingScope.Company, new SettingsInput(new Dictionary<string, string?> { [ContactsModule.DefaultCountry] = "AT" })));
+        Assert.Equal("AT", (await writer.GetJsonAsync<ContactDefaultsDto>(ContactKit.Api + "/defaults")).Country);
+        Assert.Equal("AT", (await writer.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Studio Wien" })).Country);
+        using var nobody = await app.ClientAs(TestActors.Person(company.Id)).GetAsync(new Uri(ContactKit.Api + "/defaults", UriKind.Relative));
+        await nobody.ProblemAsync(HttpStatusCode.Forbidden, ApiCodes.Forbidden);
+    }
+
+    [DatabaseFact]
+    public async Task A_link_brings_both_sides_into_the_stream_and_keeps_their_revisions()
+    {
+        var company = await app.CreateCompanyAsync("Hauptkontakt " + ContactKit.Tag());
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var hotel = await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Hotel Hafenblick" });
+        var miriam = await PersonAsync("Miriam", "Petersen");
+        var ines = await PersonAsync("Ines", "Brandt");
+        Assert.Null(hotel.MainContactId);
+        var cursor = (await ChangesAsync(null)).Cursor;
+
+        // the only one is the main one, without being named so
+        await LinkAsync(miriam, isPrimary: false);
+        var seen = await NextAsync();
+        Assert.Equal([hotel.Id, miriam.Id], seen.Keys.Order());
+        Assert.Equal((miriam.Id, "Miriam Petersen", hotel.Revision), Main(seen[hotel.Id]));
+        Assert.Equal((hotel.Id, "Hotel Hafenblick", miriam.Revision), Main(seen[miriam.Id]));
+
+        // whoever has the company open saves without a conflict
+        using (var saved = await client.PutJsonAsync($"{ContactKit.Api}/{hotel.Id}", new { name = "Hotel Hafenblick KG", revision = hotel.Revision }))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            Assert.Equal(miriam.Id, (await saved.Content.ReadFromJsonAsync<ContactDto>(PageKit.Json))!.MainContactId);
+        }
+
+        // its new name shows with the person, though nobody touched the person
+        seen = await NextAsync();
+        Assert.Equal((hotel.Id, "Hotel Hafenblick KG", miriam.Revision), Main(seen[miriam.Id]));
+
+        // a new main contact replaces the old one, whose own line comes too
+        await LinkAsync(miriam, isPrimary: true);
+        await NextAsync();
+        await LinkAsync(ines, isPrimary: true);
+        seen = await NextAsync();
+        Assert.Equal([hotel.Id, miriam.Id, ines.Id], seen.Keys.Order());
+        Assert.Equal(ines.Id, Main(seen[hotel.Id]).Id);
+
+        // ending the link, and deleting the person
+        using (var ended = await client.DeleteAsync(new Uri($"{ContactKit.Api}/{hotel.Id}/persons/{ines.Id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+        }
+
+        seen = await NextAsync();
+        Assert.Equal((miriam.Id, null), (Main(seen[hotel.Id]).Id, Main(seen[ines.Id]).Id));
+        using (var deleted = await client.DeleteAsync(new Uri($"{ContactKit.Api}/{miriam.Id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        seen = await NextAsync();
+        Assert.Null(Main(seen[hotel.Id]).Id);
+
+        Task<ContactDto> PersonAsync(string first, string last) => client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { kind = "Person", firstName = first, lastName = last });
+        Task LinkAsync(ContactDto person, bool isPrimary) => client.PostJsonAsync<object, ContactLinkDto>($"{ContactKit.Api}/{hotel.Id}/persons", new { personId = person.Id, isPrimary });
+        static (Guid? Id, string? Name, long Revision) Main(ContactDto contact) => (contact.MainContactId, contact.MainContactName, contact.Revision);
+        async Task<ChangesDto> ChangesAsync(string? since) =>
+            (await client.JsonAsync(ClientKit.Api + "changes" + (since is null ? string.Empty : "?since=" + Uri.EscapeDataString(since)))).Deserialize<ChangesDto>(PageKit.Json)!;
+
+        async Task<Dictionary<Guid, ContactDto>> NextAsync()
+        {
+            var changes = await ChangesAsync(cursor);
+            Assert.False(changes.Full);
+            cursor = changes.Cursor;
+            return changes.Changes.Where(c => c is { Type: ContactsModule.ContactType, Record: not null }).ToDictionary(c => c.Id, c => c.Record!.Value.Deserialize<ContactDto>(PageKit.Json)!);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_history_says_who_wrote_an_entry()
+    {
+        var company = await app.CreateCompanyAsync("Verlauf " + ContactKit.Tag());
+        var account = await app.CreatePersonAsync(company.Id, "staff");
+        var contact = await app.ClientAs(TestActors.Admin(company.Id)).PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Hotel" });
+        var name = await app.AsAsync(TestActors.System(null), async sp => (await sp.GetRequiredService<MatBiz.Kernel.Accounts.IAccounts>().FindAsync([account.PersonId])).Single().Name);
+        var writer = new MatBiz.Kernel.Hosting.BizActor(account.PersonId, name, company.Id, new HashSet<string> { ContactsModule.Read, ContactsModule.Write }, false, "de", "Europe/Berlin", MatBiz.Kernel.Hosting.BizChannel.Browser, "note");
+        await app.AsAsync(writer, sp => sp.GetRequiredService<MatBiz.Contacts.Business.ContactNoteService>().AddAsync(contact.Id, new NoteInput { Text = "Ruft zur\u00fcck" }));
+        await app.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<MatBiz.Contacts.Business.ContactNoteService>().AddAsync(contact.Id, new NoteInput { Text = "Von selbst" }));
+
+        var notes = await app.ClientAs(TestActors.Person(company.Id, ContactsModule.Read)).GetJsonAsync<List<NoteDto>>($"{ContactKit.Api}/{contact.Id}/notes");
+        Assert.Equal(name, notes.Single(n => n.Text == "Ruft zur\u00fcck").Author);
+        Assert.Null(notes.Single(n => n.Text == "Von selbst").Author);
+    }
+
+    [DatabaseFact]
+    public async Task An_address_and_a_note_sent_again_with_their_id_stay_one()
+    {
+        var company = await app.CreateCompanyAsync("Einmal " + ContactKit.Tag());
+        var client = app.ClientAs(TestActors.Person(company.Id, ContactsModule.Read, ContactsModule.Write));
+        var hotel = await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Hotel" });
+        var other = await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Pension" });
+        foreach (var (part, first, second) in new (string, Func<Guid, object>, Func<Guid, object>)[]
+                 {
+                     ("addresses", id => new { id, kind = "Shipping", city = "Kiel" }, id => new { id, kind = "Shipping", city = "Laboe" }),
+                     ("notes", id => new { id, text = "Kiel" }, id => new { id, text = "Laboe" }),
+                 })
+        {
+            var id = Guid.NewGuid();
+            using (var made = await client.PostJsonAsync($"{ContactKit.Api}/{hotel.Id}/{part}", first(id)))
+            {
+                Assert.Equal((HttpStatusCode.Created, id), (made.StatusCode, (await made.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid()));
+            }
+
+            using (var again = await client.PostJsonAsync($"{ContactKit.Api}/{hotel.Id}/{part}", second(id)))
+            {
+                Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+                Assert.Contains("Kiel", await again.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+
+            Assert.Equal(1, (await client.JsonAsync($"{ContactKit.Api}/{hotel.Id}/{part}")).GetArrayLength());
+
+            // the id of another contact's part is taken, and nothing of it is told
+            using var foreign = await client.PostJsonAsync($"{ContactKit.Api}/{other.Id}/{part}", second(id));
+            await foreign.ProblemAsync(HttpStatusCode.Conflict, "id_taken");
+        }
     }
 }

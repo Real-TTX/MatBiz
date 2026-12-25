@@ -48,13 +48,14 @@ public sealed class AddressService
     public async Task<AddressDto?> GetAsync(Guid contactAppId, Guid addressAppId, CancellationToken ct = default) =>
         (await ListAsync(contactAppId, ct)).FirstOrDefault(a => a.Id == addressAppId);
 
-    /// <summary>Creates (<see cref="AddressInput.Id"/> null) or changes an address of the contact.</summary>
+    /// <summary>Creates (<see cref="AddressInput.Id"/> null, or <paramref name="create"/>) or changes an address of the contact.</summary>
     /// <param name="contactAppId">The contact.</param>
     /// <param name="input">What to save.</param>
     /// <param name="revision">The revision of the address the caller saw; null checks nothing.</param>
+    /// <param name="create">Creates one, with <see cref="AddressInput.Id"/> when the caller chose it.</param>
     /// <param name="ct">The cancellation.</param>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>locked</c>, <c>required</c> (City), <c>too_long</c>, <c>invalid</c> (Country), <c>conflict</c>.</exception>
-    public async Task<AddressDto> SaveAsync(Guid contactAppId, AddressInput input, long? revision = null, CancellationToken ct = default)
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>locked</c>, <c>required</c> (City), <c>too_long</c>, <c>invalid</c> (Country), <c>conflict</c>, <c>id_taken</c>.</exception>
+    public async Task<AddressDto> SaveAsync(Guid contactAppId, AddressInput input, long? revision = null, bool create = false, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         _host.Actor.Demand(ContactsModule.Write);
@@ -70,7 +71,7 @@ public sealed class AddressService
         }
 
         ContactAddress address;
-        if (input.Id is { } id)
+        if (!create && input.Id is { } id)
         {
             address = await _db.ContactAddress.FirstOrDefaultAsync(a => a.AppId == id && a.ContactId == contact.Id, ct)
                 ?? throw AddressNotFound();
@@ -78,7 +79,7 @@ public sealed class AddressService
         }
         else
         {
-            address = new ContactAddress { AppId = Guid.CreateVersion7(), Contact = contact, ContactId = contact.Id };
+            address = new ContactAddress { AppId = input.Id is { } chosen && chosen != Guid.Empty ? chosen : Guid.CreateVersion7(), Contact = contact, ContactId = contact.Id };
             _db.ContactAddress.Add(address);
         }
 
