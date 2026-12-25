@@ -256,7 +256,7 @@ internal sealed partial class DocumentService
         var problems = new List<DocumentProblemDto>(inputProblems);
         WithoutForeignDates(document, type);
         document.PartnerNumber = PartnerNumberOf(document, type);
-        var profile = await taxes.ForCompanyAsync(ct);
+        var profile = _profile = await taxes.ForCompanyAsync(ct);
         var party = Read<DocumentPartyDto>(document.Contact);
         var situation = await taxes.SituationAsync(type.Direction, party, ct: ct);
         if (document.TaxCase is null && document.Kind == DocumentKind.Regular)
@@ -615,7 +615,7 @@ internal sealed partial class DocumentService
                 Prepaid = stated?.Prepaid ?? 0m,
                 Payable = document.GrossTotal + rounding - (stated?.Prepaid ?? 0m),
             },
-            Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, TaxTexts.Get(k, language)))],
+            Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, NoteText(k, language)))],
             Problems = problems,
             Actions = [.. Allowed(type, document).Where(t => Actor.Has(type.PermissionOf(t))).Select(t => new DocumentActionDto(t.Action, t.LabelKey is null ? t.Action : T(t.LabelKey), t.Effect, t.RequiresReason, t.OffersReason))],
             CounterOfId = document.CounterOfAppId,

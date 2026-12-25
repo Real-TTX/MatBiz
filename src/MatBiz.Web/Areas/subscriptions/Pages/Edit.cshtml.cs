@@ -466,7 +466,7 @@ public sealed class EditModel(
         }
 
         var profile = await taxes.ForCompanyAsync(ct);
-        var cases = profile.Cases.Where(c => c.Direction == TaxDirection.Output && !c.Requires.HasFlag(TaxRequirement.LineOnly)).OrderBy(c => c.Sort).ToList();
+        var cases = profile.Offered(TaxDirection.Output, Form.TaxCase).Where(c => !c.Requires.HasFlag(TaxRequirement.LineOnly)).ToList();
         TaxCases = [new Choice(OfCustomer, Text.T("subscriptions.Term.Customer")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))];
         CasesWithReason = string.Join(",", cases.Where(c => c.Requires.HasFlag(TaxRequirement.ExemptionReason)).Select(c => c.Key));
         NeedsReason = !string.IsNullOrEmpty(Form.ExemptionReason) || ModelState["Form.ExemptionReason"] is { Errors.Count: > 0 };

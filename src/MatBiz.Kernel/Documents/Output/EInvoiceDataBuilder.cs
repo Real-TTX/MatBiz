@@ -278,7 +278,8 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
     {
         if (@case?.NoteKey is { } key)
         {
-            return document.Notes.FirstOrDefault(n => n.Key == key)?.Text ?? TaxTexts.Get(key, language);
+            // the document keeps the wording it was issued with, whatever the company says today (S-01)
+            return document.Notes.FirstOrDefault(n => TaxProfile.StandardNoteKey(n.Key) == TaxProfile.StandardNoteKey(key))?.Text ?? profile.NoteText(key, language);
         }
 
         return Clean(document.ExemptionReason)

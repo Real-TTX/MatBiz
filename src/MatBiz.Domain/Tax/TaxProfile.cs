@@ -169,6 +169,43 @@ public sealed class TaxProfile
             ? prefix + variant + "." + key[prefix.Length..]
             : key;
 
+    /// <summary>
+    /// The notes a company wrote itself (S-01), by key. A key is <see cref="OwnNoteKey"/> of the note it replaces and never changes its text: a document keeps the wording it was issued
+    /// with, as it keeps the key.
+    /// </summary>
+    public IReadOnlyDictionary<string, TaxNote> OwnNotes { get; init; } = new Dictionary<string, TaxNote>(StringComparer.Ordinal);
+
+    private const string OwnNoteMark = ".own.";
+
+    /// <summary>The key of the <paramref name="version"/>th wording a company gave the note <paramref name="noteKey"/> (<c>tax.note.export.own.2</c>).</summary>
+    public static string OwnNoteKey(string noteKey, int version) => StandardNoteKey(noteKey) + OwnNoteMark + version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The key of the note in <see cref="TaxTexts"/> behind <paramref name="noteKey"/>: itself when it is none of a company.</summary>
+    public static string StandardNoteKey(string noteKey)
+    {
+        ArgumentNullException.ThrowIfNull(noteKey);
+        var mark = noteKey.LastIndexOf(OwnNoteMark, StringComparison.Ordinal);
+        return mark < 0 ? noteKey : noteKey[..mark];
+    }
+
+    /// <summary>
+    /// The text of the note <paramref name="noteKey"/> in <paramref name="language"/>: the company's own wording, else the standard one, also in a language it wrote none in and for an
+    /// own key nobody knows any more.
+    /// </summary>
+    public string NoteText(string noteKey, string? language)
+    {
+        ArgumentNullException.ThrowIfNull(noteKey);
+        var english = language is not null && language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        return OwnNotes.TryGetValue(noteKey, out var own) && (english ? own.En : own.De) is { Length: > 0 } text ? text : TaxTexts.Get(StandardNoteKey(noteKey), language);
+    }
+
+    /// <summary>
+    /// The cases of <paramref name="direction"/> to choose from, in their order: the active ones, and those named in <paramref name="keep"/> (the one a document has, the one the engine
+    /// suggests), so nothing that is there disappears from a choice.
+    /// </summary>
+    public IReadOnlyList<TaxCase> Offered(TaxDirection direction, params string?[] keep)
+        => [.. Cases.Where(c => c.Direction == direction && (c.Active || keep.Contains(c.Key, StringComparer.Ordinal)))];
+
     /// <summary>The tax case with <paramref name="key"/>, or null.</summary>
     public TaxCase? Case(string? key) => key is null ? null : Cases.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.Ordinal));
 
@@ -190,18 +227,22 @@ public sealed class TaxProfile
     /// <summary>
     /// A copy of this profile with <paramref name="rates"/> and <paramref name="cases"/> laid over it: a rate with the same country, class and
     /// start replaces the old one, a case with the same key replaces the old one, everything else is added. This is how the data of a company
-    /// (S-01, e.g. rates of other EU countries for <c>oss</c>) and further country profiles (X-04) come in.
+    /// (S-01, e.g. rates of other EU countries for <c>oss</c>) and further country profiles (X-04) come in. <paramref name="notes"/> are added to
+    /// <see cref="OwnNotes"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The result has overlapping rates of one class.</exception>
-    public TaxProfile With(IEnumerable<TaxRate>? rates = null, IEnumerable<TaxCase>? cases = null)
+    public TaxProfile With(IEnumerable<TaxRate>? rates = null, IEnumerable<TaxCase>? cases = null, IEnumerable<KeyValuePair<string, TaxNote>>? notes = null)
     {
         var newRates = (rates ?? []).ToList();
         var newCases = (cases ?? []).ToList();
         var keptRates = Rates.Where(r => !newRates.Any(n => string.Equals(n.Country.Trim(), r.Country, StringComparison.OrdinalIgnoreCase)
             && string.Equals(n.RateClass, r.RateClass, StringComparison.Ordinal) && n.ValidFrom == r.ValidFrom));
         var keptCases = Cases.Where(c => !newCases.Any(n => string.Equals(n.Key, c.Key, StringComparison.Ordinal)));
-        return new TaxProfile(Country, Currency, CashRounding, [.. keptRates, .. newRates], [.. keptCases, .. newCases],
-            SmallBusinessLimits)
+        return Copy([.. keptRates, .. newRates], [.. keptCases, .. newCases], notes);
+    }
+
+    private TaxProfile Copy(IEnumerable<TaxRate> rates, IEnumerable<TaxCase> cases, IEnumerable<KeyValuePair<string, TaxNote>>? notes) =>
+        new(Country, Currency, CashRounding, rates, cases, SmallBusinessLimits)
         {
             TaxNameKey = TaxNameKey,
             PaymentSlip = PaymentSlip,
@@ -215,9 +256,51 @@ public sealed class TaxProfile
             VatIdLabelKey = VatIdLabelKey,
             ToCheck = ToCheck,
             PostalCodeDigits = PostalCodeDigits,
+            OwnNotes = notes is null ? OwnNotes : OwnNotes.Concat(notes).GroupBy(n => n.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last().Value, StringComparer.Ordinal),
         };
+
+    /// <summary>
+    /// A copy of this profile with the data of a company over it (S-01): its rates win, and what a rate of the profile shares with them is cut away, so a new standard rate from the first of
+    /// January ends the old one on the day before. The company's own rates must not overlap each other.
+    /// </summary>
+    /// <exception cref="ArgumentException">Two of the company's rates of one class overlap.</exception>
+    public TaxProfile WithOwn(IEnumerable<TaxRate>? rates = null, IEnumerable<TaxCase>? cases = null, IEnumerable<KeyValuePair<string, TaxNote>>? notes = null)
+    {
+        var own = (rates ?? []).Select(r => r with { Country = r.Country.Trim().ToUpperInvariant() }).ToList();
+        var kept = Rates.SelectMany(r => Cut(r, own.Where(o => o.Country == r.Country && string.Equals(o.RateClass, r.RateClass, StringComparison.Ordinal))));
+        return Copy([.. kept, .. own], Cases, null).With(null, cases, notes);
+    }
+
+    /// <summary>What is left of <paramref name="rate"/> beside the rates that replace it.</summary>
+    private static IEnumerable<TaxRate> Cut(TaxRate rate, IEnumerable<TaxRate> own)
+    {
+        var from = rate.ValidFrom;
+        foreach (var other in own.Where(o => o.Overlaps(rate)).OrderBy(o => o.ValidFrom))
+        {
+            if (other.ValidFrom > from)
+            {
+                yield return rate with { ValidFrom = from, ValidTo = other.ValidFrom.AddDays(-1) };
+            }
+
+            if (other.ValidTo is not { } end || end == DateOnly.MaxValue)
+            {
+                yield break;
+            }
+
+            from = end.AddDays(1);
+        }
+
+        if (rate.ValidTo is null || from <= rate.ValidTo)
+        {
+            yield return rate with { ValidFrom = from };
+        }
     }
 
     /// <summary><paramref name="amount"/> rounded to the <see cref="CashRounding"/> of the profile (<see cref="TaxMath.CashRound"/>).</summary>
     public decimal Payable(decimal amount) => TaxMath.CashRound(amount, CashRounding);
 }
+
+/// <summary>A note on documents in the words of a company (S-01).</summary>
+/// <param name="De">The German text; empty takes the standard one.</param>
+/// <param name="En">The English text; empty takes the standard one.</param>
+public sealed record TaxNote(string? De, string? En);

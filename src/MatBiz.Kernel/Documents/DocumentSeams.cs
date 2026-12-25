@@ -412,12 +412,16 @@ public sealed record DocumentIssueContext(DocumentTypeDefinition Type, DocumentD
 }
 
 /// <summary>Data of a company laid over its tax profile (<see cref="ITaxProfileSource"/>).</summary>
-/// <param name="Rates">Rates to add or replace (country, class and start).</param>
+/// <param name="Rates">Rates that win over those of the profile in their period; none of them overlaps another one.</param>
 /// <param name="Cases">Cases to add or replace (key).</param>
 /// <param name="UsesOss">Whether the company uses the one-stop shop; null says nothing.</param>
-public sealed record TaxProfileData(IReadOnlyList<TaxRate> Rates, IReadOnlyList<TaxCase> Cases, bool? UsesOss = null);
+public sealed record TaxProfileData(IReadOnlyList<TaxRate> Rates, IReadOnlyList<TaxCase> Cases, bool? UsesOss = null)
+{
+    /// <summary>The notes on documents in the words of the company, every wording it ever had (<see cref="TaxProfile.OwnNotes"/>).</summary>
+    public IReadOnlyDictionary<string, TaxNote>? Notes { get; init; }
+}
 
-/// <summary>A source of tax data of the company of the one who acts (S-01), laid over the profile of its country (<see cref="TaxProfile.With"/>).</summary>
+/// <summary>A source of tax data of the company of the one who acts (S-01), laid over the profile of its country (<see cref="TaxProfile.WithOwn"/>).</summary>
 public interface ITaxProfileSource
 {
     /// <summary>The data for the company of the one who acts, over <paramref name="profile"/>.</summary>

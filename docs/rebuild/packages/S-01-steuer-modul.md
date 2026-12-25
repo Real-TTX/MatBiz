@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09, W-04]
-status: offen
+status: in-arbeit
 ---
 
 # S-01 · Modul Steuer: Sätze, Voranmeldung, Meldungen

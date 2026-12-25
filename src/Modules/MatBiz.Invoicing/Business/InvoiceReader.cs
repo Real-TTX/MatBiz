@@ -21,6 +21,9 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
     public async Task<IssuedInvoiceDto?> GetAsync(Guid appId, CancellationToken ct = default) =>
         (await ReadAsync(new IssuedDocumentQuery(Both, Ids: [appId]), ct)).FirstOrDefault();
 
+    public async Task<IReadOnlyList<IssuedInvoiceDto>> FindAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default) =>
+        appIds.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery(Both, Ids: appIds), ct);
+
     public Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default) =>
         ReadAsync(new IssuedDocumentQuery(Both, from, to, by == InvoiceDateKind.SupplyDate), ct);
 
@@ -75,7 +78,13 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
             .. found.Select(d => new IssuedInvoiceDto(
                 InvoiceEvents.Of(d, origins[d.Id], reason: d.Phase == DocumentPhase.Cancelled ? d.StateReason : null),
                 d.Phase,
-                balances.GetValueOrDefault(d.Id) is { } balance ? InvoiceEvents.Dto(balance) : null)),
+                balances.GetValueOrDefault(d.Id) is { } balance ? InvoiceEvents.Dto(balance) : null)
+            {
+                CustomerVatId = d.Contact?.VatId,
+                CustomerCountry = d.Contact?.Country,
+                CustomerIsBusiness = d.Contact?.IsBusiness ?? false,
+                EInvoiceFormat = d.EInvoiceFormat,
+            }),
         ];
     }
 }

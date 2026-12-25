@@ -20,6 +20,9 @@ public interface IDocuments
     /// <summary>How many documents match <paramref name="query"/> and what they add up to (its page and order do not matter): tiles and badges, one query.</summary>
     Task<DocumentSummaryDto> SummaryAsync(DocumentQuery query, CancellationToken ct = default);
 
+    /// <summary>The numbers of the issued documents of <paramref name="typeIds"/> dated in a period, both days included, and nothing else of them: for a check of a range (S-01).</summary>
+    Task<IReadOnlyList<IssuedNumber>> IssuedNumbersAsync(IReadOnlyList<string> typeIds, DateOnly from, DateOnly to, CancellationToken ct = default);
+
     /// <summary>A document with lines, totals, notes, problems (of a draft) and the actions allowed now; null when there is none in the company.</summary>
     Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default);
 
@@ -250,6 +253,12 @@ public sealed record DocumentOpenLine
     /// <summary>What may still be taken.</summary>
     public decimal Open { get; init; }
 }
+
+/// <summary>The number of an issued document.</summary>
+/// <param name="TypeId">Its type.</param>
+/// <param name="Number">The number.</param>
+/// <param name="DocumentDate">Its date.</param>
+public sealed record IssuedNumber(string TypeId, string Number, DateOnly DocumentDate);
 
 /// <summary>Which issued documents <see cref="IDocuments.IssuedAsync"/> reads.</summary>
 /// <param name="TypeIds">The document types.</param>

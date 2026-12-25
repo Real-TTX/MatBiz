@@ -55,7 +55,7 @@ internal sealed class CompanyTaxProfiles(IBizHost host, ICompanyReader companies
         foreach (var source in RecordParts.Of<TaxProfileSourceDefinition>(modules, companyId, d => d.ModuleId))
         {
             var data = await RecordParts.Make<ITaxProfileSource>(services, source.Implementation).DataAsync(profile, ct);
-            profile = profile.With(data.Rates, data.Cases);
+            profile = profile.WithOwn(data.Rates, data.Cases, data.Notes);
             usesOss = data.UsesOss ?? usesOss;
         }
 

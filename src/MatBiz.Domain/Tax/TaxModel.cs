@@ -99,6 +99,12 @@ public sealed record TaxCase(
     /// </summary>
     public IReadOnlyList<string> ToCheck { get; init; } = [];
 
+    /// <summary>
+    /// Whether the case is offered for new documents (S-01): a company switches off what it never needs. It says nothing about the rules: a document that has the case keeps it, and
+    /// <see cref="TaxEngine.Suggest"/> still names it where the situation asks for it.
+    /// </summary>
+    public bool Active { get; init; } = true;
+
     /// <summary>The official sources of the case's values and when they were read (X-04); null when not recorded.</summary>
     public string? Source { get; init; }
 

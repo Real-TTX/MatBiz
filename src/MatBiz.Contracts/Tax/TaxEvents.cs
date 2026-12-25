@@ -1,0 +1,41 @@
+namespace MatBiz.Contracts.Tax;
+
+/// <summary>The events of the module tax, all of version 1.</summary>
+public static class TaxEvents
+{
+    /// <summary>A VAT return was finalized: the first one of a period or a corrected one (<see cref="TaxReturnEvent"/>).</summary>
+    public const string ReturnFinalized = "tax.return.finalized";
+}
+
+/// <summary>A VAT return that was finalized.</summary>
+public sealed record TaxReturnEvent
+{
+    /// <summary>The return.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The period, <c>2026-11</c> or <c>2026-Q4</c>.</summary>
+    public required string Period { get; init; }
+
+    /// <summary>The first day of the period.</summary>
+    public DateOnly From { get; init; }
+
+    /// <summary>The last day of the period.</summary>
+    public DateOnly To { get; init; }
+
+    /// <summary>0 for the first return of the period, then the number of the correction.</summary>
+    public int Sequence { get; init; }
+
+    /// <summary>The year of the form.</summary>
+    public int FormYear { get; init; }
+
+    public required string Currency { get; init; }
+
+    /// <summary>The tax the company owes.</summary>
+    public decimal OutputTax { get; init; }
+
+    /// <summary>The tax it takes off.</summary>
+    public decimal InputTax { get; init; }
+
+    /// <summary>What it pays; negative when it gets money back.</summary>
+    public decimal Payable { get; init; }
+}

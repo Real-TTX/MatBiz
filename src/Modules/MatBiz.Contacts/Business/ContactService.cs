@@ -82,7 +82,7 @@ public sealed class ContactService
     {
         var profile = await _taxes.ForCompanyAsync(ct);
         List<(string Key, string Name)> cases = [.. profile.Cases
-            .Where(c => c.Direction == TaxDirection.Output || c.Key == current)
+            .Where(c => (c.Direction == TaxDirection.Output && c.Active) || c.Key == current)
             .Select(c => (c.Key, TaxTexts.Get(profile.CaseNameKey(c.Key), _host.Actor.Language)))];
 
         // a stored case of another country (the company changed its country) stays shown with its general name, so it can be replaced

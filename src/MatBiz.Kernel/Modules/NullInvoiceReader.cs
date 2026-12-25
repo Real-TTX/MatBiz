@@ -9,6 +9,8 @@ public sealed class NullInvoiceReader : IInvoiceReader
 
     public Task<IssuedInvoiceDto?> GetAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<IssuedInvoiceDto?>(null);
 
+    public Task<IReadOnlyList<IssuedInvoiceDto>> FindAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<IssuedInvoiceDto>>([]);
+
     public Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<IssuedInvoiceDto>>([]);
 

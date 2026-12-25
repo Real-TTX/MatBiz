@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
@@ -38,6 +39,9 @@ internal sealed partial class DocumentService(
     public const int MaxLines = 1000;
 
     private CompanyDto? _company;
+
+    /// <summary>The profile with the company's own notes (S-01), once a document was read or worked out that may name one; the standard notes hold without it.</summary>
+    private TaxProfile? _profile;
 
     private BizActor Actor => host.Actor;
 
@@ -238,7 +242,19 @@ internal sealed partial class DocumentService(
         }
 
         var documents = await matching.OrderBy(d => d.IssuedAt).ThenBy(d => d.Id).Include(d => d.Lines.OrderBy(l => l.Position)).AsSplitQuery().ToListAsync(ct);
+        await UseOwnNotesAsync(documents, ct);
         return [.. documents.Select(d => ToDto(d, readable[d.TypeId], []))];
+    }
+
+    public async Task<IReadOnlyList<IssuedNumber>> IssuedNumbersAsync(IReadOnlyList<string> typeIds, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(typeIds);
+        var readable = types.On(RequireCompany()).Select(t => t.Definition).Where(t => typeIds.Contains(t.Id, StringComparer.Ordinal) && Actor.Has(t.ReadPermission)).Select(t => t.Id).ToList();
+        return await db.Set<Document>().AsNoTracking()
+            .Where(d => readable.Contains(d.TypeId) && d.IssuedAt != null && d.Number != null && d.DocumentDate >= from && d.DocumentDate <= to)
+            .OrderBy(d => d.Id)
+            .Select(d => new IssuedNumber(d.TypeId, d.Number!, d.DocumentDate))
+            .ToListAsync(ct);
     }
 
     public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)
@@ -486,10 +502,24 @@ internal sealed partial class DocumentService(
             {
                 line.Document = document;
             }
+
+            await UseOwnNotesAsync([document], ct);
         }
 
         return document;
     }
+
+    /// <summary>Loads the profile when one of <paramref name="documents"/> has a note in the words of the company: its key names a wording that never changes.</summary>
+    private async Task UseOwnNotesAsync(IEnumerable<Document> documents, CancellationToken ct)
+    {
+        if (documents.Any(d => d.Lines.Any(l => l.TaxNoteKey is { } key && TaxProfile.StandardNoteKey(key) != key)))
+        {
+            _profile = await taxes.ForCompanyAsync(ct);
+        }
+    }
+
+    /// <summary>The text of a note in the words of the company, or the standard one.</summary>
+    private string NoteText(string key, string? language) => (_profile ?? TaxProfiles.Germany).NoteText(key, language);
 
     /// <summary>The type, when its module is on and the one who acts may read it.</summary>
     private DocumentTypeDefinition Read(string? typeId)

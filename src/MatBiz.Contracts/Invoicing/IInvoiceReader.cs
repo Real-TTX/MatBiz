@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 
 namespace MatBiz.Contracts.Invoicing;
@@ -18,7 +19,20 @@ public enum InvoiceDateKind
 /// <param name="Invoice">The document as its events say it, with its state now.</param>
 /// <param name="Phase"><see cref="DocumentPhase.Issued"/>, or <see cref="DocumentPhase.Cancelled"/> for an invoice taken back completely since.</param>
 /// <param name="Balance">What is open of an invoice; null for a credit note.</param>
-public sealed record IssuedInvoiceDto(InvoiceEvent Invoice, DocumentPhase Phase, InvoiceBalanceDto? Balance);
+public sealed record IssuedInvoiceDto(InvoiceEvent Invoice, DocumentPhase Phase, InvoiceBalanceDto? Balance)
+{
+    /// <summary>The VAT ID of the customer as the document names it; null for none.</summary>
+    public string? CustomerVatId { get; init; }
+
+    /// <summary>The country of the customer as ISO code; null when the document names none.</summary>
+    public string? CustomerCountry { get; init; }
+
+    /// <summary>Whether the document names the customer as a business.</summary>
+    public bool CustomerIsBusiness { get; init; }
+
+    /// <summary>The format of the e-invoice it was issued as.</summary>
+    public EInvoiceFormat EInvoiceFormat { get; init; }
+}
 
 /// <summary>
 /// The read contract of the module <c>invoicing</c> (ARCHITECTURE 4.3) for payments, tax, exports and reports: what was issued, with the amounts as they
@@ -32,6 +46,9 @@ public interface IInvoiceReader
 
     /// <summary>An issued invoice or credit note, also a cancelled one; null for a draft and for one that does not exist.</summary>
     Task<IssuedInvoiceDto?> GetAsync(Guid appId, CancellationToken ct = default);
+
+    /// <summary>The issued invoices and credit notes among <paramref name="appIds"/> in one go, in the order they were issued.</summary>
+    Task<IReadOnlyList<IssuedInvoiceDto>> FindAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default);
 
     /// <summary>
     /// The invoices and credit notes of a period, both days included, in the order they were issued. An invoice cancelled since is there with its
