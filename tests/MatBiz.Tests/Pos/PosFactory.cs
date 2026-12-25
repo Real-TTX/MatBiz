@@ -11,6 +11,7 @@ using MatBiz.Domain.Pos;
 using MatBiz.Items.Business;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
@@ -120,6 +121,14 @@ public sealed class PosFactory : InvoicingFactory
         await AsAsync(admin, sp => sp.GetRequiredService<TrackingSetupService>().SetAsync(item.Id, new TrackingSetupInput(TrackingMode.Serial, false)));
         await PutInAsync(admin, item, numbers.Length, numbers);
         return item;
+    }
+
+    /// <summary>Delivers every event that waits.</summary>
+    public async Task DispatchAsync()
+    {
+        while (await Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync() > 0)
+        {
+        }
     }
 
     /// <summary>How many rows of the company a table has.</summary>

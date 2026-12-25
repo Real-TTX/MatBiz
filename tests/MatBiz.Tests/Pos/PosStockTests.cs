@@ -42,6 +42,7 @@ public sealed class PosStockTests(PosFactory app)
     {
         var (admin, till, _) = await app.OpenAsync();
         var item = await app.ItemAsync(admin, "Kabel", 11.90m, counted: true);
+        await app.SwitchAsync(admin, ModuleIds.Stock, false);
         Assert.False((await app.SellAsync(admin, till, item, 11.90m)).StockPending);
         await app.SwitchAsync(admin, ModuleIds.Stock, true);
         await CatchUpAsync(admin);
@@ -59,9 +60,9 @@ public sealed class PosStockTests(PosFactory app)
     public async Task The_location_of_the_till_gives_and_takes_back()
     {
         var (admin, till, _) = await app.OpenAsync(stock: true);
-        var shop = await app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(new LocationInput { Code = "LADEN", Name = "Laden" }));
         var item = await app.ItemAsync(admin, "Kabel", 11.90m, counted: true);
         await app.PutInAsync(admin, item, 5m);
+        var shop = await app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(new LocationInput { Code = "LADEN", Name = "Laden" }));
         await app.AsAsync(admin, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = item.Id, Quantity = 5m, LocationId = shop.Id }));
         await app.RegistersAsync(admin, r => r.SaveAsync(new PosRegisterInput { Id = till.Id, Name = till.Name, Code = till.Code, LocationId = shop.Id }));
         var sale = await app.SellAsync(admin, till, item, 11.90m);
@@ -98,6 +99,7 @@ public sealed class PosStockTests(PosFactory app)
         var first = (await app.SalesAsync(admin, s => s.ListAsync(Contracts.Lists.ListRequest.Default))).Items.Single(s => s.Number.EndsWith("01", StringComparison.Ordinal));
         await app.SalesAsync(admin, s => s.CancelAsync(first.Id, new PosCancelInput("Defekt")));
         await app.SalesAsync(admin, s => s.CompleteAsync(With("SN-A"), NewKey()));
+        await app.DispatchAsync();
         var serial = Assert.Single(await app.AsAsync(admin, sp => sp.GetRequiredService<SerialService>().FindAsync("SN-A", item.Id)));
         Assert.NotEqual(Contracts.Tracking.SerialStatus.InStock, serial.Status);
     }

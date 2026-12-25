@@ -109,6 +109,7 @@ public sealed class PosPageTests(PosFactory app)
         using (var cash = await client.PostFormAsync("/pos/Shifts/Cash?id=" + shift, new Dictionary<string, string> { ["Id"] = shift.ToString(), ["Kind"] = "Withdrawal", ["Amount"] = "50", ["Reason"] = "Bank" }))
         {
             Assert.Equal(HttpStatusCode.Redirect, cash.StatusCode);
+            Assert.Contains("100,00", await client.AssertPageAsync(cash.Headers.Location!.ToString()), StringComparison.Ordinal);
         }
 
         var close = "/pos/Shifts/Close?id=" + shift;
