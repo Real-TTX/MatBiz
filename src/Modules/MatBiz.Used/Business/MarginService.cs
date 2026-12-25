@@ -12,6 +12,8 @@ namespace MatBiz.Used.Business;
 /// <summary>The margins of the used goods sold under the margin scheme: the entries and sums of a period, and the sales whose margin is not known yet.</summary>
 public sealed class MarginService
 {
+    private static readonly MarginGapReason[] Closable = [MarginGapReason.PurchasePrice, MarginGapReason.Item];
+
     private readonly UsedScope _scope;
     private readonly MarginBook _book;
 
@@ -110,13 +112,13 @@ public sealed class MarginService
     }
 
     /// <summary>Whether a purchase price is all that is missing.</summary>
-    public static bool CanClose(MarginGapReason reason) => reason is MarginGapReason.PurchasePrice or MarginGapReason.Item;
+    public static bool CanClose(MarginGapReason reason) => Closable.Contains(reason);
 
-    /// <summary>How many sales have no margin (<see cref="GapTodoSource"/>).</summary>
-    internal Task<int> GapsAsync(CancellationToken ct) => _scope.Db.MarginGap.CountAsync(ct);
+    /// <summary>How many sales wait for a purchase price (<see cref="GapTodoSource"/>); what misses something else nobody can add.</summary>
+    internal Task<int> GapsAsync(CancellationToken ct) => _scope.Db.MarginGap.CountAsync(g => Closable.Contains(g.Reason), ct);
 
-    /// <summary>The first day of a sale without a margin; null for none.</summary>
-    internal Task<DateOnly?> FirstGapAsync(CancellationToken ct) => _scope.Db.MarginGap.MinAsync(g => (DateOnly?)g.SupplyDate, ct);
+    /// <summary>The first day of a sale that waits for a purchase price; null for none.</summary>
+    internal Task<DateOnly?> FirstGapAsync(CancellationToken ct) => _scope.Db.MarginGap.Where(g => Closable.Contains(g.Reason)).MinAsync(g => (DateOnly?)g.SupplyDate, ct);
 
     internal async Task<MarginTotals> SumAsync(DateOnly from, DateOnly to, InvoiceDateKind by, CancellationToken ct)
     {

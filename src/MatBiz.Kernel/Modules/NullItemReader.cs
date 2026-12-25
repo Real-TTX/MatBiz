@@ -17,6 +17,8 @@ public sealed class NullItemReader : IItemReader
     public Task<IReadOnlyList<ItemRef>> SearchAsync(string text, int max = 20, ItemKind? kind = null, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<ItemRef>>([]);
 
+    public Task<ItemRef?> FindByNumberAsync(string number, CancellationToken ct = default) => Task.FromResult<ItemRef?>(null);
+
     public Task<ItemLine?> LineAsync(ItemLineRequest request, CancellationToken ct = default) => Task.FromResult<ItemLine?>(null);
 
     public Task<IReadOnlyList<ItemImageDto>> ImagesAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ItemImageDto>>([]);

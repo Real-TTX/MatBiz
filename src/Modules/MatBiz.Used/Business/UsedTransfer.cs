@@ -69,7 +69,7 @@ internal sealed class UsedItemImport(UsedScope scope, UsedItemService pieces) : 
         bool Has(string field) => row.GetValueOrDefault(field) is not null;
         string? Cell(string field) => row.GetValueOrDefault(field) is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
         var number = Cell(Number) ?? throw UsedError.Of("required", "used.Error.NumberRequired", Number);
-        var item = (await scope.Items.SearchAsync(number, 100, ct: ct)).FirstOrDefault(i => i.Number == number)
+        var item = await scope.Items.FindByNumberAsync(number, ct)
             ?? throw UsedError.Of("not_found", "used.Error.NumberUnknown", Number, number);
         if (item.Kind != ItemKind.Goods)
         {
@@ -145,11 +145,14 @@ internal sealed class UsedItemExport(UsedScope scope, UsedItemService pieces) : 
             [
                 p.ItemNumber, p.ItemName, p.ConditionName, p.ConditionNote, p.SerialNumber, YesNo(p.IsUnique), YesNo(p.MarginScheme), Text.In(language, "used.Status." + p.Status),
                 .. pieces.SeesPurchase
-                    ? new[] { p.PurchasePrice?.ToString("0.00##", CultureInfo.InvariantCulture), p.PurchaseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
+                    ? new[] { Price(p.PurchasePrice), p.PurchaseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
                     : [],
             ];
         }
     }
+
+    /// <summary>Two places, or all four: with three the import would read a separator of thousands.</summary>
+    private static string? Price(decimal? price) => price?.ToString(price == decimal.Round(price.Value, 2) ? "0.00" : "0.0000", CultureInfo.InvariantCulture);
 }
 
 /// <summary>

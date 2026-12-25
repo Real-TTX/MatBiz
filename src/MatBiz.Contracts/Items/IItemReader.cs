@@ -32,6 +32,9 @@ public interface IItemReader
     /// </summary>
     Task<IReadOnlyList<ItemRef>> SearchAsync(string text, int max = 20, ItemKind? kind = null, CancellationToken ct = default);
 
+    /// <summary>The item with exactly this number, whatever its status (deleted ones are not found): for a file that names items somebody has.</summary>
+    Task<ItemRef?> FindByNumberAsync(string number, CancellationToken ct = default);
+
     /// <summary>
     /// What a document line takes from an item: its text, unit and rate class, and the price for the quantity, the price group and the day
     /// (the lowest that fits, <c>PriceRules.Resolve</c>) in the price mode the document asks for (converted at the rate of the class on that day

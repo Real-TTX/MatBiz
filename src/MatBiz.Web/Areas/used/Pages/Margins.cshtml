@@ -21,6 +21,13 @@
         <h1>@L["used.Margins.Title"]</h1>
         <p class="mat-page__sub" id="used-period" data-from="@sum.From.ToString("yyyy-MM-dd")" data-to="@sum.To.ToString("yyyy-MM-dd")">@Model.Name &middot; @L["used.By." + Model.By]</p>
     </div>
+    <nav class="mat-seg" aria-label="@L["used.Field.By"]" id="used-by">
+        @foreach (var by in Enum.GetValues<InvoiceDateKind>())
+        {
+            var on = by == Model.By;
+            <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@UsedView.Margins(Model.Kind, sum.From, by)" aria-current="@(on ? "page" : null)" data-by="@by">@L["used.By.Short." + by]</a>
+        }
+    </nav>
     <div class="mat-row mat-row--nowrap mat-gap-2">
         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.Previous" aria-label="@L["used.Period.Previous"]" data-tip="@L["used.Period.Previous"]" id="used-previous">@UiHtml.Icon("chevron-left")</a>
         <nav class="mat-seg" aria-label="@L["home.Period.Label"]">
@@ -37,7 +44,7 @@
 {
     <div class="mat-card" id="used-gaps">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Gaps.Title"]</h2></div>
-        <div class="mat-card__body"><p class="mat-text-danger">@L["used.Gaps.Text"]</p></div>
+        <div class="mat-card__body"><p class="mat-text-danger" data-gaps-text>@L[sum.Missing.Any(g => MarginService.CanClose(g.Reason)) ? "used.Gaps.Text" : "used.Gaps.Text.Other"]</p></div>
         <mat-table caption="@L["used.Gaps.Title"]">
             <thead>
                 <tr>
@@ -131,13 +138,6 @@
 <div class="mat-card" id="used-entries">
     <div class="mat-card__head mat-flex-wrap">
         <h2 class="mat-card__title mat-flex-grow">@L["used.Margins.Entries"]</h2>
-        <nav class="mat-seg" aria-label="@L["used.Field.By"]">
-            @foreach (var by in Enum.GetValues<InvoiceDateKind>())
-            {
-                var on = by == Model.By;
-                <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@UsedView.Margins(Model.Kind, sum.From, by)" aria-current="@(on ? "page" : null)" data-by="@by">@L["used.By.Short." + by]</a>
-            }
-        </nav>
         @if (Model.Export is { } export)
         {
             <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@export" download data-used-export>@L["used.Action.Export"]</a>

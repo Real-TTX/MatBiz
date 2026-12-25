@@ -80,11 +80,7 @@ public sealed class UsedItemService
                     db.ExpectRevision(row, input.Revision);
                 }
 
-                if (row.Status == UsedItemStatus.Sold && !clean.IsUnique)
-                {
-                    throw UsedError.Of(UsedError.PieceSold, "used.Error.SoldStaysUnique", nameof(UsedItemInput.IsUnique));
-                }
-
+                StaysUnique(row, clean);
                 if (_scope.SeesMargin)
                 {
                     SetPrice(row, clean);
@@ -109,7 +105,13 @@ public sealed class UsedItemService
     {
         ArgumentNullException.ThrowIfNull(input);
         var clean = await CheckAsync(itemId, input, ct);
-        if (_scope.SeesMargin && await _scope.Db.UsedItem.AsNoTracking().SingleOrDefaultAsync(i => i.AppId == itemId, ct) is { } row)
+        if (await _scope.Db.UsedItem.AsNoTracking().SingleOrDefaultAsync(i => i.AppId == itemId, ct) is not { } row)
+        {
+            return;
+        }
+
+        StaysUnique(row, clean);
+        if (_scope.SeesMargin)
         {
             SetPrice(row, clean);
         }
@@ -140,6 +142,15 @@ public sealed class UsedItemService
 
     /// <summary>The pieces with these ids for <c>GET changes</c> (K-16).</summary>
     internal async Task<IReadOnlyList<UsedItemDto>> ManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct) => [.. (await AllAsync(ct, ids))];
+
+    /// <summary>A single piece that is sold cannot become several of a kind.</summary>
+    private static void StaysUnique(UsedItem row, UsedItemInput clean)
+    {
+        if (row.Status == UsedItemStatus.Sold && !clean.IsUnique)
+        {
+            throw UsedError.Of(UsedError.PieceSold, "used.Error.SoldStaysUnique", nameof(UsedItemInput.IsUnique));
+        }
+    }
 
     private static void SetPrice(UsedItem row, UsedItemInput clean)
     {

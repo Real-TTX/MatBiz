@@ -59,6 +59,12 @@ internal sealed class ItemReader : IItemReader
         return await RefsAsync(query, ct, keepOrder: true);
     }
 
+    public async Task<ItemRef?> FindByNumberAsync(string number, CancellationToken ct = default)
+    {
+        var exact = number?.Trim() ?? string.Empty;
+        return _context.Actor.CompanyId is null || exact.Length == 0 ? null : (await RefsAsync(_context.Db.Item.Where(i => i.Number == exact), ct)).FirstOrDefault();
+    }
+
     public async Task<ItemLine?> LineAsync(ItemLineRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);

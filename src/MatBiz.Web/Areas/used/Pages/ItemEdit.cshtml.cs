@@ -46,6 +46,9 @@ public sealed class ItemEditModel(UsedItemService pieces, ILookups lookups, IBiz
     /// <summary>The conditions on offer, with that of the piece.</summary>
     public IReadOnlyList<Choice> Conditions { get; private set; } = [];
 
+    /// <summary>The currency of the company: every purchase price is in it.</summary>
+    public string Currency { get; private set; } = string.Empty;
+
     /// <summary>Whether the purchase price is a field.</summary>
     public bool TypesPrice => Piece is { SeesPurchase: true, PurchaseLocked: null };
 
@@ -100,6 +103,7 @@ public sealed class ItemEditModel(UsedItemService pieces, ILookups lookups, IBiz
         }
 
         Piece = piece;
+        Currency = await pieces.CurrencyAsync(ct);
         Conditions = [.. (await lookups.ValuesAsync(UsedNames.ConditionLookup, includeInactive: true, ct)).Where(v => v.Active || v.Key == piece.Condition).Select(v => new Choice(v.Key, v.Label))];
         return true;
     }

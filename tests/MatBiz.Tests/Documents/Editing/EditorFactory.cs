@@ -211,6 +211,9 @@ public sealed class FakeItemReader(EditorProbe probe, IBizHost host) : IItemRead
             .Where(p => string.IsNullOrWhiteSpace(text) || p.Value.Number.Equals(text, StringComparison.OrdinalIgnoreCase) || p.Value.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => p.Value.Number, StringComparer.Ordinal).Take(max).Select(p => Ref(p.Key, p.Value))]);
 
+    public Task<ItemRef?> FindByNumberAsync(string number, CancellationToken ct = default) =>
+        Task.FromResult(probe.Items.Where(p => p.Value.Number == number).Select(p => Ref(p.Key, p.Value)).FirstOrDefault());
+
     public Task<ItemLine?> LineAsync(ItemLineRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
