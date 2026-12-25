@@ -310,6 +310,6 @@ public sealed class UsedTests(PaymentsFactory app)
         Assert.Contains("VATEX-EU-F", xml, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Zustand: Gebraucht", xml, StringComparison.Ordinal);
         Assert.All(secrets, s => Assert.DoesNotContain(s, xml, StringComparison.Ordinal));
-        Assert.DoesNotContain("217", JsonSerializer.Serialize(invoice.Lines, PageKit.Json), StringComparison.Ordinal);
+        Assert.DoesNotContain("217", UsedKit.WithoutIds(JsonSerializer.Serialize(invoice.Lines, PageKit.Json)), StringComparison.Ordinal);
     }
 }

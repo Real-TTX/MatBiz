@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MatBill.Domain.Billing;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
@@ -21,8 +22,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatBiz.Tests.Used;
 
 /// <summary>What the tests of used goods (E-01) do over and over: a company with the module on, pieces, vouchers, invoices, margins.</summary>
-internal static class UsedKit
+internal static partial class UsedKit
 {
+    [GeneratedRegex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOptions.IgnoreCase)]
+    private static partial Regex Ids();
+
+    /// <summary>A text without its ids: they are random, so the digits of a price can stand in one by chance.</summary>
+    public static string WithoutIds(string text) => Ids().Replace(text, "id");
+
     /// <summary>The API of the module.</summary>
     public const string UsedApi = "/api/apps/v1/used/";
 

@@ -130,7 +130,15 @@ public sealed class UsedAccessTests(PaymentsFactory app)
             company).ToListAsync());
         Assert.Contains(told, t => t.StartsWith(UsedEvents.ItemSold + " ", StringComparison.Ordinal) && t.Contains(invoice.Id.ToString("D"), StringComparison.Ordinal));
         Assert.Contains(told, t => t.StartsWith(UsedEvents.VoucherIssued + " ", StringComparison.Ordinal));
-        Assert.DoesNotContain(told, t => t.StartsWith("used.", StringComparison.Ordinal) && t.Contains("217", StringComparison.Ordinal));
+        Assert.DoesNotContain(told, t => t.StartsWith("used.", StringComparison.Ordinal) && UsedKit.WithoutIds(t).Contains("217", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Digits_in_an_id_are_no_price()
+    {
+        const string Id = "01a2ad68-2056-7b21-8217-0217a4c5d217";
+        Assert.DoesNotContain("217", UsedKit.WithoutIds("{\"id\": \"" + Id + "\"}"), StringComparison.Ordinal);
+        Assert.Contains("217", UsedKit.WithoutIds("{\"id\": \"" + Id + "\", \"price\": 217.43}"), StringComparison.Ordinal);
     }
 
     [DatabaseFact]
