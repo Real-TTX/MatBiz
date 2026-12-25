@@ -140,7 +140,7 @@ Schema `production`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel nur als `AppId
 
 ## Umsetzung
 
-MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-production.mjs`.
+MatBiz.Contracts 0.66.0, MatBiz.Domain 0.38.0, Ablauf `tests/e2e/flows/80-production.mjs`.
 
 ### Was es gibt
 
