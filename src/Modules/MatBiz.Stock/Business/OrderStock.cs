@@ -348,9 +348,10 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     {
         var db = context.Db;
 
-        // a delivery note books once: what went out and what came back with it are undone each on its own, for they are other pieces (E-02). An order may have
-        // booked and undone before, there only the sum counts.
-        var eachWay = type == SalesDocuments.Delivery;
+        // what booked once is undone each way on its own, for what went out and what came back with it are other pieces (E-02): a delivery note always, an order
+        // unless it was opened again and booked a second time. Then only the sum counts, for the second booking may have taken back a part of the first.
+        var eachWay = type == SalesDocuments.Delivery
+            || await db.StockMovement.AsNoTracking().Where(m => m.ReferenceType == type && m.ReferenceId == document).Select(m => m.EventId).Distinct().CountAsync(ct) == 1;
         var booked = await db.StockMovement.AsNoTracking()
             .Where(m => m.ReferenceType == type && m.ReferenceId == document)
             .GroupBy(m => new { m.ItemId, m.LocationId, CameIn = eachWay && m.Quantity > 0m })

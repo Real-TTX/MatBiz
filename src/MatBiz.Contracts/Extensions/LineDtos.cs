@@ -17,6 +17,9 @@ public sealed record LineContext(string DocumentType, Guid DocumentId, Guid Line
 {
     /// <summary>The language of the document while its line is printed (E-01); null while it is edited or checked.</summary>
     public string? Language { get; init; }
+
+    /// <summary>The location the goods come to or leave, where somebody chose it (a booking by hand, E-02); null where the stock decides it later.</summary>
+    public Guid? LocationId { get; init; }
 }
 
 /// <summary>When the data of a line are checked.</summary>

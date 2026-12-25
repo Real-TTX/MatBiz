@@ -102,17 +102,27 @@ public sealed class StockService
         return (await _levels.DtosAsync(found.Skip(skip).Take(size), ct), found.Count > skip + size);
     }
 
-    /// <summary>The fields other modules add to a booking by hand (K-13: serial numbers, batches), each with the id of its extension; usually none.</summary>
+    /// <summary>
+    /// The fields other modules add to a booking by hand at <paramref name="locationId"/> (null: the default location; K-13: serial numbers, batches), each with the id
+    /// of its extension; usually none.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<IReadOnlyList<(string ExtensionId, LineFieldDto Field)>> FieldsAsync(
-        Guid? itemId, decimal quantity, IReadOnlyDictionary<string, JsonElement>? data = null, CancellationToken ct = default)
+        Guid? itemId, decimal quantity, IReadOnlyDictionary<string, JsonElement>? data = null, Guid? locationId = null, CancellationToken ct = default)
     {
         _context.Demand(StockModule.Book);
         var fields = new List<(string, LineFieldDto)>();
-        foreach (var extension in _context.Extensions.For(new LineScope(BookingScope, MovesGoods: true)))
+        var extensions = itemId is null ? [] : _context.Extensions.For(new LineScope(BookingScope, MovesGoods: true));
+        if (extensions.Count == 0)
+        {
+            return fields;
+        }
+
+        var location = locationId ?? await _context.Db.Location.AsNoTracking().Where(l => l.IsDefault).Select(l => (Guid?)l.AppId).FirstOrDefaultAsync(ct);
+        foreach (var extension in extensions)
         {
             JsonElement? kept = data is not null && data.TryGetValue(extension.Id, out var value) ? value : null;
-            fields.AddRange((await extension.FieldsAsync(new LineContext(BookingScope, Guid.Empty, Guid.Empty, itemId, quantity), kept, ct)).Select(f => (extension.Id, f)));
+            fields.AddRange((await extension.FieldsAsync(new LineContext(BookingScope, Guid.Empty, Guid.Empty, itemId, quantity) { LocationId = location }, kept, ct)).Select(f => (extension.Id, f)));
         }
 
         return fields;
@@ -260,7 +270,7 @@ public sealed class StockService
     {
         var scope = new LineScope(BookingScope, MovesGoods: true);
         var result = await _context.Extensions.ValidateAllAsync(
-            scope, new LineContext(BookingScope, line.Id, line.Id, line.Item.AppId, line.Quantity), data, LineStage.Commit, ct);
+            scope, new LineContext(BookingScope, line.Id, line.Id, line.Item.AppId, line.Quantity) { LocationId = line.Location.AppId }, data, LineStage.Commit, ct);
         return result.Errors.Count == 0
             ? result.Data
             : throw StockError.Of("extension", result.Errors.First().Value.TextKey, result.Errors.First().Key, [.. result.Errors.First().Value.Args]);

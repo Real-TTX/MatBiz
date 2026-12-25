@@ -135,6 +135,7 @@
   "stock.Action.Back": "Zurück",
   "stock.Book.Title": "Ware buchen",
   "stock.Book.Sub": "Wähle den Artikel und trage die Menge ein.",
+  "stock.Book.NewFields": "Füll die neuen Felder unten aus oder lass sie leer, dann speichere.",
   "stock.Booked": "{1}: {0} gebucht, jetzt {2} am Lagerort.",
   "stock.Transfer.Title": "Umbuchen",
   "stock.Transfer.Sub": "Bring Ware von einem Lagerort zum anderen.",

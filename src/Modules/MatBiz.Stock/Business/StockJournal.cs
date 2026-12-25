@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Stock;
 using MatBiz.Kernel.Documents;
@@ -17,6 +18,8 @@ internal sealed class StockJournal(StockContext context, IDocuments documents) :
     private const int MaxEntries = 500;
 
     public bool Available => true;
+
+    public bool LeavesWithOrder => context.Settings.GetBool(StockModule.BookSales) && context.Settings.Get(StockModule.IssueOn) == StockModule.IssueOnOrder;
 
     public async Task<StockPosition> PositionAsync(Guid itemId, CancellationToken ct = default)
     {
@@ -88,7 +91,18 @@ internal sealed class StockJournal(StockContext context, IDocuments documents) :
         using var system = context.Host.RunAs(BizActor.System(company));
         foreach (var order in orders)
         {
-            foreach (var receipt in (await documents.ChainAsync(order, ct)).Successors.Where(d => d.TypeId == PurchasingDocuments.Receipt))
+            DocumentChainDto chain;
+            try
+            {
+                chain = await documents.ChainAsync(order, ct);
+            }
+            catch (BizException)
+            {
+                // the order is gone, or its module off by now: the movement stays, with the order as its document
+                continue;
+            }
+
+            foreach (var receipt in chain.Successors.Where(d => d.TypeId == PurchasingDocuments.Receipt))
             {
                 foreach (var step in GoodsStock.StepsOf(receipt.Id))
                 {

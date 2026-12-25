@@ -135,6 +135,7 @@
   "stock.Action.Back": "Back",
   "stock.Book.Title": "Book goods",
   "stock.Book.Sub": "Choose the item and enter the quantity.",
+  "stock.Book.NewFields": "Fill in the new fields below or leave them empty, then save.",
   "stock.Booked": "{1}: {0} booked, now {2} at the location.",
   "stock.Transfer.Title": "Transfer",
   "stock.Transfer.Sub": "Move goods from one location to another.",

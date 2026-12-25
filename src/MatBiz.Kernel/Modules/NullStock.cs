@@ -22,6 +22,8 @@ public sealed class NullStockJournal : IStockJournal
 {
     public bool Available => false;
 
+    public bool LeavesWithOrder => false;
+
     public Task<StockPosition> PositionAsync(Guid itemId, CancellationToken ct = default) =>
         Task.FromResult(new StockPosition(0, new Dictionary<Guid, decimal>()));
 

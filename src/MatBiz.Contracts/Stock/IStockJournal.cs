@@ -13,6 +13,12 @@ public interface IStockJournal
     /// <summary>Whether the module is on in the company.</summary>
     bool Available { get; }
 
+    /// <summary>
+    /// Whether goods of an order stay until the order is completed, whatever its delivery notes say (the settings <c>stock.bookSales</c> and <c>stock.issueOn</c> as they
+    /// are now). Off, a delivery note books its goods itself, or orders book nothing at all.
+    /// </summary>
+    bool LeavesWithOrder { get; }
+
     /// <summary>What is there of an item at each location and the last movement that made it so, seen at one moment.</summary>
     Task<StockPosition> PositionAsync(Guid itemId, CancellationToken ct = default);
 

@@ -17,6 +17,13 @@
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = "/stock";
 }
+@if (Model.HasNewFields)
+{
+    <div class="mat-alert mat-alert--info" role="status" data-stock-new-fields>
+        @UiHtml.Icon("info")
+        <div class="mat-alert__body">@L["stock.Book.NewFields"]</div>
+    </div>
+}
 <form class="mat-form" method="post" novalidate id="stock-book">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <div class="mat-card">
