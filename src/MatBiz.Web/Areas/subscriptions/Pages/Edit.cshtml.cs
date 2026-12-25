@@ -483,7 +483,7 @@ public sealed class EditModel(
             && (await documents.TypesAsync(ct)).FirstOrDefault(t => t.Id == InvoicingDocuments.Invoice) is { } type)
         {
             // what is wrong with the tax stands at its field; what is wrong with a line stands there too
-            CaseOfCustomer = Stored.TaxCase is null ? TaxTexts.Get(TaxTexts.CaseName(template.TaxCase ?? string.Empty), Language) : null;
+            CaseOfCustomer = Stored.TaxCase is null && template.TaxCase is { } own ? Text.T("subscriptions.Field.TaxCase.Hint", TaxTexts.Get(TaxTexts.CaseName(own), Language)) : null;
             foreach (var problem in template.Problems.Where(p => p.Code.StartsWith("tax_", StringComparison.Ordinal)))
             {
                 if (problem.Code == TaxProblems.ExemptionReasonMissing)

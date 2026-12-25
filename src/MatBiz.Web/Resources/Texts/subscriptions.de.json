@@ -87,6 +87,7 @@
   "subscriptions.Field.Title": "Betreff",
   "subscriptions.Field.StatePeriod": "Zeitraum im Betreff nennen",
   "subscriptions.Field.Term": "Zahlungsziel",
+  "subscriptions.Field.TaxCase.Hint": "Beim Kunden gilt: {0}.",
   "subscriptions.Field.Intro": "Einleitung",
   "subscriptions.Field.Closing": "Schlusstext",
   "subscriptions.Field.AutoIssue": "Rechnung gleich ausstellen",

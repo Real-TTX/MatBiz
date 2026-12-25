@@ -115,6 +115,7 @@ export default async function subscriptions({ page, base, view, check, shot, noO
   // the form says from where a change goes on; the reason of a tax exemption is asked for with the case that needs it
   await open(`${list}/Edit?id=${id}`);
   check(await page.locator('[data-invoiced-to]').count() === 1, 'it says until when it is invoiced');
+  await picture('subscriptions-edit-invoiced');
   const reason = page.locator('[name="Form.ExemptionReason"]');
   check(!(await reason.isVisible()), 'no reason is asked for');
   await pick('Form.TaxCase', 'exempt');

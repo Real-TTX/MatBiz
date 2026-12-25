@@ -171,10 +171,14 @@ public sealed class SubscriptionPagesTests(SubscriptionsFactory app)
         var company = await app.SubscriptionCompanyAsync();
         var admin = TestActors.Admin(company);
         using var client = app.ClientAs(admin);
-        var made = await app.StartedAsync(admin);
+        var made = await app.StartedAsync(admin, s => s with { NoticeDays = 35 });
         Assert.DoesNotContain("data-invoiced-to", await client.AssertPageAsync($"{Edit}?id={made.Id}"), StringComparison.Ordinal);
         await app.PassAsync(company);
         Assert.Contains("Bis 14.07.2026 ist berechnet, nach einer \u00c4nderung geht es am Tag danach weiter.", await client.AssertPageAsync($"{Edit}?id={made.Id}"), StringComparison.Ordinal);
+        Assert.Contains("Beim Kunden gilt: Steuerpflichtig.", await client.AssertPageAsync($"{Edit}?id={made.Id}"), StringComparison.Ordinal);
+
+        // a notice of today ends on 20 July, within the period from 15 July: the page of the notice says what becomes of its invoice
+        Assert.Contains("data-cancel-shortened", await client.AssertPageAsync($"/subscriptions/Cancel?id={made.Id}"), StringComparison.Ordinal);
     }
 
     [DatabaseFact]

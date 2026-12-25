@@ -87,6 +87,7 @@
   "subscriptions.Field.Title": "Subject",
   "subscriptions.Field.StatePeriod": "Name the period in the subject",
   "subscriptions.Field.Term": "Payment term",
+  "subscriptions.Field.TaxCase.Hint": "For the customer: {0}.",
   "subscriptions.Field.Intro": "Introduction",
   "subscriptions.Field.Closing": "Closing text",
   "subscriptions.Field.AutoIssue": "Issue the invoice at once",
