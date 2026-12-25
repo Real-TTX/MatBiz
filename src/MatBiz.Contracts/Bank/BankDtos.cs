@@ -117,8 +117,11 @@ public sealed record CsvMappingDto
     /// <summary>A column that says debit or credit for the amount.</summary>
     public int? DebitCreditMark { get; init; }
 
-    /// <summary>The counterparty.</summary>
+    /// <summary>The counterparty; the payer when <c>payee</c> has a column of its own.</summary>
     public int? Name { get; init; }
+
+    /// <summary>Who was paid, when the file names both sides in two columns: it is the counterparty of money that goes out.</summary>
+    public int? Payee { get; init; }
 
     /// <summary>The account of the counterparty.</summary>
     public int? Iban { get; init; }
@@ -139,7 +142,7 @@ public sealed record CsvMappingDto
 }
 
 /// <summary>What a file has against it: a code for programs and a sentence for people.</summary>
-/// <param name="Code">The code (<c>missing_columns</c>, <c>bad_date</c>, <c>bad_amount</c>, <c>unreadable</c>, <c>too_large</c>, <c>too_many_lines</c>, <c>no_lines</c>, <c>wrong_account</c>, <c>several_accounts</c>, <c>wrong_currency</c>).</param>
+/// <param name="Code">The code (<c>missing_columns</c>, <c>bad_date</c>, <c>bad_amount</c>, <c>no_account</c>, <c>unreadable</c>, <c>too_large</c>, <c>too_many_lines</c>, <c>no_lines</c>, <c>wrong_account</c>, <c>several_accounts</c>, <c>wrong_currency</c>).</param>
 /// <param name="Text">The sentence in the language of the one who asks.</param>
 public sealed record StatementProblemDto(string Code, string Text);
 
@@ -190,7 +193,7 @@ public sealed record StatementPreviewDto
     /// <summary>How many it has already.</summary>
     public int Duplicates { get; init; }
 
-    /// <summary>How many of the new ones may be there already from a file of another kind: same day, same amount.</summary>
+    /// <summary>How many of the new ones may be there already from another file: same day, same amount, written differently.</summary>
     public int Similar { get; init; }
 
     /// <summary>The account the file names; null for none.</summary>
@@ -272,6 +275,11 @@ public sealed record BankTransactionDto
     /// <summary>What of it is not assigned yet (without a sign).</summary>
     public decimal Rest { get; init; }
 
+    /// <summary>
+    /// It is open, and another file brought a movement of the same day and amount: perhaps the same one, written differently. It is never assigned without a person.
+    /// </summary>
+    public bool MaybeDuplicate { get; init; }
+
     /// <summary>MatBiz assigned it, no person.</summary>
     public bool MatchedAutomatically { get; init; }
 
@@ -315,7 +323,7 @@ public sealed record BankAllocationDto
 }
 
 /// <summary>Why a suggestion is one.</summary>
-/// <param name="Code">The code (<c>number</c>, <c>exact_amount</c>, <c>only_item_with_amount</c>, <c>cash_discount</c>, <c>partner_iban</c>, <c>partner_name</c>, <c>paid_before_document</c>).</param>
+/// <param name="Code">The code (<c>number</c>, <c>exact_amount</c>, <c>only_item_with_amount</c>, <c>cash_discount</c>, <c>partner_iban</c>, <c>partner_name</c>, <c>paid_before_document</c>, <c>other_number</c>).</param>
 /// <param name="Text">The words for people.</param>
 public sealed record BankMatchReasonDto(string Code, string Text);
 

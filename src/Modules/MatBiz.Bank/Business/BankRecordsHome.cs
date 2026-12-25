@@ -169,7 +169,11 @@ internal sealed class ReversalHandler(MatchingService matching) : IEventHandler
     public Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(envelope);
-        var reversal = envelope.DataAs<ReceivedPaymentDto>();
-        return reversal.ReversesId is { } payment ? matching.FollowReversalAsync(payment, ct) : Task.CompletedTask;
+        if (envelope.Type == PurchasingEvents.PaymentReversed)
+        {
+            return matching.FollowReversalAsync(BankItemKind.Incoming, envelope.DataAs<SupplierPaymentEvent>().ReversesId, ct);
+        }
+
+        return envelope.DataAs<ReceivedPaymentDto>().ReversesId is { } payment ? matching.FollowReversalAsync(BankItemKind.Invoice, payment, ct) : Task.CompletedTask;
     }
 }

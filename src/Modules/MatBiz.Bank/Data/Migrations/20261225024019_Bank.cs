@@ -125,6 +125,7 @@ namespace MatBiz.Bank.Data.Migrations
                     Purpose = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     EndToEndId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     ImportKey = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    MaybeTwice = table.Column<bool>(type: "boolean", nullable: false),
                     State = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     Assigned = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     MatchedAutomatically = table.Column<bool>(type: "boolean", nullable: false),

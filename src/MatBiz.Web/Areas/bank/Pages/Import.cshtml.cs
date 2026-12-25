@@ -25,7 +25,7 @@ public sealed class ImportModel(BankAccountService accounts, StatementImportServ
     /// <summary>The columns a person can choose, in their order on the page. Several columns of a purpose stay together when the file said so.</summary>
     private static readonly string[] Columns =
     [
-        nameof(CsvMappingDto.BookingDate), nameof(CsvMappingDto.Amount), nameof(CsvMappingDto.Debit), nameof(CsvMappingDto.Credit), nameof(CsvMappingDto.Name), nameof(CsvMappingDto.Iban),
+        nameof(CsvMappingDto.BookingDate), nameof(CsvMappingDto.Amount), nameof(CsvMappingDto.Debit), nameof(CsvMappingDto.Credit), nameof(CsvMappingDto.Name), nameof(CsvMappingDto.Payee), nameof(CsvMappingDto.Iban),
         nameof(CsvMappingDto.Purpose), nameof(CsvMappingDto.ValueDate), nameof(CsvMappingDto.Reference), nameof(CsvMappingDto.Currency), nameof(CsvMappingDto.DebitCreditMark),
     ];
 
@@ -183,6 +183,7 @@ public sealed class ImportModel(BankAccountService accounts, StatementImportServ
             Credit = Of(nameof(CsvMappingDto.Credit)),
             DebitCreditMark = Of(nameof(CsvMappingDto.DebitCreditMark)),
             Name = Of(nameof(CsvMappingDto.Name)),
+            Payee = Of(nameof(CsvMappingDto.Payee)),
             Iban = Of(nameof(CsvMappingDto.Iban)),
             Purpose = purpose is not { } first ? [] : said?.Purpose is { Count: > 1 } several && several[0] == first ? several : [first],
             Currency = Of(nameof(CsvMappingDto.Currency)),
@@ -199,6 +200,7 @@ public sealed class ImportModel(BankAccountService accounts, StatementImportServ
         nameof(CsvMappingDto.Debit) => m.Debit,
         nameof(CsvMappingDto.Credit) => m.Credit,
         nameof(CsvMappingDto.Name) => m.Name,
+        nameof(CsvMappingDto.Payee) => m.Payee,
         nameof(CsvMappingDto.Iban) => m.Iban,
         nameof(CsvMappingDto.Purpose) => m.Purpose.Count > 0 ? m.Purpose[0] : null,
         nameof(CsvMappingDto.ValueDate) => m.ValueDate,

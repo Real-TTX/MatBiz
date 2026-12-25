@@ -14,6 +14,13 @@
     ViewData["ActiveHref"] = BankModule.Pages;
     ViewData["Width"] = "narrow";
 }
+@if (t.MaybeDuplicate)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-maybe-duplicate>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["bank.Transaction.MaybeDuplicate"]</div>
+    </div>
+}
 <div class="mat-card" data-movement="@t.Id">
     <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
         <h2 class="mat-card__title mat-nowrap" data-movement-amount>@Money(t.Amount)</h2>

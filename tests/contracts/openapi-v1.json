@@ -17346,7 +17346,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The code (\u0060number\u0060, \u0060exact_amount\u0060, \u0060only_item_with_amount\u0060, \u0060cash_discount\u0060, \u0060partner_iban\u0060, \u0060partner_name\u0060, \u0060paid_before_document\u0060)."
+            "description": "The code (\u0060number\u0060, \u0060exact_amount\u0060, \u0060only_item_with_amount\u0060, \u0060cash_discount\u0060, \u0060partner_iban\u0060, \u0060partner_name\u0060, \u0060paid_before_document\u0060, \u0060other_number\u0060)."
           },
           "text": {
             "type": "string",
@@ -17491,6 +17491,10 @@
             ],
             "description": "What of it is not assigned yet (without a sign).",
             "format": "double"
+          },
+          "maybeDuplicate": {
+            "type": "boolean",
+            "description": "It is open, and another file brought a movement of the same day and amount: perhaps the same one, written differently. It is never assigned without a person."
           },
           "matchedAutomatically": {
             "type": "boolean",
@@ -18539,7 +18543,17 @@
               "integer",
               "string"
             ],
-            "description": "The counterparty.",
+            "description": "The counterparty; the payer when \u0060payee\u0060 has a column of its own.",
+            "format": "int32"
+          },
+          "payee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who was paid, when the file names both sides in two columns: it is the counterparty of money that goes out.",
             "format": "int32"
           },
           "iban": {
@@ -30952,7 +30966,7 @@
               "integer",
               "string"
             ],
-            "description": "How many of the new ones may be there already from a file of another kind: same day, same amount.",
+            "description": "How many of the new ones may be there already from another file: same day, same amount, written differently.",
             "format": "int32"
           },
           "iban": {
@@ -31000,7 +31014,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The code (\u0060missing_columns\u0060, \u0060bad_date\u0060, \u0060bad_amount\u0060, \u0060unreadable\u0060, \u0060too_large\u0060, \u0060too_many_lines\u0060, \u0060no_lines\u0060, \u0060wrong_account\u0060, \u0060several_accounts\u0060, \u0060wrong_currency\u0060)."
+            "description": "The code (\u0060missing_columns\u0060, \u0060bad_date\u0060, \u0060bad_amount\u0060, \u0060no_account\u0060, \u0060unreadable\u0060, \u0060too_large\u0060, \u0060too_many_lines\u0060, \u0060no_lines\u0060, \u0060wrong_account\u0060, \u0060several_accounts\u0060, \u0060wrong_currency\u0060)."
           },
           "text": {
             "type": "string",

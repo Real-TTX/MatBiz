@@ -340,6 +340,9 @@ namespace MatBiz.Bank.Data.Migrations
                     b.Property<bool>("MatchedAutomatically")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("MaybeTwice")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

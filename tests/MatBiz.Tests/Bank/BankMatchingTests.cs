@@ -71,7 +71,7 @@ public sealed class BankMatchingTests(BankFactory app)
 
         // and with the setting off nothing happens by itself
         await app.SetAutoAsync(admin, false);
-        var clear = await app.MoveAsync(admin, account.Id, 238m, "Rechnung " + invoice.Number);
+        var clear = await app.MoveAsync(admin, account.Id, 238m, "Rechnung " + invoice.Number, day: Today.AddDays(-1));
         Assert.Equal(BankTransactionState.Open, clear.State);
         Assert.Equal(1, (await app.MatchAsync(admin, m => m.AutoMatchAsync(accountId: account.Id))).Matched);
         Assert.Equal(BankTransactionState.Matched, (await app.AgreeAsync(admin, clear.Id)).State);
@@ -248,7 +248,7 @@ public sealed class BankMatchingTests(BankFactory app)
     public async Task A_supplier_invoice_is_paid_and_taken_back()
     {
         var (admin, account) = await app.BankAsync();
-        var paper = new SupplierPaper { Number = "HV-1", Terms = "#SKONTO#TAGE=10#PROZENT=2.00#" };
+        var paper = new SupplierPaper { Number = "HV-1", Iban = "DE75512108001245126199", Terms = "#SKONTO#TAGE=10#PROZENT=2.00#" };
         var clear = await app.IncomingAsync(admin, paper);
         var movement = await app.MoveAsync(admin, account.Id, -238m, "Rechnung HV-1", "HiFi-Versand", paper.Iban);
         Assert.Equal((BankTransactionState.Matched, true), (movement.State, movement.MatchedAutomatically));

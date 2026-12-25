@@ -152,7 +152,7 @@ public sealed class MatchingService
         }
 
         var items = await _items.OpenAsync(row.Amount > 0m, ct);
-        var partners = await _items.PartnersAsync([row.CounterpartyIban], ct);
+        var partners = await _items.PartnersAsync(items, [row.CounterpartyIban], learned: true, ct);
         var payment = new PaymentInfo(rest, row.BookingDate, row.CounterpartyName, row.CounterpartyIban, Said(row));
         var matches = PaymentMatcher.Candidates(payment, BankItems.Matchable(items.Where(i => i.Currency == row.Currency), partners))
 
@@ -334,7 +334,8 @@ public sealed class MatchingService
 
     /// <summary>
     /// Assigns what is clear: a movement goes to an invoice without asking only when the matcher is sure (<see cref="PaymentMatcher.Auto"/>), when it pays exactly what is open, in its
-    /// currency. A cash discount, a credit note of a supplier, a movement somebody took back before and one that may be there twice (from files of two kinds) wait for a person.
+    /// currency. A cash discount, a credit note of a supplier, a movement somebody took back before and one that may be there twice (<see cref="BankTransactionDto.MaybeDuplicate"/>) wait
+    /// for a person.
     /// </summary>
     /// <param name="ids">Only these movements; null for every open one.</param>
     /// <param name="accountId">Only this account; null for all.</param>
@@ -344,10 +345,9 @@ public sealed class MatchingService
     {
         _scope.Demand(BankRights.Match);
         await HealAllAsync(ct);
-        var open = Db.BankTransaction.AsNoTracking().Where(t => t.State == BankTransactionState.Open && t.Assigned == 0m && !t.Allocations.Any());
+        var open = Db.BankTransaction.AsNoTracking().Where(t => t.State == BankTransactionState.Open && t.Assigned == 0m && !t.MaybeTwice && !t.Allocations.Any());
         open = accountId is null ? open : open.Where(t => t.BankAccount.AppId == accountId);
         var rows = await (ids is null ? open : open.Where(t => ids.Contains(t.AppId)))
-            .Where(t => !Db.BankTransaction.Any(o => o.BankAccountId == t.BankAccountId && o.Id != t.Id && o.BookingDate == t.BookingDate && o.Amount == t.Amount && o.BankImport.Source != t.BankImport.Source))
             .OrderBy(t => t.BookingDate).ThenBy(t => t.Id).ToListAsync(ct);
         var matched = 0;
         foreach (var incoming in new[] { true, false })
@@ -359,8 +359,8 @@ public sealed class MatchingService
                 continue;
             }
 
-            var partners = await _items.PartnersAsync(side.Select(t => t.CounterpartyIban), ct);
             var all = await _items.OpenAsync(incoming, ct);
+            var partners = await _items.PartnersAsync(all, side.Select(t => t.CounterpartyIban), learned: false, ct);
             var byId = all.ToDictionary(i => i.ItemId);
             foreach (var currency in side.GroupBy(t => t.Currency))
             {
@@ -389,9 +389,9 @@ public sealed class MatchingService
     }
 
     /// <summary>A payment was taken back where it was booked and not here: the movement is open again.</summary>
-    internal async Task FollowReversalAsync(Guid paymentId, CancellationToken ct)
+    internal async Task FollowReversalAsync(BankItemKind kind, Guid paymentId, CancellationToken ct)
     {
-        if (await Db.BankAllocation.AsNoTracking().Where(a => a.PaymentId == paymentId && !a.TakenBack && a.ItemKind == BankItemKind.Invoice)
+        if (await Db.BankAllocation.AsNoTracking().Where(a => a.PaymentId == paymentId && !a.TakenBack && a.ItemKind == kind)
             .Select(a => new { a.AppId, Transaction = a.BankTransaction.AppId }).FirstOrDefaultAsync(ct) is not { } found)
         {
             return;
@@ -403,6 +403,39 @@ public sealed class MatchingService
             if (row?.Allocations.Find(a => a.AppId == found.AppId) is { TakenBack: false } allocation)
             {
                 await TakeBackAsync(row, allocation, Text.In(_scope.Actor.Language, "bank.Unassign.Elsewhere"), ct);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Follows what was taken back while the module was off: then nobody told it. A movement that is held or refused stays as it is and is only written to the log, because
+    /// an exception here would keep the module off.
+    /// </summary>
+    internal async Task CatchUpAsync(CancellationToken ct)
+    {
+        foreach (var kind in Enum.GetValues<BankItemKind>())
+        {
+            var standing = (await Db.BankAllocation.AsNoTracking().Where(a => a.ItemKind == kind && a.PaymentId != null && !a.TakenBack).Select(a => a.PaymentId!.Value).ToListAsync(ct)).ToHashSet();
+            if (standing.Count == 0)
+            {
+                continue;
+            }
+
+            // a reversal has a day of its own, before or after the movement: the whole time is asked for
+            var reversed = kind == BankItemKind.Invoice
+                ? (await _scope.Service<IReceivablesReader>().PaymentsAsync(DateOnly.MinValue, DateOnly.MaxValue, ct)).Select(p => p.ReversesId)
+                : (await _scope.Service<IPayablesReader>().PaymentsAsync(DateOnly.MinValue, DateOnly.MaxValue, ct)).Select(p => p.ReversesId);
+            foreach (var payment in reversed.OfType<Guid>().Where(standing.Contains).ToList())
+            {
+                try
+                {
+                    await FollowReversalAsync(kind, payment, ct);
+                }
+                catch (BizException ex)
+                {
+                    _logger.LogWarning("The movement of the payment {Payment}, which was taken back, stays assigned: {Code}", payment, ex.Code);
+                    Db.ChangeTracker.Clear();
+                }
             }
         }
     }
@@ -760,6 +793,7 @@ public sealed class MatchingService
         State = t.State,
         Assigned = t.Assigned,
         Rest = Math.Abs(t.Amount) - t.Assigned,
+        MaybeDuplicate = t is { MaybeTwice: true, State: BankTransactionState.Open, Assigned: 0m },
         MatchedAutomatically = t.MatchedAutomatically,
         MatchScore = t.MatchScore,
         Note = t.Note,

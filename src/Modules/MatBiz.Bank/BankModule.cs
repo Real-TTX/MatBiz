@@ -3,6 +3,7 @@ using MatBiz.Bank.Data;
 using MatBiz.Contracts.Bank;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Demo;
@@ -77,6 +78,8 @@ public sealed class BankModule : BizModule
         .Event<BankTransactionEvent>(BankEvents.TransactionMatched, 1, "bank.Event.TransactionMatched", BankRights.Read)
         .Event<BankTransactionEvent>(BankEvents.TransactionUnmatched, 1, "bank.Event.TransactionUnmatched", BankRights.Read)
         .On<ReversalHandler>(PaymentsEvents.PaymentReversed)
+        .On<ReversalHandler>(PurchasingEvents.PaymentReversed)
+        .Job<StatementCleanup>(StatementCleanup.Every)
         .RecordType(BankNames.TransactionRecord, "bank.Record.Transaction", BankIcon, TransactionPage + "?id={id}", BankRights.Read)
         .RecordSource<TransactionSource>()
         .RecordType(BankNames.AccountRecord, "bank.Record.Account", BankIcon, AccountPage + "?id={id}", BankRights.Read)
@@ -96,6 +99,7 @@ public sealed class BankModule : BizModule
         services.AddScoped(sp => new MatchingService(sp.GetRequiredService<BankScope>(), sp.GetRequiredService<BankItems>(), sp.GetRequiredService<ILogger<MatchingService>>()));
         services.AddScoped(sp => new StatementImportService(sp.GetRequiredService<BankScope>(), sp.GetRequiredService<MatchingService>()));
         services.AddScoped(sp => new ReversalHandler(sp.GetRequiredService<MatchingService>()));
+        services.AddScoped(sp => new StatementCleanup(sp.GetRequiredService<IBizHost>()));
 
         // who may not read them is not offered the list
         services.AddSingleton(new ListSource(TransactionList.Id, Pages, async (sp, ct) =>
@@ -103,10 +107,12 @@ public sealed class BankModule : BizModule
         services.AddDemoData<BankDemo>();
     }
 
-    /// <summary>The business account of the company as the first account.</summary>
+    /// <summary>The business account of the company as the first account; and what happened to the payments of the movements while the module was off, which no event told it.</summary>
     public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         await context.Services.GetRequiredService<BankAccountService>().EnsureFirstAsync(ct);
+        await context.Services.GetRequiredService<MatchingService>().CatchUpAsync(ct);
+        await context.Services.GetRequiredService<StatementCleanup>().RunAsync(ct);
     }
 }

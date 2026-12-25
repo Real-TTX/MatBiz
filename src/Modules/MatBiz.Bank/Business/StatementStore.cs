@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 
 namespace MatBiz.Bank.Business;
 
@@ -12,7 +14,8 @@ internal sealed record WaitingStatement(Guid AccountId, string? FileName, byte[]
 
 /// <summary>
 /// The statement files that wait between the preview and the import, below <c>{data}/tmp/bank</c>: one folder per company, under a name the store makes up. A name from
-/// outside is only ever one of these forms, and a file of another company is never found. What nobody takes over is removed after <see cref="Keep"/>, with the next preview.
+/// outside is only ever one of these forms, and a file of another company is never found. Every file is removed after <see cref="Keep"/>, whether it was taken over or not:
+/// with the next preview, or by <see cref="StatementCleanup"/>.
 /// </summary>
 internal sealed class StatementStore(string dataDirectory, TimeProvider clock)
 {
@@ -60,6 +63,20 @@ internal sealed class StatementStore(string dataDirectory, TimeProvider clock)
             : new WaitingStatement(new Guid(bytes.AsSpan(0, 16)), length == 0 ? null : Encoding.UTF8.GetString(bytes, HeadLength, length), bytes[(HeadLength + length)..]);
     }
 
+    /// <summary>Removes what waited too long, of every company: the job runs only where the module is on, and what one that switched it off left has to go too.</summary>
+    public void CleanAll()
+    {
+        if (!Directory.Exists(_root))
+        {
+            return;
+        }
+
+        foreach (var folder in Directory.GetDirectories(_root))
+        {
+            Clean(folder);
+        }
+    }
+
     private string Folder(long company) => Path.Combine(_root, company.ToString(CultureInfo.InvariantCulture));
 
     private bool Old(string path) => File.GetLastWriteTimeUtc(path) < clock.GetUtcNow().UtcDateTime - Keep;
@@ -78,5 +95,18 @@ internal sealed class StatementStore(string dataDirectory, TimeProvider clock)
                 // somebody reads it right now: it goes the next time
             }
         }
+    }
+}
+
+/// <summary>Removes the statement files whose hour is over (a job): they show what a company was paid and by whom, and stay nowhere longer than needed.</summary>
+internal sealed class StatementCleanup(IBizHost host) : IModuleJob
+{
+    /// <summary>How often the job runs.</summary>
+    public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
+
+    public Task RunAsync(CancellationToken ct)
+    {
+        new StatementStore(host.DataDirectory, host.Clock).CleanAll();
+        return Task.CompletedTask;
     }
 }

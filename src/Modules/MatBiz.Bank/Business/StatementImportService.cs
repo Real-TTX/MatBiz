@@ -87,8 +87,9 @@ public sealed class StatementImportService
     {
         ArgumentNullException.ThrowIfNull(content);
         var account = await AccountAsync(accountId, ct);
+        var readFor = account.Iban;
         var file = Read(account, content, mapping);
-        if (Refusal(account, file) is { } refusal)
+        if (await RefusalAsync(account, file, ct) is { } refusal)
         {
             throw refusal;
         }
@@ -96,7 +97,7 @@ public sealed class StatementImportService
         var stored = await KeepAsync(file.Format, content, fileName, ct);
         var import = new BankImport
         {
-            AppId = Guid.CreateVersion7(), Source = Format(file.Format), FileName = stored.Name, FileId = stored.Id, ImportDate = _scope.Now, Total = file.Lines.Count,
+            AppId = Guid.CreateVersion7(), Source = Format(file.Format), FileName = stored.Name, FileId = stored.Id, ImportDate = _scope.Now,
         };
         var added = new List<BankTransaction>();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
@@ -107,14 +108,21 @@ public sealed class StatementImportService
                 throw BankAccountService.NotFound();
             }
 
-            if (Refusal(account, file) is { } late)
+            if (account.Iban != readFor)
+            {
+                // the account got its IBAN in the meantime: now it can be told whether the file belongs to it
+                file = Read(account, content, mapping);
+            }
+
+            if (await RefusalAsync(account, file, ct) is { } late)
             {
                 throw late;
             }
 
             var keys = StatementDedup.Keys(file.Lines);
             var known = await KnownAsync(account, keys, ct);
-            import.BankAccount = account;
+            var twins = await TwinsAsync(account, file.Lines, keys, ct);
+            (import.BankAccount, import.Total) = (account, file.Lines.Count);
             Db.Add(import);
             for (var i = 0; i < keys.Count; i++)
             {
@@ -138,6 +146,7 @@ public sealed class StatementImportService
                     Purpose = line.Purpose,
                     EndToEndId = line.EndToEndId,
                     ImportKey = keys[i],
+                    MaybeTwice = twins.ContainsKey((line.BookingDate, line.Amount)),
                     State = BankTransactionState.Open,
                 });
             }
@@ -150,7 +159,7 @@ public sealed class StatementImportService
                 (account.Balance, account.BalanceDate) = (balance, day);
             }
 
-            account.Iban ??= await FreeIbanAsync(file.Info.Iban, ct);
+            account.Iban ??= file.Info.Iban is { } iban && Iban.IsValid(iban) ? iban : null;
             if (file is { Table: { } table, Mapping: { } used })
             {
                 account.CsvMapping = JsonSerializer.Serialize(new KeptMapping([.. table.Headers], ToDto(used)), BizJson.Options);
@@ -225,9 +234,10 @@ public sealed class StatementImportService
     {
         var language = _scope.Actor.Language;
         var file = Read(account, content, mapping);
-        var refusal = Refusal(account, file);
+        var refusal = await RefusalAsync(account, file, ct);
         var keys = StatementDedup.Keys(file.Lines);
         var known = await KnownAsync(account, keys, ct);
+        var twins = await TwinsAsync(account, file.Lines, keys, ct);
         var fresh = file.Lines.Where((_, i) => !known.Contains(keys[i])).ToList();
         var problems = file.Problems.Select(p => BankText.Problem(p, language)).ToList();
         if (refusal is not null && !problems.Exists(p => p.Code == refusal.Code))
@@ -245,7 +255,7 @@ public sealed class StatementImportService
             Total = file.Lines.Count,
             Added = fresh.Count,
             Duplicates = file.Lines.Count - fresh.Count,
-            Similar = await SimilarAsync(account, Format(file.Format), fresh, ct),
+            Similar = fresh.GroupBy(l => (l.BookingDate, l.Amount)).Sum(g => Math.Min(g.Count(), twins.GetValueOrDefault(g.Key))),
             Iban = file.Info.Iban,
             Balance = file.Info.Balance,
             BalanceDate = file.Info.BalanceDate,
@@ -270,7 +280,7 @@ public sealed class StatementImportService
     }
 
     /// <summary>Why the file cannot be taken over at all; null when it can. Single rows that cannot be read are no reason.</summary>
-    private static BizException? Refusal(BankAccount account, StatementFile file)
+    private async Task<BizException?> RefusalAsync(BankAccount account, StatementFile file, CancellationToken ct)
     {
         if (file.Lines.Count == 0)
         {
@@ -278,14 +288,16 @@ public sealed class StatementImportService
             return new BizException(BankText.Code(key), key, [.. arguments]) { Field = "file" };
         }
 
-        if (account.Iban is { } own && file.Info.Iban is { } other && other != own)
-        {
-            return new BizException("wrong_account", "bank.problem.WrongAccount", Iban.Format(other)) { Field = "file" };
-        }
-
-        if (account.Iban is null && file.Info.Accounts.Count > 1)
+        if (file.Info.HasSeveral)
         {
             return new BizException("several_accounts", "bank.problem.SeveralAccounts") { Field = "file" };
+        }
+
+        // an account without an IBAN cannot say no itself: another one of the company may say that the file is its own
+        if (file.Info.IsOther
+            || (file.Info.Accounts.Count > 0 && !file.Info.Names(account.Iban) && (await Db.BankAccount.AsNoTracking().Where(a => a.Id != account.Id && a.Iban != null).Select(a => a.Iban).ToListAsync(ct)).Exists(file.Info.Names)))
+        {
+            return new BizException("wrong_account", "bank.problem.WrongAccount", file.Info.Iban is { } iban ? Iban.Format(iban) : file.Info.Accounts[0]) { Field = "file" };
         }
 
         return file.Lines.FirstOrDefault(l => l.Currency != account.Currency) is { } foreign
@@ -296,22 +308,22 @@ public sealed class StatementImportService
     private async Task<HashSet<string>> KnownAsync(BankAccount account, IReadOnlyList<string> keys, CancellationToken ct) =>
         keys.Count == 0 ? [] : (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && keys.Contains(t.ImportKey)).Select(t => t.ImportKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>How many of the new bookings may be there from a file of another kind: another kind of file gives the same booking another key.</summary>
-    private async Task<int> SimilarAsync(BankAccount account, BankStatementFormat format, List<StatementLine> fresh, CancellationToken ct)
+    /// <summary>
+    /// The movements of other files that this one does not have, by day and amount. The same bank writes the same booking differently from export to export (another format,
+    /// other columns, a cut purpose), so a new booking of such a day and amount may be one of them. A movement this file has too is no such sign: then it is a second payment.
+    /// </summary>
+    private async Task<Dictionary<(DateOnly Day, decimal Amount), int>> TwinsAsync(BankAccount account, IReadOnlyList<StatementLine> lines, IReadOnlyList<string> keys, CancellationToken ct)
     {
-        if (fresh.Count == 0)
+        if (lines.Count == 0)
         {
-            return 0;
+            return [];
         }
 
-        var (from, to) = (fresh.Min(l => l.BookingDate), fresh.Max(l => l.BookingDate));
-        var others = (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && t.BankImport.Source != format && t.BookingDate >= from && t.BookingDate <= to)
-            .Select(t => new { t.BookingDate, t.Amount }).ToListAsync(ct)).Select(t => (t.BookingDate, t.Amount)).ToHashSet();
-        return fresh.Count(l => others.Contains((l.BookingDate, l.Amount)));
+        var (from, to, read) = (lines.Min(l => l.BookingDate), lines.Max(l => l.BookingDate), keys.ToHashSet(StringComparer.Ordinal));
+        return (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && t.BookingDate >= from && t.BookingDate <= to)
+            .Select(t => new { t.BookingDate, t.Amount, t.ImportKey }).ToListAsync(ct)).Where(t => !read.Contains(t.ImportKey))
+            .GroupBy(t => (t.BookingDate, t.Amount)).ToDictionary(g => g.Key, g => g.Count());
     }
-
-    private async Task<string?> FreeIbanAsync(string? iban, CancellationToken ct) =>
-        iban is not null && Iban.IsValid(iban) && !await Db.BankAccount.AnyAsync(a => a.Iban == iban, ct) ? iban : null;
 
     // ------------------------------------------------------------------------------------------------------------- keeping the file
 
@@ -360,13 +372,13 @@ public sealed class StatementImportService
 
     private static CsvMappingDto ToDto(CsvMapping m) => new()
     {
-        BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Iban = m.Iban,
+        BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Payee = m.Payee, Iban = m.Iban,
         Purpose = [.. m.Purpose.Distinct().Take(StatementLimits.Columns)], Currency = m.Currency, Reference = m.Reference, Status = m.Status, InvertSign = m.InvertSign,
     };
 
     private static CsvMapping FromDto(CsvMappingDto m) => new()
     {
-        BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Iban = m.Iban,
+        BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Payee = m.Payee, Iban = m.Iban,
         Purpose = [.. m.Purpose ?? []], Currency = m.Currency, Reference = m.Reference, Status = m.Status, InvertSign = m.InvertSign,
     };
 

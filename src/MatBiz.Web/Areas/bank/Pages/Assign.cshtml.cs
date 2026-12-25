@@ -75,6 +75,9 @@ public sealed class AssignModel(MatchingService matching, IBizHost host) : BankP
         },
         () => ChooseAsync(ct));
 
+    /// <summary>The first step again with other invoices; the ticked ones stay.</summary>
+    public Task<IActionResult> OnPostSearchAsync(CancellationToken ct) => RunAsync(() => ChooseAsync(ct), () => ChooseAsync(ct));
+
     /// <summary>The second step: what the movement would settle. Nothing is booked.</summary>
     public Task<IActionResult> OnPostCheckAsync(CancellationToken ct) => RunAsync(() => ProposeAsync(ct), () => ChooseAsync(ct));
 
@@ -155,9 +158,11 @@ public sealed class AssignModel(MatchingService matching, IBizHost host) : BankP
 
         var all = await matching.CandidatesAsync(Id, all: true, Query, ct);
 
-        // what was ticked before a search stays on the page
-        Matches = [.. all.Take(Shown).Concat(all.Skip(Shown).Where(m => Items.Contains(m.ItemId)))];
-        HasMore = all.Count > Matches.Count;
+        // what is ticked stays on the page, whatever the search finds
+        var others = all.Where(m => !Items.Contains(m.ItemId)).ToList();
+        var ticked = Items.Count == 0 ? [] : (string.IsNullOrWhiteSpace(Query) ? all : await matching.CandidatesAsync(Id, all: true, ct: ct)).Where(m => Items.Contains(m.ItemId)).ToList();
+        Matches = [.. ticked, .. others.Take(Shown)];
+        HasMore = others.Count > Shown;
         return Page();
     }
 

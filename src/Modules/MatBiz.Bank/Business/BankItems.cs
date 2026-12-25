@@ -49,6 +49,11 @@ internal sealed record BankItem
     public PayableDto? Payable { get; init; }
 }
 
+/// <summary>Whose account an account is.</summary>
+/// <param name="Known">The accounts of each contact.</param>
+/// <param name="Shared">Accounts that say nothing about who paid.</param>
+internal sealed record PartnerAccounts(IReadOnlyDictionary<Guid, HashSet<string>> Known, IReadOnlySet<string> Shared);
+
 /// <summary>What movements can pay, from the contracts of <c>payments</c> and <c>purchasing</c>: only what the one who acts may see.</summary>
 internal sealed class BankItems(BankScope scope)
 {
@@ -80,57 +85,59 @@ internal sealed class BankItems(BankScope scope)
         return items;
     }
 
-    /// <summary>The items as the matcher takes them; the accounts of their partners are those of <paramref name="ibans"/>.</summary>
-    public static OpenItemSet Matchable(IEnumerable<BankItem> items, IReadOnlyDictionary<Guid, HashSet<string>> ibans) => new(items.Select(i => new OpenItem(
-        i.ItemId, i.Kind.ToString(), i.ExternalNumber ?? i.Number, i.Amount, i.Partner, i.Date, i.Iban, i.Amount - i.Open)
+    /// <summary>The items as the matcher takes them, with the accounts that are known to be those of their partners.</summary>
+    public static OpenItemSet Matchable(IEnumerable<BankItem> items, PartnerAccounts partners) => new(items.Select(i => new OpenItem(
+        i.ItemId, i.Kind.ToString(), i.ExternalNumber ?? i.Number, i.Amount, i.Partner, i.Date, partners.Shared.Contains(i.Iban ?? string.Empty) ? null : i.Iban, i.Amount - i.Open)
     {
-        PartyIbans = i.ContactId is { } contact && ibans.TryGetValue(contact, out var known) ? known : [],
+        PartyIbans = i.ContactId is { } contact && partners.Known.TryGetValue(contact, out var known) ? known : [],
     }));
 
     /// <summary>
-    /// Who pays from which account: what earlier movements were assigned to, and the accounts the contacts have. At most a few hundred accounts are asked for, the rest is
-    /// matched by number, amount and name.
+    /// Who pays from which account: the accounts the contacts have and, with <paramref name="learned"/>, what earlier movements were assigned to. An account that leads to more
+    /// than one of them says nothing about who paid (PayPal, Klarna, a factoring bank) and counts for nobody, nor does an account of the company itself. What was learned from
+    /// one movement may be such an account too, so it only suggests and never books. At most a few hundred contacts are looked up, the rest is matched by number, amount and name.
     /// </summary>
-    public async Task<Dictionary<Guid, HashSet<string>>> PartnersAsync(IEnumerable<string?> accounts, CancellationToken ct)
+    public async Task<PartnerAccounts> PartnersAsync(IReadOnlyCollection<BankItem> items, IEnumerable<string?> accounts, bool learned, CancellationToken ct)
     {
-        var ibans = accounts.Select(Iban.Normalize).Where(Iban.IsValid).Distinct(StringComparer.Ordinal).Take(500).ToList();
-        var found = new Dictionary<Guid, HashSet<string>>();
+        var ibans = accounts.Select(Iban.Normalize).Where(Iban.IsValid).Distinct(StringComparer.Ordinal).ToList();
         if (ibans.Count == 0)
         {
-            return found;
+            return new PartnerAccounts(new Dictionary<Guid, HashSet<string>>(), new HashSet<string>());
         }
 
-        void Add(Guid contact, string iban)
-        {
-            if (!found.TryGetValue(contact, out var set))
-            {
-                found[contact] = set = new HashSet<string>(StringComparer.Ordinal);
-            }
-
-            set.Add(iban);
-        }
+        // whom an account leads to, and whether that is enough to count
+        var leads = new HashSet<(string Iban, Guid Contact)>();
+        var counts = new HashSet<(string Iban, Guid Contact)>();
+        leads.UnionWith(items.Where(i => i.ContactId is not null && !string.IsNullOrEmpty(i.Iban)).Select(i => (i.Iban!, i.ContactId!.Value)));
 
         var before = await scope.Db.BankAllocation.AsNoTracking()
             .Where(a => a.ContactId != null && a.PaymentId != null && !a.TakenBack && a.BankTransaction.CounterpartyIban != null && ibans.Contains(a.BankTransaction.CounterpartyIban))
             .Select(a => new { a.ContactId, a.BankTransaction.CounterpartyIban }).Distinct().ToListAsync(ct);
         foreach (var known in before)
         {
-            Add(known.ContactId!.Value, known.CounterpartyIban!);
+            leads.Add((known.CounterpartyIban!, known.ContactId!.Value));
+            if (learned)
+            {
+                counts.Add((known.CounterpartyIban!, known.ContactId.Value));
+            }
         }
 
         var contacts = scope.Service<IContactReader>();
         if (contacts.Available)
         {
-            foreach (var iban in ibans)
+            foreach (var iban in ibans.Take(500))
             {
                 foreach (var match in await contacts.MatchAsync(null, iban, null, ct))
                 {
-                    Add(match.Contact.AppId, iban);
+                    leads.Add((iban, match.Contact.AppId));
+                    counts.Add((iban, match.Contact.AppId));
                 }
             }
         }
 
-        return found;
+        var shared = leads.GroupBy(l => l.Iban).Where(g => g.Count() > 1).Select(g => g.Key)
+            .Concat(await scope.Db.BankAccount.AsNoTracking().Where(a => a.Iban != null).Select(a => a.Iban!).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        return new PartnerAccounts(counts.Where(c => !shared.Contains(c.Iban)).GroupBy(c => c.Contact).ToDictionary(g => g.Key, g => g.Select(c => c.Iban).ToHashSet(StringComparer.Ordinal)), shared);
     }
 
     /// <summary>What a payment of <paramref name="day"/> may take off <paramref name="item"/>: the most, and what its paper says.</summary>

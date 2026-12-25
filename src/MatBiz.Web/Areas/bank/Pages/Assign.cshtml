@@ -37,6 +37,11 @@
                     {
                         <mat-field name="@($"Discounts[{i}]")" label="@L["bank.Assign.Discount"]" value="@Model.Discounts[i]" inputmode="decimal" maxlength="24" hint="@L["bank.Assign.Discount.Hint", Money(item.DiscountAllowed)]" full />
                     }
+                    else
+                    {
+                        @* every invoice sends its place: a list with a gap ends at the gap *@
+                        <input type="hidden" name="@($"Discounts[{i}]")" value="" />
+                    }
                 </div>
             </div>
         }
@@ -63,14 +68,17 @@
 }
 else
 {
-    <form class="mat-form" method="get" id="bank-assign-search">
-        <input type="hidden" name="id" value="@Model.Id" />
-        <mat-field name="q" label="@L["bank.Assign.Search"]" value="@Model.Query" maxlength="100" autocomplete="off" full />
-    </form>
     <form class="mat-form" method="post" asp-page-handler="Check" asp-route-id="@Model.Id" novalidate id="bank-assign-choose">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Id" value="@Model.Id" />
-        <input type="hidden" name="q" value="@Model.Query" />
+        @* its button is the first of the form, so Enter in the field searches; what is ticked goes along *@
+        <div class="mat-d-flex mat-items-end mat-gap-2">
+            <div class="mat-field mat-flex-fill">
+                <label class="mat-label" for="bank-assign-q">@L["bank.Assign.Search"]</label>
+                <input class="mat-input" type="text" id="bank-assign-q" name="q" value="@Model.Query" maxlength="100" autocomplete="off" />
+            </div>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Search" asp-route-id="@Model.Id" id="bank-assign-search">@UiHtml.Icon("search")<span>@L["lists.Search"]</span></button>
+        </div>
         @if (Model.Matches.Count == 0)
         {
             <partial name="_MatEmpty" model="@(new EmptyStateModel(BankModule.BankIcon, L["bank.Assign.None.Title"].Value, L["bank.Assign.None.Text"].Value, false, null, null))" />

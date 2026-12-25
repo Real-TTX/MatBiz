@@ -128,6 +128,55 @@ public sealed partial class BankPageTests(BankFactory app)
         Assert.Equal(BankTransactionState.Open, (await app.AgreeAsync(admin, movement.Id)).State);
     }
 
+    /// <summary>Every field with a name and a value a browser sends, as the page wrote it.</summary>
+    [GeneratedRegex("<input(?=[^>]*\\bname=\"((?:Items|Kinds|Keys|Amounts|Discounts)[^\"]*)\")(?=[^>]*\\bvalue=\"([^\"]*)\")[^>]*>")]
+    private static partial Regex Sent();
+
+    [DatabaseFact]
+    public async Task The_cash_discount_of_the_second_invoice_is_booked_with_the_second()
+    {
+        var (admin, account) = await app.BankAsync();
+        var contact = await app.CustomerAsync(admin);
+        var plain = await app.InvoiceForAsync(admin, 119m, contact);
+        var less = await app.InvoiceForAsync(admin, 238m, contact, d => d with { DocumentDate = Today.AddDays(-5), CashDiscountPercent = 2m, CashDiscountDays = 10 });
+        var movement = await app.MoveAsync(admin, account.Id, 352.24m, "Zwei auf einmal");
+        using var client = app.ClientAs(admin);
+        var assign = "/bank/Assign?id=" + movement.Id;
+        var token = await client.TokenAsync(assign);
+        var items = new[] { (await app.PartAsync(admin, plain, 1m)).ItemId, (await app.PartAsync(admin, less, 1m)).ItemId };
+        using var response = await PostAsync(client, token, assign, "&handler=Check", [.. items.Select(i => new KeyValuePair<string, string>("Items", i.ToString()))]);
+        var form = Sent().Matches(WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync())).Select(m => new KeyValuePair<string, string>(m.Groups[1].Value, m.Groups[2].Value)).ToList();
+        Assert.Equal(["", "4,76"], form.Where(f => f.Key.StartsWith("Discounts", StringComparison.Ordinal)).Select(f => f.Value).Order(StringComparer.Ordinal));
+        using var booked = await PostAsync(client, token, assign, null, form);
+        Assert.Equal(HttpStatusCode.Redirect, booked.StatusCode);
+
+        var done = await app.AgreeAsync(admin, movement.Id);
+        Assert.Equal((BankTransactionState.Matched, 4.76m), (done.State, done.Allocations.Single(a => a.DocumentId == less.Id).Discount));
+        Assert.Equal((0m, 0m), ((await app.ItemAsync(admin, plain.Id)).Open, (await app.ItemAsync(admin, less.Id)).Open));
+    }
+
+    [DatabaseFact]
+    public async Task What_is_ticked_stays_while_another_invoice_is_searched()
+    {
+        var (admin, account) = await app.BankAsync();
+        var first = await app.InvoiceForAsync(admin, 100m);
+        var second = await app.InvoiceForAsync(admin, 200m);
+        var third = await app.InvoiceForAsync(admin, 300m);
+        var movement = await app.MoveAsync(admin, account.Id, 310m, "Sammelzahlung");
+        using var client = app.ClientAs(admin);
+        var assign = "/bank/Assign?id=" + movement.Id;
+        var token = await client.TokenAsync(assign);
+        var ticked = (await app.PartAsync(admin, first, 1m)).ItemId;
+        using var response = await PostAsync(client, token, assign, "&handler=Search", [new("Items", ticked.ToString()), new("q", second.Number!)]);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Matches($"<input[^>]*value=\"{ticked}\"[^>]*checked", html);
+        Assert.Single(Regex.Matches(html, "<input[^>]*name=\"Items\"[^>]*checked"));
+        Assert.Contains(second.Number!, html, StringComparison.Ordinal);
+        Assert.DoesNotContain(third.Number!, html, StringComparison.Ordinal);
+        Assert.Contains($"value=\"{second.Number}\"", html, StringComparison.Ordinal);
+    }
+
     [DatabaseFact]
     public async Task Set_aside_and_open_again()
     {

@@ -114,6 +114,12 @@ internal sealed class BankTransaction : CompanyEntity
     [NoAudit]
     public string ImportKey { get; set; } = string.Empty;
 
+    /// <summary>
+    /// When it was read, another import had a movement of the same day and amount which its file did not have: perhaps the same one, written differently. A person decides.
+    /// </summary>
+    [NoAudit]
+    public bool MaybeTwice { get; set; }
+
     public BankTransactionState State { get; set; }
 
     /// <summary>What of it is assigned, without a sign: the sum of its allocations that stand.</summary>
