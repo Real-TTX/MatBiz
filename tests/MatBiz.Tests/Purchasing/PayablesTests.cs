@@ -74,6 +74,8 @@ public sealed class PayablesTests(PurchasingFactory app)
         var back = await PayablesAsync(admin, p => p.ReverseAsync(first.Id, new ReverseInput("falsches Konto")));
         Assert.Equal((-100m, (Guid?)first.Id, "falsches Konto", false), (back.Amount, back.ReversesId, back.Reason, back.CanReverse));
         Assert.Equal(PurchaseInvoiceStates.PartiallyPaid, await app.StateAsync(admin, draft.Id));
+        var told = Assert.Single(await app.EventsAsync<SupplierPaymentEvent>(company, PurchasingEvents.PaymentReversed));
+        Assert.Equal((back.Id, first.Id, draft.Id, "RE-4711", -100m, "EUR", "falsches Konto"), (told.Id, told.ReversesId, told.InvoiceId, told.ExternalNumber, told.Amount, told.Currency, told.Reason));
         Assert.Equal("already_reversed", await DeliveryKit.CodeAsync(() => PayablesAsync(admin, p => p.ReverseAsync(first.Id, new ReverseInput("noch einmal")))));
         Assert.Equal("is_reversal", await DeliveryKit.CodeAsync(() => PayablesAsync(admin, p => p.ReverseAsync(back.Id, new ReverseInput("noch einmal")))));
         Assert.Equal("required", await DeliveryKit.CodeAsync(() => RequiredAsync(admin, draft.Id)));
@@ -82,6 +84,7 @@ public sealed class PayablesTests(PurchasingFactory app)
         Assert.Equal(back.Id, all.Payments.Single(p => p.Id == first.Id).ReversedById);
         await PayAsync(admin, draft.Id, 100m);
         Assert.Equal(2, (await app.EventsAsync<PurchaseInvoiceEvent>(company, PurchasingEvents.InvoicePaid)).Count);
+        Assert.Single(await app.EventsAsync<SupplierPaymentEvent>(company, PurchasingEvents.PaymentReversed));
     }
 
     private async Task RequiredAsync(BizActor admin, Guid invoice)

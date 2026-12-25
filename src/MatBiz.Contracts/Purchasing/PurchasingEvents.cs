@@ -42,6 +42,56 @@ public static class PurchasingEvents
 
     /// <summary>Nothing of an invoice is open any more (<see cref="PurchaseInvoiceEvent"/>). Published each time it gets there, never twice in a row.</summary>
     public const string InvoicePaid = "purchasing.invoice.paid";
+
+    /// <summary>
+    /// A payment at a supplier invoice or credit note was taken back (<see cref="SupplierPaymentEvent"/>, the booking that takes it back). An offset is two bookings
+    /// and publishes two.
+    /// </summary>
+    public const string PaymentReversed = "purchasing.payment.reversed";
+}
+
+/// <summary>What <see cref="PurchasingEvents.PaymentReversed"/> says: the booking that takes another one back, with the other signs.</summary>
+public sealed record SupplierPaymentEvent
+{
+    public required Guid Id { get; init; }
+
+    /// <summary>The booking that was taken back.</summary>
+    public required Guid ReversesId { get; init; }
+
+    public SupplierPaymentKind Kind { get; init; }
+
+    /// <summary>The invoice or the credit note.</summary>
+    public required Guid InvoiceId { get; init; }
+
+    /// <summary><see cref="PurchasingDocuments.Invoice"/> or <see cref="PurchasingDocuments.CreditNote"/>.</summary>
+    public required string TypeId { get; init; }
+
+    /// <summary>Our number of it.</summary>
+    public string? InvoiceNumber { get; init; }
+
+    /// <summary>The number of the supplier.</summary>
+    public string? ExternalNumber { get; init; }
+
+    public Guid? SupplierId { get; init; }
+
+    public string? SupplierName { get; init; }
+
+    /// <summary>The day of the reversal.</summary>
+    public DateOnly Date { get; init; }
+
+    /// <summary>The money: below zero when a payment to the supplier is taken back.</summary>
+    public decimal Amount { get; init; }
+
+    /// <summary>The cash discount; below zero when it is taken back.</summary>
+    public decimal CashDiscount { get; init; }
+
+    /// <summary>What was offset with another document.</summary>
+    public decimal Offset { get; init; }
+
+    public required string Currency { get; init; }
+
+    /// <summary>Why it was taken back.</summary>
+    public string? Reason { get; init; }
 }
 
 /// <summary>What <see cref="PurchasingEvents.OrderPlaced"/> and <see cref="PurchasingEvents.OrderCancelled"/> say: the order as it stands.</summary>

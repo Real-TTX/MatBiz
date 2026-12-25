@@ -3615,6 +3615,89 @@
     ]
   },
   {
+    "type": "purchasing.payment.reversed",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.PaymentReversed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "reversesId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "offset",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "sales.delivery.cancelled",
     "version": 1,
     "moduleId": "sales",

@@ -114,7 +114,7 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 | Seiten | `/purchasing/Invoices`, `/purchasing/Invoices/Details`, `/purchasing/Invoices/Edit`, `/purchasing/Invoices/Import`, `/purchasing/Payables` |
 | API | unter `/api/apps/v1/purchasing`: `GET/POST invoices`, `POST invoices/import`, `POST orders/{id}/invoices`, `GET/PUT/DELETE invoices/{id}`, `GET invoices/{id}/original`, `GET/PUT invoices/{id}/match`, `POST invoices/{id}/actions/{action}` (`approve`, `reject`; erlaubte Aktionen in `DocumentDto.Actions`), `POST invoices/{id}/counter` (Gegenbeleg `purchasing.creditNote`), `GET/POST credit-notes`, `GET/PUT/DELETE credit-notes/{id}`, `POST credit-notes/{id}/actions/{action}`, `GET/POST invoices/{id}/payments`, `GET payables` |
 | Rechte | `purchasing.invoices.read`, `purchasing.invoices.write`, `purchasing.invoices.approve`, `purchasing.invoices.pay` |
-| Ereignisse | veröffentlicht `purchasing.invoice.received`, `purchasing.invoice.approved`, `purchasing.invoice.rejected`, `purchasing.invoice.cancelled`, `purchasing.invoice.paid` |
+| Ereignisse | veröffentlicht `purchasing.invoice.received`, `purchasing.invoice.approved`, `purchasing.invoice.rejected`, `purchasing.invoice.cancelled`, `purchasing.invoice.paid`, `purchasing.payment.reversed` (seit E-06) |
 | Einstellungen | `purchasing.invoice.priceTolerancePercent` (1), `purchasing.invoice.quantityTolerance` (0), `purchasing.invoice.fourEyes` (aus), `purchasing.invoicemesh.url`, `purchasing.invoicemesh.key` (Geheimnis) |
 | Erweiterungspunkte | `IPayablesReader`, `IPurchaseInvoiceReader`, `IInvoiceRecognizer`, Reiter „Rechnungen" an Bestellung und Lieferant (`IRecordTabs`) |
 

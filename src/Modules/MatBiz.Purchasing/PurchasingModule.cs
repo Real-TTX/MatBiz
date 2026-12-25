@@ -221,6 +221,7 @@ public sealed class PurchasingModule : BizModule
         .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceRejected, 1, "purchasing.Event.InvoiceRejected", PurchasingRights.InvoicesRead)
         .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceCancelled, 1, "purchasing.Event.InvoiceCancelled", PurchasingRights.InvoicesRead)
         .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoicePaid, 1, "purchasing.Event.InvoicePaid", PurchasingRights.InvoicesRead)
+        .Event<SupplierPaymentEvent>(PurchasingEvents.PaymentReversed, 1, "purchasing.Event.PaymentReversed", PurchasingRights.InvoicesRead)
         .DocumentType<PurchasingHandler>(PurchaseOrder)
         .DocumentType<PurchasingHandler>(GoodsReceipt)
         .DocumentType<SupplierInvoiceHandler>(SupplierInvoiceTypes.Invoice)

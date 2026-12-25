@@ -292,6 +292,7 @@
   "purchasing.Event.InvoiceRejected": "A supplier invoice was rejected.",
   "purchasing.Event.InvoiceCancelled": "A supplier invoice was cancelled.",
   "purchasing.Event.InvoicePaid": "A supplier invoice is paid.",
+  "purchasing.Event.PaymentReversed": "A payment to a supplier was taken back.",
   "purchasing.Setting.Group.Invoices": "Supplier invoices",
   "purchasing.Setting.Group.InvoiceMesh": "InvoiceMesh",
   "purchasing.Setting.PriceTolerance": "Allowed price difference in percent",

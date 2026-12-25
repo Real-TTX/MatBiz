@@ -324,7 +324,7 @@ public sealed class PayablesService
                 {
                     // the cash discount of an invoice that was taken back ended with it: it is not taken back twice
                     var discount = book.Payments.Any(p => p.Kind == SupplierPaymentKind.Cancellation) ? 0m : payment.CashDiscount;
-                    book.Apply(new InvoicePayment
+                    var reversal = new InvoicePayment
                     {
                         AppId = payment == original ? id : Guid.CreateVersion7(),
                         Kind = payment.Kind,
@@ -339,7 +339,9 @@ public sealed class PayablesService
                         Reference = payment.Reference,
                         Reason = reason,
                         Reverses = payment,
-                    });
+                    };
+                    book.Apply(reversal);
+                    book.Follow.Publish(PurchasingEvents.PaymentReversed, ToEvent(reversal, payment.AppId));
                 }
             }
 
@@ -616,6 +618,25 @@ public sealed class PayablesService
     /// <summary>The bookings of a period, whatever the one who acts may read.</summary>
     internal async Task<IReadOnlyList<SupplierPaymentDto>> PaymentsOfAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         await ToDtosAsync(await Payments().Where(p => p.PaymentDate >= from && p.PaymentDate <= to).OrderBy(p => p.Id).ToListAsync(ct), ct);
+
+    private static SupplierPaymentEvent ToEvent(InvoicePayment reversal, Guid reverses) => new()
+    {
+        Id = reversal.AppId,
+        ReversesId = reverses,
+        Kind = reversal.Kind,
+        InvoiceId = reversal.SupplierInvoice.DocumentAppId,
+        TypeId = reversal.SupplierInvoice.TypeId,
+        InvoiceNumber = reversal.SupplierInvoice.Number,
+        ExternalNumber = reversal.SupplierInvoice.ExternalNumber,
+        SupplierId = reversal.SupplierInvoice.SupplierId,
+        SupplierName = reversal.SupplierInvoice.SupplierName,
+        Date = reversal.PaymentDate,
+        Amount = reversal.Amount,
+        CashDiscount = reversal.CashDiscount,
+        Offset = reversal.Offset,
+        Currency = reversal.Currency,
+        Reason = reversal.Reason,
+    };
 
     private IQueryable<InvoicePayment> Payments() => _context.Db.InvoicePayment.AsNoTracking().Include(p => p.SupplierInvoice).Include(p => p.Reverses);
 
