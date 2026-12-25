@@ -108,6 +108,27 @@ What the company buys (W-03, template `MatBiz.Purchasing`) says `Direction = Tax
 An event that tells of records of another module names the right that guards them: `Event<T>(type, version, descriptionKey, right)`; without it whoever
 may read the module's own kind of record reads them too. A letter that is no document (a dunning letter, V-10) is printed on the company's stationery
 with `ILetterOutput.RenderAsync(LetterInput)`, never with a PDF of its own; template `DunningLetters` in `MatBiz.Payments`.
+A paper of a partner (W-04, `IsReceived`) keeps the partner's amounts (`StatedAmount`): a difference is a check, never a correction, and what stands on the paper is
+never overwritten by the item, the supplier or its terms (`ReceivedTerms`; only what MatBiz filled in itself may be replaced, `FilledBy`). A field with `Fixed` keeps
+what the document was made with; a field whose list in `FieldChoicesAsync` is empty is not shown but kept. Invoices and their counter documents are one family for
+amounts and cash discounts (`DiscountFamilyTests`). VAT ids are compared with `VatId.Same`/`VatId.Spellings`.
+Files of others are read only through `IInvoiceFileReader` (a child process with limits, `--read-invoice`), never with a PDF or XML library in the server process; a
+broken file becomes a draft, the original is only a download. Another way to recognise an invoice is an `IInvoiceRecognizer`, its result is never `Exact`.
+Tax and prices: the day of a rate comes only from `SupplyDay.Of(date, from, to)`, the day a document counts for the tax only from `TaxDay` (S-01); a stored price is
+turned between net and gross only with `ITaxProfiles.PriceRatesAsync(day)` (0 % for a small business). A setting of today never decides about a past period.
+A new field in `DocumentHashContent` is nullable and written only when it is there: documents from before keep their hash. A record that keeps its number takes it with
+`INumbers.TakeAsync` and stores counter and period.
+Modules that act together: documents made on a schedule use `IDocuments.TogetherAsync` (document, number and the module's rows in one transaction with `JoinAsync`; lock
+the own row first, send mails after it; template `SubscriptionRunner`), and such a module asks `ModuleSwitchService.OnSinceAsync(id)` instead of relying on
+`OnEnabledAsync` alone. A module that books in another module saves its own row first, books under that row's `AppId`, then ties both, and catches up on reversals in
+`OnEnabledAsync` (template `MatchingService`, E-06). Whoever follows the stock reads `IStockJournal` from the place it kept, in the transaction of its own rows; the event
+`stock.movement.booked` only wakes it. Whoever waits for a lock whose holder needs more connections gives its own back meanwhile (`JournalFollower`, E-02).
+A line extension with many values uses `LineFieldType.Lines` (one per line), `Hint` and `Wide`; what a copy must not take along is dropped in `ILineExtension.ForCopy`.
+A page of lines outside the document core inherits `DocumentLinePage` and overrides `LoadAsync`, `StoreAsync` and `DocumentHref`. A link to a document is `/Open/<type id>/<id>`.
+Reports (W-05): figures come from a `FactSource`, `Measure.All` names the right, never a query into another module's tables. A chart is the partial
+`~/Pages/Shared/_BizChart.cshtml` with a `BizChart`, never an own SVG. The total of a `mat-table` is the last row of its body, not a `tfoot` (phone).
+Client sync: a setting that hides fields belongs in `IChangeRecords.View`; `ShowAnew` sends a record again without a new revision; when a record in the stream gains a
+field, raise `Version` in `ChangeFeed`.
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`
@@ -136,6 +157,12 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
 - A page with several handlers: its main form says `asp-page-handler=""` and keeps its record in the address with `asp-route-id` (and what else the page
   reads from it). Without the first "Speichern" can run the action before once more, without the second a sign-in in between leads to an empty page;
   the architecture tests check both.
+- Every POST form carries its company in the antiforgery token (`FormCompanyGuard`): a page for the whole installation goes into `FormCompanyGuard.WithoutCompany`; a page
+  with an optional file says when the file is missing after a change of company. NUL in query or form values is answered 400 (`NulGuard`).
+- A form with an indexed list sends a value for every row. A feature is never the bare id of its module; a menu icon belongs to one entry only.
+- A unique index on a table with soft delete needs `HasFilter("\"UpdateState\" <> 0")`.
+- A flow of an extension module switches it on at `/Settings/Modules` first. A test never looks for a short group of digits in JSON or HTML that has random ids in it.
+- `ILookups.LabelsAsync` has no order; a list people see takes `ValuesAsync`.
 - `src/MatBiz.Web/_ViewImports.cshtml` (MatUi's helpers, the tag helpers, `L`) holds for every page there, the areas included: an area
   needs no copy. MatBiz.Web has no `_ViewStart`; every page says `Layout = "_BizLayout";` (inside the host's layout, `IBizHost.Layout`).
 - A page for somebody without an account (V-11, `Pages/Share`): `Layout = Host.PublicLayout;`, `[AllowAnonymous]` with `[EnableRateLimiting(…)]`, and its
