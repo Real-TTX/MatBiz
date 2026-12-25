@@ -161,7 +161,7 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
 ### Nicht in der Datei
 
 Steht in der Vorschau und als `Nicht-im-Export.csv` im ZIP: Belege und Zahlungen in fremder Währung (nie umgerechnet), ausgebuchte Reste und Mahngebühren ohne Konto, was vor einer Eingangsrechnung schon gezahlt
-war, Belege, deren Datei fehlt. Bis auf das Letzte gilt nichts davon als exportiert, ein ausgebuchter Rest folgt also, sobald sein Konto da ist.
+war (die Rechnung selbst ist ganz gebucht), Belege, deren Datei fehlt. Fremde Währung, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
 
 ### Abweichungen
 
@@ -196,3 +196,10 @@ Alles hier ist zu prüfen; die Quelle jedes Kontos steht in `DatevCharts`, die d
 11. Ausgebuchte Reste mit Steuer: Konto und Berichtigung.
 12. Sachkonten mit mehr als vier Stellen bekommen Nullen am Ende; Bereich der Kreditoren ab 70000.
 13. `Festschreibung` 0: Die Steuerberatung schreibt selbst fest.
+
+## Geprüft
+
+- Domain: 2885 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (16) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
+  Steuer, Dateien, Architektur, Texte, Verträge, Migrationen.
+- Ende zu Ende: `78-datev.mjs` bei 1360 px hell und 390 px dunkel: Nummern eintragen, Vorlage anwenden, Lücke schließen, exportieren, ZIP lesen.
+- Nicht geprüft: das Einlesen in DATEV.

@@ -4941,6 +4941,44 @@
     ]
   },
   {
+    "type": "tax.datev.exported",
+    "version": 1,
+    "moduleId": "tax",
+    "descriptionKey": "tax.Event.DatevExported",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "from",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sources",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "records",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "bookings",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "tax.return.finalized",
     "version": 1,
     "moduleId": "tax",

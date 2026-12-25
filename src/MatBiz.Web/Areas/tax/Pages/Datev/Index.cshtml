@@ -213,7 +213,7 @@ else
                             <td data-label="@L["tax.Datev.Column.By"]">@(export.CreatedBy ?? "MatBiz")</td>
                             <td class="mat-num mat-table__keep-label mat-hide-sm" data-label="@L["tax.Datev.Column.Records"]">@export.Records</td>
                             <td class="mat-num mat-table__keep-label" data-label="@L["tax.Datev.Column.Bookings"]">@export.Bookings</td>
-                            <td data-label="@L["tax.Datev.Download"]"><span class="mat-table__actions"><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.DatevPage?handler=File&amp;id=@export.Id" data-export-file>@UiHtml.Icon("download")<span>ZIP</span></a></span></td>
+                            <td class="mat-num" data-label="@L["tax.Datev.Download"]"><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.DatevPage?handler=File&amp;id=@export.Id" data-export-file>@UiHtml.Icon("download")<span>ZIP</span></a></td>
                         </tr>
                     }
                 </tbody>
