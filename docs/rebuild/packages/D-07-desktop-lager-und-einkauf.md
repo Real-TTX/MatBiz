@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-06, W-01, W-02, W-03]
-status: offen
+status: fertig
 ---
 
 # D-07 · Lager, Lieferscheine und Einkauf
@@ -100,17 +100,18 @@ so vollständig wie die Kette „Verkauf" nach D-06. Die Lieferscheine im Client
 
 ## Fertig, wenn
 
-- [ ] `StockTests.A_booking_goes_to_the_server_and_the_list_shows_its_answer`: Der Client rechnet den Bestand nie selbst weiter.
-- [ ] `StockTests.A_double_click_books_once` (derselbe `Idempotency-Key`) und `StockTests.A_refusal_below_zero_shows_at_the_quantity`.
-- [ ] `StockTests.Offline_levels_read_and_no_booking_transfer_count_or_receipt_is_sent`.
-- [ ] `StockTests.A_posted_stocktake_is_read_only` und `StockTests.Without_the_right_to_book_the_services_refuse`.
-- [ ] `PurchasingTests.A_receipt_in_parts_leaves_the_rest_open_and_reversing_names_a_reason`.
-- [ ] `PurchasingTests.The_proposal_becomes_draft_orders_per_supplier`.
-- [ ] UI-Test `Stock_is_received_moved_and_counted_from_the_stock_page` (Zugang, Umbuchung, Inventurliste buchen; die Zahlen folgen dem Fake).
-- [ ] UI-Test `A_purchase_order_is_placed_and_received_in_two_parts`.
-- [ ] UI-Test `With_stock_off_there_is_no_entry_no_tab_and_no_card` (Modul `stock` fehlt in `me`; ebenso `purchasing`).
-- [ ] Neue Seiten in `Every_page_opens_in_light_and_dark` und „keine eigene Farbe"; Bilder in `docs/images`.
-- [ ] Build ohne Warnung, `--self-test` grün, `CLAUDE.md` nachgeführt.
+- [x] `StockTests.A_booking_goes_to_the_server_and_the_list_shows_its_answer`: Der Client rechnet den Bestand nie selbst weiter.
+- [x] `StockTests.A_double_click_books_once` (derselbe `Idempotency-Key`) und `StockTests.A_refusal_below_zero_shows_at_the_quantity`.
+- [x] `StockTests.Offline_levels_read_and_no_booking_transfer_count_or_receipt_is_sent`.
+- [x] `StockTests.A_posted_stocktake_is_read_only` und `StockTests.Without_the_right_to_book_the_services_refuse`.
+- [x] `PurchasingTests.A_receipt_in_parts_leaves_the_rest_open_and_reversing_names_a_reason`.
+- [x] `PurchasingTests.The_proposal_becomes_draft_orders_per_supplier`.
+- [x] UI-Test `Stock_is_received_moved_and_counted_from_the_stock_page` (Zugang, Umbuchung, Inventurliste buchen; die Zahlen folgen dem Fake).
+- [x] UI-Test `A_purchase_order_is_placed_and_received_in_two_parts`.
+- [x] UI-Test `With_stock_off_there_is_no_entry_no_tab_and_no_card` (Modul `stock` fehlt in `me`; ebenso `purchasing`).
+- [x] Neue Seiten in `Every_page_opens_in_light_and_dark` und „keine eigene Farbe"; Bilder in `docs/images`.
+- [x] Build ohne Warnung, `--self-test` grün.
+- [ ] `CLAUDE.md` nachgeführt (der Text liegt bereit und wartet auf die Freigabe des Inhabers).
 
 ## Hinweise
 
@@ -120,3 +121,39 @@ so vollständig wie die Kette „Verkauf" nach D-06. Die Lieferscheine im Client
 - „Verfügbar" ist Bestand minus Reservierung und darf negativ sein; das ist eine Fehlmenge und kein Anzeigefehler.
 - Nach jeder Buchung stößt der Dienst den Abgleich an (`SyncService.SyncNowAsync`), damit Bestand und Zähler sofort stimmen.
 - Reicht eine Sitzung nicht: erst Lager (Schritte 1 bis 6) mit allen Tests, dann Einkauf.
+
+## Umsetzung
+
+**Gebaut.** Dienste `StockService`, `StocktakeService`, `PurchasingService`, `DeliveryService`. Bestände je Artikel, Lagerorte, Inventuren,
+Lieferantenkonditionen, Bestellungen und Lieferscheine liegen im Cache; Journal, Reservierungen, offene Mengen, Wareneingänge und Bestellvorschlag werden
+beim Öffnen gefragt, ohne Verbindung sagt die Seite das in einem Satz. Jede Buchung geht über `Records.PostAsync` mit einem `WriteAttempt` (ein Doppelklick
+bucht einmal) und stößt danach den Abgleich an. Offline wird nichts gebucht oder vorgemerkt. Nach einer neuen Anmeldung wird eine Buchung ohne Antwort nicht
+noch einmal geschickt; die Person sieht zuerst nach.
+
+**Lager.** Liste mit Kennzahlen und letzten Bewegungen, Zugang, Abgang, Umbuchen, Zählen, Meldebestand, Lagerjournal, Inventur; am Artikel die Reiter
+„Bestand“ und „Einkauf“. Die Karte „Lager“ am Auftrag rechnet bei bestätigten Aufträgen das Reservierte mit; an gelieferten und abgeschlossenen gibt es sie
+nicht. Lagerorte und Konditionen pflegt man im Browser.
+
+**Einkauf.** Die Bestellung ist eine Belegart in `DocumentKinds` (`IsPurchase`) und nutzt Liste und Formular der anderen Belege. Der Preis einer Position kommt
+vom Server (`orders/line`), nie aus dem Verkaufspreis. Wareneingang in Teilen, Zurücknehmen mit Grund; steht Ware auf einem Entwurf, sagt die Seite das und
+öffnet ihn im Browser. „Bestellvorschlag“ gibt es nur mit dem Modul Lager, daraus wird ein Entwurf je Lieferant.
+
+**Lieferschein.** Entsteht nur aus einem Auftrag, mit Auswahl der offenen Mengen; eigenes Formular ohne Preise (`HasPrices` ist falsch), Ausstellen,
+Stornieren mit Grund, PDF. Mehr als offen lehnt der Client nicht ab: Er zeigt es als Hinweis, der Server entscheidet (auch beim Wareneingang).
+
+**Abweichungen.** (1) Gezählt wird nicht in der Tabelle, sondern Artikel für Artikel auf einer eigenen Seite mit „Speichern und nächste“ (Strg+Eingabe),
+ebenso die Mengen eines Wareneingangs; gebucht wird alles zusammen, einmal. (2) Lieferscheine haben weder Vorschau noch „Drucken“, weil der Server dafür keine
+Seitenbilder liefert; gedruckt wird aus der PDF-Datei.
+
+**Mehrere zugleich.** Während gespeichert wird, sind die Felder nur lesbar (`FormPage.HoldsInput`). Die Zahl eines Kollegen kommt nie in ein Zählfeld, in dem
+jemand tippt; der Hinweis nennt sie („schon gezählt: 5“).
+
+**Grenzen.** Bei einem teilweise gelieferten Auftrag ist „knapp“ vorsichtig gerechnet, weil der Cache die noch offene Menge nicht kennt. Eine Position ohne
+offene Menge wird nicht angeboten. Auf einem echten Mac hat das Programm noch niemand von Hand benutzt.
+
+**Geprüft.** Unabhängige Prüfung mit 21 Befunden, alle behoben. 248 Tests im Kern und 214 der Oberfläche, grün auf Windows und Mac. `LiveServerTests` 7 von 7
+gegen einen echten Server (`next`, Demodaten): Lieferschein, offene Mengen, Bestellung und Wareneingang samt Rücknahme werden dort mit dem Testserver verglichen.
+
+**Wünsche an den Server.** `from`/`to` für `GET stock/movements`; `preview` und `chain` für Lieferscheine; ein Artikelfilter für `GET purchasing/conditions`; im
+Abgleich je Auftrag, was er hält und was noch zu liefern ist, und die Artikelnummer gelöschter Bestandszeilen; eine Kennung für Buchungen, damit eine Buchung
+ohne Antwort wiedergefunden wird; ob mehr als offen erlaubt ist und ob Lieferschein und Wareneingang Ware buchen.
