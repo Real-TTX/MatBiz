@@ -10,7 +10,7 @@
     var p = Model.Project;
     var status = ProjectView.Status(p.Status);
     var writes = Model.Has(ProjectsModule.Write);
-    var books = Model.Has(ProjectsModule.Book) && p.TakesHours;
+    var books = (writes || Model.Has(ProjectsModule.Book)) && p.TakesHours;
     var meters = ProjectView.Budgets(p, Model.Currency);
     ViewData["Title"] = p.Name;
     ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { p.Number, p.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
@@ -89,6 +89,7 @@
                     <form class="mat-form" method="post" asp-page-handler="Milestone" asp-route-id="@p.Id" novalidate id="milestone-form">
                         <partial name="_MatFormSummary" model="ViewData.ModelState" />
                         <input type="hidden" name="Id" value="@p.Id" />
+                        <input type="hidden" name="Key" value="@Model.Key" />
                         <div class="mat-card">
                             <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Milestone.New"]</h2></div>
                             <div class="mat-card__body mat-form__grid">

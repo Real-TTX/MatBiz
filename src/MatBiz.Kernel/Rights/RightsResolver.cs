@@ -72,7 +72,7 @@ public sealed class RightsCache : IDatabaseCache
 /// <summary>
 /// <see cref="IRightsResolver"/> with the roles of the company (K-04): an administrator of the installation has every right of the catalogue; anyone
 /// else the union of the rights of their roles in this company, cut with the catalogue (a right of a module that is off is not there), and
-/// then for every right the answer of <see cref="IExternalAccess"/> (MatIdentity, when it decides). The host asks once per request.
+/// then for every right the answer of <see cref="IExternalAccess"/> (MatIdentity, when it decides), and what those rights bring along. The host asks once per request.
 /// </summary>
 internal sealed class RightsResolver(IBizHost host, KernelDbContext db, IModules modules, IExternalAccess external, RightsCache cache) : IRightsResolver
 {
@@ -110,7 +110,7 @@ internal sealed class RightsResolver(IBizHost host, KernelDbContext db, IModules
                 }
             }
 
-            rights = result;
+            rights = RoleRules.WithIncluded(result, catalog);
         }
 
         cache.Set(personId, company, isAdmin, on, rights, version);

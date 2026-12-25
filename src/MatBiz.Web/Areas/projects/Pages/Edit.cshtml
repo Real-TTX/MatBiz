@@ -20,6 +20,10 @@
     {
         <input type="hidden" name="Id" value="@stored.Id" />
     }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Section.Project"]</h2></div>

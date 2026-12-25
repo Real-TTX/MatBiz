@@ -30,7 +30,7 @@ namespace MatBiz.Projects.Business;
 /// </summary>
 public sealed class ProjectBillingService
 {
-    /// <summary>The unit of a line without an item.</summary>
+    /// <summary>The unit of every line: what is counted are hours, whatever the service is sold in otherwise.</summary>
     private const string UnitKey = "projects.Invoice.Unit";
 
     private readonly ProjectScope _scope;
@@ -271,9 +271,9 @@ public sealed class ProjectBillingService
         foreach (var line in Lines(times, grouping, rate, item, language))
         {
             var made = item is null
-                ? new DocumentLineInput { Quantity = line.Hours, UnitPrice = line.UnitPrice, Unit = Text.In(language, UnitKey), RateClass = TaxRateClasses.Standard }
+                ? new DocumentLineInput { Quantity = line.Hours, UnitPrice = line.UnitPrice, RateClass = TaxRateClasses.Standard }
                 : await _scope.Editor.ResolveLineAsync(type, input, item.AppId, line.Hours, line.UnitPrice, ct);
-            lines.Add(made with { Name = line.Name, Description = line.Description });
+            lines.Add(made with { Name = line.Name, Description = line.Description, Unit = Text.In(language, UnitKey) });
         }
 
         return input with { Lines = lines };

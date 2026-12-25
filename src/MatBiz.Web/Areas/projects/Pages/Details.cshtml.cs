@@ -87,8 +87,14 @@ public sealed class DetailsModel(
     public Task<IActionResult> OnPostMilestoneAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
-            await projects.AddMilestoneAsync(Id, new MilestoneInput(Name, DueDate), ct);
-            return Redirect(ProjectView.Details(Id, MilestonesTab));
+            // the project adds it once; only one that is gone again has used up its id
+            return await MakeAsync(
+                async () =>
+                {
+                    await projects.AddMilestoneAsync(Id, new MilestoneInput(Name, DueDate) { Id = ChosenId }, ct);
+                    return Redirect(ProjectView.Details(Id, MilestonesTab));
+                },
+                _ => Task.FromResult<IActionResult?>(null));
         },
         ex =>
         {
@@ -120,6 +126,7 @@ public sealed class DetailsModel(
         Project = project;
         Currency = (await companies.CurrentAsync(ct)).Currency;
         Today = await times.TodayAsync(ct);
+        NewKey();
 
         // a module that is off keeps what was billed, but shows no more of it
         var bills = SeesMoney && Has("invoicing.read") && billing.IsAvailable;

@@ -205,8 +205,8 @@ public sealed class ApiKeyService
 #pragma warning restore EF1003
             }
 
-            var catalog = _modules.RightsOf(companyId).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
-            return new ApiKeyIdentity(row.AppId, companyId, row.Name, RightsOf(row).Where(catalog.Contains).ToHashSet(StringComparer.Ordinal));
+            var catalog = _modules.RightsOf(companyId);
+            return new ApiKeyIdentity(row.AppId, companyId, row.Name, RoleRules.WithIncluded(RightsOf(row).Where(key => catalog.Any(r => r.Key == key)), catalog));
         }
     }
 

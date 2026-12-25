@@ -85,7 +85,7 @@ public sealed class RightTests
         // every right named so is one a module or the kernel declared
         var modules = app.Services.GetRequiredService<IModules>();
         Expect.None(endpoints
-            .SelectMany(e => e.Metadata.GetOrderedMetadata<IRequireRight>().Select(r => (Endpoint: e, r.Right)))
+            .SelectMany(e => e.Metadata.GetOrderedMetadata<IRequireRight>().SelectMany(r => r.Or.Prepend(r.Right)).Select(right => (Endpoint: e, Right: right)))
             .Where(x => modules.AllContributions<RightDefinition>().All(d => d.Key != x.Right))
             .Select(x => $"{x.Endpoint.DisplayName}: the right '{x.Right}' is declared by nobody"));
     }

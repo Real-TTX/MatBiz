@@ -59,12 +59,18 @@ public sealed class IndexModel(TimeService times, TimerService timer, IBizHost h
                 return await ShowAsync(ct);
             }
 
-            var entry = await times.BookAsync(
-                new TimeInput { ProjectId = ProjectId ?? Guid.Empty, WorkDate = WorkDate, Hours = Hours ?? 0m, Description = Description, Billable = Billable }, ct);
-            Flash(Text.T("projects.Flash.Booked", ProjectView.Hours(entry.Hours), entry.ProjectName));
-            return Redirect(ProjectView.Week(entry.WorkDate));
+            return await MakeAsync(
+                async () => Booked(await times.BookAsync(
+                    new TimeInput { Id = ChosenId, ProjectId = ProjectId ?? Guid.Empty, WorkDate = WorkDate, Hours = Hours ?? 0m, Description = Description, Billable = Billable }, ct)),
+                async id => await times.GetAsync(id, ct) is { } entry ? Booked(entry, again: true) : null);
         },
         RefusedAsync(ct));
+
+    private RedirectResult Booked(TimeEntryDto entry, bool again = false)
+    {
+        Flash(Text.T(again ? "projects.Flash.BookedBefore" : "projects.Flash.Booked", ProjectView.Hours(entry.Hours), entry.ProjectName));
+        return Redirect(ProjectView.Week(entry.WorkDate));
+    }
 
     /// <summary>Starts the stopwatch.</summary>
     public Task<IActionResult> OnPostStartAsync(CancellationToken ct) => TryAsync(
@@ -103,8 +109,16 @@ public sealed class IndexModel(TimeService times, TimerService timer, IBizHost h
             Timer = await timer.GetAsync(ct);
         }
 
-        WorkDate ??= Week is { } week && Shown is { } shown && (Today < shown.Monday || Today > shown.Monday.AddDays(6)) ? week : Today;
         Projects = await ProjectChoices.OfAsync(times, ProjectId, ct);
+        if (HttpMethods.IsGet(Request.Method) && Timer is { IsForgotten: true } forgotten)
+        {
+            // only the hours are missing: when it started stands above the form
+            ProjectId = Projects.Any(p => p.Value == forgotten.ProjectId.ToString("D")) ? forgotten.ProjectId : null;
+            (WorkDate, Description, Billable) = (forgotten.Day, forgotten.Description, forgotten.Billable);
+        }
+
+        WorkDate ??= Week is { } week && Shown is { } shown && (Today < shown.Monday || Today > shown.Monday.AddDays(6)) ? week : Today;
+        NewKey();
         return Page();
     }
 }

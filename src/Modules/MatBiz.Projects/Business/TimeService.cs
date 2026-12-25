@@ -13,7 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Projects.Business;
 
 /// <summary>
-/// The hours people work on projects (E-05). Everybody books their own; the hours of others need <see cref="ProjectsModule.Write"/>, for reading and for writing. What
+/// The hours people work on projects (E-05). Everybody books their own with <see cref="ProjectsModule.Book"/>; the hours of others need <see cref="ProjectsModule.Write"/>, for reading and for writing, and
+/// that right is enough for it. What
 /// stands on an invoice or its draft is fixed. Two bookings of one day wait for each other, so nobody gets more than 24 hours into it; a booking and a run of billing
 /// wait for each other at the project, so an hour is either on the invoice or open.
 /// </summary>
@@ -102,7 +103,7 @@ public sealed class TimeService
     {
         if (_scope.Actor.CompanyId is null)
         {
-            return TimeList.Spec(null, [], [], DateOnly.MinValue, _scope.Actor.Language);
+            return TimeList.Spec(null, [], null, DateOnly.MinValue, _scope.Actor.Language);
         }
 
         var named = Guid.TryParse(request?.Filters.GetValueOrDefault(TimeList.ProjectFilter), out var id) ? id : Guid.Empty;
@@ -110,7 +111,7 @@ public sealed class TimeService
             .Select(p => new { p.AppId, p.Number, p.Name }).ToListAsync(ct);
         var persons = _scope.SeesEverybody ? await PersonsAsync(ct) : [];
         return TimeList.Spec(
-            request, [.. projects.OrderByDescending(p => p.Number, StringComparer.Ordinal).Select(p => (p.AppId, p.Number + " " + p.Name))], persons, await _scope.TodayAsync(ct), _scope.Actor.Language);
+            request, [.. projects.OrderByDescending(p => p.Number, StringComparer.Ordinal).Select(p => (p.AppId, p.Number + " " + p.Name))], _scope.SeesEverybody ? persons : null, await _scope.TodayAsync(ct), _scope.Actor.Language);
     }
 
     /// <summary>The members of the company, and those who are none any more but have hours.</summary>
@@ -126,7 +127,7 @@ public sealed class TimeService
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<TimeEntryDto?> GetAsync(Guid id, CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Read);
+        _scope.DemandAny(ProjectsModule.Read, ProjectsModule.Book, ProjectsModule.Write);
         var entry = await Visible().Include(t => t.Project).Include(t => t.BillingRun).FirstOrDefaultAsync(t => t.AppId == id, ct);
         return entry is null ? null : (await ToDtosAsync([entry], ct))[0];
     }
@@ -135,7 +136,7 @@ public sealed class TimeService
     /// <exception cref="BizException"><c>forbidden</c> (somebody else's), <c>no_company</c>, <c>no_person</c>.</exception>
     public async Task<TimeWeekDto> WeekAsync(DateOnly day, long? person = null, CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Read);
+        _scope.DemandAny(ProjectsModule.Read, ProjectsModule.Book, ProjectsModule.Write);
         var who = person ?? _scope.Actor.PersonId ?? throw NoPerson();
         if (who != _scope.Actor.PersonId)
         {
@@ -158,15 +159,16 @@ public sealed class TimeService
         static TimeDayDto DayOf(DateOnly date, IReadOnlyList<TimeEntryDto> own) => new(date, own.Sum(e => e.Hours), own);
     }
 
-    /// <summary>The projects hours can be booked on, those the person booked on last first.</summary>
+    /// <summary>The projects hours can be booked on, those the person booked on last first; their customers only for who may read projects.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<IReadOnlyList<ProjectChoiceDto>> ChoicesAsync(CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Read);
+        _scope.DemandAny(ProjectsModule.Read, ProjectsModule.Book, ProjectsModule.Write);
         var me = _scope.Actor.PersonId ?? -1;
+        var reads = _scope.Actor.Has(ProjectsModule.Read) || _scope.Actor.Has(ProjectsModule.Write);
         return await Db.Project.AsNoTracking().Where(p => p.Status == ProjectStatus.Planned || p.Status == ProjectStatus.Active)
             .OrderByDescending(p => Db.TimeEntry.Where(t => t.ProjectId == p.Id && t.PersonId == me).Max(t => (DateOnly?)t.WorkDate) ?? DateOnly.MinValue).ThenByDescending(p => p.Number)
-            .Take(MaxChoices).Select(p => new ProjectChoiceDto(p.AppId, p.Number, p.Name, p.ContactName)).ToListAsync(ct);
+            .Take(MaxChoices).Select(p => new ProjectChoiceDto(p.AppId, p.Number, p.Name, reads ? p.ContactName : null)).ToListAsync(ct);
     }
 
     /// <summary>The people hours can be booked for: the members of the company with <see cref="ProjectsModule.Write"/>, else nobody.</summary>
@@ -194,7 +196,7 @@ public sealed class TimeService
         Billable = entry.Billable,
         State = entry.BillingRun is { } run ? run.Status == BillingRunStatus.Issued ? TimeEntryState.Billed : TimeEntryState.Drafted
             : entry.Billable ? TimeEntryState.Open : TimeEntryState.NotBillable,
-        CanChange = entry.BillingRunId is null && _scope.Actor.Has(ProjectsModule.Book) && (entry.PersonId == _scope.Actor.PersonId || _scope.SeesEverybody),
+        CanChange = entry.BillingRunId is null && (_scope.SeesEverybody || (entry.PersonId == _scope.Actor.PersonId && _scope.Actor.Has(ProjectsModule.Book))),
     };
 
     // ------------------------------------------------------------------------------------------------------------- writing
@@ -207,7 +209,7 @@ public sealed class TimeService
     public async Task<TimeEntryDto> BookAsync(TimeInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        _scope.Demand(ProjectsModule.Read, ProjectsModule.Book);
+        _scope.DemandAny(ProjectsModule.Book, ProjectsModule.Write);
         var (person, name) = await PersonAsync(input.PersonId, ct);
         var description = ProjectScope.Clean(input.Description, TimeEntry.DescriptionLength, nameof(input.Description));
         var today = await _scope.TodayAsync(ct);
@@ -216,6 +218,11 @@ public sealed class TimeService
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             await Db.LockAllAsync<TimeEntry>(ct);
+            if (input.Id is { } chosen && await Db.TimeEntry.AnyAsync(t => t.AppId == chosen, ct))
+            {
+                throw ProjectScope.Taken();
+            }
+
             var project = await OpenAsync(input.ProjectId, ct);
             entry = await AddAsync(project, person, name, input.WorkDate ?? today, input.Hours, description, input.Billable, today, input.Id, ct);
             await Db.SaveChangesAsync(ct);
@@ -278,7 +285,7 @@ public sealed class TimeService
     public async Task<TimeEntryDto> UpdateAsync(Guid id, TimeInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        _scope.Demand(ProjectsModule.Read, ProjectsModule.Book);
+        _scope.DemandAny(ProjectsModule.Book, ProjectsModule.Write);
         var description = ProjectScope.Clean(input.Description, TimeEntry.DescriptionLength, nameof(input.Description));
         var today = await _scope.TodayAsync(ct);
         await ChangeAsync(id, input.Revision, input.ProjectId == Guid.Empty ? null : input.ProjectId, async (entry, target) =>
@@ -308,7 +315,7 @@ public sealed class TimeService
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>time_billed</c>.</exception>
     public Task DeleteAsync(Guid id, long? revision = null, CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Book);
+        _scope.DemandAny(ProjectsModule.Book, ProjectsModule.Write);
         return ChangeAsync(id, revision, null, (entry, _) =>
         {
             entry.UpdateState = UpdateState.Deleted;

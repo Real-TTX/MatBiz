@@ -33,10 +33,10 @@ public sealed class ProjectsModule : BizModule
     /// <summary>Reading projects with the sums of their hours (every default role).</summary>
     public const string Read = "projects.read";
 
-    /// <summary>Making and changing projects, seeing what they cost, and reading and correcting the hours of everybody.</summary>
+    /// <summary>Making and changing projects, seeing what they cost, and reading and correcting the hours of everybody; it brings <see cref="Read"/> along.</summary>
     public const string Write = "projects.write";
 
-    /// <summary>Booking one's own hours.</summary>
+    /// <summary>Booking one's own hours: enough for the own week, the stopwatch and the names of the projects to choose from.</summary>
     public const string Book = "projects.book";
 
     /// <summary>Making invoices of hours; it is there only while the module invoicing is on.</summary>
@@ -104,7 +104,7 @@ public sealed class ProjectsModule : BizModule
     public override void Describe(ModuleBuilder module) => module
         .Database<ProjectsDbContext>()
         .Right(Read, "projects.Right.Read", RightLevel.Viewer)
-        .Right(Write, "projects.Right.Write", RightLevel.Manager, "projects.Right.Write.Hint")
+        .Right(Write, "projects.Right.Write", RightLevel.Manager, "projects.Right.Write.Hint", includes: [Read])
         .Right(Book, "projects.Right.Book", RightLevel.Staff)
         .Right(Bill, "projects.Right.Bill", RightLevel.Manager, withModule: ModuleIds.Invoicing)
         .Right(Export, "projects.Right.Export", RightLevel.Manager)

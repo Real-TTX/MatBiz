@@ -25,72 +25,77 @@
         </div>
     </div>
 }
-<form class="mat-form" method="get" id="bill-filter">
+@if (Model.HasChanged)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" data-bill-changed>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body"><p>@L["projects.Bill.Changed"]</p></div>
+    </div>
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@p.Id" novalidate id="bill-form">
     <input type="hidden" name="Id" value="@p.Id" />
+    @if (preview is not null)
+    {
+        <input type="hidden" name="Shown" value="@BillModel.Seen(preview)" />
+    }
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Bill.What"]</h2></div>
         <div class="mat-card__body mat-form__grid">
             <mat-field name="From" kind="date" label="@L["projects.Field.From"]" value="@DocumentFormat.Iso(Model.From)" />
             <mat-field name="To" kind="date" label="@L["projects.Field.To"]" value="@DocumentFormat.Iso(Model.To)" hint="@L["projects.Field.To.Hint"]" />
             <mat-field name="Grouping" kind="select" label="@L["projects.Field.Grouping"]" value="@Model.Grouping" options="Model.Groupings" />
-            <div class="mat-field mat-field--full mat-btn-row mat-btn-row--plain">
-                <button type="submit" class="mat-btn mat-btn--secondary" data-bill-preview>@UiHtml.Icon("refresh")<span>@L["projects.Bill.Preview"]</span></button>
+            <div class="mat-btn-row mat-btn-row--plain mat-field--full">
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Preview" asp-route-id="@p.Id" data-bill-preview>@UiHtml.Icon("refresh")<span>@L["projects.Bill.Preview"]</span></button>
             </div>
         </div>
     </div>
-</form>
-@if (preview is not null)
-{
-    <div class="mat-card @(preview.Lines.Count == 0 ? null : "mat-card--flush")" data-bill-lines="@preview.Lines.Count">
-        <div class="mat-card__head"><h2 class="mat-card__title">@(preview is { From: { } first, To: { } last } ? L["projects.Bill.Lines", ProjectView.Span(first, last)] : L["projects.Bill.NoLines"])</h2></div>
-        <div class="mat-card__body">
-            @if (preview.Lines.Count == 0)
-            {
-                <p class="mat-muted">@L["projects.Error.NothingToBill"]</p>
-            }
-            else
-            {
-                <mat-table caption="@L["projects.Bill.Title"]">
-                    <thead>
-                        <tr>
-                            <th scope="col">@L["doc.Line.Name"]</th>
-                            <th scope="col" class="mat-num">@L["projects.Column.Hours"]</th>
-                            <th scope="col" class="mat-num">@L["projects.Field.HourlyRate"]</th>
-                            <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var line in preview.Lines)
-                        {
-                            <tr>
-                                <td class="mat-table__primary" data-label="@L["doc.Line.Name"]">@line.Name@if (line.Description is { } more)
-                                {
-                                    <div class="mat-small mat-text-muted">@more</div>
-                                }</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]">@ProjectView.Hours(line.Hours)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["projects.Field.HourlyRate"]">@ProjectView.Money(preview.Rate is null ? null : line.UnitPrice, preview.Currency)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]">@ProjectView.Money(preview.Rate is null ? null : line.Amount, preview.Currency)</td>
-                            </tr>
-                        }
-                        <tr>
-                            <td class="mat-table__primary" data-label="@L["projects.Bill.Total"]"><strong>@L["projects.Bill.Total"]</strong></td>
-                            <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]" data-fact="bill-hours"><strong>@ProjectView.Hours(preview.Hours)</strong></td>
-                            <td data-label=""></td>
-                            <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-fact="bill-amount"><strong>@ProjectView.Money(preview.Rate is null ? null : preview.Amount, preview.Currency)</strong></td>
-                        </tr>
-                    </tbody>
-                </mat-table>
-            }
-        </div>
-    </div>
-    @if (preview is { DraftId: null, Lines.Count: > 0 })
+    @if (preview is not null)
     {
-        <form method="post" asp-page-handler="" asp-route-id="@p.Id" id="bill-form">
-            <input type="hidden" name="Id" value="@p.Id" />
-            <input type="hidden" name="From" value="@DocumentFormat.Iso(Model.From)" />
-            <input type="hidden" name="To" value="@DocumentFormat.Iso(Model.To)" />
-            <input type="hidden" name="Grouping" value="@Model.Grouping" />
+        <div class="mat-card @(preview.Lines.Count == 0 ? null : "mat-card--flush")" data-bill-lines="@preview.Lines.Count">
+            <div class="mat-card__head"><h2 class="mat-card__title">@(preview is { From: { } first, To: { } last } ? L["projects.Bill.Lines", ProjectView.Span(first, last)] : L["projects.Bill.NoLines"])</h2></div>
+            <div class="mat-card__body">
+                @if (preview.Lines.Count == 0)
+                {
+                    <p class="mat-muted">@L["projects.Error.NothingToBill"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["projects.Bill.Title"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["doc.Line.Name"]</th>
+                                <th scope="col" class="mat-num">@L["projects.Column.Hours"]</th>
+                                <th scope="col" class="mat-num">@L["projects.Field.HourlyRate"]</th>
+                                <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in preview.Lines)
+                            {
+                                <tr>
+                                    <td class="mat-table__primary" data-label="@L["doc.Line.Name"]">@line.Name@if (line.Description is { } more)
+                                    {
+                                        <div class="mat-small mat-text-muted">@more</div>
+                                    }</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]">@ProjectView.Hours(line.Hours)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["projects.Field.HourlyRate"]">@ProjectView.Money(preview.Rate is null ? null : line.UnitPrice, preview.Currency)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]">@ProjectView.Money(preview.Rate is null ? null : line.Amount, preview.Currency)</td>
+                                </tr>
+                            }
+                            <tr>
+                                <td class="mat-table__primary" data-label="@L["projects.Bill.Total"]"><strong>@L["projects.Bill.Total"]</strong></td>
+                                <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]" data-fact="bill-hours"><strong>@ProjectView.Hours(preview.Hours)</strong></td>
+                                <td data-label=""></td>
+                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-fact="bill-amount"><strong>@ProjectView.Money(preview.Rate is null ? null : preview.Amount, preview.Currency)</strong></td>
+                            </tr>
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        @if (preview is { DraftId: null, Lines.Count: > 0 })
+        {
             <mat-buttons save="@L["projects.Bill.Make"].Value" save-icon="file-text" back="@back" />
-        </form>
+        }
     }
-}
+</form>

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-05 · Projekte & Zeiten
@@ -124,7 +124,7 @@ Schema `projects`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und Bel
 - [x] `ProjectBillingTests.A_deleted_draft_frees_the_hours` und `…An_issued_invoice_locks_its_hours`.
 - [x] `ProjectsApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; fremde Zeiten nur mit `projects.write`.
 - [x] `ProjectsModuleTests`: Modul aus, alles weg und die Daten bleiben; `invoicing` aus, die Abrechnung ist weg und Zeiten gehen weiter.
-- [ ] Ende zu Ende mit Playwright (eigene Headless-Shell, Rahmen aus F-06): Projekt anlegen, Meilenstein abhaken, unter „Meine
+- [x] Ende zu Ende mit Playwright (eigene Headless-Shell, Rahmen aus F-06): Projekt anlegen, Meilenstein abhaken, unter „Meine
       Zeiten“ zwei Einträge buchen, abrechnen, der Rechnungsentwurf öffnet sich; „Meine Zeiten“ ist bei 390 px bedienbar.
 - [x] Texte deutsch und englisch, OpenAPI und Ereigniskatalog in `tests/contracts` erweitert, Architekturtests grün, Build ohne Warnung.
 
@@ -151,15 +151,20 @@ Reihenfolge ändert nichts. War das Modul oder `invoicing` aus, wird beim Einsch
   Preises und gibt nichts frei.
 - Die Vorschau sieht genauso nach: Ist der Entwurf gelöscht, zählen seine Stunden sofort wieder mit, auch bevor die Nachricht davon ankommt.
 - Ohne „Bis“ gilt der heutige Tag; im Voraus gebuchte Stunden warten. Auch ein abgeschlossenes Projekt lässt sich abrechnen.
-- Der Preis steht im Projekt, sonst gilt `projects.hourlyRate`. Jede Position wird für sich gerundet, wie auf jeder Rechnung; die Vorschau rechnet genauso.
+- Der Preis steht im Projekt, sonst gilt `projects.hourlyRate`. 0 lehnt das Projekt ab: Kostenlose Stunden bucht man als nicht abrechenbar. Jede Position wird für sich gerundet, wie auf jeder Rechnung; die Vorschau rechnet genauso.
 - Steuerfall wie bei E-04: der des Kunden, sonst der Vorschlag für eine Dienstleistung. Als Leistung geht nur ein Artikel der Art Dienstleistung (Ware würde das Lager bewegen).
+  Von ihm kommen Name und Steuersatz; die Einheit ist immer die Stunde.
+- Die Seite „Stunden abrechnen“ ist ein Formular: Abgerechnet wird, was in den Feldern steht, und nur, wenn die Seite es so gezeigt hat. Haben sich Felder oder Stunden seither
+  geändert, kommt zuerst die neue Vorschau mit einem Satz.
 
 **Stunden.** Viertelstunden von 0,25 bis 24, je Person und Tag höchstens 24; zwei Buchungen zugleich warten aufeinander. Pausierte und beendete Projekte nehmen keine an.
-Dort lässt sich ein offener Eintrag noch korrigieren, aber nicht erhöhen.
+Dort lässt sich ein offener Eintrag noch korrigieren, aber nicht erhöhen. Jedes Formular, das etwas anlegt (Stunden, Projekt, Meilenstein), trägt die Id des neuen Datensatzes:
+Zweimal gesendet entsteht einer, und das zweite Senden führt dorthin, wo das erste hinführte.
 
 **Budget** in Stunden und in Geld. Prozente werden abgeschnitten: 100 % heißt wirklich verbraucht. Gewarnt wird je Projekt und Schwelle einmal, nach einem größeren Budget wieder.
 
-**Wer was sieht.** Summen der Stunden: jeder mit `projects.read`. Geld: nur mit `projects.write` oder `projects.bill`. Einträge anderer: nur mit `projects.write`, für alle übrigen gibt es sie nicht
+**Wer was darf.** `projects.book` reicht allein für die eigene Woche, eigene Einträge, die Stoppuhr und die Auswahl der Projekte (Nummer und Name). `projects.write` bringt `projects.read` mit und
+reicht allein für Projekte, Geld und die Stunden aller; die Stoppuhr gehört zu `projects.book`. Summen der Stunden: jeder mit `projects.read`. Geld: nur mit `projects.write` oder `projects.bill`. Einträge anderer: nur mit `projects.write`, für alle übrigen gibt es sie nicht
 (`404`). Der Filter „über Budget“ zählt ein überzogenes Geldbudget nur für den, der Geld sieht.
 
 ### Entscheidungen, die vom Paket abweichen
@@ -168,9 +173,12 @@ Dort lässt sich ein offener Eintrag noch korrigieren, aber nicht erhöhen.
 - Kein Stand `Open` am Lauf: Es gibt ihn nur mit seinem Entwurf. Stände sind `Drafted`, `Issued`, `Discarded`.
 - Statt `ProjectQuery` und `TimeQuery` nimmt der Dienst `ListRequest` mit Filtern, wie jede Liste (K-12).
 - Das Recht `projects.bill` gibt es nur, solange `invoicing` an ist. Dafür kennt der Kern jetzt `Right(…, withModule: …)`.
+- Ein Recht kann andere mitbringen: `Right(…, includes: […])`. Rollen zeigen nur, was angehakt ist; Personen und Schlüssel bekommen den Rest dazu (`RoleRules.WithIncluded`). Seiten und
+  Endpunkte können eines von mehreren Rechten verlangen: `[RequireRight("a", "b")]`, `.RequireRight("a", "b")`.
 - Dazugekommen ist die Stoppuhr im Web (`timer`): Sie steht auf dem Server, eine je Person und Firma, zählt die wirklich vergangene Zeit (auch bei der Zeitumstellung), rundet das
-  Ganze auf die nächste Viertelstunde und verteilt es auf die Tage. Nach 16 Stunden gilt sie als vergessen und lässt sich nur verwerfen. Die Stoppuhr am Telefon bleibt X-02.
-- `GET times/week` und `times/{id}` sind dazugekommen, weil Seite und Client sie brauchen.
+  Ganze auf die nächste Viertelstunde und verteilt es auf die Tage. Nach 16 Stunden gilt sie als vergessen und lässt sich nur verwerfen; die Seite sagt, wann sie anfing, und füllt
+  Projekt, Tag und Text schon in das Buchungsformular. Die Stoppuhr am Telefon bleibt X-02.
+- `GET times/week`, `times/projects` und `times/{id}` sind dazugekommen, weil Seite und Client sie brauchen.
 - Projekte stehen nicht im Änderungsstrom der Clients (kein `IChangeRecords`), wie E-13: Es gibt dort noch keine Seiten.
 
 ### Bekannte Grenzen
@@ -185,4 +193,24 @@ Dort lässt sich ein offener Eintrag noch korrigieren, aber nicht erhöhen.
 - X-02 (Telefon): `timer/start`, `timer/stop`, `timer/discard` und `times/week` sind fertig. `GET timer` antwortet `204`, wenn keine läuft.
 - D-Paket (Desktop): für den Änderungsstrom fehlt `IChangeRecords`; dabei hängt die Sicht auf Geld und fremde Stunden an der Person.
 - W-05 (Auswertungen): Stunden und ihr Wert sind noch keine `FactSource`.
-- Andere Module, deren Recht nur mit einem zweiten Modul Sinn hat, nehmen `withModule`.
+- Andere Module, deren Recht nur mit einem zweiten Modul Sinn hat, nehmen `withModule`; braucht ein Recht ein zweites Recht, nennt es das in `includes`.
+
+## Geprüft
+
+Eine unabhängige Prüfung fand neun Fehler, keinen schweren. Behoben, jeder mit einem Test, der ohne die Änderung fehlschlägt (nachgeprüft):
+
+| Befund | Jetzt | Test |
+|---|---|---|
+| Stundensatz 0 wurde zum Satz der Einstellungen | wird am Feld abgelehnt | `Hours_are_booked_by_people_against_the_budget`, `From_the_project_to_the_invoice`, `An_old_revision_is_a_conflict…` |
+| Formular zweimal gesendet, zweimal gebucht | eine Id je Formular | `Hours_sent_twice_are_booked_once`, `A_refused_form_keeps_its_id…`, `A_project_and_a_milestone_sent_twice…` |
+| Position in der Einheit der Leistung (Tag) | immer die Stunde | `A_line_counts_hours_whatever_the_service_is_sold_in` |
+| Vergessene Stoppuhr ohne Beginn | Beginn steht da, das Formular ist vorbereitet | `A_forgotten_stopwatch_says_when_it_started…` |
+| Unbekannte Person oder unbekanntes Projekt im Filter zeigte alle Stunden | findet nichts, auch in Summe, Export und API | `The_lists_find_what_they_are_asked_for` |
+| Abgerechnet wurde die letzte Vorschau statt der Felder | ein Formular, Änderung zeigt zuerst die Vorschau | `The_billing_page_bills_what_stands_in_its_fields…` |
+| Neues Projekt eines Administrators ohne Mitgliedschaft abgelehnt | Leitung nur vorbelegt, wenn Mitglied | `A_new_project_is_led_by_its_maker_only…` |
+| `book` und `write` reichten allein nicht | reichen | `ProjectRightsTests` |
+| Zahl „Über Budget“ passte nicht zur Liste | beide zählen laufende Projekte | `The_number_over_budget_is_the_length…` |
+
+Dazu aus den Bildern: Tag und Summe in der Woche stehen getrennt, die Summe über den Stunden; Knöpfe in Karten stehen links; Listen am Ende einer Karte haben deren runde Ecken
+(eine Regel in `app.css`, gilt überall); am Telefon kleben Text und Prozent des Budgets nicht mehr
+zusammen; der Weg über „Stunden buchen“ führt zurück zum Projekt.

@@ -91,9 +91,22 @@ internal sealed class ProjectScope(IServiceProvider services, ProjectsDbContext 
         }
     }
 
+    /// <summary>Stops a call without a company or without any of <paramref name="rights"/>.</summary>
+    public void DemandAny(params string[] rights)
+    {
+        Demand();
+        if (!rights.Any(Actor.Has))
+        {
+            Actor.Demand(rights[0]);
+        }
+    }
+
     private static BizException NoCompany() => new("no_company", "kernel.Error.NoCompany");
 
     public static BizException NotFound() => new("not_found", "projects.Error.NotFound");
+
+    /// <summary>What the database says to an id that is there already, before anything else is checked: a form sent twice is no other mistake.</summary>
+    public static BizException Taken() => new("id_taken", "kernel.Error.IdTaken") { Field = "Id" };
 
     /// <summary>A refusal at a field.</summary>
     public static BizException At(string field, string code, string textKey, params object[] args) => new(code, textKey, args) { Field = field };

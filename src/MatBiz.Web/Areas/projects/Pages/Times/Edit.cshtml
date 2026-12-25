@@ -10,8 +10,8 @@
     var title = stored is null ? L["projects.Time.Book"].Value : isFixed ? L["projects.Time.One"].Value : L["projects.Time.Edit"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = stored?.ProjectName;
-    ViewData["Crumbs"] = new List<(string, string?)> { (Model.Origin == ProjectView.FromAll ? L["projects.Times.All"].Value : L["projects.MyTimes.Title"].Value, Model.Origin == ProjectView.FromAll ? ProjectsModule.AllTimesPage : ProjectsModule.TimesPage), (title, null) };
-    ViewData["ActiveHref"] = ProjectsModule.TimesPage;
+    ViewData["Crumbs"] = new List<(string, string?)>([.. Model.Crumbs, (title, null)]);
+    ViewData["ActiveHref"] = Model.Has(ProjectsModule.Book) ? ProjectsModule.TimesPage : ProjectsModule.Pages;
     ViewData["Width"] = "narrow";
 }
 @if (stored is not null && isFixed)
@@ -42,6 +42,10 @@ else
         @if (stored is not null)
         {
             <input type="hidden" name="Id" value="@stored.Id" />
+        }
+        else
+        {
+            <input type="hidden" name="Key" value="@Model.Key" />
         }
         <input type="hidden" name="Revision" value="@Model.Revision" />
         <div class="mat-card">

@@ -644,17 +644,19 @@ Codes dazu: `gaps`, `nothing_to_export`, `range_invalid`, `sources_missing`, `co
 
 Unter `/api/apps/v1/projects` (Modul `projects`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `projects.read`, `.write`, `.book`, `.bill` (nur solange Rechnungen
 eingeschaltet sind), `.export`. Die Summen der Stunden sieht, wer Projekte liest; Geld (Stundensatz, Budget in Geld, Wert) nur, wer `projects.write` oder `projects.bill` hat, sonst
-`null`; Einträge anderer nur, wer `projects.write` hat, sonst `404`.
+`null`; Einträge anderer nur, wer `projects.write` hat, sonst `404`. `projects.write` bringt `projects.read` mit und reicht allein für Projekte, Geld und die Stunden aller;
+`projects.book` reicht allein für die eigene Woche, eigene Einträge, `times/projects` und die Stoppuhr.
 
 | Weg | Was |
 |---|---|
 | `GET projects` | Liste (K-12): `status` (`open` oder ein Status), `budget` (`over`, `unbilled`), `contact`, `q`, `sort` |
 | `POST projects`, `GET/PUT/DELETE projects/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur ohne Stunden: `project_has_hours`) |
-| `POST projects/{id}/milestones`, `…/{milestoneId}/toggle`, `DELETE …/{milestoneId}` | Meilenstein anlegen, erreicht oder wieder offen, entfernen |
+| `POST projects/{id}/milestones`, `…/{milestoneId}/toggle`, `DELETE …/{milestoneId}` | Meilenstein anlegen (darf die `id` wählen: Zweimal gesendet ist er einmal da), erreicht oder wieder offen, entfernen |
 | `GET times` | Liste (K-12): `project`, `person`, `period`, `from`, `to`, `state` (`open`, `billed`, `notBillable`), `q` |
 | `POST times`, `GET/PUT/DELETE times/{id}` | Stunden buchen (`personId` leer: die eigene Person), lesen, ändern, löschen |
 | `GET times/week?day=&person=` | eine Woche ab Montag mit der Summe je Tag |
-| `GET timer`, `POST timer/start`, `…/stop`, `…/discard` | die Stoppuhr der Person (`204`: keine läuft); `stop` antwortet mit den gebuchten Einträgen |
+| `GET times/projects` | die Projekte, auf die sich buchen lässt, das zuletzt benutzte zuerst; den Kunden dazu nur mit `projects.read` |
+| `GET timer`, `POST timer/start`, `…/stop`, `…/discard` | die Stoppuhr der Person (`204`: keine läuft; `day` ist der Tag der Firma, an dem sie anfing); `stop` antwortet mit den gebuchten Einträgen |
 | `GET projects/{id}/billing/preview?from=&to=&grouping=` | was berechnet würde; ohne `to` bis heute |
 | `POST projects/{id}/bill` | den Rechnungsentwurf anlegen (`from`, `to`, `grouping`: `Total`, `PerPerson`, `PerEntry`); braucht auch `invoicing.read` und `.write` |
 | `GET projects/{id}/billing/runs` | die Abrechnungen mit ihren Rechnungen, die neueste zuerst |
@@ -666,6 +668,8 @@ eingeschaltet sind), `.export`. Die Summen der Stunden sieht, wer Projekte liest
 - Die Stoppuhr zählt die wirklich vergangene Zeit, rundet das Ganze auf die nächste Viertelstunde und verteilt sie auf die Tage der Firma. Nach 16 Stunden gilt sie als vergessen
   (`timer_forgotten`): dann hilft nur `discard`. Ein abgelehntes `stop` lässt sie weiterlaufen.
 - Ein Schlüssel eines Programms ist keine Person: Er nennt `personId` und braucht `projects.write`, sonst `422 no_person`.
+- Ein Stundensatz von 0 wird abgelehnt (`out_of_range`): Leer heißt „der aus den Einstellungen“, kostenlose Stunden sind nicht abrechenbar. Die Einheit auf der Rechnung ist immer die Stunde.
+- Ein unbekannter Wert in `person` oder `project` findet nichts.
 - Weitere Codes: `end_before_start`, `not_member`, `too_long_ago`, `timer_running`, `timer_not_running`, `nothing_to_bill`, `no_customer`, `no_rate`, `contact_locked`.
 
 ### `staff` (Personal, E-13)

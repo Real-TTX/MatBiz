@@ -2,12 +2,15 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Projects;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Projects;
+using MatBiz.Items.Business;
 using MatBiz.Projects;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
 namespace MatBiz.Tests.Projects;
@@ -223,7 +226,7 @@ public sealed class ProjectBillingTests(ProjectsFactory app)
         await app.BookAsync(admin, own.Id, 1m);
         Assert.Equal("no_customer", await CodeAsync(() => app.BillAsync(admin, own.Id)));
 
-        var free = await app.ProjectAsync(admin, p => p with { HourlyRate = 0m });
+        var free = await app.ProjectAsync(admin, p => p with { HourlyRate = null });
         await app.BookAsync(admin, free.Id, 1m);
         Assert.Equal("no_rate", await CodeAsync(() => app.BillAsync(admin, free.Id)));
         Assert.Null((await app.BillingAsync(admin, b => b.PreviewAsync(free.Id, new BillingInput()))).Rate);
@@ -234,6 +237,18 @@ public sealed class ProjectBillingTests(ProjectsFactory app)
         await app.ConfigureAsync(company, (ProjectsModule.HourlyRateKey, "75.5"));
         Assert.Equal(75.5m, (await app.BillAsync(admin, free.Id)).Run.Amount);
         Assert.Equal("forbidden", await CodeAsync(() => app.BillAsync(TestActors.Person(company, [.. ProjectsFactory.Booking, ProjectsModule.Bill]), free.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task A_line_counts_hours_whatever_the_service_is_sold_in()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var item = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = "Beratung", Kind = ItemKind.Service, Unit = "tag", SalesPrice = 800m }));
+        var project = await app.ProjectAsync(admin, p => p with { ItemId = item.Id, HourlyRate = 100m });
+        await app.BookAsync(admin, project.Id, 8m);
+        var line = Assert.Single((await app.GetAsync(admin, (await app.BillAsync(admin, project.Id)).Run.DocumentId)).Lines);
+        Assert.Equal(("Beratung", 8m, "Std.", 100m), (line.Name, line.Quantity, line.Unit, line.UnitPrice));
     }
 
     [DatabaseFact]

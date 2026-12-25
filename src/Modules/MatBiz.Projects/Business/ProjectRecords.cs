@@ -84,7 +84,7 @@ internal sealed class HoursTile(ProjectService projects) : ITile
         return new TileDto(Id, TileKind.Kpi, context.Text("projects.Tile.Hours"))
         {
             Icon = ProjectsModule.ProjectIcon,
-            Href = ProjectsModule.Pages + (summary.OverBudget > 0 ? "?budget=" + ProjectList.Over : "?budget=" + ProjectList.Unbilled),
+            Href = ProjectsModule.Pages + (summary.OverBudget > 0 ? "?" + ProjectList.OpenAndOver : "?budget=" + ProjectList.Unbilled),
             Kpi = new KpiTile(
                 context.Number(summary.UnbilledHours) + "\u00a0h",
                 Note: note,

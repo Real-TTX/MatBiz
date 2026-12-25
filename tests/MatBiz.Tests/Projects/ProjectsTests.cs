@@ -2,10 +2,12 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Projects;
 using MatBiz.Domain.Projects;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Projects;
 using MatBiz.Projects.Business;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
 namespace MatBiz.Tests.Projects;
@@ -22,6 +24,10 @@ public sealed class ProjectsTests(ProjectsFactory app)
         Assert.Equal("end_before_start", await CodeAsync(() => app.ProjectAsync(admin, p => p with { StartDate = Today, EndDate = Today.AddDays(-1) })));
         var project = await app.ProjectAsync(admin, p => p with { BudgetHours = 10m });
         Assert.Equal(("P-00001", ProjectStatus.Active), (project.Number, project.Status));
+
+        // an hour for nothing would become an hour at the price of the settings: free hours are not billable
+        var free = await Assert.ThrowsAsync<BizException>(() => app.ChangeAsync(admin, project.Id, p => p with { HourlyRate = 0m }));
+        Assert.Equal(("out_of_range", nameof(ProjectInput.HourlyRate), "projects.Error.HourlyRateZero"), (free.Code, free.Field, free.TextKey));
 
         // a key of another program is nobody: it says whose hours they are
         var key = TestActors.System(company);
@@ -148,6 +154,15 @@ public sealed class ProjectsTests(ProjectsFactory app)
         Assert.Equal(["Plan", "Abnahme"], added.Milestones.Select(m => m.Name));
         var plan = added.Milestones[0].Id;
         var done = await app.ProjectsAsync(admin, p => p.ToggleMilestoneAsync(project.Id, plan));
+
+        // sent twice with one id it is there once
+        var id = Guid.CreateVersion7();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(3, (await app.ProjectsAsync(admin, p => p.AddMilestoneAsync(project.Id, new MilestoneInput("Aufmass") { Id = id }))).MilestoneCount);
+        }
+
+        await app.ProjectsAsync(admin, p => p.RemoveMilestoneAsync(project.Id, id));
         Assert.Equal((1, 2, Today), (done.MilestonesDone, done.MilestoneCount, done.Milestones.Single(m => m.Id == plan).DoneDate));
         Assert.Equal(0, (await app.ProjectsAsync(admin, p => p.ToggleMilestoneAsync(project.Id, plan))).MilestonesDone);
         Assert.Single((await app.ProjectsAsync(admin, p => p.RemoveMilestoneAsync(project.Id, plan))).Milestones);
@@ -183,10 +198,64 @@ public sealed class ProjectsTests(ProjectsFactory app)
         Assert.Equal(0m, await app.TimesAsync(admin, t => t.SumAsync(Asking("from", "gestern"))));
         Assert.Equal(1.25m, await app.TimesAsync(admin, t => t.SumAsync(Asking(TimeList.StateFilter, TimeList.Open))));
 
+        // whom and what nobody knows has no hours, and an id is the same in capitals
+        Assert.Equal(3.5m, await app.TimesAsync(admin, t => t.SumAsync(ListRequest.Default)));
+        foreach (var (filter, value) in new[] { (TimeList.PersonFilter, "999999"), (TimeList.PersonFilter, "niemand"), (TimeList.ProjectFilter, Guid.NewGuid().ToString("D")), (TimeList.ProjectFilter, "keins") })
+        {
+            Assert.Equal((value, 0m), (value, await app.TimesAsync(admin, t => t.SumAsync(Asking(filter, value)))));
+            Assert.Empty((await app.TimesAsync(admin, t => t.ListAsync(Asking(filter, value)))).Items);
+            Assert.Empty(await ExportAsync(Asking(filter, value)));
+        }
+
+        var capitals = over.Id.ToString("D").ToUpperInvariant();
+        Assert.Equal(2.25m, await app.TimesAsync(admin, t => t.SumAsync(Asking(TimeList.ProjectFilter, capitals))));
+        Assert.Single(await ExportAsync(Asking(TimeList.ProjectFilter, capitals)));
+        using var client = app.ClientAs(admin);
+        Assert.Equal(0, (await client.GetJsonAsync<System.Text.Json.JsonElement>(ProjectsFactory.ProjectsApi + "times?person=999999")).GetProperty("matching").GetInt32());
+        Assert.DoesNotContain(">Halle</a>", await client.AssertPageAsync("/projects/Times/All?person=999999"), StringComparison.Ordinal);
+        Assert.Contains(">Halle</a>", await client.AssertPageAsync("/projects/Times/All?project=" + capitals), StringComparison.Ordinal);
+
+        Task<List<TimeEntryDto>> ExportAsync(ListRequest request) => app.TimesAsync(admin, async t =>
+        {
+            var rows = new List<TimeEntryDto>();
+            await foreach (var row in t.ExportAsync(request, CancellationToken.None))
+            {
+                rows.Add(row);
+            }
+
+            return rows;
+        });
+
         static ListRequest Asking(string filter, string value) => new() { Filters = new Dictionary<string, string> { [filter] = value } };
 
         async Task<IEnumerable<Guid>> FindAsync(string filter, string value) =>
             (await app.ProjectsAsync(admin, p => p.ListAsync(Asking(filter, value)))).Items.OrderBy(p => p.Number, StringComparer.Ordinal).Select(p => p.Id);
+    }
+
+    [DatabaseFact]
+    public async Task The_number_over_budget_is_the_length_of_the_list_behind_it()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        foreach (var (name, status) in new[] { ("Laufend", ProjectStatus.Active), ("Fertig", ProjectStatus.Completed), ("Pause", ProjectStatus.OnHold) })
+        {
+            var project = await app.ProjectAsync(admin, p => p with { Name = name, BudgetHours = 1m });
+            await app.BookAsync(admin, project.Id, 2m);
+            await app.ChangeAsync(admin, project.Id, p => p with { Status = status });
+        }
+
+        Assert.Equal(1, (await app.ProjectsAsync(admin, p => p.SummaryAsync())).OverBudget);
+        using var client = app.ClientAs(admin);
+        var tile = (await app.AsAsync(admin, sp => sp.GetRequiredService<IHome>().LoadAsync())).Tiles.Single(t => t.Id == "projects.hours");
+        Assert.Equal("/projects?" + ProjectList.OpenAndOver, tile.Href);
+        foreach (var address in new[] { tile.Href!, "/projects?status=open&budget=over&view=all" })
+        {
+            var html = await client.AssertPageAsync(address);
+            Assert.Contains("/projects?status=open&budget=over&view=all", html, StringComparison.Ordinal);
+            Assert.Contains(">Laufend</a>", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Fertig", html, StringComparison.Ordinal);
+            Assert.DoesNotContain(">Pause<", html, StringComparison.Ordinal);
+        }
     }
 
     [DatabaseFact]

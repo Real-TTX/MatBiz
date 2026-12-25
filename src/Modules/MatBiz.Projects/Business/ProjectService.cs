@@ -183,7 +183,7 @@ public sealed class ProjectService
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException">
     /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>required</c>, <c>too_long</c>, <c>out_of_range</c>, <c>end_before_start</c>, <c>not_member</c>,
-    /// <c>contact_not_found</c>, <c>item_not_found</c>; custom fields: <see cref="ProjectFieldsException"/>.
+    /// <c>contact_not_found</c>, <c>item_not_found</c>, <c>id_taken</c>; custom fields: <see cref="ProjectFieldsException"/>.
     /// </exception>
     public async Task<ProjectDto> SaveAsync(ProjectInput input, Guid? id = null, IReadOnlyDictionary<string, string[]>? custom = null, CancellationToken ct = default)
     {
@@ -272,6 +272,12 @@ public sealed class ProjectService
 
         var hours = Amount(input.BudgetHours, Project.MaxHours, nameof(input.BudgetHours), "projects.Error.BudgetHours");
         var amount = Amount(input.BudgetAmount, Project.MaxAmount, nameof(input.BudgetAmount), "projects.Error.BudgetAmount");
+        if (input.HourlyRate is 0m)
+        {
+            // empty is the price of the settings, so nothing at all would be billed at it
+            throw ProjectScope.At(nameof(input.HourlyRate), "out_of_range", "projects.Error.HourlyRateZero");
+        }
+
         var rate = Amount(input.HourlyRate, Project.MaxHours, nameof(input.HourlyRate), "projects.Error.HourlyRate");
         if (input.ManagerId is { } manager && manager != project.ManagerId && (await _scope.People.FindAsync([manager], ct)).Count == 0)
         {
@@ -318,7 +324,7 @@ public sealed class ProjectService
         project.CustomValues = values.Json;
     }
 
-    /// <summary>An amount that may be left empty: not negative, at most two decimals. Nothing at all is no budget and no rate.</summary>
+    /// <summary>An amount that may be left empty: not negative, at most two decimals. Nothing at all is no budget.</summary>
     private static decimal? Amount(decimal? value, decimal most, string field, string textKey) =>
         value is < 0m || value > most || (value is { } given && decimal.Round(given, 2) != given) ? throw ProjectScope.At(field, "out_of_range", textKey) : value is 0m ? null : value;
 
@@ -336,20 +342,26 @@ public sealed class ProjectService
 
     // ------------------------------------------------------------------------------------------------------------- milestones
 
-    /// <summary>Adds a milestone.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>required</c>, <c>too_long</c>, <c>too_many</c>.</exception>
+    /// <summary>Adds a milestone; one with an id the project has already is not added again.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>required</c>, <c>too_long</c>, <c>too_many</c>, <c>id_taken</c>.</exception>
     public Task<ProjectDto> AddMilestoneAsync(Guid projectId, MilestoneInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         return WithMilestonesAsync(projectId, async project =>
         {
+            var id = input.Id is { } chosen && chosen != Guid.Empty ? chosen : Guid.CreateVersion7();
+            if (await Db.Milestone.AnyAsync(m => m.ProjectId == project.Id && m.AppId == id, ct))
+            {
+                return;
+            }
+
             var name = ProjectScope.Clean(input.Name, Project.NameLength, nameof(input.Name)) ?? throw ProjectScope.At(nameof(input.Name), "required", "projects.Error.MilestoneName");
             if (await Db.Milestone.CountAsync(m => m.ProjectId == project.Id, ct) >= MaxMilestones)
             {
                 throw new BizException("too_many", "projects.Error.TooManyMilestones", MaxMilestones);
             }
 
-            Db.Add(new Milestone { AppId = Guid.CreateVersion7(), Project = project, Name = name, DueDate = input.DueDate });
+            Db.Add(new Milestone { AppId = id, Project = project, Name = name, DueDate = input.DueDate });
         }, ct);
     }
 

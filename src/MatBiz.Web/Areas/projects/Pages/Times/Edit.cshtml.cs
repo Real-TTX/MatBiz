@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MatBiz.Web.Areas.Projects.Pages.Times;
 
 /// <summary>Books hours or changes an entry (<c>/projects/Times/Edit</c>, <c>?id=</c> or <c>?project=</c>); <c>?origin=</c> says where it goes back to.</summary>
-[RequireRight(ProjectsModule.Book)]
+[RequireRight(ProjectsModule.Book, ProjectsModule.Write)]
 public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageModel(host)
 {
     [BindProperty(SupportsGet = true)]
@@ -60,9 +60,13 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
     public string BackHref => Origin switch
     {
         ProjectView.FromAll => ProjectsModule.AllTimesPage,
-        ProjectView.FromProject when (Stored?.ProjectId ?? Project) is { } project => ProjectView.Details(project, DetailsModel.TimesTab),
+        ProjectView.FromProject when (Stored?.ProjectId ?? Project) is { } project && Has(ProjectsModule.Read) => ProjectView.Details(project, DetailsModel.TimesTab),
+        _ when !Has(ProjectsModule.Book) => ProjectsModule.AllTimesPage,
         _ => Stored is { } entry ? ProjectView.Week(entry.WorkDate) : ProjectsModule.TimesPage,
     };
+
+    /// <summary>The way to this page: the project the form was opened from, everybody's hours, or one's own.</summary>
+    public IReadOnlyList<(string Label, string? Href)> Crumbs { get; private set; } = [];
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => TryAsync(
         async () =>
@@ -83,7 +87,7 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
 
             return await ShowAsync(ct);
         },
-        BackTo(ProjectsModule.TimesPage));
+        BackTo(Has(ProjectsModule.Book) ? ProjectsModule.TimesPage : ProjectsModule.AllTimesPage));
 
     public Task<IActionResult> OnPostAsync(CancellationToken ct) => TryAsync(
         async () =>
@@ -95,6 +99,7 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
 
             var input = new TimeInput
             {
+                Id = ChosenId,
                 Revision = Revision,
                 ProjectId = ProjectId ?? Guid.Empty,
                 WorkDate = WorkDate,
@@ -103,15 +108,24 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
                 Billable = Billable,
                 PersonId = Person,
             };
-            Stored = Id is { } id ? await times.UpdateAsync(id, input, ct) : await times.BookAsync(input, ct);
-            Flash(Text.T(Id is null ? "projects.Flash.Booked" : "projects.Flash.TimeSaved", ProjectView.Hours(Stored.Hours), Stored.ProjectName));
-            return Redirect(BackHref);
+            return Id is { } id
+                ? Done(await times.UpdateAsync(id, input, ct), "projects.Flash.TimeSaved")
+                : await MakeAsync(
+                    async () => Done(await times.BookAsync(input, ct), "projects.Flash.Booked"),
+                    async known => await times.GetAsync(known, ct) is { } entry ? Done(entry, "projects.Flash.BookedBefore") : null);
         },
         ex =>
         {
             AddError(ex is BizConflictException ? null : ex.Field == nameof(TimeInput.PersonId) ? nameof(Person) : ex.Field, Said(ex));
             return ShowAsync(ct);
         });
+
+    private RedirectResult Done(TimeEntryDto entry, string flash)
+    {
+        Stored = entry;
+        Flash(Text.T(flash, ProjectView.Hours(entry.Hours), entry.ProjectName));
+        return Redirect(BackHref);
+    }
 
     public Task<IActionResult> OnPostDeleteAsync(CancellationToken ct) => TryAsync(
         async () =>
@@ -149,6 +163,21 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
         }
 
         Persons = persons;
+        Crumbs = Way();
+        NewKey();
         return Page();
+    }
+
+    private List<(string Label, string? Href)> Way()
+    {
+        if (Origin == ProjectView.FromProject && Has(ProjectsModule.Read) && (Stored?.ProjectId ?? Project) is { } project)
+        {
+            var name = Stored?.ProjectName ?? Projects.FirstOrDefault(p => p.Value == project.ToString("D"))?.Label;
+            return name is null ? [(Text.T("projects.Title"), ProjectsModule.Pages)] : [(Text.T("projects.Title"), ProjectsModule.Pages), (name, ProjectView.Details(project, DetailsModel.TimesTab))];
+        }
+
+        return Origin == ProjectView.FromAll || !Has(ProjectsModule.Book)
+            ? [(Text.T("projects.Times.All"), ProjectsModule.AllTimesPage)]
+            : [(Text.T("projects.MyTimes.Title"), ProjectsModule.TimesPage)];
     }
 }

@@ -57,6 +57,30 @@ public static class RoleRules
     internal static IReadOnlySet<string> RightsOf(Role role, IEnumerable<RoleRight> rows, IEnumerable<RightDefinition> catalog) =>
         RightsOf(role.IsStandard ? role.Level : null, Rows(rows), catalog);
 
+    /// <summary>
+    /// <paramref name="rights"/> and what they bring along (<see cref="RightDefinition.Includes"/>), as far as <paramref name="catalog"/> has it: what is gone with its module
+    /// does not come back this way.
+    /// </summary>
+    public static IReadOnlySet<string> WithIncluded(IEnumerable<string> rights, IReadOnlyList<RightDefinition> catalog)
+    {
+        ArgumentNullException.ThrowIfNull(rights);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var all = rights.ToHashSet(StringComparer.Ordinal);
+        var open = new Queue<string>(all);
+        while (open.TryDequeue(out var key))
+        {
+            foreach (var included in catalog.FirstOrDefault(r => r.Key == key)?.Includes ?? [])
+            {
+                if (catalog.Any(r => r.Key == included) && all.Add(included))
+                {
+                    open.Enqueue(included);
+                }
+            }
+        }
+
+        return all;
+    }
+
     internal static Dictionary<string, bool> Rows(IEnumerable<RoleRight> rows) =>
         rows.GroupBy(r => r.Right, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last().IsGranted, StringComparer.Ordinal);
 }

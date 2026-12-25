@@ -17826,6 +17826,29 @@
         }
       }
     },
+    "/api/apps/v1/projects/times/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimesProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectChoiceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/projects/times/{id}": {
       "get": {
         "tags": [
@@ -22740,7 +22763,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060 or \u0060tax\u0060 (the tax does not fit the rate)."
+            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060, \u0060tax\u0060 (the tax does not fit the rate) or \u0060transfer\u0060 (an offset or an allocation joins two personal accounts; the list in the ZIP names both)."
           },
           "text": {
             "type": "string",
@@ -22786,7 +22809,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060 or \u0060earlier\u0060."
+            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060, \u0060earlier\u0060 or \u0060earlier_by_hand\u0060."
           },
           "text": {
             "type": "string",
@@ -30152,6 +30175,14 @@
             ],
             "description": "The day it is planned for.",
             "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose: one the project has already is not added again. Null lets the server choose.",
+            "format": "uuid"
           }
         },
         "description": "What makes a milestone."
@@ -33580,6 +33611,38 @@
         },
         "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
       },
+      "ProjectChoiceDto": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "contactName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer; null for none, and for who may not read projects."
+          }
+        },
+        "description": "A project to book hours on, in short."
+      },
       "ProjectDto": {
         "required": [
           "id",
@@ -33713,7 +33776,7 @@
               "null",
               "string"
             ],
-            "description": "The service whose text, unit and tax rate a line of the invoice takes; null for none.",
+            "description": "The service whose name and tax rate a line of the invoice takes, its unit is always the hour; null for none.",
             "format": "uuid"
           },
           "bookedHours": {
@@ -33924,7 +33987,7 @@
               "number",
               "string"
             ],
-            "description": "The price of an hour without tax; null for the one of the settings.",
+            "description": "The price of an hour without tax, more than 0; null for the one of the settings. Free hours are booked as not billable.",
             "format": "double"
           },
           "itemId": {
@@ -33932,7 +33995,7 @@
               "null",
               "string"
             ],
-            "description": "The service a line of the invoice takes its text, unit and tax rate from.",
+            "description": "The service a line of the invoice takes its name and tax rate from; its unit is always the hour.",
             "format": "uuid"
           },
           "description": {
@@ -40543,6 +40606,11 @@
           "isForgotten": {
             "type": "boolean",
             "description": "It runs longer than anybody works: the hours are booked by hand."
+          },
+          "day": {
+            "type": "string",
+            "description": "The day of the company it was started on.",
+            "format": "date"
           }
         },
         "description": "The stopwatch of a person: at most one runs."

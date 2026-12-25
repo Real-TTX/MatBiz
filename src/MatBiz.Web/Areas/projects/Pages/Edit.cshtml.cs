@@ -109,7 +109,10 @@ public sealed class EditModel(
             }
             else
             {
-                (ContactId, StartDate, ManagerId) = (contact, await times.TodayAsync(ct), PersonId);
+                (ContactId, StartDate) = (contact, await times.TodayAsync(ct));
+
+                // an administrator can work here without being a member; only a member leads a project
+                ManagerId = (await times.MembersAsync(ct)).Any(m => m.PersonId == PersonId) ? PersonId : null;
             }
 
             return await ShowAsync(null, null, ct);
@@ -127,27 +130,27 @@ public sealed class EditModel(
                     return await ShowAsync(custom, null, ct);
                 }
 
-                var saved = await projects.SaveAsync(
-                    new ProjectInput
-                    {
-                        Revision = Revision,
-                        Name = Name,
-                        Status = Status,
-                        ContactId = ContactId,
-                        ManagerId = ManagerId,
-                        StartDate = StartDate,
-                        EndDate = EndDate,
-                        BudgetHours = BudgetHours,
-                        BudgetAmount = BudgetAmount,
-                        HourlyRate = HourlyRate,
-                        ItemId = ItemId,
-                        Description = Description,
-                    },
-                    Id,
-                    custom,
-                    ct);
-                Flash(Text.T("projects.Flash.Saved", saved.Name));
-                return Redirect(ProjectView.Details(saved.Id));
+                var input = new ProjectInput
+                {
+                    Id = ChosenId,
+                    Revision = Revision,
+                    Name = Name,
+                    Status = Status,
+                    ContactId = ContactId,
+                    ManagerId = ManagerId,
+                    StartDate = StartDate,
+                    EndDate = EndDate,
+                    BudgetHours = BudgetHours,
+                    BudgetAmount = BudgetAmount,
+                    HourlyRate = HourlyRate,
+                    ItemId = ItemId,
+                    Description = Description,
+                };
+                return Id is { } id
+                    ? Done(await projects.SaveAsync(input, id, custom, ct), "projects.Flash.Saved")
+                    : await MakeAsync(
+                        async () => Done(await projects.SaveAsync(input, null, custom, ct), "projects.Flash.Saved"),
+                        async known => await projects.GetAsync(known, ct) is { } made ? Done(made, "projects.Flash.SavedBefore") : null);
             },
             async ex =>
             {
@@ -160,6 +163,12 @@ public sealed class EditModel(
                 AddError(ex is BizConflictException ? null : ex.Field, Said(ex));
                 return await ShowAsync(custom, null, ct);
             });
+    }
+
+    private RedirectResult Done(ProjectDto saved, string flash)
+    {
+        Flash(Text.T(flash, saved.Name));
+        return Redirect(ProjectView.Details(saved.Id));
     }
 
     public Task<IActionResult> OnPostDeleteAsync(CancellationToken ct) => Id is not { } id
@@ -219,6 +228,7 @@ public sealed class EditModel(
         }
 
         Persons = [new Choice(string.Empty, Text.T("projects.Person.None")), .. members.Select(m => new Choice(m.PersonId.ToString(CultureInfo.InvariantCulture), m.Name))];
+        NewKey();
         Custom = await fields.FormAsync(ProjectsNames.ProjectRecord, Stored?.CustomFields?.GetRawText(), posted, errors, ct);
         return Page();
     }

@@ -57,7 +57,7 @@ public sealed record ProjectDto
     /// <summary>The price of an hour that counts: the project's own, else the one of the settings; null for none, and for who does not see money.</summary>
     public decimal? Rate { get; init; }
 
-    /// <summary>The service whose text, unit and tax rate a line of the invoice takes; null for none.</summary>
+    /// <summary>The service whose name and tax rate a line of the invoice takes, its unit is always the hour; null for none.</summary>
     public Guid? ItemId { get; init; }
 
     /// <summary>All hours booked.</summary>
@@ -131,10 +131,10 @@ public sealed record ProjectInput
     /// <summary>The budget in money, without tax.</summary>
     public decimal? BudgetAmount { get; init; }
 
-    /// <summary>The price of an hour without tax; null for the one of the settings.</summary>
+    /// <summary>The price of an hour without tax, more than 0; null for the one of the settings. Free hours are booked as not billable.</summary>
     public decimal? HourlyRate { get; init; }
 
-    /// <summary>The service a line of the invoice takes its text, unit and tax rate from.</summary>
+    /// <summary>The service a line of the invoice takes its name and tax rate from; its unit is always the hour.</summary>
     public Guid? ItemId { get; init; }
 
     public string? Description { get; init; }
@@ -153,13 +153,17 @@ public sealed record MilestoneDto(Guid Id, string Name, DateOnly? DueDate, DateO
 /// <summary>What makes a milestone.</summary>
 /// <param name="Name">Its name.</param>
 /// <param name="DueDate">The day it is planned for.</param>
-public sealed record MilestoneInput(string? Name, DateOnly? DueDate = null);
+public sealed record MilestoneInput(string? Name, DateOnly? DueDate = null)
+{
+    /// <summary>The id the client chose: one the project has already is not added again. Null lets the server choose.</summary>
+    public Guid? Id { get; init; }
+}
 
 /// <summary>A project to book hours on, in short.</summary>
 /// <param name="Id">The project.</param>
 /// <param name="Number">Its number.</param>
 /// <param name="Name">Its name.</param>
-/// <param name="ContactName">The customer; null for none.</param>
+/// <param name="ContactName">The customer; null for none, and for who may not read projects.</param>
 public sealed record ProjectChoiceDto(Guid Id, string Number, string Name, string? ContactName);
 
 /// <summary>A change that was made against <paramref name="Revision"/>.</summary>
@@ -271,7 +275,11 @@ public sealed record TimeDayDto(DateOnly Date, decimal Hours, IReadOnlyList<Time
 /// <param name="Description">What is done.</param>
 /// <param name="Billable">Whether the customer pays it.</param>
 /// <param name="IsForgotten">It runs longer than anybody works: the hours are booked by hand.</param>
-public sealed record TimerDto(Guid ProjectId, string ProjectNumber, string ProjectName, DateTime Started, decimal Hours, string? Description, bool Billable, bool IsForgotten);
+public sealed record TimerDto(Guid ProjectId, string ProjectNumber, string ProjectName, DateTime Started, decimal Hours, string? Description, bool Billable, bool IsForgotten)
+{
+    /// <summary>The day of the company it was started on.</summary>
+    public DateOnly Day { get; init; }
+}
 
 /// <summary>What a stopwatch starts with.</summary>
 /// <param name="ProjectId">The project.</param>

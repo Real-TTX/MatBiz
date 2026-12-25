@@ -32,16 +32,19 @@ public sealed class TimerService
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<TimerDto?> GetAsync(CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Read);
+        _scope.Demand(ProjectsModule.Book);
         var me = _scope.Actor.PersonId ?? -1;
         if (await Db.RunningTimer.AsNoTracking().Include(t => t.Project).FirstOrDefaultAsync(t => t.PersonId == me, ct) is not { Project: { } project } timer)
         {
             return null;
         }
 
-        var (start, now) = (StartOf(timer), _scope.Now);
+        var (start, now, zone) = (StartOf(timer), _scope.Now, await ZoneAsync(ct));
         return new TimerDto(
-            project.AppId, project.Number, project.Name, start.UtcDateTime, TimerRules.Split(start, now, await ZoneAsync(ct)).Sum(d => d.Hours), timer.Description, timer.Billable, TimerRules.IsForgotten(start, now));
+            project.AppId, project.Number, project.Name, start.UtcDateTime, TimerRules.Split(start, now, zone).Sum(d => d.Hours), timer.Description, timer.Billable, TimerRules.IsForgotten(start, now))
+        {
+            Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, zone).DateTime),
+        };
     }
 
     /// <summary>Starts the stopwatch of the one who acts.</summary>
@@ -49,7 +52,7 @@ public sealed class TimerService
     public async Task<TimerDto> StartAsync(TimerInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        _scope.Demand(ProjectsModule.Read, ProjectsModule.Book);
+        _scope.Demand(ProjectsModule.Book);
         var me = _scope.Actor.PersonId ?? throw TimeService.NoPerson();
         var description = ProjectScope.Clean(input.Description, TimeEntry.DescriptionLength, nameof(input.Description));
         Db.ChangeTracker.Clear();
@@ -79,7 +82,7 @@ public sealed class TimerService
     /// <exception cref="BizException"><c>timer_not_running</c>, <c>timer_forgotten</c>, and as <see cref="TimeService.BookAsync"/>.</exception>
     public async Task<IReadOnlyList<TimeEntryDto>> StopAsync(CancellationToken ct = default)
     {
-        _scope.Demand(ProjectsModule.Read, ProjectsModule.Book);
+        _scope.Demand(ProjectsModule.Book);
         var me = _scope.Actor.PersonId ?? throw TimeService.NoPerson();
         var name = (await _scope.NamesAsync([me], ct)).GetValueOrDefault(me) ?? _scope.Actor.DisplayName;
         var (today, zone) = (await _scope.TodayAsync(ct), await ZoneAsync(ct));

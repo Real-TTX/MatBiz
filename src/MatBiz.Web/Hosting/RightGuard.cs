@@ -8,26 +8,32 @@ public interface IRequireRight
 {
     /// <summary>The right (<c>module.right</c>).</summary>
     string Right { get; }
+
+    /// <summary>Rights each of which is enough instead of <see cref="Right"/>.</summary>
+    IReadOnlyList<string> Or => [];
 }
 
 /// <summary>Put on a page model: <c>[RequireRight("contacts.contact.read")]</c>. A base class passes it on to its pages.</summary>
 /// <param name="right">The right the page needs.</param>
+/// <param name="or">Rights each of which is enough instead.</param>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = true)]
-public sealed class RequireRightAttribute(string right) : Attribute, IRequireRight
+public sealed class RequireRightAttribute(string right, params string[] or) : Attribute, IRequireRight
 {
     public string Right { get; } = right;
+
+    public IReadOnlyList<string> Or { get; } = or;
 }
 
 /// <summary><c>.RequireRight("…")</c> on an endpoint or a group of the API.</summary>
 public static class RightEndpointExtensions
 {
-    /// <summary>The endpoint needs <paramref name="right"/>: without it the answer is 403 (401 without a sign-in).</summary>
-    public static TBuilder RequireRight<TBuilder>(this TBuilder builder, string right)
+    /// <summary>The endpoint needs <paramref name="right"/>, or one of <paramref name="or"/>: without it the answer is 403 (401 without a sign-in).</summary>
+    public static TBuilder RequireRight<TBuilder>(this TBuilder builder, string right, params string[] or)
         where TBuilder : IEndpointConventionBuilder
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(right);
-        return builder.WithMetadata(new RequireRightAttribute(right));
+        return builder.WithMetadata(new RequireRightAttribute(right, or));
     }
 }
 
@@ -76,7 +82,7 @@ internal sealed class RightGuard(RequestDelegate next, RightGuardOptions options
             return;
         }
 
-        if (rights.All(r => actor.Has(r.Right)))
+        if (rights.All(r => May(actor, r)))
         {
             await next(context);
             return;
@@ -88,13 +94,15 @@ internal sealed class RightGuard(RequestDelegate next, RightGuardOptions options
                 statusCode: StatusCodes.Status403Forbidden,
                 title: BizActor.ForbiddenCode,
                 detail: Text.T("kernel.Error.Forbidden"),
-                extensions: new Dictionary<string, object?> { ["code"] = BizActor.ForbiddenCode, ["right"] = rights.First(r => !actor.Has(r.Right)).Right })
+                extensions: new Dictionary<string, object?> { ["code"] = BizActor.ForbiddenCode, ["right"] = rights.First(r => !May(actor, r)).Right })
                 .ExecuteAsync(context);
             return;
         }
 
         await ForbiddenPageAsync(context);
     }
+
+    private static bool May(BizActor actor, IRequireRight needed) => actor.Has(needed.Right) || needed.Or.Any(actor.Has);
 
     // the page of "no access" in the layout of the app, in place of the one asked for (as UseStatusCodePagesWithReExecute would draw it)
     private async Task ForbiddenPageAsync(HttpContext context)

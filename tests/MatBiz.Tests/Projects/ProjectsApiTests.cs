@@ -80,6 +80,12 @@ public sealed class ProjectsApiTests(ProjectsFactory app)
         {
             await ClientKit.ProblemAsync(bad, HttpStatusCode.UnprocessableEntity, "invalid_hours");
         }
+
+        using (var free = await client.PostJsonAsync(Projects, new { name = "Kostenlos", hourlyRate = 0 }))
+        {
+            var problem = await ClientKit.ProblemAsync(free, HttpStatusCode.UnprocessableEntity, "out_of_range");
+            Assert.Equal("Buche kostenlose Stunden als nicht abrechenbar.", problem.GetProperty("detail").GetString());
+        }
     }
 
     [DatabaseFact]

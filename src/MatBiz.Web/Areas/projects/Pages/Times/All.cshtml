@@ -11,7 +11,7 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["projects.Title"].Value, ProjectsModule.Pages), (L["projects.Times.Title"].Value, null) };
     ViewData["ActiveHref"] = Model.Has(ProjectsModule.Book) ? ProjectsModule.TimesPage : ProjectsModule.Pages;
     var list = Model.List;
-    var books = Model.Has(ProjectsModule.Book);
+    var books = Model.Has(ProjectsModule.Book) || Model.Has(ProjectsModule.Write);
     var table = BizTable.Of(
         list,
         [

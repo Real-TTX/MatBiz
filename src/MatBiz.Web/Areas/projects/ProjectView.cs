@@ -91,8 +91,11 @@ public static class ProjectView
     /// <summary>The form of a project.</summary>
     public static string Edit(Guid id) => ProjectsModule.EditPage + "?id=" + id.ToString("D");
 
-    /// <summary>The page that bills the hours of a project.</summary>
-    public static string Bill(Guid id) => ProjectsModule.Pages + "/Bill?id=" + id.ToString("D");
+    /// <summary>The page that bills the hours of a project, with the days and the lines <paramref name="input"/> chose.</summary>
+    public static string Bill(Guid id, BillingInput? input = null) => ProjectsModule.Pages + "/Bill?id=" + id.ToString("D")
+        + (input?.From is { } from ? "&from=" + DocumentFormat.Iso(from) : string.Empty)
+        + (input?.To is { } to ? "&to=" + DocumentFormat.Iso(to) : string.Empty)
+        + (input?.Grouping is { } grouping ? "&grouping=" + grouping : string.Empty);
 
     /// <summary>The form goes back to the hours of the project.</summary>
     public const string FromProject = "project";

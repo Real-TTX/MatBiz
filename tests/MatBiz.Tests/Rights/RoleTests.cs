@@ -39,6 +39,17 @@ public sealed class RoleTests(BizFactory app)
         Assert.Equal(3, (await app.AsAsync(TestActors.Admin(company.Id), sp => RightsKit.Roles(sp).ListAsync())).Count);
     }
 
+    [Fact]
+    public void A_right_brings_along_what_it_includes_and_nothing_that_is_gone()
+    {
+        RightDefinition Right(string key, params string[] includes) => new(key, "x", RightLevel.Manager, null, "sample") { Includes = includes };
+        var catalog = new[] { Right("a.read"), Right("a.write", "a.read", "b.read"), Right("a.all", "a.write", "a.all"), Right("a.book") };
+        Assert.Equal(["a.read", "a.write"], RoleRules.WithIncluded(["a.write"], catalog).Order(StringComparer.Ordinal));
+        Assert.Equal(["a.all", "a.read", "a.write"], RoleRules.WithIncluded(["a.all"], catalog).Order(StringComparer.Ordinal));
+        Assert.Equal(["a.book"], RoleRules.WithIncluded(["a.book"], catalog));
+        Assert.Empty(RoleRules.WithIncluded([], catalog));
+    }
+
     [DatabaseFact]
     public async Task A_standard_role_has_every_right_up_to_its_level()
     {

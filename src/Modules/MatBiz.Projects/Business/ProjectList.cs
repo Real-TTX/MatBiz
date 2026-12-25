@@ -31,6 +31,9 @@ public static class ProjectList
     /// <summary>A budget is used up and more.</summary>
     public const string Over = "over";
 
+    /// <summary>What <c>ProjectSummaryDto.OverBudget</c> counts, as the address of the list: projects that take hours and are over a budget.</summary>
+    public const string OpenAndOver = StatusFilter + "=" + Open + "&" + BudgetFilter + "=" + Over;
+
     /// <summary>Billable hours wait for an invoice.</summary>
     public const string Unbilled = "unbilled";
 
@@ -154,13 +157,29 @@ public static class TimeList
     /// <summary>What a request does.</summary>
     /// <param name="request">The request: its days are values of their own.</param>
     /// <param name="projects">The projects to choose from, with the one the request names.</param>
-    /// <param name="persons">The people to choose from; none for who sees only their own hours.</param>
+    /// <param name="persons">The people to choose from; null for who sees only their own hours.</param>
     /// <param name="today">Today: the periods count from it.</param>
     /// <param name="language">The language of the labels that are no keys.</param>
-    internal static ListSpec<TimeEntry> Spec(ListRequest? request, IReadOnlyList<(Guid Id, string Name)> projects, IReadOnlyList<(long Id, string Name)> persons, DateOnly today, string language)
+    internal static ListSpec<TimeEntry> Spec(ListRequest? request, IReadOnlyList<(Guid Id, string Name)> projects, IReadOnlyList<(long Id, string Name)>? persons, DateOnly today, string language)
     {
         FilterSpec<TimeEntry>[] Any(string name, string label, Func<IQueryable<TimeEntry>, string, IQueryable<TimeEntry>> apply) =>
             request?.Filters.GetValueOrDefault(name) is { Length: > 0 } value ? [new FilterSpec<TimeEntry>(name, Text.In(language, label), [new FilterOptionDto(value, value)], apply) { Literal = true }] : [];
+
+        // what the address names counts, however it is written and also when nobody knows it: hours that are not found must never become those of everybody
+        List<FilterOptionDto> Named<T>(string name, IEnumerable<(T Id, string Name)> known, Func<string, T?> read, Func<T, string> write)
+            where T : struct
+        {
+            var asked = request?.Filters.GetValueOrDefault(name) is { Length: > 0 } value ? value : null;
+            var id = asked is null ? null : read(asked);
+            List<FilterOptionDto> options = [.. known.Select(k => new FilterOptionDto(id is { } same && same.Equals(k.Id) ? asked! : write(k.Id), k.Name))];
+            if (asked is not null && options.All(o => o.Value != asked))
+            {
+                options.Add(new FilterOptionDto(asked, Text.In(language, "projects.Filter.Unknown")));
+            }
+
+            return options;
+        }
+
         return new ListSpec<TimeEntry>
         {
             Id = Id,
@@ -189,18 +208,14 @@ public static class TimeList
                         Billed => all.Where(t => t.BillingRunId != null),
                         _ => all.Where(t => !t.Billable),
                     }),
-                .. persons.Count == 0
+                .. persons is null
                     ? Array.Empty<FilterSpec<TimeEntry>>()
-                    : [new FilterSpec<TimeEntry>(PersonFilter, Text.In(language, "projects.Filter.Person"), [.. persons.Select(p => new FilterOptionDto(p.Id.ToString(CultureInfo.InvariantCulture), p.Name))], (all, value) =>
-                    {
-                        var id = long.Parse(value, CultureInfo.InvariantCulture);
-                        return all.Where(t => t.PersonId == id);
-                    }) { Literal = true }],
-                new FilterSpec<TimeEntry>(ProjectFilter, Text.In(language, "projects.Filter.Project"), [.. projects.Select(p => new FilterOptionDto(p.Id.ToString("D"), p.Name))], (all, value) =>
-                {
-                    var id = Guid.Parse(value);
-                    return all.Where(t => t.Project!.AppId == id);
-                }) { Literal = true },
+                    : [new FilterSpec<TimeEntry>(
+                        PersonFilter, Text.In(language, "projects.Filter.Person"), Named(PersonFilter, persons, Person, p => p.ToString(CultureInfo.InvariantCulture)),
+                        (all, value) => Person(value) is { } id ? all.Where(t => t.PersonId == id) : all.Where(t => false)) { Literal = true }],
+                new FilterSpec<TimeEntry>(
+                    ProjectFilter, Text.In(language, "projects.Filter.Project"), Named(ProjectFilter, projects, Project, p => p.ToString("D")),
+                    (all, value) => Project(value) is { } id ? all.Where(t => t.Project!.AppId == id) : all.Where(t => false)) { Literal = true },
                 .. Any(FromFilter, "projects.Filter.From", (all, value) => Day(value) is { } day ? all.Where(t => t.WorkDate >= day) : all.Where(t => false)),
                 .. Any(ToFilter, "projects.Filter.To", (all, value) => Day(value) is { } day ? all.Where(t => t.WorkDate <= day) : all.Where(t => false)),
             ],
@@ -225,7 +240,7 @@ public static class TimeList
         };
     }
 
-    /// <summary>The definition in <paramref name="language"/>: a project and days of an address count whatever they are.</summary>
+    /// <summary>The definition in <paramref name="language"/>: a person, a project and days of an address count whatever they are.</summary>
     internal static ListDefinitionDto Definition(ListSpec<TimeEntry> spec, string language)
     {
         var definition = spec.Describe(language);
@@ -234,8 +249,12 @@ public static class TimeList
             .. new[] { (ProjectFilter, "projects.Filter.Project"), (FromFilter, "projects.Filter.From"), (ToFilter, "projects.Filter.To") }
                 .Select(f => (definition.Filters.FirstOrDefault(d => d.Name == f.Item1) ?? new FilterDefinitionDto(f.Item1, Text.In(language, f.Item2), [])) with { AnyValue = true }),
         ];
-        return definition with { Filters = [.. definition.Filters.Where(f => free.All(o => o.Name != f.Name)), .. free] };
+        return definition with { Filters = [.. definition.Filters.Where(f => free.All(o => o.Name != f.Name)).Select(f => f.Name == PersonFilter ? f with { AnyValue = true } : f), .. free] };
     }
+
+    private static long? Person(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    private static Guid? Project(string value) => Guid.TryParse(value, CultureInfo.InvariantCulture, out var id) ? id : null;
 
     private static DateOnly? Day(string value) => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 }

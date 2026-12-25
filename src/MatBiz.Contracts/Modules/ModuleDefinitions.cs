@@ -29,6 +29,12 @@ public sealed record RightDefinition(string Key, string LabelKey, RightLevel Lev
     /// Null for none.
     /// </summary>
     public string? WithModule { get; init; }
+
+    /// <summary>
+    /// Other rights whoever has this one has too, because it is good for nothing without them (E-05: changing projects without seeing them). A role shows only what somebody
+    /// chose; people and keys get the rest with it (<c>RoleRules.WithIncluded</c>).
+    /// </summary>
+    public IReadOnlyList<string> Includes { get; init; } = [];
 }
 
 /// <summary>An entry of the main menu (drawn by K-11). It points into the area of its module (<c>/&lt;id&gt;/…</c>).</summary>

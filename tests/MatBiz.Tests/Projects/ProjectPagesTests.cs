@@ -27,6 +27,12 @@ public sealed class ProjectPagesTests(ProjectsFactory app)
             Assert.Contains("Das Ende liegt vor dem Beginn.", WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()), StringComparison.Ordinal);
         }
 
+        using (var free = await client.PostFormAsync("/projects/Edit", new Dictionary<string, string>(form) { ["HourlyRate"] = "0" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, free.StatusCode);
+            Assert.Contains("Buche kostenlose Stunden als nicht abrechenbar.", WebUtility.HtmlDecode(await free.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
         string details;
         using (var made = await client.PostFormAsync("/projects/Edit", form))
         {
@@ -81,9 +87,11 @@ public sealed class ProjectPagesTests(ProjectsFactory app)
 
         // the draft; the second click finds it
         var bill = $"/projects/Bill?id={id}";
-        Assert.Contains("769,25", await client.AssertPageAsync(bill), StringComparison.Ordinal);
+        var preview = await client.AssertPageAsync(bill);
+        Assert.Contains("769,25", preview, StringComparison.Ordinal);
+        var shown = Assert.Single(System.Text.RegularExpressions.Regex.Matches(preview, "name=\"Shown\" value=\"([^\"]+)\"")).Groups[1].Value;
         string opened;
-        using (var made = await client.PostFormAsync(bill, new Dictionary<string, string> { ["Id"] = id.ToString(), ["Grouping"] = "PerPerson" }))
+        using (var made = await client.PostFormAsync(bill, new Dictionary<string, string> { ["Id"] = id.ToString(), ["Grouping"] = "PerPerson", ["Shown"] = shown }))
         {
             opened = made.Headers.Location!.ToString();
             Assert.StartsWith("/Open/invoicing.invoice/", opened, StringComparison.Ordinal);

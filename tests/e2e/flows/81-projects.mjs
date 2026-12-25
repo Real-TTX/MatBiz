@@ -87,6 +87,22 @@ export default async function projects({ page, base, view, check, shot, noOverfl
   check(await noOverflow(page), `the week fits ${view.width} px`);
   await picture('projects-times');
 
+  // the sum of a day stands over its hours, and the buttons stand under the fields
+  const box = async selector => page.locator(selector).first().boundingBox();
+  const right = b => b.x + b.width;
+  const [sum, own] = [await box('[data-day-hours]'), await box('[data-week] [data-time] .mat-item__end')];
+  check(Math.abs(right(sum) - right(own)) < 2, `the sum of a day is in line with its hours (${right(sum)}, ${right(own)})`);
+  check(Math.abs((await box('[data-time-book]')).x - (await box('#time-form [name="Description"]')).x) < 2, 'the button stands at the left under the fields');
+  const corner = await page.locator('[data-week] .mat-itemlist').evaluate(list => Number.parseFloat(getComputedStyle(list).borderBottomLeftRadius));
+  check(corner > 0, `the list ends with the round corners of its card (${corner})`);
+  await calm(page);
+  await page.locator('[data-week]').evaluate(card => card.scrollIntoView({ block: 'center' }));
+  await shot('projects-week');
+  if (await page.locator('[data-timer-start]').count() === 1) {
+    const [book, start] = [await box('[data-time-book]'), await box('[data-timer-start]')];
+    check(start.x - right(book) >= 6 || start.y - book.y - book.height >= 6, 'the two buttons do not touch');
+  }
+
   // the stopwatch starts without hours; a click is a quarter of an hour
   let hours = 1.5;
   if (view.width > 700) {
@@ -137,7 +153,21 @@ export default async function projects({ page, base, view, check, shot, noOverfl
   check(await noOverflow(page), `the preview fits ${view.width} px`);
   check((await text('[data-fact="bill-amount"]')).startsWith(`${(hours * 90).toFixed(2).replace('.', ',')}`), 'the preview has the amount');
   await picture('projects-bill');
-  await go('#bill-form button[type="submit"]');
+
+  // days typed and no new preview: the page shows it first and makes nothing
+  await page.fill('#bill-form [name="To"]', '2020-01-31');
+  await go('#bill-form button.mat-btn--primary');
+  check(new URL(page.url()).pathname === `${list}/Bill` && await page.locator('[data-bill-lines="0"]').count() === 1, 'other days are shown before they are billed');
+  await page.fill('#bill-form [name="To"]', '');
+  await pick('Grouping', 'PerEntry');
+  await go('#bill-form [data-bill-preview]');
+  check(new URL(page.url()).searchParams.get('grouping') === 'PerEntry' && !page.url().includes('Token'), `the preview is an address (${page.url()})`);
+  check(await page.locator('[data-bill-lines]').getAttribute('data-bill-lines') === (view.width > 700 ? '3' : '2'), 'a line per entry');
+  await pick('Grouping', 'PerPerson');
+  await go('#bill-form button.mat-btn--primary');
+  check(await page.locator('[data-bill-changed]').count() === 1, 'the page says that the lines are others now');
+  await picture('projects-bill-changed');
+  await go('#bill-form button.mat-btn--primary');
   check(new URL(page.url()).pathname === '/invoicing/Invoices/Details', `the draft opens (${page.url()})`);
   check((await text('body')).includes('Arbeitszeit'), 'the draft names the work');
   const invoice = page.url();
@@ -145,7 +175,7 @@ export default async function projects({ page, base, view, check, shot, noOverfl
 
   // asked again: the same draft
   await open(`${list}/Bill?id=${id}`);
-  check(await page.locator('[data-bill-draft]').count() === 1 && await page.locator('#bill-form').count() === 0, 'there is one draft at a time');
+  check(await page.locator('[data-bill-draft]').count() === 1 && await page.locator('#bill-form button.mat-btn--primary').count() === 0, 'there is one draft at a time');
   await picture('projects-bill-again');
   await open(`${details}&tab=billing`);
   check(await page.locator('[data-run="Drafted"]').count() === 1, 'the run stands beside its invoice');
@@ -156,8 +186,8 @@ export default async function projects({ page, base, view, check, shot, noOverfl
   await page.goto(`${base}/invoicing/Invoices/Edit?id=${draft}`, { waitUntil: 'networkidle' });
   await confirm('main button[formaction*="handler=Delete"]');
   await open(`${list}/Bill?id=${id}`);
-  check(await page.locator('[data-bill-draft]').count() === 0 && await page.locator('#bill-form').count() === 1, 'a deleted draft holds nothing');
-  await go('#bill-form button[type="submit"]');
+  check(await page.locator('[data-bill-draft]').count() === 0 && await page.locator('#bill-form button.mat-btn--primary').count() === 1, 'a deleted draft holds nothing');
+  await go('#bill-form button.mat-btn--primary');
   check(new URL(page.url()).pathname === '/invoicing/Invoices/Details' && page.url() !== invoice, 'a new draft has the hours');
 
   // the hours of everybody, the views of the list, the tab of the contact

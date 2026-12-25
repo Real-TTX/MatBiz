@@ -35,7 +35,7 @@ else
                             {
                                 <p>@what</p>
                             }
-                            <p class="mat-muted">@(timer.IsForgotten ? L["projects.Error.TimerForgotten"] : L["projects.Timer.Since", ProjectView.Moment(timer.Started, Model.TimeZone), ProjectView.Hours(timer.Hours)])</p>
+                            <p class="mat-muted">@(timer.IsForgotten ? L["projects.Timer.ForgottenSince", ProjectView.Moment(timer.Started, Model.TimeZone)] : L["projects.Timer.Since", ProjectView.Moment(timer.Started, Model.TimeZone), ProjectView.Hours(timer.Hours)])</p>
                         </div>
                         <div class="mat-btn-row mat-btn-row--plain">
                             @if (!timer.IsForgotten)
@@ -53,6 +53,7 @@ else
             }
             <form class="mat-form" method="post" asp-page-handler="Book" asp-route-week="@DocumentFormat.Iso(Model.Week)" novalidate id="time-form">
                 <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                <input type="hidden" name="Key" value="@Model.Key" />
                 <div class="mat-card">
                     <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Time.Book"]</h2></div>
                     <div class="mat-card__body mat-form__grid">
@@ -67,7 +68,7 @@ else
                             <mat-field name="Hours" kind="number" label="@L["projects.Column.Hours"]" value="@ProjectView.Number(Model.Hours)" min="0.25" max="24" step="0.25" required />
                             <mat-field name="Description" label="@L["projects.Field.What"]" value="@Model.Description" maxlength="500" autocomplete="off" full />
                             <mat-field name="Billable" kind="switch" label="@L["projects.Field.Billable"]" value="@(Model.Billable ? "true" : "false")" full />
-                            <div class="mat-field mat-field--full mat-btn-row mat-btn-row--plain">
+                            <div class="mat-btn-row mat-btn-row--plain mat-field--full">
                                 <button type="submit" class="mat-btn mat-btn--primary" data-time-book>@UiHtml.Icon("check")<span>@L["projects.Time.Save"]</span></button>
                                 @if (Model.Timer is null)
                                 {
@@ -99,7 +100,7 @@ else
                         <ul class="mat-itemlist">
                             @foreach (var day in booked)
                             {
-                                <li class="mat-itemlist__divider" data-day="@DocumentFormat.Iso(day.Date)"><span class="mat-d-flex mat-justify-between"><span>@ProjectView.DayLong(day.Date)</span><span class="mat-nowrap" data-day-hours>@ProjectView.Hours(day.Hours)</span></span></li>
+                                <li class="mat-itemlist__divider" data-day="@DocumentFormat.Iso(day.Date)"><span>@ProjectView.DayLong(day.Date)<span class="mat-sr-only">:</span></span> <span class="mat-nowrap mat-ms-auto" data-day-hours>@ProjectView.Hours(day.Hours)</span></li>
                                 @foreach (var t in day.Entries)
                                 {
                                     <li class="mat-item mat-item--wrap" data-time="@t.State">

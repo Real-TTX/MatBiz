@@ -23,7 +23,7 @@ public sealed class ProjectsApi : IModuleApi
 
     /// <summary>
     /// Maps <c>GET</c>/<c>POST projects</c>, <c>GET</c>/<c>PUT</c>/<c>DELETE projects/{id}</c>, the milestones and the billing of a project, <c>GET</c>/<c>POST times</c>,
-    /// <c>GET</c>/<c>PUT</c>/<c>DELETE times/{id}</c>, <c>GET times/week</c> and the stopwatch <c>timer</c>.
+    /// <c>GET</c>/<c>PUT</c>/<c>DELETE times/{id}</c>, <c>GET times/week</c>, <c>GET times/projects</c> (those hours can be booked on) and the stopwatch <c>timer</c>.
     /// </summary>
     public void Map(RouteGroupBuilder module)
     {
@@ -90,26 +90,28 @@ public sealed class ProjectsApi : IModuleApi
 
     private static void MapTimes(RouteGroupBuilder group)
     {
-
         group.MapGet("/", async (HttpRequest request, TimeService times, CancellationToken ct) =>
             Results.Ok(await times.ListAsync(ListRequests.Read(request, await times.ListDefinitionAsync(null, ct), pageSize: true), ct)))
             .RequireRight(ProjectsModule.Read).Produces<PageResult<TimeEntryDto>>();
 
         group.MapGet("/week", async (DateOnly? day, long? person, TimeService times, CancellationToken ct) =>
             Results.Ok(await times.WeekAsync(day ?? await times.TodayAsync(ct), person, ct)))
-            .RequireRight(ProjectsModule.Read).Produces<TimeWeekDto>();
+            .RequireRight(ProjectsModule.Read, ProjectsModule.Book).Produces<TimeWeekDto>();
+
+        group.MapGet("/projects", async (TimeService times, CancellationToken ct) => Results.Ok(await times.ChoicesAsync(ct)))
+            .RequireRight(ProjectsModule.Read, ProjectsModule.Book).Produces<IReadOnlyList<ProjectChoiceDto>>();
 
         group.MapGet("/{id:guid}", async (Guid id, TimeService times, CancellationToken ct) =>
             await times.GetAsync(id, ct) is { } found ? Results.Ok(found) : NotFound("projects.Error.TimeNotFound"))
-            .RequireRight(ProjectsModule.Read).Produces<TimeEntryDto>();
+            .RequireRight(ProjectsModule.Read, ProjectsModule.Book).Produces<TimeEntryDto>();
 
         group.MapPost("/", (TimeInput input, TimeService times, CancellationToken ct) => ApiRevision.CreateAsync(
                 input.Id, existing => times.GetAsync(existing, ct), () => times.BookAsync(input, ct), t => $"projects/times/{t.Id}"))
-            .RequireRight(ProjectsModule.Book).Produces<TimeEntryDto>(StatusCodes.Status201Created);
+            .RequireRight(ProjectsModule.Book, ProjectsModule.Write).Produces<TimeEntryDto>(StatusCodes.Status201Created);
 
         group.MapPut("/{id:guid}", (Guid id, TimeInput input, TimeService times, CancellationToken ct) => ApiRevision.ChangeAsync(
                 async () => Results.Ok(await times.UpdateAsync(id, input, ct)), () => times.GetAsync(id, ct)))
-            .RequireRight(ProjectsModule.Book).Produces<TimeEntryDto>();
+            .RequireRight(ProjectsModule.Book, ProjectsModule.Write).Produces<TimeEntryDto>();
 
         group.MapDelete("/{id:guid}", (Guid id, [FromBody] ProjectRevisionInput? input, TimeService times, CancellationToken ct) => ApiRevision.ChangeAsync(
                 async () =>
@@ -118,7 +120,7 @@ public sealed class ProjectsApi : IModuleApi
                     return Results.NoContent();
                 },
                 () => times.GetAsync(id, ct)))
-            .RequireRight(ProjectsModule.Book);
+            .RequireRight(ProjectsModule.Book, ProjectsModule.Write);
     }
 
     private static void MapTimer(RouteGroupBuilder group)

@@ -64,18 +64,23 @@ public sealed class IndexModel(ProjectService projects, SavedViewService views, 
     private static List<ViewTab> Tabs(IReadOnlyList<ViewTab> tabs, ListViewState state, ProjectSummaryDto summary)
     {
         var request = state.Request;
-        ViewTab Fixed(string filter, string value, int? count = null, bool alert = false) => new(
-            Text.T("projects.View." + value),
-            $"{ProjectsModule.Pages}?{filter}={value}&{ListAddress.View}={ListAddress.NoView}",
-            state.Active is null && string.IsNullOrWhiteSpace(request.Search) && request.Filters.Count == 1 && request.Filters.GetValueOrDefault(filter) == value,
-            Count: count,
-            Alert: alert);
+        ViewTab Fixed(string value, string query, int? count = null, bool alert = false)
+        {
+            var filters = query.Split('&').Select(f => f.Split('=')).ToList();
+            return new ViewTab(
+                Text.T("projects.View." + value),
+                $"{ProjectsModule.Pages}?{query}&{ListAddress.View}={ListAddress.NoView}",
+                state.Active is null && string.IsNullOrWhiteSpace(request.Search) && request.Filters.Count == filters.Count && filters.All(f => request.Filters.GetValueOrDefault(f[0]) == f[1]),
+                Count: count,
+                Alert: alert);
+        }
+
         return
         [
             tabs[0],
-            Fixed(ProjectList.StatusFilter, ProjectList.Open, summary.Projects),
-            Fixed(ProjectList.BudgetFilter, ProjectList.Over, summary.OverBudget, alert: true),
-            Fixed(ProjectList.BudgetFilter, ProjectList.Unbilled),
+            Fixed(ProjectList.Open, ProjectList.StatusFilter + "=" + ProjectList.Open, summary.Projects),
+            Fixed(ProjectList.Over, ProjectList.OpenAndOver, summary.OverBudget, alert: true),
+            Fixed(ProjectList.Unbilled, ProjectList.BudgetFilter + "=" + ProjectList.Unbilled),
             .. tabs.Skip(1),
         ];
     }
