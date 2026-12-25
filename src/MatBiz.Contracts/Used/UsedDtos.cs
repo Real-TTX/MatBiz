@@ -146,7 +146,7 @@ public sealed record UsedItemInfo(
 /// <param name="By">Which day counts.</param>
 /// <param name="Page">The page, from 1.</param>
 /// <param name="PageSize">How many on a page (1 to 200).</param>
-public sealed record MarginQuery(DateOnly? From = null, DateOnly? To = null, InvoiceDateKind By = InvoiceDateKind.SupplyDate, int Page = 1, int PageSize = 50);
+public sealed record MarginQuery(DateOnly? From = null, DateOnly? To = null, InvoiceDateKind By = InvoiceDateKind.TaxDay, int Page = 1, int PageSize = 50);
 
 /// <summary>
 /// An entry of the margins, never changed and never deleted: what an invoice, a credit note or a cash discount did to the margin of one sold line. A credit note
@@ -171,6 +171,12 @@ public sealed record MarginRecordDto
 
     /// <summary>The last day of supply (the date of the document when it has none); for a cash discount the day of the payment.</summary>
     public DateOnly SupplyDate { get; init; }
+
+    /// <summary>
+    /// The day the tax counts (<see cref="InvoiceDateKind.TaxDay"/>), as the VAT return has it: of an invoice the last day of supply, of a credit note its date, of one that cancels an invoice the
+    /// day of that invoice, of a cash discount the day of the payment.
+    /// </summary>
+    public DateOnly TaxDay { get; init; }
 
     /// <summary>The booking of a cash discount; null for a document.</summary>
     public Guid? PaymentId { get; init; }
@@ -221,7 +227,14 @@ public sealed record MarginGapDto(
     string? Name,
     decimal Quantity,
     decimal SalePrice,
-    MarginGapReason Reason);
+    MarginGapReason Reason)
+{
+    /// <summary>The day its tax counts (<see cref="InvoiceDateKind.TaxDay"/>).</summary>
+    public DateOnly TaxDay { get; init; }
+
+    /// <summary>The rate of the tax in the margin: 0 when the company was a small business, so no tax is missing; null when nobody knows it.</summary>
+    public decimal? RatePercent { get; init; }
+}
 
 /// <summary>What one piece of a missing entry cost.</summary>
 /// <param name="PurchasePrice">The price of one piece, everything included.</param>
@@ -242,7 +255,10 @@ public sealed record MarginRateTotal(decimal RatePercent, decimal SalePrice, dec
 /// <param name="By">Which day put an entry into the period.</param>
 /// <param name="Currency">The currency of the company; entries have no other.</param>
 /// <param name="Rates">The sums per rate, the highest rate first; empty when there is no entry.</param>
-/// <param name="Missing">The sold lines without a margin; when there are any, the sums are too low.</param>
+/// <param name="Missing">
+/// The sold lines without a margin; when there are any, the sums are not complete. By <see cref="InvoiceDateKind.TaxDay"/> these are the lines of which something counts in the period: also one sold
+/// before it that a credit note or a cash discount of the period is about, and none that was taken back in the same period.
+/// </param>
 public sealed record MarginTotals(DateOnly From, DateOnly To, InvoiceDateKind By, string Currency, IReadOnlyList<MarginRateTotal> Rates, IReadOnlyList<MarginGapDto> Missing)
 {
     /// <summary>The margins of every rate.</summary>
@@ -254,3 +270,8 @@ public sealed record MarginTotals(DateOnly From, DateOnly To, InvoiceDateKind By
     /// <summary>The tax in the margins.</summary>
     public decimal MarginVat => Rates.Sum(r => r.MarginVat);
 }
+
+/// <summary>The tax in the margins of an invoice as it was issued, before any credit note or cash discount.</summary>
+/// <param name="InvoiceId">The invoice.</param>
+/// <param name="Tax">The tax; null while the margin of one of its lines is not known.</param>
+public sealed record InvoiceMarginTax(Guid InvoiceId, decimal? Tax);

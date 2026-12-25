@@ -40,12 +40,12 @@ public sealed class UsedApi : IModuleApi
             .Produces<UsedItemDto>();
 
         module.MapGet("/margins", (DateOnly? from, DateOnly? to, InvoiceDateKind? by, int? page, int? pageSize, MarginService margins, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await margins.ListAsync(new MarginQuery(from, to, by ?? InvoiceDateKind.SupplyDate, page ?? 1, pageSize ?? 50), ct))))
+            Results.Ok(await margins.ListAsync(new MarginQuery(from, to, by ?? InvoiceDateKind.TaxDay, page ?? 1, pageSize ?? 50), ct))))
             .RequireRight(UsedRights.Margin)
             .Produces<PageResult<MarginRecordDto>>();
 
         module.MapGet("/margins/totals", (DateOnly? from, DateOnly? to, InvoiceDateKind? by, MarginService margins, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await margins.TotalsAsync(new MarginQuery(from, to, by ?? InvoiceDateKind.SupplyDate), ct))))
+            Results.Ok(await margins.TotalsAsync(new MarginQuery(from, to, by ?? InvoiceDateKind.TaxDay), ct))))
             .RequireRight(UsedRights.Margin)
             .Produces<MarginTotals>();
 

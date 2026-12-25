@@ -99,6 +99,31 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
     internal static bool IsOtherPrice(UsedItem? piece, Bought bought) =>
         HasOnePrice(piece) && TaxMath.Round(piece!.PurchasePrice!.Value * bought.Quantity) != bought.Amount;
 
+    /// <summary>
+    /// The one price of a piece for everything the company bought of an item and still has: the price of one of its vouchers that gives the amount of each, to the cent. Null when they brought
+    /// different ones. What came in before a single piece was sold and bought again is gone. <paramref name="known"/> is the price the item has, right as long as it fits, and without any voucher.
+    /// </summary>
+    internal static async Task<(bool Fits, decimal? Price)> OnePriceAsync(Data.UsedDbContext db, Guid item, decimal? known, CancellationToken ct)
+    {
+        var lines = await db.VoucherLine.AsNoTracking().Where(l => l.ItemAppId == item && !l.Cancelled).OrderBy(l => l.Id).ToListAsync(ct);
+        var closing = await db.PieceSale.Where(s => s.ItemAppId == item && s.ClosedByVoucherAppId != null).Select(s => s.ClosedByVoucherAppId).ToListAsync(ct);
+        var bought = lines.Skip(Math.Max(0, lines.FindLastIndex(l => closing.Contains(l.VoucherAppId)))).Select(l => new Bought(l.Quantity, l.Amount)).ToList();
+        if (bought.Count == 0)
+        {
+            return (true, known);
+        }
+
+        foreach (var price in bought.Select(b => (decimal?)b.Price).Prepend(known).OfType<decimal>())
+        {
+            if (bought.TrueForAll(b => TaxMath.Round(price * b.Quantity) == b.Amount))
+            {
+                return (true, price);
+            }
+        }
+
+        return (false, null);
+    }
+
     private static bool HasOnePrice(UsedItem? piece) => piece is { MarginScheme: true, IsUnique: false, PurchasePrice: not null };
 
     private async Task IssueAsync(Data.UsedDbContext db, DocumentTransitionContext context, CancellationToken ct)
@@ -126,7 +151,7 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
 
             db.Add(new VoucherLine
             {
-                VoucherAppId = voucher.Id, ItemAppId = id, BeforePrice = piece.PurchasePrice, BeforeDate = piece.PurchaseDate, BeforeVoucherAppId = piece.VoucherAppId,
+                VoucherAppId = voucher.Id, ItemAppId = id, Quantity = bought.Quantity, Amount = bought.Amount, BeforePrice = piece.PurchasePrice, BeforeDate = piece.PurchaseDate, BeforeVoucherAppId = piece.VoucherAppId,
                 BeforeVoucherNumber = piece.VoucherNumber,
             });
             foreach (var sale in await db.PieceSale.Where(s => s.ItemAppId == id && !s.TakenBack && s.ClosedByVoucherAppId == null).ToListAsync(ct))

@@ -24,7 +24,7 @@ public sealed class GapModel(MarginService margins, UsedItemService pieces, IBiz
     public string Currency { get; private set; } = string.Empty;
 
     /// <summary>The margins of the month of the sale.</summary>
-    public string BackHref => UsedView.Margins(PeriodKind.Month, Gap.SupplyDate, InvoiceDateKind.SupplyDate);
+    public string BackHref => UsedView.Margins(PeriodKind.Month, Gap.TaxDay, InvoiceDateKind.TaxDay);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct) => await LoadAsync(ct) ? Page() : NotFound();
 

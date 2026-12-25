@@ -48,6 +48,7 @@ internal sealed class UsedDbContext(DbContextOptions<UsedDbContext> options, Biz
         modelBuilder.Entity<VoucherLine>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.VoucherAppId, x.ItemAppId }).IsUnique();
+            e.Property(x => x.Quantity).HasColumnType("numeric(18,3)");
             e.Property(x => x.BeforePrice).HasColumnType("numeric(18,4)");
             e.Property(x => x.BeforeVoucherNumber).HasMaxLength(Models.MarginRecord.NumberLength);
         });
@@ -57,6 +58,7 @@ internal sealed class UsedDbContext(DbContextOptions<UsedDbContext> options, Biz
             e.HasIndex(x => new { x.CompanyId, x.InvoiceAppId });
             e.HasIndex(x => new { x.CompanyId, x.SupplyDate });
             e.HasIndex(x => new { x.CompanyId, x.DocumentDate });
+            e.HasIndex(x => new { x.CompanyId, x.TaxDay });
             e.HasIndex(x => new { x.CompanyId, x.VoucherAppId }).HasFilter("\"VoucherAppId\" IS NOT NULL");
             e.Property(x => x.DocumentType).HasMaxLength(Models.MarginRecord.NumberLength);
             e.Property(x => x.DocumentNumber).HasMaxLength(Models.MarginRecord.NumberLength);
@@ -68,6 +70,8 @@ internal sealed class UsedDbContext(DbContextOptions<UsedDbContext> options, Biz
         modelBuilder.Entity<MarginGap>(e =>
         {
             e.HasIndex(x => new { x.CompanyId, x.LineAppId }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.Property(x => x.Steps).HasColumnType("jsonb");
+            e.Property(x => x.RatePercent).HasColumnType("numeric(9,4)");
             e.Property(x => x.DocumentNumber).HasMaxLength(Models.MarginRecord.NumberLength);
             e.Property(x => x.ItemNumber).HasMaxLength(Models.MarginRecord.NumberLength);
             e.Property(x => x.Name).HasMaxLength(Models.MarginRecord.NameLength);

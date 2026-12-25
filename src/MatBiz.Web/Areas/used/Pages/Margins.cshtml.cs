@@ -19,7 +19,7 @@ namespace MatBiz.Web.Areas.Used.Pages;
 
 /// <summary>
 /// The margins of a month, a quarter or a year (<c>/used/Margins</c>): the sums per rate, the sales whose purchase price is missing, and every entry with its document.
-/// The day of supply counts, or the date of the document.
+/// The day of the VAT return counts, so both show the same figures; or the day of supply, or the date of the document.
 /// </summary>
 [RequireRight(UsedRights.Margin)]
 public sealed class MarginsModel(MarginService margins, ITransfers transfers, ICompanyClock clock, IBizHost host) : UsedPage(host)
@@ -33,7 +33,7 @@ public sealed class MarginsModel(MarginService margins, ITransfers transfers, IC
     public DateOnly? From { get; set; }
 
     [BindProperty(SupportsGet = true)]
-    public InvoiceDateKind By { get; set; } = InvoiceDateKind.SupplyDate;
+    public InvoiceDateKind By { get; set; } = InvoiceDateKind.TaxDay;
 
     public PeriodKind Kind { get; private set; }
 

@@ -53,7 +53,7 @@ public sealed class UsedModule : BizModule
     public const string VoucherIcon = "archive";
 
     /// <summary>The icon of the margins.</summary>
-    public const string MarginIcon = "percent";
+    public const string MarginIcon = "calculator";
 
     /// <summary>The list of the pieces.</summary>
     public const string Pages = "/used";
@@ -68,7 +68,7 @@ public sealed class UsedModule : BizModule
     public const string VoucherPages = Pages + "/Vouchers";
 
     /// <summary>The margins of a period.</summary>
-    public const string MarginPage = Pages + "/Margins";
+    public const string MarginPage = UsedNames.MarginPage;
 
     /// <summary>The purchase price of a sale without a margin (<c>?id=</c>).</summary>
     public const string GapPage = Pages + "/Gap";

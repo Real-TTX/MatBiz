@@ -171,7 +171,7 @@ internal sealed class MarginExport(UsedScope scope, MarginService margins) : IEx
 
     public Task<IReadOnlyList<string>> ColumnsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(
     [
-        "used.Column.Kind", "used.Column.Document", "used.Column.DocumentDate", "used.Column.SupplyDate", "used.Column.ItemNumber", "used.Column.Item", "used.Column.Quantity",
+        "used.Column.Kind", "used.Column.Document", "used.Column.DocumentDate", "used.Column.SupplyDate", "used.Column.TaxDay", "used.Column.ItemNumber", "used.Column.Item", "used.Column.Quantity",
         "used.Column.SalePrice", "used.Column.PurchasePrice", "used.Column.Margin", "used.Column.Rate", "used.Column.MarginNet", "used.Column.MarginVat",
     ]);
 
@@ -181,7 +181,7 @@ internal sealed class MarginExport(UsedScope scope, MarginService margins) : IEx
         {
             yield return
             [
-                Text.In(scope.Actor.Language, "used.Kind." + r.Kind), r.DocumentNumber, Day(r.DocumentDate), Day(r.SupplyDate), r.ItemNumber, r.Name, r.Quantity.ToString("0.###", CultureInfo.InvariantCulture),
+                Text.In(scope.Actor.Language, "used.Kind." + r.Kind), r.DocumentNumber, Day(r.DocumentDate), Day(r.SupplyDate), Day(r.TaxDay), r.ItemNumber, r.Name, r.Quantity.ToString("0.###", CultureInfo.InvariantCulture),
                 Money(r.SalePrice), Money(r.PurchasePrice), Money(r.Margin), r.RatePercent.ToString("0.##", CultureInfo.InvariantCulture), Money(r.MarginNet), Money(r.MarginVat),
             ];
         }

@@ -56,7 +56,7 @@ public sealed class UsedItemService
     /// stays. A price a voucher gave, or with which the piece was sold, is not changed here.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>used_goods_only</c>, <c>used_unknown_condition</c>,
-    /// <c>used_margin_unknown</c>, <c>used_piece_sold</c>, <c>used_price_locked</c>, <c>invalid_price</c>, <c>too_long</c>, <c>conflict</c>.</exception>
+    /// <c>used_margin_unknown</c>, <c>used_piece_sold</c>, <c>used_other_price</c>, <c>used_price_locked</c>, <c>invalid_price</c>, <c>too_long</c>, <c>conflict</c>.</exception>
     public async Task<UsedItemDto> SaveAsync(Guid itemId, UsedItemInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -86,6 +86,7 @@ public sealed class UsedItemService
                     SetPrice(row, clean);
                 }
 
+                await HasOnePriceAsync(db, row, clean, ct);
                 row.UniqueSince = !clean.IsUnique ? null : row.IsUnique ? row.UniqueSince : _scope.Host.Clock.GetUtcNow().UtcDateTime;
                 (row.Condition, row.ConditionNote, row.SerialNumber, row.IsUnique, row.MarginScheme) = (clean.Condition, clean.ConditionNote, clean.SerialNumber, clean.IsUnique, clean.MarginScheme);
                 await MarginBook.FollowAsync(db, row, ct);
@@ -115,6 +116,8 @@ public sealed class UsedItemService
         {
             SetPrice(row, clean);
         }
+
+        await HasOnePriceAsync(_scope.Db, row, clean, ct);
     }
 
     /// <summary>What the list of the pieces offers (K-12).</summary>
@@ -150,6 +153,21 @@ public sealed class UsedItemService
         {
             throw UsedError.Of(UsedError.PieceSold, "used.Error.SoldStaysUnique", nameof(UsedItemInput.IsUnique));
         }
+    }
+
+    /// <summary>
+    /// Several of a kind under the margin scheme have one purchase price (<see cref="VoucherHandler.IsOtherPrice"/>): an item whose vouchers brought different ones does not become such an item,
+    /// also when somebody describes it only after the purchases.
+    /// </summary>
+    private static async Task HasOnePriceAsync(Data.UsedDbContext db, UsedItem row, UsedItemInput clean, CancellationToken ct)
+    {
+        if (clean is not { MarginScheme: true, IsUnique: false } || row is { MarginScheme: true, IsUnique: false })
+        {
+            return;
+        }
+
+        var (fits, price) = await VoucherHandler.OnePriceAsync(db, row.AppId, row.PurchasePrice, ct);
+        row.PurchasePrice = fits ? price : throw UsedError.Of(UsedError.OtherPrice, "used.Error.OtherPrices", nameof(UsedItemInput.MarginScheme));
     }
 
     private static void SetPrice(UsedItem row, UsedItemInput clean)

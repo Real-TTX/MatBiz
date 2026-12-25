@@ -8,6 +8,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Todos;
+using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
 using MatBiz.Used.Business;
@@ -230,6 +231,6 @@ public sealed class MarginTests(PaymentsFactory app)
 
 internal static class GapKit
 {
-    public static Task CloseAsync(this PaymentsFactory app, Kernel.Hosting.BizActor actor, Guid gap, decimal? price) =>
+    public static Task CloseAsync(this InvoicingFactory app, Kernel.Hosting.BizActor actor, Guid gap, decimal? price) =>
         app.AsAsync(actor, sp => sp.GetRequiredService<MarginService>().CloseGapAsync(gap, new MarginGapInput(price)));
 }

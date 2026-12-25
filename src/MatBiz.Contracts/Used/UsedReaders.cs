@@ -31,11 +31,15 @@ public interface IMarginReader
 
     /// <summary>
     /// The sums per rate of a period, both days included. <paramref name="by"/> reads the days of the entries as <see cref="IInvoiceReader.IssuedAsync"/> reads
-    /// those of the documents, so both put a document into the same period. A cash discount counts on the day of its payment. <see cref="MarginTotals.Missing"/>
-    /// names the sold lines of the period without a margin: a return with one of them is not complete.
+    /// those of the documents, so both put a document into the same period; the VAT return reads by <see cref="InvoiceDateKind.TaxDay"/>. A cash discount counts on the day of its payment.
+    /// <see cref="MarginTotals.Missing"/> names the sold lines of the period without a margin: a return with one of them is not complete. Every entry is rounded for itself and the sums only
+    /// add up, so they are the entries of <see cref="EntriesAsync"/> to the cent.
     /// </summary>
-    Task<MarginTotals> TotalsAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.SupplyDate, CancellationToken ct = default);
+    Task<MarginTotals> TotalsAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.TaxDay, CancellationToken ct = default);
 
     /// <summary>The entries behind <see cref="TotalsAsync"/>, each with its document, in the order of their days.</summary>
-    Task<IReadOnlyList<MarginRecordDto>> EntriesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.SupplyDate, CancellationToken ct = default);
+    Task<IReadOnlyList<MarginRecordDto>> EntriesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.TaxDay, CancellationToken ct = default);
+
+    /// <summary>How much tax was in the margins of each of <paramref name="invoices"/> when it was issued: for one that was written off. An invoice without a line under the margin scheme is not among them.</summary>
+    Task<IReadOnlyList<InvoiceMarginTax>> TaxesOfAsync(IReadOnlyCollection<Guid> invoices, CancellationToken ct = default);
 }

@@ -63,6 +63,48 @@ public sealed class UsedReviewTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task Several_of_a_kind_bought_at_different_prices_do_not_go_under_the_margin_scheme_afterwards()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync());
+        async Task<Guid> UnmarkedAsync(string name, bool unique = false) => await app.SinglePieceAsync(admin, name, 50m, i => i with { IsUnique = unique, MarginScheme = false });
+        async Task<string?> MarkAsync(Guid item, bool margin = true, bool unique = false) => (await ProblemsAsync(() => app.PiecesAsync(admin, async p =>
+            await p.SaveAsync(item, new UsedItemInput { Revision = (await p.GetAsync(item))!.Revision, IsUnique = unique, MarginScheme = margin })))).SingleOrDefault();
+
+        // first bought, then described: 10 for 10.00 each and 10 for 20.00 each
+        var needles = await UnmarkedAsync("Nadel");
+        await BuyAsync(admin, needles, 10m, 10m);
+        var second = await BuyAsync(admin, needles, 10m, 20m);
+        Assert.Equal(UsedError.OtherPrice, await MarkAsync(needles));
+        var number = (await app.PieceAsync(admin, needles)).ItemNumber;
+        var check = await ImportAsync(admin, Encoding.UTF8.GetBytes("Artikelnummer;Einzelst\u00fcck;Differenzbesteuerung\n" + number + ";nein;ja\n"), dryRun: true);
+        Assert.Equal((0, "marginScheme"), (check.Valid, Assert.Single(check.Errors).Field));
+        Assert.False((await app.PieceAsync(admin, needles)).MarginScheme);
+
+        // the other purchase is cancelled: one price is left
+        Assert.Empty(await ProblemsAsync(() => app.ActAsync(admin, second, VoucherActions.Cancel, "Falsch")));
+        Assert.Null(await MarkAsync(needles));
+        Assert.Equal(10m, (await app.PieceAsync(admin, needles)).PurchasePrice);
+
+        // taking the mark off and buying at another price is no way around it
+        Assert.Null(await MarkAsync(needles, margin: false));
+        await BuyAsync(admin, needles, 1m, 12m);
+        Assert.Equal(UsedError.OtherPrice, await MarkAsync(needles));
+
+        // 3 for 10.00 and one for 3.33 have the same price to the cent, whatever came last
+        var belts = await UnmarkedAsync("Riemen");
+        await BuyAsync(admin, belts, 3m, 10m / 3m);
+        await BuyAsync(admin, belts, 1m, 3.33m);
+        Assert.Null(await MarkAsync(belts));
+        Assert.Equal(3.3333m, (await app.PieceAsync(admin, belts)).PurchasePrice);
+
+        // a single piece that was sold and bought again: the first purchase is gone with it
+        var piece = await app.BoughtAsync(admin);
+        await app.SellAsync(admin, piece);
+        await app.BuyAsync(admin, piece, 300m);
+        Assert.Null(await MarkAsync(piece));
+    }
+
+    [DatabaseFact]
     public async Task A_voucher_with_an_impossible_price_says_so_at_its_line()
     {
         var admin = TestActors.Admin(await app.UsedCompanyAsync());
@@ -162,6 +204,9 @@ public sealed class UsedReviewTests(PaymentsFactory app)
         // sold and no longer offered: it still stands in the list, so its row finds it
         var gone = await app.BoughtAsync(admin);
         await app.SellAsync(admin, gone);
+
+        // what a spreadsheet would take for a formula
+        var signs = await app.SinglePieceAsync(admin, "Haube", 5m, i => i with { ConditionNote = "- Haube verkratzt", SerialNumber = "-A123" });
         await app.AsAsync(admin, async sp =>
         {
             var items = sp.GetRequiredService<ItemService>();
@@ -179,8 +224,9 @@ public sealed class UsedReviewTests(PaymentsFactory app)
         });
         Assert.Contains("1.1250", Encoding.UTF8.GetString(file), StringComparison.Ordinal);
         var run = await ImportAsync(admin, file, dryRun: false);
-        Assert.True((run.Rows, run.Imported) == (3, 3), string.Join(" | ", run.Errors.Select(e => $"{e.Line} {e.Field} {e.Message}")));
+        Assert.True((run.Rows, run.Imported) == (4, 4), string.Join(" | ", run.Errors.Select(e => $"{e.Line} {e.Field} {e.Message}")));
         Assert.Equal((1.125m, 1.125m, 249m), ((await app.PieceAsync(admin, typed)).PurchasePrice, (await app.PieceAsync(admin, bought)).PurchasePrice, (await app.PieceAsync(admin, gone)).PurchasePrice));
+        Assert.Equal(("- Haube verkratzt", "-A123"), await app.PieceAsync(admin, signs) is var read ? (read.ConditionNote, read.SerialNumber) : default);
     }
 
     [DatabaseFact]
@@ -284,13 +330,34 @@ public sealed class UsedReviewTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
-    public async Task An_empty_period_still_offers_both_dates()
+    public async Task An_empty_period_still_offers_every_date()
     {
         using var client = app.ClientAs(TestActors.Admin(await app.UsedCompanyAsync()));
         var page = await client.AssertPageAsync("/used/Margins?period=month&from=2026-05-05");
         Assert.Contains("used-margins-empty", page, StringComparison.Ordinal);
-        Assert.Contains("data-by=\"SupplyDate\"", page, StringComparison.Ordinal);
-        Assert.Contains("data-by=\"InvoiceDate\"", page, StringComparison.Ordinal);
+        Assert.All(Enum.GetValues<InvoiceDateKind>(), by => Assert.Contains($"data-by=\"{by}\"", page, StringComparison.Ordinal));
+        Assert.Contains("class=\"mat-seg__btn is-active\" href=\"/used/Margins?period=month&from=2026-05-01&by=TaxDay\"", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Every_date_has_its_texts_on_the_page()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync());
+        await app.SellAsync(admin, await app.BoughtAsync(admin));
+        using var client = app.ClientAs(admin);
+        foreach (var by in Enum.GetValues<InvoiceDateKind>())
+        {
+            var page = await client.AssertPageAsync("/used/Margins?period=month&from=2026-06-01&by=" + by);
+            Assert.DoesNotContain("used.By.", page, StringComparison.Ordinal);
+            Assert.Contains("data-entry-margin=\"200.00\"", page, StringComparison.Ordinal);
+        }
+
+        foreach (var language in new[] { "de", "en" })
+        {
+            var options = MarginList.Definition(language).Filters.Single(f => f.Name == MarginList.By).Options;
+            Assert.Equal(Enum.GetValues<InvoiceDateKind>().Length, options.Count);
+            Assert.DoesNotContain(options, o => o.Label.StartsWith("used.", StringComparison.Ordinal));
+        }
     }
 
     [DatabaseFact]
@@ -315,7 +382,7 @@ public sealed class UsedReviewTests(PaymentsFactory app)
         await app.SwitchAsync(company, on: false);
         await app.IssueAsync(admin, unknown);
         await app.SwitchAsync(company, on: true);
-        Assert.Equal((1, (DateOnly?)PaymentsFactory.Today), await GapsAsync());
+        Assert.Equal((1, (DateOnly?)new DateOnly(2026, 6, 1)), await GapsAsync());
         Assert.Contains("Trage nach", await client.AssertPageAsync("/used/Margins?period=month&from=2026-06-01"), StringComparison.Ordinal);
 
         Task<(int, DateOnly?)> GapsAsync() => app.MarginAsync(admin, async m => (await m.GapsAsync(default), await m.FirstGapAsync(default)));
@@ -336,11 +403,11 @@ public sealed class UsedReviewTests(PaymentsFactory app)
     }
 
     /// <summary>An issued voucher over several of a kind.</summary>
-    private async Task BuyAsync(BizActor actor, Guid item, decimal quantity, decimal each)
+    private async Task<DocumentDto> BuyAsync(BizActor actor, Guid item, decimal quantity, decimal each)
     {
         var draft = await app.VoucherDraftAsync(actor, item, each);
         var lines = DocumentInputs.From(draft).Lines!.Select(l => l with { Quantity = quantity }).ToList();
-        await app.ActAsync(actor, await app.DocsAsync(actor, d => d.UpdateAsync(draft.Id, DocumentInputs.From(draft) with { Lines = lines }, draft.Revision)), VoucherActions.Issue);
+        return await app.ActAsync(actor, await app.DocsAsync(actor, d => d.UpdateAsync(draft.Id, DocumentInputs.From(draft) with { Lines = lines }, draft.Revision)), VoucherActions.Issue);
     }
 
     private Task TextAsync(BizActor actor, string text) => app.AsAsync(actor, sp => sp.GetRequiredService<SettingsService>().SaveAsync(

@@ -26,12 +26,15 @@ namespace MatBiz.Used.Data.Migrations
                     DocumentNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     DocumentDate = table.Column<DateOnly>(type: "date", nullable: false),
                     SupplyDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    TaxDay = table.Column<DateOnly>(type: "date", nullable: false),
+                    Steps = table.Column<string>(type: "jsonb", nullable: true),
                     LineAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     ItemAppId = table.Column<Guid>(type: "uuid", nullable: true),
                     ItemNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     Name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Quantity = table.Column<decimal>(type: "numeric(18,3)", nullable: false),
                     SalePrice = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
+                    RatePercent = table.Column<decimal>(type: "numeric(9,4)", nullable: true),
                     Reason = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     PurchasePrice = table.Column<decimal>(type: "numeric(18,4)", nullable: true),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
@@ -64,6 +67,7 @@ namespace MatBiz.Used.Data.Migrations
                     DocumentNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     DocumentDate = table.Column<DateOnly>(type: "date", nullable: false),
                     SupplyDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    TaxDay = table.Column<DateOnly>(type: "date", nullable: false),
                     ItemAppId = table.Column<Guid>(type: "uuid", nullable: true),
                     ItemNumber = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     Name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
@@ -184,6 +188,8 @@ namespace MatBiz.Used.Data.Migrations
                     VoucherAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     ItemAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Cancelled = table.Column<bool>(type: "boolean", nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(18,3)", nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     BeforePrice = table.Column<decimal>(type: "numeric(18,4)", nullable: true),
                     BeforeDate = table.Column<DateOnly>(type: "date", nullable: true),
                     BeforeVoucherAppId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -260,6 +266,12 @@ namespace MatBiz.Used.Data.Migrations
                 schema: "used",
                 table: "MarginRecord",
                 columns: new[] { "CompanyId", "SupplyDate" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MarginRecord_CompanyId_TaxDay",
+                schema: "used",
+                table: "MarginRecord",
+                columns: new[] { "CompanyId", "TaxDay" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_MarginRecord_CompanyId_VoucherAppId",

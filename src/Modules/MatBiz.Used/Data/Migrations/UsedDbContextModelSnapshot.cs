@@ -132,6 +132,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("numeric(18,3)");
 
+                    b.Property<decimal?>("RatePercent")
+                        .HasColumnType("numeric(9,4)");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -144,7 +147,13 @@ namespace MatBiz.Used.Data.Migrations
                     b.Property<decimal>("SalePrice")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("Steps")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateOnly>("SupplyDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("TaxDay")
                         .HasColumnType("date");
 
                     b.Property<DateTime>("UpdateDate")
@@ -262,6 +271,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.Property<DateOnly>("SupplyDate")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly>("TaxDay")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("UpdateDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -286,6 +298,8 @@ namespace MatBiz.Used.Data.Migrations
                     b.HasIndex("CompanyId", "InvoiceAppId");
 
                     b.HasIndex("CompanyId", "SupplyDate");
+
+                    b.HasIndex("CompanyId", "TaxDay");
 
                     b.HasIndex("CompanyId", "VoucherAppId")
                         .HasFilter("\"VoucherAppId\" IS NOT NULL");
@@ -456,6 +470,9 @@ namespace MatBiz.Used.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -487,6 +504,9 @@ namespace MatBiz.Used.Data.Migrations
 
                     b.Property<Guid>("ItemAppId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(18,3)");
 
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Payments;
@@ -5,6 +6,7 @@ using MatBiz.Contracts.Used;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Domain.Used;
 using MatBiz.Kernel.Documents;
 using MatBiz.Used.Data;
@@ -192,9 +194,10 @@ internal sealed class MarginBook(UsedScope scope)
                     db.Add(gap);
                 }
 
-                (gap.DocumentNumber, gap.DocumentDate, gap.SupplyDate) = (invoice.Number, invoice.DocumentDate, SupplyOf(invoice));
+                (gap.DocumentNumber, gap.DocumentDate, gap.SupplyDate, gap.TaxDay) = (invoice.Number, invoice.DocumentDate, SupplyOf(invoice), SupplyOf(invoice));
+                gap.Steps = JsonSerializer.Serialize(StepsOf(family, line));
                 (gap.ItemAppId, gap.ItemNumber, gap.Name) = (line.ItemId, line.ItemNumber, Short(line.Name));
-                (gap.Quantity, gap.SalePrice, gap.Reason) = (line.Quantity, prices[line.Id], reason);
+                (gap.Quantity, gap.SalePrice, gap.RatePercent, gap.Reason) = (line.Quantity, prices[line.Id], rate, reason);
                 continue;
             }
 
@@ -207,8 +210,8 @@ internal sealed class MarginBook(UsedScope scope)
             var entry = new MarginRecord
             {
                 Kind = MarginRecordKind.Sale, SourceAppId = invoice.Id, InvoiceAppId = invoice.Id, LineAppId = line.Id, DocumentAppId = invoice.Id, DocumentType = invoice.TypeId,
-                DocumentNumber = invoice.Number, DocumentDate = invoice.DocumentDate, SupplyDate = SupplyOf(invoice), ItemAppId = line.ItemId, ItemNumber = line.ItemNumber,
-                Name = Short(line.Name), RatePercent = sale.RatePercent, VoucherAppId = gap?.PurchasePrice is null ? own?.VoucherAppId : null,
+                DocumentNumber = invoice.Number, DocumentDate = invoice.DocumentDate, SupplyDate = SupplyOf(invoice), TaxDay = SupplyOf(invoice),
+                ItemAppId = line.ItemId, ItemNumber = line.ItemNumber, Name = Short(line.Name), RatePercent = sale.RatePercent, VoucherAppId = gap?.PurchasePrice is null ? own?.VoucherAppId : null,
             };
             db.Add(Entry(entry, entry, 0m, MarginScheme.State(sale, sale.Quantity)));
             sales.Add(entry);
@@ -218,17 +221,28 @@ internal sealed class MarginBook(UsedScope scope)
     }
 
     /// <summary>
-    /// Whether nothing is missing at a line without a margin, because its credit notes took all of it back. When they lie in a later month the margin is missing in the month
-    /// of the invoice all the same and is taken back in theirs, so whoever can enter a price is still asked for it.
+    /// Whether nothing is missing at a line without a margin, because its credit notes took all of it back. When they lie in a later month, by any of the days a period can go by, the
+    /// margin is missing in the month of the invoice all the same and is taken back in theirs, so whoever can enter a price is still asked for it.
     /// </summary>
     private static bool IsSettled(Family family, DocumentLineDto line, MarginGapReason reason)
     {
         var notes = family.Notes.Where(n => Items(n).Any(l => l.SourceLineId == line.Id)).ToList();
         return notes.Count > 0
             && line.Quantity + notes.SelectMany(Items).Where(l => l.SourceLineId == line.Id).Sum(l => l.Quantity) == 0m
-            && (!MarginService.CanClose(reason) || notes.TrueForAll(n => SameMonth(n.DocumentDate, family.Invoice.DocumentDate) && SameMonth(SupplyOf(n), SupplyOf(family.Invoice))));
+            && (!MarginService.CanClose(reason) || notes.TrueForAll(n => SameMonth(n.DocumentDate, family.Invoice.DocumentDate) && SameMonth(SupplyOf(n), SupplyOf(family.Invoice)) && SameMonth(TaxDayOf(n, SupplyOf(family.Invoice)), SupplyOf(family.Invoice))));
 
         static bool SameMonth(DateOnly a, DateOnly b) => (a.Year, a.Month) == (b.Year, b.Month);
+    }
+
+    /// <summary>What happened to a line without a margin after the sale, so that whoever asks for a period hears whether something of it is missing there.</summary>
+    private static List<MarginGapStep> StepsOf(Family family, DocumentLineDto line)
+    {
+        var documents = family.Notes.Select(n => n.Id).Append(family.Invoice.Id).ToHashSet();
+        return
+        [
+            .. family.Notes.Select(n => new MarginGapStep(TaxDayOf(n, SupplyOf(family.Invoice)), Items(n).Where(l => l.SourceLineId == line.Id).Sum(l => l.Quantity), 0m)).Where(s => s.Quantity != 0m),
+            .. family.Payments.Select(p => new MarginGapStep(p.Date, 0m, DiscountOf(p, documents))).Where(s => s.Discount != 0m),
+        ];
     }
 
     /// <summary>
@@ -429,6 +443,9 @@ internal sealed class MarginBook(UsedScope scope)
     /// <summary>The day that puts a document into a period by its supply, as the readers of the core have it.</summary>
     public static DateOnly SupplyOf(DocumentDto document) => document.SupplyDateTo ?? document.SupplyDate ?? document.DocumentDate;
 
+    /// <summary>The day the tax of a credit note counts; <paramref name="invoice"/> is that of its invoice.</summary>
+    private static DateOnly TaxDayOf(DocumentDto note, DateOnly invoice) => TaxDay.OfSale(note.Kind, note.DocumentDate, note.SupplyDate, note.SupplyDateTo, invoice);
+
     private static async Task<Dictionary<Guid, UsedItem>> PiecesAsync(UsedDbContext db, IEnumerable<DocumentLineDto> lines, CancellationToken ct)
     {
         var ids = lines.Where(l => l.ItemId is not null).Select(l => l.ItemId!.Value).Distinct().ToList();
@@ -439,12 +456,13 @@ internal sealed class MarginBook(UsedScope scope)
     {
         Kind = MarginRecordKind.CreditNote, SourceAppId = note.Id, InvoiceAppId = sale.InvoiceAppId, LineAppId = sale.LineAppId, DocumentAppId = note.Id, DocumentType = note.TypeId,
         DocumentNumber = note.Number, DocumentDate = note.DocumentDate, SupplyDate = SupplyOf(note),
+        TaxDay = TaxDayOf(note, sale.TaxDay),
     };
 
     private static MarginRecord Of(ReceivedPaymentDto payment, MarginRecord sale) => new()
     {
         Kind = MarginRecordKind.CashDiscount, SourceAppId = payment.Id, InvoiceAppId = sale.InvoiceAppId, LineAppId = sale.LineAppId, DocumentAppId = sale.DocumentAppId, DocumentType = sale.DocumentType,
-        DocumentNumber = sale.DocumentNumber, DocumentDate = payment.Date, SupplyDate = payment.Date,
+        DocumentNumber = sale.DocumentNumber, DocumentDate = payment.Date, SupplyDate = payment.Date, TaxDay = payment.Date,
     };
 
     private static MarginRecord Entry(MarginRecord entry, MarginRecord sale, decimal discount, MarginAmounts amounts)

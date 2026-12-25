@@ -22,7 +22,7 @@
         <p class="mat-page__sub" id="used-period" data-from="@sum.From.ToString("yyyy-MM-dd")" data-to="@sum.To.ToString("yyyy-MM-dd")">@Model.Name &middot; @L["used.By." + Model.By]</p>
     </div>
     <nav class="mat-seg" aria-label="@L["used.Field.By"]" id="used-by">
-        @foreach (var by in Enum.GetValues<InvoiceDateKind>())
+        @foreach (var by in MarginList.Days)
         {
             var on = by == Model.By;
             <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@UsedView.Margins(Model.Kind, sum.From, by)" aria-current="@(on ? "page" : null)" data-by="@by">@L["used.By.Short." + by]</a>
@@ -164,7 +164,7 @@
                         @if (Model.OpensDocuments) { <a class="mat-mono" href="@UsedView.Document(e.DocumentType, e.DocumentId)">@e.DocumentNumber</a> } else { <span class="mat-mono">@e.DocumentNumber</span> }
                         @if (e.Kind == MarginRecordKind.CashDiscount) { <span class="mat-pill">@L["used.Kind.CashDiscount"]</span> }
                     </td>
-                    <td class="mat-nowrap" data-label="@L["used.Column.Date"]">@UsedView.Day(Model.By == InvoiceDateKind.SupplyDate ? e.SupplyDate : e.DocumentDate)</td>
+                    <td class="mat-nowrap" data-label="@L["used.Column.Date"]">@UsedView.Day(Model.By switch { InvoiceDateKind.TaxDay => e.TaxDay, InvoiceDateKind.SupplyDate => e.SupplyDate, _ => e.DocumentDate })</td>
                     <td data-label="@L["used.Column.Item"]">@if (e.ItemAppId is { } item && Model.Has(UsedRights.Read)) { <a href="@UsedView.Item(item)">@e.Name</a> } else { @e.Name }</td>
                     <td class="mat-num mat-nowrap" data-label="@L["used.Column.SalePrice"]">@UsedView.Money(e.SalePrice, sum.Currency)</td>
                     <td class="mat-num mat-nowrap" data-label="@L["used.Column.PurchasePrice"]">@UsedView.Money(e.PurchasePrice, sum.Currency)</td>

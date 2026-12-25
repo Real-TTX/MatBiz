@@ -64,6 +64,9 @@ public static class UsedNames
     /// <summary>The kind of record of a piece; its id is that of the item.</summary>
     public const string ItemRecord = "used.item";
 
+    /// <summary>The page of the margins; it takes <c>period</c> (<c>month</c>, <c>quarter</c>, <c>year</c>), <c>from</c> and <c>by</c>.</summary>
+    public const string MarginPage = "/used/Margins";
+
     /// <summary>The extension of the lines of sales documents: condition and serial number as they stood when the document was written.</summary>
     public const string PieceExtension = "used.piece";
 }

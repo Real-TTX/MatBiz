@@ -88,6 +88,12 @@ internal sealed class VoucherLine : CompanyEntity, INotAudited, INotInChangeLog
     /// <summary>The voucher was cancelled.</summary>
     public bool Cancelled { get; set; }
 
+    /// <summary>How many pieces it brought.</summary>
+    public decimal Quantity { get; set; }
+
+    /// <summary>What they cost together, after every discount.</summary>
+    public decimal Amount { get; set; }
+
     public decimal? BeforePrice { get; set; }
 
     public DateOnly? BeforeDate { get; set; }
@@ -130,6 +136,9 @@ internal sealed class MarginRecord : CompanyEntity, INotAudited, INotInChangeLog
     /// <summary>The last day of supply; the day of the payment for a cash discount.</summary>
     public DateOnly SupplyDate { get; set; }
 
+    /// <summary>The day the tax counts (<see cref="Domain.Tax.Reporting.TaxDay"/>), the same as that of the document in the VAT return; the day of the payment for a cash discount.</summary>
+    public DateOnly TaxDay { get; set; }
+
     public Guid? ItemAppId { get; set; }
 
     public string? ItemNumber { get; set; }
@@ -157,6 +166,9 @@ internal sealed class MarginRecord : CompanyEntity, INotAudited, INotInChangeLog
     public Guid? VoucherAppId { get; set; }
 }
 
+/// <summary>What a credit note took back of a line without a margin, or a cash discount on its invoice, on the day its tax counts.</summary>
+internal sealed record MarginGapStep(DateOnly Day, decimal Quantity, decimal Discount);
+
 /// <summary>A line sold under the margin scheme whose margin cannot be worked out (table <c>used.MarginGap</c>); it goes when the entry is written.</summary>
 internal sealed class MarginGap : CompanyEntity, INotAudited, INotInChangeLog
 {
@@ -167,6 +179,12 @@ internal sealed class MarginGap : CompanyEntity, INotAudited, INotInChangeLog
     public DateOnly DocumentDate { get; set; }
 
     public DateOnly SupplyDate { get; set; }
+
+    /// <summary>The day the tax of the sale counts (<see cref="MarginRecord.TaxDay"/>).</summary>
+    public DateOnly TaxDay { get; set; }
+
+    /// <summary>What happened to the line since, as JSON: the <see cref="MarginGapStep"/>s of its credit notes and cash discounts.</summary>
+    public string? Steps { get; set; }
 
     public Guid LineAppId { get; set; }
 
@@ -179,6 +197,9 @@ internal sealed class MarginGap : CompanyEntity, INotAudited, INotInChangeLog
     public decimal Quantity { get; set; }
 
     public decimal SalePrice { get; set; }
+
+    /// <summary>The rate of the tax in the margin; 0 when the company was a small business, null when nobody knows it.</summary>
+    public decimal? RatePercent { get; set; }
 
     public MarginGapReason Reason { get; set; }
 

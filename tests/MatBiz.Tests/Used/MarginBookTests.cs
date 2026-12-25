@@ -112,22 +112,46 @@ public sealed class MarginBookTests(PaymentsFactory app)
         await app.IssueAsync(admin, await app.CreditAsync(admin, june, 1m));
         Assert.Empty((await app.TotalsAsync(admin, Year)).Missing);
 
-        // a later month took it back: the margin of May is missing all the same
+        // a later month took it back: by the date of the document the margin of May is missing all the same; in the return both stand in May and are nothing, so nobody is reminded
         var may = await IssueWhileOffAsync(company, await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [item], d => d with { DocumentDate = May }));
         await app.CancelAsync(admin, may.Id);
-        var gap = Assert.Single((await app.TotalsAsync(admin, Year)).Missing);
+        Assert.Empty((await app.TotalsAsync(admin, Year)).Missing);
+        Assert.Equal((0, (DateOnly?)null), await app.MarginAsync(admin, async m => (await m.GapsAsync(default), await m.FirstGapAsync(default))));
+        var byDate = Year with { By = InvoiceDateKind.InvoiceDate };
+        var gap = Assert.Single((await app.TotalsAsync(admin, byDate)).Missing);
         Assert.Equal((may.Id, MarginGapReason.PurchasePrice), (gap.DocumentId, gap.Reason));
 
         // the events and catching up bring none of them back
         await app.DispatchAsync();
         await app.SwitchAsync(company, on: false);
         await app.SwitchAsync(company, on: true);
-        Assert.Equal(gap.Id, Assert.Single((await app.TotalsAsync(admin, Year)).Missing).Id);
+        Assert.Equal(gap.Id, Assert.Single((await app.TotalsAsync(admin, byDate)).Missing).Id);
         await app.CloseAsync(admin, gap.Id, 20m);
         Assert.Equal((30m, 0), await app.TotalsAsync(admin, new MarginQuery(new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 31), InvoiceDateKind.InvoiceDate)) is var before ? (before.Margin, before.Missing.Count) : default);
         Assert.Equal(-30m, (await app.TotalsAsync(admin, June with { By = InvoiceDateKind.InvoiceDate })).Margin);
 
         static DocumentInput Twice(DocumentInput input) => input with { Lines = [.. input.Lines!.Select(l => l with { Quantity = 2m })] };
+    }
+
+    [DatabaseFact]
+    public async Task A_sale_and_its_credit_note_in_two_months_of_the_return_wait_for_the_price()
+    {
+        // delivered in May, invoiced in June and taken back whole in June: the same month by both dates of the documents, not by the day of the tax
+        var company = await app.UsedCompanyAsync(requireVoucher: false);
+        var admin = TestActors.Admin(company);
+        var item = await app.SinglePieceAsync(admin, "Tonabnehmer", 50m);
+        var invoice = await IssueWhileOffAsync(company, await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [item], d => d with { DocumentDate = new DateOnly(2026, 6, 2), SupplyDate = May }));
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+
+        var inMay = new MarginQuery(new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 31));
+        foreach (var month in new[] { inMay, June })
+        {
+            Assert.Equal((invoice.Id, May), Assert.Single((await app.TotalsAsync(admin, month)).Missing) is var gap ? (gap.DocumentId, gap.TaxDay) : default);
+        }
+
+        Assert.Equal((1, (DateOnly?)new DateOnly(2026, 5, 1)), await app.MarginAsync(admin, async m => (await m.GapsAsync(default), await m.FirstGapAsync(default))));
+        await app.CloseAsync(admin, (await app.TotalsAsync(admin, June)).Missing[0].Id, 20m);
+        Assert.Equal((30m, -30m), ((await app.TotalsAsync(admin, inMay)).Margin, (await app.TotalsAsync(admin, June)).Margin));
     }
 
     [DatabaseFact]

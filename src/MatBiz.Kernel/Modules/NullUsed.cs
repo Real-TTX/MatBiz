@@ -18,9 +18,11 @@ public sealed class NullMarginReader : IMarginReader
 {
     public bool Available => false;
 
-    public Task<MarginTotals> TotalsAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.SupplyDate, CancellationToken ct = default) =>
+    public Task<MarginTotals> TotalsAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.TaxDay, CancellationToken ct = default) =>
         Task.FromResult(new MarginTotals(from, to, by, string.Empty, [], []));
 
-    public Task<IReadOnlyList<MarginRecordDto>> EntriesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.SupplyDate, CancellationToken ct = default) =>
+    public Task<IReadOnlyList<MarginRecordDto>> EntriesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.TaxDay, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<MarginRecordDto>>([]);
+
+    public Task<IReadOnlyList<InvoiceMarginTax>> TaxesOfAsync(IReadOnlyCollection<Guid> invoices, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<InvoiceMarginTax>>([]);
 }
