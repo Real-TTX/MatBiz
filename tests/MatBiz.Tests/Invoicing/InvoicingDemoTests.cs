@@ -38,7 +38,8 @@ public sealed class InvoicingDemoTests
             Assert.Contains(invoices, s => s.EndsWith(" " + state, StringComparison.Ordinal));
         }
 
-        Assert.Equal((2, 3), (invoices.Count(s => s.EndsWith(" draft", StringComparison.Ordinal)), invoices.Count(s => s.EndsWith(" paid", StringComparison.Ordinal))));
+        // three are paid from the demo of the payments, one by the statement of the demo of the bank
+        Assert.Equal((2, 4), (invoices.Count(s => s.EndsWith(" draft", StringComparison.Ordinal)), invoices.Count(s => s.EndsWith(" paid", StringComparison.Ordinal))));
         var notes = (await DocsAsync(d => d.ListAsync(new DocumentQuery(InvoicingDocuments.CreditNote)))).Items;
         Assert.Equal([DocumentKind.Cancellation, DocumentKind.Correction], notes.Select(n => n.Kind).Order());
 

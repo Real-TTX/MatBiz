@@ -66,6 +66,165 @@
     ]
   },
   {
+    "type": "bank.statement.imported",
+    "version": 1,
+    "moduleId": "bank",
+    "descriptionKey": "bank.Event.StatementImported",
+    "fields": [
+      {
+        "name": "importId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "source",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "total",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "added",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "duplicates",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "balance",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "balanceDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "bank.transaction.matched",
+    "version": 1,
+    "moduleId": "bank",
+    "descriptionKey": "bank.Event.TransactionMatched",
+    "fields": [
+      {
+        "name": "transactionId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "bookingDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "assigned",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "automatic",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "allocations",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "bank.transaction.unmatched",
+    "version": 1,
+    "moduleId": "bank",
+    "descriptionKey": "bank.Event.TransactionUnmatched",
+    "fields": [
+      {
+        "name": "transactionId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "accountId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "bookingDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "assigned",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "automatic",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "allocations",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "contacts.contact.created",
     "version": 1,
     "moduleId": "contacts",
