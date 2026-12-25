@@ -180,7 +180,9 @@ public sealed class PeriodProbe
 /// <summary>The numbers of the kernel; the one a test names fails once.</summary>
 internal sealed class TestNumbers(INumbers inner, PeriodProbe probe, IBizHost host) : INumbers
 {
-    public Task<string> NextAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default)
+    public async Task<string> NextAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default) => (await TakeAsync(db, range, date, ct)).Number;
+
+    public Task<TakenNumber> TakeAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default)
     {
         if (range == PaymentsModule.NoticeRange && host.Actor.CompanyId is { } company && probe.FailingNumbers.TryGetValue(company, out var left))
         {
@@ -193,7 +195,7 @@ internal sealed class TestNumbers(INumbers inner, PeriodProbe probe, IBizHost ho
             probe.FailingNumbers[company] = left - 1;
         }
 
-        return inner.NextAsync(db, range, date, ct);
+        return inner.TakeAsync(db, range, date, ct);
     }
 
     public Task<string> PeekAsync(string range, DateOnly date, CancellationToken ct = default) => inner.PeekAsync(range, date, ct);

@@ -17,6 +17,12 @@ internal sealed class CompanyTaxProfiles(IBizHost host, ICompanyReader companies
 
     public async Task<TaxProfile> ForCompanyAsync(CancellationToken ct = default) => (await LoadAsync(ct)).Profile;
 
+    public async Task<PriceRates> PriceRatesAsync(DateOnly day, CancellationToken ct = default)
+    {
+        var (_, profile, _, company) = await LoadAsync(ct);
+        return new PriceRates(profile, company.SmallBusiness, day);
+    }
+
     public async Task<TaxSituation> SituationAsync(TaxDirection direction, DocumentPartyDto? partner, SupplyKind supply = SupplyKind.Goods, CancellationToken ct = default)
     {
         var (_, profile, usesOss, company) = await LoadAsync(ct);

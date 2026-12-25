@@ -83,6 +83,9 @@ internal sealed partial class DocumentService
         counter.DiscountLabel = original.DiscountLabel;
         counter.Reference = original.Number;
 
+        // it says what the original says, also when the company words its notes anew or the module that does is off by then
+        counter.TaxNotes = original.TaxNotes;
+
         // the company takes back a paper of its partner with one of its own: that one has neither the partner's number nor its file (W-04)
         counter.Fields = KeepFields(original.Fields, type.IsReceived ? [.. type.Fields.Where(f => !f.OnlyThisDocument && !f.Fixed)] : type.Fields);
         counter.DueDate = DocumentMath.DueDate(counter.DocumentDate, counter.PaymentTermDays);
@@ -721,7 +724,7 @@ internal sealed partial class DocumentService
         var problems = await ComputeAsync(document, type, Contracts.Extensions.LineStage.Draft, [], ct);
         if (type.NumberAt == NumberAt.Created)
         {
-            document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
+            await TakeNumberAsync(document, type.NumberRange, ct);
         }
 
         await db.SaveChangesAsync(ct);

@@ -448,6 +448,11 @@ public interface ITaxProfiles
     Task<TaxProfile> ForCompanyAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// The rates a stored price (of an item, a condition) is turned with between net and gross on <paramref name="day"/>, 0 for a small business: the one source of every such conversion (R-07).
+    /// </summary>
+    Task<PriceRates> PriceRatesAsync(DateOnly day, CancellationToken ct = default);
+
+    /// <summary>
     /// The situation of a document for the tax engine: the company (small business, VAT id, one-stop shop) and the snapshot of the partner
     /// (country, business, VAT id).
     /// </summary>

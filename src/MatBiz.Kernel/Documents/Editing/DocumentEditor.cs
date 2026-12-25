@@ -298,6 +298,7 @@ internal sealed class DocumentEditor(
         }
 
         if (before.ContactId == after.ContactId && before.DocumentDate == after.DocumentDate && before.PriceMode == after.PriceMode
+            && before.SupplyDate == after.SupplyDate && before.SupplyDateTo == after.SupplyDateTo
             && string.Equals(before.Currency, after.Currency, StringComparison.OrdinalIgnoreCase))
         {
             return new PricesFollowed(after, []);
@@ -776,10 +777,11 @@ internal sealed class DocumentEditor(
     {
         mode = IsFinalPrice(taxCase) ? PriceMode.Gross : mode;
         var day = input.DocumentDate ?? await clock.TodayAsync(ct);
+        var supply = SupplyDay.Of(day, input.SupplyDate, input.SupplyDateTo);
         ItemLine? line;
         try
         {
-            line = await items.LineAsync(new ItemLineRequest(itemId, quantity, group, day, mode), ct);
+            line = await items.LineAsync(new ItemLineRequest(itemId, quantity, group, day, mode) { SupplyDay = supply }, ct);
         }
         catch (BizException ex) when (!strict && ex.Code == TaxRateMissing)
         {
@@ -803,7 +805,7 @@ internal sealed class DocumentEditor(
         if (sources.Count > 0)
         {
             var currency = string.IsNullOrWhiteSpace(input.Currency) ? (await taxes.ForCompanyAsync(ct)).Currency : input.Currency.Trim().ToUpperInvariant();
-            var request = new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group);
+            var request = new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group) { SupplyDay = supply };
             foreach (var source in sources)
             {
                 var prices = RecordParts.Make<IPriceSource>(services, source.Implementation);

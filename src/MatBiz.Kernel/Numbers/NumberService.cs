@@ -37,7 +37,9 @@ internal sealed class NumberService : INumbers
         _usages = usages;
     }
 
-    public async Task<string> NextAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default)
+    public async Task<string> NextAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default) => (await TakeAsync(db, range, date, ct)).Number;
+
+    public async Task<TakenNumber> TakeAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentException.ThrowIfNullOrWhiteSpace(range);
@@ -54,11 +56,11 @@ internal sealed class NumberService : INumbers
         var usage = UsageOf(range);
         for (var tries = 0; ; tries++)
         {
-            var counter = await TakeAsync(db, transaction.GetDbTransaction(), company, range, period, ct);
+            var counter = await CountUpAsync(db, transaction.GetDbTransaction(), company, range, period, ct);
             var number = NumberPattern.Format(pattern, date, counter);
             if (usage is null || !await usage.AnyInUseAsync([number], ct))
             {
-                return number;
+                return new TakenNumber(number, counter, period);
             }
 
             if (tries >= MaxSkip)
@@ -200,7 +202,7 @@ internal sealed class NumberService : INumbers
     }
 
     /// <summary>Counts the range up by one in the caller's transaction and returns the new counter.</summary>
-    private Task<long> TakeAsync(BizDbContext db, DbTransaction transaction, long company, string range, string period, CancellationToken ct) =>
+    private Task<long> CountUpAsync(BizDbContext db, DbTransaction transaction, long company, string range, string period, CancellationToken ct) =>
         UpsertAsync(db, transaction, company, range, period, "s.\"LastValue\" + 1", 1L, ct);
 
     /// <summary>

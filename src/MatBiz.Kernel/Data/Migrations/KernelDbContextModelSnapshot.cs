@@ -877,6 +877,13 @@ namespace MatBiz.Kernel.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<long?>("NumberCounter")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NumberPeriod")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
                     b.Property<string>("NumberRange")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -943,6 +950,9 @@ namespace MatBiz.Kernel.Data.Migrations
 
                     b.Property<string>("TaxLines")
                         .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("TaxNotes")
                         .HasColumnType("jsonb");
 
                     b.Property<decimal>("TaxTotal")

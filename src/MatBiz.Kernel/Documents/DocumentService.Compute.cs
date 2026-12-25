@@ -46,6 +46,7 @@ internal sealed partial class DocumentService
         public const string SourceCancelled = "source_cancelled";
         public const string DiscountExceedsSource = "discount_exceeds_source";
         public const string DiscountLeft = "discount_left";
+        public const string SupplyRateChanges = "supply_rate_changes";
 
         // W-04: how the amounts of a partner's paper fit its lines
         public const string StatedRounded = "stated_rounded";
@@ -266,7 +267,7 @@ internal sealed partial class DocumentService
 
         // a counter document keeps the case of its original: what was issued is not judged again by rules that only judge the case (X-04: a
         // cancellation always goes through, even when a rule came after the original)
-        var supplyDate = document.SupplyDate ?? document.DocumentDate;
+        var supplyDate = SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo);
         var cases = new List<(string? Case, Guid? Line)>();
         if (document.Kind == DocumentKind.Regular)
         {
@@ -312,6 +313,12 @@ internal sealed partial class DocumentService
                 else if (line.TaxCaseOwn)
                 {
                     cases.Add((caseKey, line.AppId));
+                }
+
+                if (type.ShowPrices && document.Kind == DocumentKind.Regular && document.SupplyDate is { } firstDay
+                    && TaxEngine.RateChanges(profile, caseKey, line.RateClass, firstDay, supplyDate, party?.Country))
+                {
+                    Notice(problems, Codes.SupplyRateChanges, nameof(DocumentInput.SupplyDateTo));
                 }
             }
 
@@ -615,7 +622,7 @@ internal sealed partial class DocumentService
                 Prepaid = stated?.Prepaid ?? 0m,
                 Payable = document.GrossTotal + rounding - (stated?.Prepaid ?? 0m),
             },
-            Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, NoteText(k, language)))],
+            Notes = NotesOf(document, language),
             Problems = problems,
             Actions = [.. Allowed(type, document).Where(t => Actor.Has(type.PermissionOf(t))).Select(t => new DocumentActionDto(t.Action, t.LabelKey is null ? t.Action : T(t.LabelKey), t.Effect, t.RequiresReason, t.OffersReason))],
             CounterOfId = document.CounterOfAppId,
@@ -629,6 +636,24 @@ internal sealed partial class DocumentService
             Created = document.CreateDate,
             Updated = document.UpdateDate,
         };
+    }
+
+    /// <summary>
+    /// The tax notes of the lines, each once: worded as the document (or the original of a counter document) was issued with them, else as the company words them today. A stored wording counts for
+    /// its language only.
+    /// </summary>
+    private IReadOnlyList<DocumentNoteDto> NotesOf(Document document, string? language)
+    {
+        var stored = Read<List<StoredTaxNote>>(document.TaxNotes) ?? [];
+        return
+        [
+            .. document.Lines.OrderBy(l => l.Position).Select(l => l.Decision).OfType<TaxDecision>().Where(d => d.NoteKey is not null)
+                .GroupBy(d => d.NoteKey!, d => d.CaseKey, StringComparer.Ordinal)
+                .Select(g => new DocumentNoteDto(g.Key, stored.Find(n => n.Key == g.Key && n.Language == language)?.Text ?? NoteText(g.Key, language))
+                {
+                    TaxCases = [.. g.Distinct(StringComparer.Ordinal)],
+                }),
+        ];
     }
 
     /// <summary>
@@ -717,6 +742,9 @@ internal sealed partial class DocumentService
         Kind = d.Kind,
         Number = d.Number,
         NumberRange = d.NumberRange,
+        NumberCounter = d.NumberCounter,
+        NumberPeriod = d.NumberPeriod,
+        TaxNotes = d.TaxNotes,
         DocumentDate = d.DocumentDate,
         SupplyDate = d.SupplyDate,
         SupplyDateTo = d.SupplyDateTo,

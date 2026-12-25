@@ -269,7 +269,14 @@ public sealed record DocumentOpenLine
 /// <param name="DocumentDate">Its date.</param>
 /// <param name="NumberRange">The number range it was taken from; null when nobody knows.</param>
 /// <param name="Pattern">The pattern that range has now; null while the range is off.</param>
-public sealed record IssuedNumber(string TypeId, string Number, DateOnly DocumentDate, string? NumberRange, string? Pattern);
+public sealed record IssuedNumber(string TypeId, string Number, DateOnly DocumentDate, string? NumberRange, string? Pattern)
+{
+    /// <summary>The counter the number was made of; null for a document from before it was stored (R-07).</summary>
+    public long? Counter { get; init; }
+
+    /// <summary>The period of that counter (<c>2026</c>, <c>2026-10</c>, empty for one that never starts again); null like <see cref="Counter"/>.</summary>
+    public string? Period { get; init; }
+}
 
 /// <summary>What issued documents have of one tax case and rate in one currency.</summary>
 /// <param name="Currency">The currency.</param>

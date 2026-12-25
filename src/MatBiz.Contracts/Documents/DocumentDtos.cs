@@ -418,7 +418,11 @@ public sealed record DocumentTotalsDto(
 /// <summary>A mandatory note on the document (from the tax cases of its lines).</summary>
 /// <param name="Key">The key of the note (<c>tax.note.reverse-charge</c>).</param>
 /// <param name="Text">The note in the language of the document.</param>
-public sealed record DocumentNoteDto(string Key, string Text);
+public sealed record DocumentNoteDto(string Key, string Text)
+{
+    /// <summary>The tax cases of the lines that ask for it.</summary>
+    public IReadOnlyList<string> TaxCases { get; init; } = [];
+}
 
 /// <summary>
 /// A problem of a document: a draft may have them, issuing is refused while a blocking one is there. <see cref="Code"/> is fixed and English

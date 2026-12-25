@@ -37,10 +37,10 @@ public interface IItemReader
 
     /// <summary>
     /// What a document line takes from an item: its text, unit and rate class, and the price for the quantity, the price group and the day
-    /// (the lowest that fits, <c>PriceRules.Resolve</c>) in the price mode the document asks for (converted at the rate of the class on that day
-    /// in the company's country). Null when the item does not exist.
+    /// (the lowest that fits, <c>PriceRules.Resolve</c>) in the price mode the document asks for (converted at the rate of the class on the
+    /// day of supply in the company's country, at 0 % for a small business). Null when the item does not exist.
     /// </summary>
-    /// <exception cref="BizException"><c>tax_rate_missing</c>: the price must be converted and the class has no rate on that day.</exception>
+    /// <exception cref="BizException"><c>tax_rate_missing</c>: the price must be converted and the class has no rate on the day of supply.</exception>
     Task<ItemLine?> LineAsync(ItemLineRequest request, CancellationToken ct = default);
 
     /// <summary>The pictures of an item, the main one first; empty when it does not exist.</summary>
@@ -109,9 +109,13 @@ public sealed record ItemRef(
 /// <param name="ItemAppId">The item.</param>
 /// <param name="Quantity">The quantity of the line.</param>
 /// <param name="PriceGroup">The price group of the customer (<c>contacts.group</c>); null for none.</param>
-/// <param name="Day">The day of the document (the period of a price, the rate of a conversion).</param>
+/// <param name="Day">The day of the document (the period of a price).</param>
 /// <param name="PriceMode">Whether the document is net or gross.</param>
-public sealed record ItemLineRequest(Guid ItemAppId, decimal Quantity, string? PriceGroup, DateOnly Day, PriceMode PriceMode);
+public sealed record ItemLineRequest(Guid ItemAppId, decimal Quantity, string? PriceGroup, DateOnly Day, PriceMode PriceMode)
+{
+    /// <summary>The day whose rate converts the price (the last day of supply, <c>SupplyDay.Of</c>); null for <see cref="Day"/>.</summary>
+    public DateOnly? SupplyDay { get; init; }
+}
 
 /// <summary>What a document line takes from an item, as a snapshot.</summary>
 /// <param name="Number">The number of the item.</param>

@@ -325,10 +325,12 @@ internal sealed partial class DocumentService
 
         if (document.Number is null)
         {
-            var range = (types.Find(document.TypeId)?.Definition ?? type).NumberRange;
-            document.NumberRange = range;
-            document.Number = await numbers.NextAsync(db, range, document.DocumentDate, ct);
+            await TakeNumberAsync(document, (types.Find(document.TypeId)?.Definition ?? type).NumberRange, ct);
         }
+
+        // the wording of the notes stays with the document: it holds without the module that worded them, and its hash covers it
+        var notes = NotesOf(document, document.Language);
+        document.TaxNotes = notes.Count == 0 ? null : Json(notes.Select(n => new StoredTaxNote(n.Key, document.Language, n.Text)).ToList());
 
         document.Phase = DocumentPhase.Issued;
         document.IssuedAt = host.Clock.GetUtcNow().UtcDateTime;

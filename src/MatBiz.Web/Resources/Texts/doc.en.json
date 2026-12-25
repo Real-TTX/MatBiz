@@ -352,6 +352,7 @@
   "doc.Problem.qr_bill_invalid": "The QR payment part does not fit the data. Check the account and the addresses.",
   "doc.Problem.address_postal_code_country": "Postal code and country do not match. Check the country of the contact.",
   "doc.Problem.tax_no_profile": "MatBiz has no tax rules for the country of your company yet; it works as in Germany.",
+  "doc.Problem.supply_rate_changes": "The tax rate changes within the supply period; the one of its last day applies.",
   "doc.Problem.stated_rounded": "The supplier rounded differently: {0} instead of {1}.",
   "doc.Problem.stated_differs": "The total differs: the invoice says {0}, its lines give {1}.",
   "doc.Problem.stated_unusable": "The invoice says {0}, its lines give {1}. Check the lines and the amount.",

@@ -89,7 +89,7 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
                 });
             }
 
-            groups.Add(new Group(category, rate, linesNet, linesNet - taxLine.Net, taxLine.Net, taxLine.Tax, Reason(document, @case, profile, language), Code(@case, category, profile)));
+            groups.Add(new Group(category, rate, linesNet, linesNet - taxLine.Net, taxLine.Net, taxLine.Tax, Reason(document, taxLine.TaxCase, @case, profile, language), Code(@case, category, profile)));
         }
 
         // one breakdown per category and rate (two cases of reverse charge share one)
@@ -235,7 +235,10 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
     /// XML too (an exempt group whose case has no note of its own takes it as its reason, <see cref="Reason"/>).
     /// </summary>
     private static string? ExemptionReasonUnused(DocumentDto document, TaxProfile profile) =>
-        document.Totals.TaxLines.Any(t => Exempt(Category(t.Category)) && profile.Case(t.TaxCase)?.NoteKey is null) ? null : Clean(document.ExemptionReason);
+        document.Totals.TaxLines.Any(t => Exempt(Category(t.Category)) && NoteOf(document, t.TaxCase) is null && profile.Case(t.TaxCase)?.NoteKey is null) ? null : Clean(document.ExemptionReason);
+
+    /// <summary>The note of the document for the lines of <paramref name="taxCase"/>; null for none.</summary>
+    private static string? NoteOf(DocumentDto document, string taxCase) => document.Notes.FirstOrDefault(n => n.TaxCases.Contains(taxCase, StringComparer.Ordinal))?.Text;
 
     /// <summary>What the paper says besides the positions, in its order: subject, introduction, the lines of text, the reason of an exemption no breakdown names, closing text.</summary>
     private static List<string> Notes(DocumentDto document, string? exemptionReason)
@@ -270,12 +273,12 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
     /// The mandatory note of the case (in the language of the document), else the reason given at the document, else, for a case that asks for no
     /// reason of its own (CH: not liable to VAT, X-04), its name as the paper prints it at the tax line.
     /// </summary>
-    private static string? Reason(DocumentDto document, TaxCase? @case, TaxProfile profile, string language)
+    private static string? Reason(DocumentDto document, string taxCase, TaxCase? @case, TaxProfile profile, string language)
     {
-        if (@case?.NoteKey is { } key)
+        // the document keeps the wording it was issued with, whatever the company says today (S-01) and whether or not the module that says it is on (R-07)
+        if ((NoteOf(document, taxCase) ?? (@case?.NoteKey is { } key ? profile.NoteText(key, language) : null)) is { } note)
         {
-            // the document keeps the wording it was issued with, whatever the company says today (S-01)
-            return document.Notes.FirstOrDefault(n => TaxProfile.StandardNoteKey(n.Key) == TaxProfile.StandardNoteKey(key))?.Text ?? profile.NoteText(key, language);
+            return note;
         }
 
         return Clean(document.ExemptionReason)

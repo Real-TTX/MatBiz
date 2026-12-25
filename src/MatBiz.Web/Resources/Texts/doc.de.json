@@ -352,6 +352,7 @@
   "doc.Problem.qr_bill_invalid": "Der QR-Zahlteil passt nicht zu den Daten. Prüf Konto und Anschriften.",
   "doc.Problem.address_postal_code_country": "Postleitzahl und Land passen nicht zusammen. Prüf das Land beim Kontakt.",
   "doc.Problem.tax_no_profile": "Für das Land deiner Firma hat MatBiz noch keine Steuerregeln; es rechnet wie in Deutschland.",
+  "doc.Problem.supply_rate_changes": "Der Steuersatz ändert sich im Leistungszeitraum, es gilt der vom letzten Tag.",
   "doc.Problem.stated_rounded": "Der Lieferant hat anders gerundet: {0} statt {1}.",
   "doc.Problem.stated_differs": "Die Summe weicht ab: auf der Rechnung stehen {0}, die Positionen ergeben {1}.",
   "doc.Problem.stated_unusable": "Auf der Rechnung stehen {0}, die Positionen ergeben {1}. Prüf Positionen und Betrag.",

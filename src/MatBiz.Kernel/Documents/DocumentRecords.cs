@@ -5,6 +5,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Numbers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -48,6 +49,14 @@ internal sealed class Document : CompanyEntity, IAuditSelective
     public string? Number { get; set; }
 
     public string? NumberRange { get; set; }
+
+    /// <summary>The counter <see cref="Number"/> was made of (R-07); null without a number and for documents from before it was stored.</summary>
+    [NoAudit]
+    public long? NumberCounter { get; set; }
+
+    /// <summary>The period of that counter (<c>2026</c>, <c>2026-10</c>, empty for one that never starts again); null like <see cref="NumberCounter"/>.</summary>
+    [NoAudit]
+    public string? NumberPeriod { get; set; }
 
     public DateOnly DocumentDate { get; set; }
 
@@ -120,6 +129,13 @@ internal sealed class Document : CompanyEntity, IAuditSelective
     /// <summary>The amounts the partner stated on its own paper (<c>StatedTotals</c> as JSON, W-04); null when the totals are worked out.</summary>
     public string? Stated { get; set; }
 
+    /// <summary>
+    /// The tax notes as the document was issued with them (<see cref="StoredTaxNote"/>s as JSON array, R-07); a counter document has those of its original from the start. Null for none, for other
+    /// drafts and for documents from before they were stored.
+    /// </summary>
+    [NoAudit]
+    public string? TaxNotes { get; set; }
+
     public decimal LinesTotal { get; set; }
 
     public decimal DiscountTotal { get; set; }
@@ -162,6 +178,12 @@ internal sealed class Document : CompanyEntity, IAuditSelective
 
     public bool IsAudited(string field) => !WithoutPrices || !PriceFields.Contains(field);
 }
+
+/// <summary>A tax note as it stands in <see cref="Document.TaxNotes"/>.</summary>
+/// <param name="Key">The key of the note, the one the lines have.</param>
+/// <param name="Language">The language of the document.</param>
+/// <param name="Text">The wording.</param>
+internal sealed record StoredTaxNote(string Key, string Language, string Text);
 
 /// <summary>A line of a document, table <c>kernel.DocumentLine</c>: the tax decision is stored as a snapshot. Its changes show in the history of the document.</summary>
 internal sealed class DocumentLine : CompanyEntity, IAuditChild, IAuditSelective, INotInChangeLog
@@ -288,6 +310,8 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(x => x.StateReason).HasMaxLength(1000);
         builder.Property(x => x.Number).HasMaxLength(Document.KeyLength);
         builder.Property(x => x.NumberRange).HasMaxLength(Document.KeyLength);
+        builder.Property(x => x.NumberPeriod).HasMaxLength(NumberSequence.PeriodLength);
+        builder.Property(x => x.TaxNotes).HasColumnType("jsonb");
         builder.Property(x => x.ContactName).HasMaxLength(Document.TextLength);
         builder.Property(x => x.Contact).HasColumnType("jsonb");
         builder.Property(x => x.BillingAddress).HasColumnType("jsonb");

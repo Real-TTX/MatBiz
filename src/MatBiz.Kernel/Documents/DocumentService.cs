@@ -292,11 +292,15 @@ internal sealed partial class DocumentService(
         var rows = await db.Set<Document>().AsNoTracking()
             .Where(d => readable.Contains(d.TypeId) && d.IssuedAt != null && d.Number != null && d.DocumentDate >= from && d.DocumentDate <= to)
             .OrderBy(d => d.Id)
-            .Select(d => new { d.TypeId, Number = d.Number!, d.DocumentDate, d.NumberRange })
+            .Select(d => new { d.TypeId, Number = d.Number!, d.DocumentDate, d.NumberRange, d.NumberCounter, d.NumberPeriod })
             .ToListAsync(ct);
         var own = await db.Set<NumberRange>().AsNoTracking().ToDictionaryAsync(r => r.RangeKey, r => r.Pattern, StringComparer.Ordinal, ct);
         var patterns = modules.Contributions<NumberRangeDefinition>(RequireCompany()).ToDictionary(r => r.Key, r => own.GetValueOrDefault(r.Key) ?? r.DefaultPattern, StringComparer.Ordinal);
-        return [.. rows.Select(r => new IssuedNumber(r.TypeId, r.Number, r.DocumentDate, r.NumberRange, r.NumberRange is null ? null : patterns.GetValueOrDefault(r.NumberRange)))];
+        return [.. rows.Select(r => new IssuedNumber(r.TypeId, r.Number, r.DocumentDate, r.NumberRange, r.NumberRange is null ? null : patterns.GetValueOrDefault(r.NumberRange))
+        {
+            Counter = r.NumberCounter,
+            Period = r.NumberPeriod,
+        })];
     }
 
     public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)
@@ -453,7 +457,7 @@ internal sealed partial class DocumentService(
         await using var transaction = await BeginAsync(ct);
         if (type.NumberAt == NumberAt.Created)
         {
-            document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
+            await TakeNumberAsync(document, type.NumberRange, ct);
         }
 
         try
@@ -473,6 +477,13 @@ internal sealed partial class DocumentService(
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>Takes the next number of <paramref name="range"/> for <paramref name="document"/> and keeps with it how it was counted, whatever becomes of the pattern of the range (R-07).</summary>
+    private async Task TakeNumberAsync(Document document, string range, CancellationToken ct)
+    {
+        var taken = await numbers.TakeAsync(db, range, document.DocumentDate, ct);
+        (document.NumberRange, document.Number, document.NumberCounter, document.NumberPeriod) = (range, taken.Number, taken.Counter, taken.Period);
+    }
 
     private async Task<Document> NewAsync(DocumentTypeDefinition type, Guid? id, CancellationToken ct) => new()
     {
@@ -551,10 +562,13 @@ internal sealed partial class DocumentService(
         return document;
     }
 
-    /// <summary>Loads the profile when one of <paramref name="documents"/> has a note in the words of the company: its key names a wording that never changes.</summary>
+    /// <summary>
+    /// Loads the profile when one of <paramref name="documents"/> has a note in the words of the company and not its wording (a draft, or issued before that was stored): its key names a wording
+    /// that never changes.
+    /// </summary>
     private async Task UseOwnNotesAsync(IEnumerable<Document> documents, CancellationToken ct)
     {
-        if (documents.Any(d => d.Lines.Any(l => l.TaxNoteKey is { } key && TaxProfile.StandardNoteKey(key) != key)))
+        if (documents.Any(d => (d.TaxNotes is null || !d.IsFixed) && d.Lines.Any(l => l.TaxNoteKey is { } key && TaxProfile.StandardNoteKey(key) != key)))
         {
             _profile = await taxes.ForCompanyAsync(ct);
         }

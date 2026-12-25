@@ -84,7 +84,11 @@ public enum PriceSpecificity
 /// <param name="PriceMode">Whether the document is net or gross: the price comes in this mode.</param>
 /// <param name="Currency">The currency of the document (ISO 4217).</param>
 /// <param name="PriceGroup">The price group of the contact; null for none.</param>
-public sealed record PriceRequest(Guid? ContactId, Guid ItemId, decimal Quantity, DateOnly Day, PriceMode PriceMode, string Currency, string? PriceGroup = null);
+public sealed record PriceRequest(Guid? ContactId, Guid ItemId, decimal Quantity, DateOnly Day, PriceMode PriceMode, string Currency, string? PriceGroup = null)
+{
+    /// <summary>The day whose tax rate counts when a price has to be converted (the last day of supply, <c>SupplyDay.Of</c>); null for <see cref="Day"/>.</summary>
+    public DateOnly? SupplyDay { get; init; }
+}
 
 /// <summary>A price a source offers for a line.</summary>
 /// <param name="Price">The price of one unit in the price mode asked for.</param>
