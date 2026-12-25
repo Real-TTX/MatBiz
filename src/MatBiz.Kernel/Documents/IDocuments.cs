@@ -147,9 +147,23 @@ public interface IDocuments
     /// </summary>
     Task<IReadOnlyList<DocumentDto>> IssuedAsync(IssuedDocumentQuery query, CancellationToken ct = default);
 
+    /// <summary>
+    /// Makes and issues documents together with what a module writes itself (E-04: the invoice of a date and the step of its subscription): while
+    /// <paramref name="work"/> runs, <see cref="CreateAsync"/> and <see cref="TransitionAsync"/> of this service save in one transaction, which
+    /// <paramref name="work"/> gets for the tables of the module (<c>JoinAsync</c>). It is committed when <paramref name="work"/> returned; else nothing is there
+    /// and no number is used. A refusal of a call inside ends it: <paramref name="work"/> passes it on. Everything else of this service that writes has a
+    /// transaction of its own and is not called inside. Hold the rows of the module first, then make the document.
+    /// </summary>
+    Task<T> TogetherAsync<T>(Func<DocumentWorkContext, CancellationToken, Task<T>> work, CancellationToken ct = default);
+
     /// <summary>Notes that the document was sent on <paramref name="sentAt"/>: the first date once, the last date every time (also after the issue; V-11).</summary>
     Task<DocumentDto> SetSentDatesAsync(Guid appId, DateOnly sentAt, CancellationToken ct = default);
 }
+
+/// <summary>The transaction of <see cref="IDocuments.TogetherAsync"/>.</summary>
+/// <param name="Connection">Its connection.</param>
+/// <param name="Transaction">The transaction: only the core commits it.</param>
+public sealed record DocumentWorkContext(System.Data.Common.DbConnection Connection, System.Data.Common.DbTransaction Transaction);
 
 /// <summary>A document another one comes from (<see cref="IDocuments.OriginsAsync"/>).</summary>
 /// <param name="DocumentId">The document that was asked for.</param>

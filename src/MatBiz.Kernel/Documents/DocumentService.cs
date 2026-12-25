@@ -392,7 +392,7 @@ internal sealed partial class DocumentService(
     {
         var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
         db.Add(document);
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await BeginAsync(ct);
         if (type.NumberAt == NumberAt.Created)
         {
             document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);

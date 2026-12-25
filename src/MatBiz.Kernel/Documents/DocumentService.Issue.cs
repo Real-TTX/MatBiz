@@ -32,7 +32,7 @@ internal sealed partial class DocumentService
 
     private async Task<DocumentDto> TakeAsync(Guid appId, string action, long? revision, string? reason, CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await BeginAsync(ct);
         await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
@@ -73,7 +73,8 @@ internal sealed partial class DocumentService
         if (issued is not null)
         {
             var name = types.Find(issued.TypeId)?.Definition.NameKey ?? type.NameKey;
-            await audit.WriteAsync("issued", new RecordRef(DocumentRecord.Type, issued.AppId), T("doc.Audit.Issued", T(name), issued.Number ?? string.Empty), ct);
+            var (record, summary) = (new RecordRef(DocumentRecord.Type, issued.AppId), T("doc.Audit.Issued", T(name), issued.Number ?? string.Empty));
+            await transaction.AfterAsync(() => audit.WriteAsync("issued", record, summary, ct));
         }
 
         return ToDto(document, type, []);
