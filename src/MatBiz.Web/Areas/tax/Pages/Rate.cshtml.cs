@@ -42,6 +42,9 @@ public sealed class RateModel(TaxSettingsService settings, IBizHost host) : TaxP
     /// <summary>The classes to choose from.</summary>
     public IReadOnlyList<Choice> Classes { get; private set; } = [];
 
+    /// <summary>Whether MatBiz knows the rates of the country itself: only those of the company's own, the first one of the list.</summary>
+    public bool HasStandard => Countries.Count > 0 && Country == Countries[0].Value;
+
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(async () =>
     {
         await ChoicesAsync(ct);
@@ -69,6 +72,11 @@ public sealed class RateModel(TaxSettingsService settings, IBizHost host) : TaxP
             if (!DocumentFormat.TryRead(Percent, Language, out var percent))
             {
                 AddError(nameof(Percent), Text.T("tax.Error.PercentInvalid"));
+            }
+
+            if (!ModelState.IsValid)
+            {
+                // a day nobody can read is no "without an end"
                 return await AgainAsync(ct);
             }
 

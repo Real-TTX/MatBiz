@@ -54,6 +54,9 @@ public sealed record TaxCaseDto
 
     public TaxCategory Category { get; init; }
 
+    /// <summary>Whether the company works out the tax of a purchase itself and owes it: the case has fields for the base and the tax too, not only for the input tax.</summary>
+    public bool SelfAssessed { get; init; }
+
     /// <summary>Whether it is offered for new documents.</summary>
     public bool Active { get; init; } = true;
 
@@ -93,7 +96,7 @@ public sealed record TaxCaseFieldsDto(decimal? Percent, string? Base, string? Ta
 /// <param name="Active">Whether it is offered for new documents.</param>
 /// <param name="NoteDe">The note on German documents; null or empty takes the standard one.</param>
 /// <param name="NoteEn">The note on English documents; null or empty takes the standard one.</param>
-/// <param name="Fields">The fields per rate, one for every rate the standard ones name; null takes the standard ones.</param>
+/// <param name="Fields">The fields per rate, one for every rate the standard ones name; null or an empty list takes the standard ones.</param>
 public sealed record CaseSettingInput(bool Active = true, string? NoteDe = null, string? NoteEn = null, IReadOnlyList<TaxCaseFieldsDto>? Fields = null);
 
 /// <summary>How many documents of a period have a tax case.</summary>
@@ -133,12 +136,15 @@ public sealed record RecapitulativeDto
 
     /// <summary>The sum of the services.</summary>
     public decimal Services { get; init; }
+
+    /// <summary>How many documents that belong here are left out because they are in another currency.</summary>
+    public int OtherCurrency { get; init; }
 }
 
 /// <summary>A row of the recapitulative statement.</summary>
-/// <param name="VatId">The VAT ID without blanks; empty when the documents name none.</param>
+/// <param name="VatId">The VAT ID without blanks, a Greek one with <c>EL</c>; empty when the documents name none.</param>
 /// <param name="Kind">Goods or service.</param>
-/// <param name="Partner">The customer.</param>
+/// <param name="Partner">The customer; null for somebody who may not read invoices.</param>
 /// <param name="Documents">How many documents it is made of.</param>
 /// <param name="Net">The sum of the bases.</param>
 /// <param name="Plausible">Whether the VAT ID is written like one.</param>
@@ -173,6 +179,9 @@ public sealed record OssDto
 
     /// <summary>Those of the year before.</summary>
     public required TaxLimitDto PreviousYear { get; init; }
+
+    /// <summary>How many distance sales of the two years are left out because they are in another currency.</summary>
+    public int OtherCurrency { get; init; }
 }
 
 /// <summary>A row of the overview of the one-stop shop.</summary>
@@ -189,7 +198,14 @@ public sealed record OssRowDto(string Country, string CountryName, decimal Perce
 /// <param name="Turnover">The turnover.</param>
 /// <param name="Limit">The limit.</param>
 /// <param name="Level">Where it stands.</param>
-public sealed record TaxLimitDto(int Year, decimal Turnover, decimal Limit, TaxLimitLevel Level);
+public sealed record TaxLimitDto(int Year, decimal Turnover, decimal Limit, TaxLimitLevel Level)
+{
+    /// <summary>The exempt sales of a small business, which the turnover leaves out: most of them do not count for the limit, but not every one.</summary>
+    public decimal Exempt { get; init; }
+
+    /// <summary>Whether the turnover is over the limit only together with the exempt sales: a tax adviser has to look at it.</summary>
+    public bool ExceededWithExempt { get; init; }
+}
 
 /// <summary>The turnover of a small business against its limits.</summary>
 /// <param name="Applies">Whether the company is a small business and its country has limits; the rest is empty otherwise.</param>
@@ -197,4 +213,8 @@ public sealed record TaxLimitDto(int Year, decimal Turnover, decimal Limit, TaxL
 /// <param name="Gross">Whether turnover and limits are gross (Austria).</param>
 /// <param name="PreviousYear">The year before.</param>
 /// <param name="CurrentYear">This year.</param>
-public sealed record SmallBusinessDto(bool Applies, string Currency, bool Gross, TaxLimitDto? PreviousYear, TaxLimitDto? CurrentYear);
+public sealed record SmallBusinessDto(bool Applies, string Currency, bool Gross, TaxLimitDto? PreviousYear, TaxLimitDto? CurrentYear)
+{
+    /// <summary>How many invoices and credit notes of the two years are left out because they are in another currency.</summary>
+    public int OtherCurrency { get; init; }
+}

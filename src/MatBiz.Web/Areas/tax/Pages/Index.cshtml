@@ -6,6 +6,7 @@
 @using MatBiz.Tax
 @using MatBiz.Web.Areas.Tax
 @using MatBiz.Web.Pages.Shared.Home
+@using Microsoft.AspNetCore.Html
 @{
     Layout = "_BizLayout";
     ViewData["Title"] = L["tax.Module.Name"].Value;
@@ -14,7 +15,27 @@
     var period = Model.Period;
     var state = TaxView.State(r.State);
     var name = TaxView.Period(period);
+    var number = r.IsOfficial; // the number of a field; without a form the rate stands in the label
     var title = L[!r.IsOfficial ? "tax.Return.TitlePlain" : r.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", name].Value;
+
+    // a sum of the table: the input tax with a minus, as it is taken off
+    Func<(string Side, decimal Value), IHtmlContent> sum =
+        @<tr data-sum="@item.Side">
+            @if (number)
+            {
+                <td class="mat-hide-sm"></td>
+            }
+            <td colspan="3"><strong>@L[item.Side == "input" ? "tax.Sum.Input" : "tax.Sum.Output"]</strong></td>
+            <td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(item.Value)"><strong>@TaxView.Money(item.Side == "input" ? -item.Value : item.Value, r.Currency)</strong></td>
+        </tr>;
+    Func<VatReturnListDto, IHtmlContent> keptLine =
+        @<text>
+            <span class="mat-item__body">
+                <span class="mat-item__title">@TaxView.Period(item.Period)</span>
+                <span class="mat-item__text">@(item.Sequence > 0 ? L["tax.Kept.Corrected", item.Sequence].Value + " · " : null)@TaxView.Money(item.Payable, item.Currency)</span>
+            </span>
+            <span class="mat-item__end"><span class="@TaxView.State(item.State).Css">@TaxView.State(item.State).Label</span></span>
+        </text>;
 }
 @*
     The VAT return (S-01, mock-up 06): the head with the period and its switch, the table in the order of the form, each count the way to the documents of its field, the amount to pay. Input tax
@@ -54,7 +75,7 @@
                             <tr data-difference="@f.Key">
                                 <td class="mat-table__primary" data-label="@L["tax.Column.Label"]"><a href="@TaxView.Field(r.Period, f.Key, current: true)">@(f.Number is null ? f.Label : f.Number + " \u00b7 " + f.Label)</a></td>
                                 <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]">@TaxView.Base(f, r.Currency)</td>
-                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]">@TaxView.Tax(f, r.Currency, input: false)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]">@TaxView.Tax(f, r.Currency, r.Groups.Any(g => g.Key == f.Group && g.Side == VatFieldSide.Input))</td>
                             </tr>
                         }
                     </tbody>
@@ -95,7 +116,10 @@
             <mat-table caption="@title">
                 <thead>
                     <tr>
-                        <th scope="col">@L[r.IsOfficial ? "tax.Column.Field" : "tax.Column.Rate"]</th>
+                        @if (number)
+                        {
+                            <th scope="col">@L["tax.Column.Field"]</th>
+                        }
                         <th scope="col">@L["tax.Column.Label"]</th>
                         <th scope="col" class="mat-num">@L["tax.Column.Documents"]</th>
                         <th scope="col" class="mat-num">@L["tax.Column.Base"]</th>
@@ -111,11 +135,14 @@
                 {
                     var input = group.Side == VatFieldSide.Input;
                     <tbody data-group="@group.Key">
-                        <tr class="biz-group"><th colspan="5" scope="rowgroup">@group.Label</th></tr>
+                        <tr class="biz-group"><th colspan="@(number ? 5 : 4)" scope="rowgroup">@group.Label</th></tr>
                         @foreach (var f in fields)
                         {
                             <tr data-field="@f.Key" data-documents="@f.Documents" data-base="@HomeView.Invariant(f.Base)" data-tax="@HomeView.Invariant(f.Tax)">
-                                <td class="@(f.Number is null ? "mat-hide-sm" : null)" data-label="@L["tax.Column.Field"]">@if (f.Number is not null) { <span class="mat-pill mat-pill--plain">@f.Number</span> } else { <text>–</text> }</td>
+                                @if (number)
+                                {
+                                    <td class="@(f.Number is null ? "mat-hide-sm" : null)" data-label="@L["tax.Column.Field"]">@if (f.Number is not null) { <span class="mat-pill mat-pill--plain">@f.Number</span> } else { <text>–</text> }</td>
+                                }
                                 <td class="mat-table__primary" data-label="@L["tax.Column.Label"]">@if (f.Documents > 0) { <a href="@TaxView.Field(r.Period, f.Key)">@f.Label</a> } else { @f.Label }</td>
                                 <td class="mat-num mat-table__keep-label@(f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Documents"]">@if (f.Documents > 0) { <a href="@TaxView.Field(r.Period, f.Key)" aria-label="@L["tax.Field.Open", f.Label]">@f.Documents</a> } else { <text>–</text> }</td>
                                 <td class="mat-num mat-nowrap mat-table__keep-label@(f.Content == VatFieldContent.Tax || f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Base"]">@(f.Documents == 0 ? "\u2013" : TaxView.Base(f, r.Currency))</td>
@@ -124,11 +151,25 @@
                         }
                         @if (group.Key == lastOutput)
                         {
-                            <tr data-sum="output"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Output"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.OutputTax)"><strong>@TaxView.Money(r.OutputTax, r.Currency)</strong></td></tr>
+                            @sum(("output", r.OutputTax))
                         }
                         @if (group.Key == lastInput)
                         {
-                            <tr data-sum="input"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Input"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.InputTax)"><strong>@TaxView.Money(-r.InputTax, r.Currency)</strong></td></tr>
+                            @sum(("input", r.InputTax))
+                        }
+                    </tbody>
+                }
+                @if (groups.Count == 0)
+                {
+                    <tbody id="tax-no-fields">
+                        <tr><td class="mat-table__primary mat-muted" colspan="@(number ? 5 : 4)">@L["tax.Fields.Empty"]</td></tr>
+                        @if (Model.Filter != "input")
+                        {
+                            @sum(("output", r.OutputTax))
+                        }
+                        @if (Model.Filter != "output")
+                        {
+                            @sum(("input", r.InputTax))
                         }
                     </tbody>
                 }
@@ -142,7 +183,7 @@
                         }
                         <span class="mat-flex-grow">
                             <strong class="mat-d-block">@L[r.Payable < 0m ? "tax.Refund" : "tax.Payable"]</strong>
-                            @if (r.IsOfficial && r.State == VatReturnState.Draft)
+                            @if (r.IsOfficial && r.State == VatReturnState.Draft && Model.HasToFile)
                             {
                                 <span class="mat-muted" id="tax-due">@L["tax.Due", TaxView.Day(r.DueDate)]</span>
                             }
@@ -170,7 +211,7 @@
     <div class="mat-col-12 mat-col-lg-4 mat-stack">
         @if (Model.Points is { } check)
         {
-            <section class="mat-card" id="tax-check" data-passed="@(check.Passed ? "true" : "false")">
+            <section class="mat-card mat-anchor" id="tax-check" data-passed="@(check.Passed ? "true" : "false")">
                 <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Check.Title"]</h2></div>
                 <ul class="mat-itemlist">
                     @foreach (var point in check.Points)
@@ -218,6 +259,10 @@
                     <partial name="_TaxLimit" model='new TaxLimitRow(L[limits.Gross ? "tax.SmallBusiness.Gross" : "tax.SmallBusiness.Net", current.Year].Value, current, limits.Currency)' />
                     <partial name="_TaxLimit" model='new TaxLimitRow(L[limits.Gross ? "tax.SmallBusiness.Gross" : "tax.SmallBusiness.Net", before.Year].Value, before, limits.Currency)' />
                 </ul>
+                @if (limits.OtherCurrency > 0)
+                {
+                    <div class="mat-card__body"><p class="mat-muted" data-left-out="@limits.OtherCurrency">@TaxView.LeftOut(limits.OtherCurrency)</p></div>
+                }
             </section>
         }
         <section class="mat-card" id="tax-cases">
@@ -286,15 +331,16 @@
                 <ul class="mat-itemlist">
                     @foreach (var k in Model.Kept)
                     {
-                        var kept = TaxView.State(k.State);
+                        var newest = Model.Kept.First(other => other.Period == k.Period).Sequence == k.Sequence;
                         <li class="mat-item mat-item--wrap" data-kept="@k.Period" data-sequence="@k.Sequence">
-                            <a class="mat-item__main" href="@TaxModule.Pages?period=@k.Period">
-                                <span class="mat-item__body">
-                                    <span class="mat-item__title">@TaxView.Period(k.Period)</span>
-                                    <span class="mat-item__text">@(k.Sequence > 0 ? L["tax.Kept.Corrected", k.Sequence].Value + " · " : null)@TaxView.Money(k.Payable, k.Currency)</span>
-                                </span>
-                                <span class="mat-item__end"><span class="@kept.Css">@kept.Label</span></span>
-                            </a>
+                            @if (newest)
+                            {
+                                <a class="mat-item__main" href="@TaxModule.Pages?period=@k.Period">@keptLine(k)</a>
+                            }
+                            else
+                            {
+                                <div class="mat-item__main">@keptLine(k)</div>
+                            }
                         </li>
                     }
                 </ul>

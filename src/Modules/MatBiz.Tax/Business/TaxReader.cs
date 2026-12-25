@@ -2,6 +2,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Domain.Documents;
 using MatBiz.Domain.Payments;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
@@ -18,8 +19,13 @@ internal sealed record TaxData
     /// <summary>The entries of documents in another currency: nothing is converted, they are named as missing.</summary>
     public required IReadOnlyList<VatEntry> OtherCurrency { get; init; }
 
-    /// <summary>What was written off with tax in it: whether and when it lowers the tax a person decides, it is named as missing.</summary>
+    /// <summary>
+    /// What was written off with tax in it and not taken back in the same days: whether and when it lowers the tax a person decides. The invoice itself is in <see cref="Entries"/>.
+    /// </summary>
     public required IReadOnlyList<VatEntry> WrittenOff { get; init; }
+
+    /// <summary>The documents that were cancelled completely and those that took them back: together they are nothing.</summary>
+    public required IReadOnlySet<Guid> Withdrawn { get; init; }
 
     /// <summary>The invoices and credit notes issued, whatever their currency.</summary>
     public required int Outgoing { get; init; }
@@ -38,9 +44,9 @@ internal sealed record TaxData
 }
 
 /// <summary>
-/// Reads what the tax of a period is made of through the contracts of the other modules, never their tables, with a fixed number of calls however many documents there are. Which day counts
-/// is decided here and nowhere else: the last day of supply for a sale (the date of the document without one; a credit note has the days of its invoice), the day of arrival for a purchase, the day
-/// of the payment for a cash discount.
+/// Reads what the tax of a period is made of through the contracts of the other modules, never their tables, with a fixed number of calls however many documents there are. Which day counts is
+/// decided by <see cref="TaxDay"/> and nowhere else: the last day of supply for a sale (the date of the document without one), the day of arrival for a purchase, its own day for a credit note, the day
+/// of the document it takes back for a cancellation. The readers filter by it and say it (<c>TaxDay</c>). For a cash discount it is the day of the payment.
 /// </summary>
 internal sealed class TaxReader(TaxScope scope)
 {
@@ -73,14 +79,14 @@ internal sealed class TaxReader(TaxScope scope)
         List<VatEntry> entries = [], others = [], writtenOff = [];
         List<VatEntry> Of(string documentCurrency) => string.Equals(documentCurrency, currency, StringComparison.OrdinalIgnoreCase) ? entries : others;
 
-        var issued = await invoices.IssuedAsync(from, to, InvoiceDateKind.SupplyDate, ct);
+        var issued = await invoices.IssuedAsync(from, to, InvoiceDateKind.TaxDay, ct);
         foreach (var document in issued)
         {
             var invoice = document.Invoice;
             Of(invoice.Currency).AddRange(invoice.Taxes.Select(t => Outgoing(document, t.TaxCase, t.Percent) with
             {
                 Source = invoice.TypeId == InvoicingDocuments.CreditNote ? TaxEntrySource.CreditNote : TaxEntrySource.Invoice,
-                Date = invoice.SupplyDateTo ?? invoice.SupplyDate ?? invoice.InvoiceDate,
+                Date = document.TaxDay,
                 Net = t.Net,
                 Tax = t.Tax,
                 SelfAssessedTax = t.SelfAssessedTax,
@@ -91,33 +97,32 @@ internal sealed class TaxReader(TaxScope scope)
         var taken = payments
             .SelectMany(p => p.Allocations.Where(a => a.Kind is AllocationKind.CashDiscount or AllocationKind.WriteOff && a.Taxes.Count > 0).Select(a => (Payment: p, Allocation: a)))
             .ToList();
-        if (taken.Count > 0)
-        {
-            // the customer of the invoice (country, VAT ID): the invoice may lie in an earlier period
-            var known = issued.ToDictionary(i => i.Invoice.AppId);
-            foreach (var earlier in await invoices.FindAsync([.. taken.Select(t => t.Allocation.DocumentAppId).Distinct().Where(id => !known.ContainsKey(id))], ct))
-            {
-                known[earlier.Invoice.AppId] = earlier;
-            }
 
-            foreach (var (payment, allocation) in taken)
-            {
-                var list = allocation.Kind == AllocationKind.WriteOff ? writtenOff : Of(payment.Currency);
-                list.AddRange(allocation.Taxes.Select(part =>
-                {
-                    var entry = known.TryGetValue(allocation.DocumentAppId, out var invoice)
-                        ? Outgoing(invoice, part.TaxCase, part.Percent)
-                        : new VatEntry
-                        {
-                            DocumentId = allocation.DocumentAppId, DocumentType = allocation.DocumentType, DocumentNumber = allocation.DocumentNumber, Partner = payment.ContactName,
-                            Direction = TaxDirection.Output, TaxCase = part.TaxCase, Percent = part.Percent,
-                        };
-                    return Lowered(entry with { Source = TaxEntrySource.CashDiscount, Date = payment.Date }, part, profile);
-                }));
-            }
+        // the customer of a discounted invoice (country, VAT ID) and whether the invoice of a credit note still stands: that invoice may lie in an earlier period
+        var known = issued.ToDictionary(i => i.Invoice.AppId);
+        var parts = issued.Where(i => i.Invoice.Kind == DocumentKind.Correction).Select(i => i.Invoice.CounterOfAppId).OfType<Guid>();
+        foreach (var earlier in await invoices.FindAsync([.. taken.Select(t => t.Allocation.DocumentAppId).Concat(parts).Distinct().Where(id => !known.ContainsKey(id))], ct))
+        {
+            known[earlier.Invoice.AppId] = earlier;
         }
 
-        var approved = await purchases.ApprovedAsync(from, to, PurchaseInvoiceDate.Received, ct);
+        foreach (var (payment, allocation) in taken)
+        {
+            var list = allocation.Kind == AllocationKind.WriteOff ? writtenOff : Of(payment.Currency);
+            list.AddRange(allocation.Taxes.Select(part =>
+            {
+                var entry = known.TryGetValue(allocation.DocumentAppId, out var invoice)
+                    ? Outgoing(invoice, part.TaxCase, part.Percent)
+                    : new VatEntry
+                    {
+                        DocumentId = allocation.DocumentAppId, DocumentType = allocation.DocumentType, DocumentNumber = allocation.DocumentNumber, Partner = payment.ContactName,
+                        Direction = TaxDirection.Output, TaxCase = part.TaxCase, Percent = part.Percent,
+                    };
+                return Lowered(entry with { Source = TaxEntrySource.CashDiscount, Date = payment.Date }, part, profile);
+            }));
+        }
+
+        var approved = await purchases.ApprovedAsync(from, to, PurchaseInvoiceDate.TaxDay, ct);
         foreach (var document in approved)
         {
             Of(document.Currency).AddRange(document.Taxes.Select(t => new VatEntry
@@ -126,7 +131,7 @@ internal sealed class TaxReader(TaxScope scope)
                 DocumentType = document.TypeId,
                 DocumentNumber = document.Number,
                 Source = document.TypeId == PurchasingDocuments.CreditNote ? TaxEntrySource.SupplierCreditNote : TaxEntrySource.SupplierInvoice,
-                Date = document.ReceivedDate ?? document.InvoiceDate,
+                Date = document.TaxDay,
                 Partner = document.SupplierName,
                 PartnerVatId = document.SupplierVatId,
                 PartnerCountry = document.SupplierCountry,
@@ -158,16 +163,49 @@ internal sealed class TaxReader(TaxScope scope)
                 profile)));
         }
 
+        var cancelled = known.Values.Where(i => i.Phase == DocumentPhase.Cancelled).Select(i => i.Invoice.AppId)
+            .Concat(approved.Where(a => a.State == PurchaseInvoiceStates.Cancelled).Select(a => a.Id)).ToHashSet();
         return new TaxData
         {
             Entries = entries,
             OtherCurrency = others,
-            WrittenOff = [.. writtenOff.Where(e => e.Tax != 0m)],
+            WrittenOff =
+            [
+                // one that was taken back in the same days is none
+                .. writtenOff.Where(e => e.Tax != 0m).GroupBy(e => (e.DocumentId, e.TaxCase, e.Percent)).Where(g => g.Sum(e => e.Net) != 0m || g.Sum(e => e.Tax) != 0m).SelectMany(g => g),
+            ],
+            Withdrawn = new HashSet<Guid>(
+            [
+                .. cancelled,
+                .. issued.Where(i => i.Invoice.Kind == DocumentKind.Cancellation || (i.Invoice.CounterOfAppId is { } of && cancelled.Contains(of))).Select(i => i.Invoice.AppId),
+                .. approved.Where(a => a.Kind == DocumentKind.Cancellation || (a.Kind == DocumentKind.Correction && a.CounterOfId is { } of && cancelled.Contains(of))).Select(a => a.Id),
+            ]),
             Outgoing = issued.Count,
             EInvoices = issued.Count(i => i.EInvoiceFormat != EInvoiceFormat.None),
             Incoming = purchases.Available ? approved.Count : null,
             HasPayments = receivables.Available,
         };
+    }
+
+    /// <summary>
+    /// The sales of some days in the currency of the tax office for a turnover alone: the same documents, days and cash discounts as <see cref="ReadAsync"/>, added up per tax case and rate, without a
+    /// document, a customer or a purchase.
+    /// </summary>
+    public async Task<IReadOnlyList<VatEntry>> SalesAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        var profile = await scope.ProfileAsync(ct);
+        var currency = await scope.CurrencyAsync(ct);
+        bool Counts(string of) => string.Equals(of, currency, StringComparison.OrdinalIgnoreCase);
+        VatEntry Entry(string taxCase, decimal percent) => new() { DocumentId = Guid.Empty, Direction = TaxDirection.Output, TaxCase = taxCase, Percent = percent, Date = to };
+
+        var sums = await scope.Services.GetRequiredService<IInvoiceReader>().TaxesAsync(from, to, InvoiceDateKind.TaxDay, ct);
+        var payments = await scope.Services.GetRequiredService<IReceivablesReader>().PaymentsAsync(from, to, ct);
+        return
+        [
+            .. sums.Where(s => Counts(s.Currency)).Select(s => Entry(s.TaxCase, s.Percent) with { Net = s.Net, Tax = s.Tax }),
+            .. payments.Where(p => Counts(p.Currency)).SelectMany(p => p.Allocations).Where(a => a.Kind == AllocationKind.CashDiscount).SelectMany(a => a.Taxes)
+                .Select(part => Lowered(Entry(part.TaxCase, part.Percent) with { Source = TaxEntrySource.CashDiscount }, part, profile)),
+        ];
     }
 
     private static VatEntry Outgoing(IssuedInvoiceDto document, string taxCase, decimal percent) => new()

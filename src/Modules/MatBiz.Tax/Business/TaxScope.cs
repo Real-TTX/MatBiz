@@ -106,10 +106,19 @@ internal sealed class TaxScope(IServiceProvider services, TaxDbContext db, IBizH
         ? period.First.ToString("MMMM yyyy", HomeClock.CultureOf(language))
         : Text.In(language, "tax.Period.Quarter", period.Number.ToString(CultureInfo.InvariantCulture), period.Year.ToString(CultureInfo.InvariantCulture));
 
-    /// <summary>The page of a document; null for somebody who may not read documents of its type.</summary>
-    public async Task<string?> HrefAsync(string? type, Guid id, CancellationToken ct)
+    /// <summary>The page of a document; null for somebody who may not read documents of its type, and while its module is off.</summary>
+    public async Task<string?> HrefAsync(string? type, Guid id, CancellationToken ct) =>
+        await ReadsAsync(type, ct) ? services.GetRequiredService<IRecordLinks>().HrefOf(new RecordRef(type!, id)) : null;
+
+    /// <summary>
+    /// Whether the one who acts learns number and partner of a document of <paramref name="type"/>: who may read documents of it, and who makes the returns (the check names them too). The figures are for
+    /// everybody with <see cref="TaxModule.Read"/>.
+    /// </summary>
+    public async Task<bool> NamesAsync(string? type, CancellationToken ct) => Actor.Has(TaxModule.Returns) || await ReadsAsync(type, ct);
+
+    private async Task<bool> ReadsAsync(string? type, CancellationToken ct)
     {
         _readable ??= [.. (await Documents.TypesAsync(ct)).Select(t => t.Id)];
-        return type is not null && _readable.Contains(type) ? services.GetRequiredService<IRecordLinks>().HrefOf(new RecordRef(type, id)) : null;
+        return type is not null && _readable.Contains(type);
     }
 }

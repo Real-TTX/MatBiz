@@ -24,5 +24,5 @@
             <mat-field name="ValidTo" kind="date" label="@L["tax.Column.To"]" value="@DocumentFormat.Iso(Model.ValidTo)" />
         </div>
     </div>
-    <mat-buttons save="@L["tax.Rate.Save"].Value" back="@TaxView.RatesPage" delete-handler="@(Model.Id is null ? null : "Delete")" delete-confirm="@L["tax.Rate.DeleteConfirm"]" />
+    <mat-buttons save="@L["tax.Rate.Save"].Value" back="@TaxView.RatesPage" delete-handler="@(Model.Id is null ? null : "Delete")" delete-confirm="@L[Model.HasStandard ? "tax.Rate.DeleteConfirm" : "tax.Rate.DeleteConfirmOnly"]" />
 </form>

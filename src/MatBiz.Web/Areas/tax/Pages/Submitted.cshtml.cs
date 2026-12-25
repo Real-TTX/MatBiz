@@ -14,6 +14,10 @@ namespace MatBiz.Web.Areas.Tax.Pages;
 [RequireRight(TaxModule.Returns)]
 public sealed class SubmittedModel(VatReturnService returns, ICompanyClock clock, IBizHost host) : TaxPageModel(host)
 {
+    /// <summary>The return the form was drawn for: a corrected one somebody kept since is not the one that went to the tax office.</summary>
+    [BindProperty]
+    public Guid? ReturnId { get; set; }
+
     [BindProperty]
     public DateOnly? Date { get; set; }
 
@@ -25,11 +29,12 @@ public sealed class SubmittedModel(VatReturnService returns, ICompanyClock clock
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(async () =>
     {
-        if (await LoadAsync(ct) is not { ReturnId: not null } kept)
+        if (await LoadAsync(ct) is not { ReturnId: { } id } kept)
         {
             return Redirect(TaxView.Return(Period));
         }
 
+        ReturnId = id;
         Date = kept.SubmittedDate ?? await clock.TodayAsync(ct);
         Reference = kept.Reference;
         return Page();
@@ -41,6 +46,13 @@ public sealed class SubmittedModel(VatReturnService returns, ICompanyClock clock
             if (await LoadAsync(ct) is not { ReturnId: { } id })
             {
                 return Redirect(TaxView.Return(Period));
+            }
+
+            if (ReturnId != id)
+            {
+                // the form stays with the return it was drawn for: whoever opens it again has seen the new one
+                AddError(null, Text.T("tax.Error.NewerReturn"));
+                return Page();
             }
 
             await returns.MarkSubmittedAsync(id, new VatSubmittedInput(Date ?? default, Reference), ct);

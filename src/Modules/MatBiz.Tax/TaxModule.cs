@@ -94,7 +94,8 @@ public sealed class TaxModule : BizModule
         services.AddScoped(sp => new TaxScope(
             sp, sp.GetRequiredService<TaxDbContext>(), sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ICompanyClock>(), sp.GetRequiredService<IModuleSettings<TaxModule>>()));
         services.AddScoped(sp => new TaxReader(sp.GetRequiredService<TaxScope>()));
-        services.AddScoped(sp => new VatReturnService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>()));
+        services.AddScoped(sp => new DueReturns(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>()));
+        services.AddScoped(sp => new VatReturnService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>(), sp.GetRequiredService<DueReturns>()));
         services.AddScoped(sp => new TaxReportService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>()));
         services.AddScoped(sp => new TaxSettingsService(sp.GetRequiredService<TaxScope>()));
         services.AddEditionStep<TaxEditionStep>();

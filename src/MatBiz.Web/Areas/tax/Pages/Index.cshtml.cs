@@ -73,6 +73,9 @@ public sealed class IndexModel(VatReturnService returns, TaxReportService report
     /// <summary>Whether there is a return to keep: a first one, or a corrected one after documents changed the figures.</summary>
     public bool CanFinalize => Return.IsOfficial && IsOver && Has(TaxModule.Returns) && (Return.State == VatReturnState.Draft || Return.Difference is not null);
 
+    /// <summary>Whether there is a return to hand in: a small business has none for a period in which it owes no tax itself.</summary>
+    public bool HasToFile => !SmallBusiness.Applies || Return.OutputTax != 0m || Return.Payable != 0m;
+
     /// <summary>The filter in effect.</summary>
     public string Filter => Filters.Contains(Show, StringComparer.Ordinal) ? Show! : Filters[0];
 
@@ -91,7 +94,7 @@ public sealed class IndexModel(VatReturnService returns, TaxReportService report
     public Task<IActionResult> OnPostFinalizeAsync(CancellationToken ct) => RunAsync(
         async () =>
         {
-            var period = PeriodOr(await returns.LastPeriodAsync(ct));
+            var period = await PeriodAsync(ct);
             var kept = await returns.FinalizeAsync(period, new VatFinalizeInput(Stamp, AcceptOpen), ct);
             Flash(Text.T(kept.Sequence > 0 ? "tax.Flash.Corrected" : "tax.Flash.Final", TaxView.Period(period)));
             return Redirect(TaxView.Return(period));
@@ -103,14 +106,17 @@ public sealed class IndexModel(VatReturnService returns, TaxReportService report
         });
 
     /// <summary>The figures as a CSV file.</summary>
-    public Task<IActionResult> OnGetCsvAsync(CancellationToken ct) => RunAsync(async () => Download(await returns.CsvAsync(PeriodOr(await returns.LastPeriodAsync(ct)), ct), "text/csv; charset=utf-8"));
+    public Task<IActionResult> OnGetCsvAsync(CancellationToken ct) => RunAsync(async () => Download(await returns.CsvAsync(await PeriodAsync(ct), ct), "text/csv; charset=utf-8"));
 
     /// <summary>The figures as a PDF on the paper of the company.</summary>
-    public Task<IActionResult> OnGetPdfAsync(CancellationToken ct) => RunAsync(async () => Download(await returns.PdfAsync(PeriodOr(await returns.LastPeriodAsync(ct)), ct), "application/pdf"));
+    public Task<IActionResult> OnGetPdfAsync(CancellationToken ct) => RunAsync(async () => Download(await returns.PdfAsync(await PeriodAsync(ct), ct), "application/pdf"));
+
+    /// <summary>The period of the address, else the oldest one a return is to do for.</summary>
+    private async Task<TaxPeriod> PeriodAsync(CancellationToken ct) => TaxPeriod.TryParse(PeriodText?.Trim(), out var period) ? period : await returns.DuePeriodAsync(ct);
 
     private async Task<IActionResult> ShowAsync(CancellationToken ct)
     {
-        Period = PeriodOr(await returns.LastPeriodAsync(ct));
+        Period = await PeriodAsync(ct);
         Return = await returns.ComputeAsync(Period, ct);
         IsOver = await clock.TodayAsync(ct) > Period.Last;
         Cases = [.. (await reports.CaseCountsAsync(Period, ct)).Where(c => c.Direction == TaxDirection.Output)];

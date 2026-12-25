@@ -51,7 +51,7 @@ public sealed class CaseModel(TaxSettingsService settings, IBizHost host) : TaxP
     }
 
     /// <summary>Whether the company owes a tax with this case: a sale, or a purchase whose tax it works out itself.</summary>
-    public bool Owes => Case.Direction == TaxDirection.Output || Case.Fields.Any(f => f.Base is not null || f.Tax is not null);
+    public bool Owes => Case.Direction == TaxDirection.Output || Case.SelfAssessed;
 
     /// <summary>The fields that take a base, a tax, an input tax.</summary>
     public IReadOnlyList<Choice> BaseFields => Choices(f => f is { Side: VatFieldSide.Output, Content: not VatFieldContent.Tax });

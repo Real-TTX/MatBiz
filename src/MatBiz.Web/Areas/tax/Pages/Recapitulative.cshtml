@@ -62,3 +62,7 @@
         </mat-table>
     }
 </div>
+@if (s.OtherCurrency > 0)
+{
+    <p class="mat-muted" data-left-out="@s.OtherCurrency">@TaxView.LeftOut(s.OtherCurrency)</p>
+}

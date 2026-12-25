@@ -18233,7 +18233,7 @@
             "items": {
               "$ref": "#/components/schemas/TaxCaseFieldsDto"
             },
-            "description": "The fields per rate, one for every rate the standard ones name; null takes the standard ones."
+            "description": "The fields per rate, one for every rate the standard ones name; null or an empty list takes the standard ones."
           }
         },
         "description": "What a company changes at a tax case (\u0060PUT cases/{key}\u0060)."
@@ -26575,6 +26575,15 @@
           "previousYear": {
             "description": "Those of the year before.",
             "$ref": "#/components/schemas/TaxLimitDto"
+          },
+          "otherCurrency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many distance sales of the two years are left out because they are in another currency.",
+            "format": "int32"
           }
         },
         "description": "The overview of the one-stop shop for a quarter."
@@ -29636,6 +29645,15 @@
             ],
             "description": "The sum of the services.",
             "format": "double"
+          },
+          "otherCurrency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents that belong here are left out because they are in another currency.",
+            "format": "int32"
           }
         },
         "description": "The recapitulative statement of a period."
@@ -29660,7 +29678,7 @@
         "properties": {
           "vatId": {
             "type": "string",
-            "description": "The VAT ID without blanks; empty when the documents name none."
+            "description": "The VAT ID without blanks, a Greek one with \u0060EL\u0060; empty when the documents name none."
           },
           "kind": {
             "description": "Goods or service.",
@@ -29671,7 +29689,7 @@
               "null",
               "string"
             ],
-            "description": "The customer."
+            "description": "The customer; null for somebody who may not read invoices."
           },
           "documents": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -31609,6 +31627,15 @@
                 "$ref": "#/components/schemas/TaxLimitDto"
               }
             ]
+          },
+          "otherCurrency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many invoices and credit notes of the two years are left out because they are in another currency.",
+            "format": "int32"
           }
         },
         "description": "The turnover of a small business against its limits."
@@ -34400,6 +34427,10 @@
           "category": {
             "$ref": "#/components/schemas/TaxCategory"
           },
+          "selfAssessed": {
+            "type": "boolean",
+            "description": "Whether the company works out the tax of a purchase itself and owes it: the case has fields for the base and the tax too, not only for the input tax."
+          },
           "active": {
             "type": "boolean",
             "description": "Whether it is offered for new documents."
@@ -34654,6 +34685,19 @@
           "level": {
             "description": "Where it stands.",
             "$ref": "#/components/schemas/TaxLimitLevel"
+          },
+          "exempt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The exempt sales of a small business, which the turnover leaves out: most of them do not count for the limit, but not every one.",
+            "format": "double"
+          },
+          "exceededWithExempt": {
+            "type": "boolean",
+            "description": "Whether the turnover is over the limit only together with the exempt sales: a tax adviser has to look at it."
           }
         },
         "description": "A turnover against its limit."
@@ -35070,7 +35114,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Its number; null for somebody who may neither read it nor make the returns."
           },
           "source": {
             "description": "What the amount comes from.",
@@ -35078,7 +35123,7 @@
           },
           "date": {
             "type": "string",
-            "description": "The day that puts it into the period: supply, arrival or payment.",
+            "description": "The day that puts it into the period: of the supply, the arrival, the credit note or the payment.",
             "format": "date"
           },
           "partner": {
@@ -35086,7 +35131,7 @@
               "null",
               "string"
             ],
-            "description": "The customer or the supplier."
+            "description": "The customer or the supplier; null like the number."
           },
           "taxCase": {
             "type": "string",

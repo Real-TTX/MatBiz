@@ -40,12 +40,14 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
     await go('dialog[open] button[value="ok"]');
   };
 
-  // the month before this one is the page of its own accord
+  // the oldest return there is to do is the page of its own accord: the month before this one, or the hole the other view leaves when it finalizes the month before that
   const phone = view.width < 720;
   const last = monthOf(1);
   await open('/tax');
   check((await look(page)) === 'airy', '/tax has data-look="airy"');
-  check(await page.getAttribute('#tax-period', 'data-period') === last, `the page opens with ${last} (${await page.getAttribute('#tax-period', 'data-period')})`);
+  const first = await page.getAttribute('#tax-period', 'data-period');
+  check([last, monthOf(3)].includes(first), `the page opens with ${last} (${first})`);
+  await open(`/tax?period=${last}`);
   await go('#tax-previous');
   check(await page.getAttribute('#tax-period', 'data-period') === monthOf(2) && await page.getAttribute('#tax-return', 'data-state') === 'Submitted', 'the month before is submitted already');
   await go('#tax-next');
@@ -90,7 +92,9 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
   await open(address);
   const payable = await number('#tax-payable', 'data-value');
   await go('#tax-check-run');
-  check(await page.locator('#tax-check [data-check]').count() === 5, 'the check has its five points');
+  check(await page.locator('#tax-check [data-check]').count() === 6, 'the check has its six points');
+  const [bar, top] = await page.evaluate(() => [document.querySelector('.mat-topbar')?.getBoundingClientRect().bottom ?? 0, document.querySelector('#tax-check').getBoundingClientRect().top]);
+  check(bar > 0 && top >= bar, `the check stands below the bar of the app (${Math.round(top)} of ${Math.round(bar)})`);
   await fits('the check');
   await picture('tax-check', phone ? '#tax-check' : undefined);
   if (await page.locator('#tax-finalize [name="AcceptOpen"]').count() > 0) {

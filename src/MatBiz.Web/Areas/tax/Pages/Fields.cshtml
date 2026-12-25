@@ -54,9 +54,12 @@
                 {
                     <tr data-document="@d.DocumentId">
                         <td class="mat-table__primary" data-label="@L["tax.Column.Document"]">
-                            @{ var number = d.DocumentNumber ?? L["tax.Source." + d.Source].Value; }
+                            @{ var number = d.DocumentNumber ?? L["tax.Source." + d.Source].Value; } @* without a number for somebody who may not read the document *@
                             @if (d.Href is { } href) { <a href="@href">@number</a> } else { @number }
-                            <span class="mat-hint mat-d-block">@L["tax.Source." + d.Source]</span>
+                            @if (d.DocumentNumber is not null)
+                            {
+                                <span class="mat-hint mat-d-block">@L["tax.Source." + d.Source]</span>
+                            }
                         </td>
                         <td class="mat-nowrap" data-label="@L["tax.Column.Date"]">@TaxView.Day(d.Date)</td>
                         <td data-label="@L["tax.Column.Partner"]">@(d.Partner ?? "\u2013")</td>

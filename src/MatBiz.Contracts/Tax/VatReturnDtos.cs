@@ -161,15 +161,16 @@ public sealed record VatEntryDto
 
     public string? DocumentType { get; init; }
 
+    /// <summary>Its number; null for somebody who may neither read it nor make the returns.</summary>
     public string? DocumentNumber { get; init; }
 
     /// <summary>What the amount comes from.</summary>
     public TaxEntrySource Source { get; init; }
 
-    /// <summary>The day that puts it into the period: supply, arrival or payment.</summary>
+    /// <summary>The day that puts it into the period: of the supply, the arrival, the credit note or the payment.</summary>
     public DateOnly Date { get; init; }
 
-    /// <summary>The customer or the supplier.</summary>
+    /// <summary>The customer or the supplier; null like the number.</summary>
     public string? Partner { get; init; }
 
     /// <summary>The key of the tax case.</summary>
@@ -268,6 +269,9 @@ public static class TaxCheckCodes
     /// <summary>The VAT IDs of trade within the EU are written like one.</summary>
     public const string VatIds = "vat_ids";
 
-    /// <summary>No document is missing because of its currency, the margin scheme or a write-off.</summary>
+    /// <summary>No document is missing because of its currency or the margin scheme.</summary>
     public const string Complete = "complete";
+
+    /// <summary>No invoice was written off: whether that lowers the tax a person decides.</summary>
+    public const string WriteOff = "write_off";
 }

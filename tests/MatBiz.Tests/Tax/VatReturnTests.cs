@@ -3,6 +3,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Numbers;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Reports;
@@ -11,6 +12,7 @@ using MatBiz.Domain.Reports;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Numbers;
 using MatBiz.Payments.Business;
 using MatBiz.Purchasing.Business;
 using MatBiz.Reports.Business;
@@ -60,9 +62,9 @@ public sealed class VatReturnTests(TaxFactory app)
         await app.IssueAsync(admin, await app.CreditAsync(admin, await app.GetAsync(admin, part.Id), 0.5m));
 
         var may = await app.ReturnAsync(admin, May);
-        Assert.Equal((100m, 19m), Of(may, "81"));
-        Assert.Equal(4, may.Fields.Single(f => f.Key == "81").Documents);
-        Assert.Equal((0m, 0m), Of(await app.ReturnAsync(admin, June), "81"));
+        Assert.Equal((200m, 38m), Of(may, "81")); // the wrong one is gone, the credit note of June is none of May
+        Assert.Equal(3, may.Fields.Single(f => f.Key == "81").Documents);
+        Assert.Equal((-100m, -19m), Of(await app.ReturnAsync(admin, June), "81"));
     }
 
     [DatabaseFact]
@@ -254,7 +256,8 @@ public sealed class VatReturnTests(TaxFactory app)
             [(TaxNoticeCodes.Margin, 1), (TaxNoticeCodes.Currency, 1), (TaxNoticeCodes.WriteOff, 1), (TaxNoticeCodes.OnlyDocuments, 0)],
             may.Notices.Select(n => (n.Code, n.Count)));
         var check = await app.ReturnsAsync(admin, r => r.CheckAsync(May));
-        Assert.Equal((TaxCheckCodes.Complete, 3), check.Points.Where(p => !p.Passed).Select(p => (p.Code, p.Count)).Single());
+        Assert.Equal([(TaxCheckCodes.Complete, 2), (TaxCheckCodes.WriteOff, 1)], check.Points.Where(p => !p.Passed).Select(p => (p.Code, p.Count)));
+        Assert.StartsWith(lost.Number!, check.Points.Single(p => p.Code == TaxCheckCodes.WriteOff).Items.Single().Text, StringComparison.Ordinal);
         Assert.DoesNotContain(may.Notices, n => n.Text.StartsWith("tax.", StringComparison.Ordinal) || n.Text.Contains('{', StringComparison.Ordinal));
 
         await app.WhileOffAsync(company, ModuleIds.Payments, async () =>
@@ -264,6 +267,75 @@ public sealed class VatReturnTests(TaxFactory app)
             Assert.Contains((await app.ReturnAsync(admin, May)).Notices, n => n.Code == TaxNoticeCodes.PurchasingOff);
             Assert.Null((await app.StatementsAsync(admin, s => s.EInvoiceShareAsync(May))).Incoming);
         });
+    }
+
+    [DatabaseFact]
+    public async Task A_write_off_that_was_taken_back_is_none()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 1000m);
+        await app.AsAsync(admin, async sp =>
+        {
+            var payments = sp.GetRequiredService<PaymentService>();
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id))!.Item;
+            var lost = await payments.WriteOffAsync(item.Id, new WriteOffInput(null, "Insolvenz", InMay(10)));
+            return await payments.ReverseAsync(lost.Id, new ReverseInput("Doch bezahlt", InMay(12)));
+        });
+
+        var may = await app.ReturnAsync(admin, May);
+        Assert.Equal((1000m, 190m), Of(may, "81"));
+        Assert.DoesNotContain(may.Notices, n => n.Code == TaxNoticeCodes.WriteOff);
+        Assert.True((await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Passed);
+    }
+
+    [DatabaseFact]
+    public async Task The_check_leaves_a_cancelled_document_without_a_vat_id_alone()
+    {
+        var (_, admin, _) = await StartAsync();
+        await app.VendorsAsync(admin);
+        SupplierPaper Paper(string number) =>
+            new() { Number = number, Seller = "Atelier", SellerVat = null, SellerTax = "12", SellerCountry = "FR", Iban = null, Lines = [new("Ware", 2m, 50m, Percent: 0m, Category: "K")], ExemptionReason = "Intra-EU" };
+        await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Contacts.Business.ContactService>().CreateAsync(
+            new MatBiz.Contracts.Contacts.ContactInput { Kind = MatBiz.Contracts.Contacts.ContactKind.Company, Name = "Atelier", IsSupplier = true, Street = "Rue 1", PostalCode = "75001", City = "Paris", Country = "FR" }));
+        var wrong = await app.ApprovedAsync(admin, Paper("A-1"));
+        await app.ApprovedAsync(admin, Paper("A-2"));
+        async Task<TaxCheckPointDto> PointAsync() => (await app.ReturnsAsync(admin, r => r.CheckAsync(June))).Points.Single(p => p.Code == TaxCheckCodes.VatIds);
+        Assert.Equal((2, "2 Belege ohne g\u00fcltige USt-IdNr.: Berichtige die Belege."), ((await PointAsync()).Count, (await PointAsync()).Title));
+
+        await app.AsAsync(admin, sp => sp.GetRequiredService<IncomingInvoiceService>().CancelAsync(wrong.Id, "Falsch"));
+        Assert.Equal((1, "1 Beleg ohne g\u00fcltige USt-IdNr.: Berichtige den Beleg."), ((await PointAsync()).Count, (await PointAsync()).Title));
+    }
+
+    [DatabaseFact]
+    public async Task A_gap_is_read_with_the_pattern_of_the_range()
+    {
+        var (_, admin, contact) = await StartAsync();
+        Task RangeAsync(NumberRangeInput input) => app.AsAsync(admin, async sp =>
+        {
+            var ranges = sp.GetRequiredService<NumberRangeService>();
+            var range = (await ranges.ListAsync()).Single(r => r.Key == InvoicingDocuments.Invoice);
+            return await ranges.SaveAsync(range.Key, input, range.Revision);
+        });
+        async Task<TaxCheckPointDto> PointAsync() => (await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Points.Single(p => p.Code == TaxCheckCodes.Numbers);
+
+        // a counter per month, with another number of invoices in each and none in March
+        await RangeAsync(new NumberRangeInput("RE-{YYYY}-{MM}-{NNN}"));
+        foreach (var (month, count) in new[] { (1, 3), (2, 1), (4, 2), (5, 2) })
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, month, i), 10m);
+            }
+        }
+
+        Assert.True((await PointAsync()).Passed);
+
+        // one that is really missing, in the month itself
+        await app.InvoiceOnAsync(admin, contact, InMay(20), 10m);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Kernel.Data.KernelDbContext>().Database.ExecuteSqlAsync(
+            $"""UPDATE kernel."Document" SET "Number" = 'RE-2026-05-005' WHERE "Number" = 'RE-2026-05-003' AND "CompanyId" = {admin.CompanyId}"""));
+        var point = await PointAsync();
+        Assert.Equal((1, "RE-2026-05-003 \u2013 RE-2026-05-004"), (point.Count, point.Items.Single().Text));
     }
 
     [DatabaseFact]
@@ -315,13 +387,13 @@ public sealed class VatReturnTests(TaxFactory app)
         await PaymentsFactory.DispatchAsync(app);
         Assert.Equal((1120m, (decimal?)1120m), (Turnover(await app.ReturnAsync(admin, May)), await RevenueAsync(InMay(1), InMay(31))));
 
-        // delivered in May, written in June, and a credit note of June on a delivery of May: the return says May, the reports say June; over both months they agree
+        // delivered in May, written in June: the return says May, the reports say June. A credit note counts on its own day in both; over both months they agree
         await app.InvoiceOnAsync(admin, contact, InMay(30), 5m, dated: new DateOnly(2026, 6, 2));
         var part = await app.InvoiceOnAsync(admin, contact, InMay(7), 200m);
         await app.IssueAsync(admin, await app.CreditAsync(admin, await app.GetAsync(admin, part.Id), 0.5m));
         await PaymentsFactory.DispatchAsync(app);
         var (may, june) = (Turnover(await app.ReturnAsync(admin, May)), Turnover(await app.ReturnAsync(admin, June)));
-        Assert.Equal((1225m, 0m), (may, june));
+        Assert.Equal((1325m, -100m), (may, june));
         Assert.Equal((1320m, -95m), (await RevenueAsync(InMay(1), InMay(31)), await RevenueAsync(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))));
         Assert.Equal(may + june, await RevenueAsync(InMay(1), new DateOnly(2026, 6, 30)));
 
@@ -390,8 +462,19 @@ public sealed class VatReturnTests(TaxFactory app)
         // the figures need tax.read, a document its own right
         var reader = TestActors.Person(company, TaxModule.Read);
         Assert.Equal(190m, (await app.ReturnAsync(reader, May)).Payable);
-        Assert.Null(Assert.Single((await app.ReturnsAsync(reader, r => r.DocumentsAsync(May, "81"))).Documents.Items).Href);
-        Assert.NotNull(Assert.Single((await app.ReturnsAsync(TestActors.Person(company, TaxModule.Read, "invoicing.read"), r => r.DocumentsAsync(May, "81"))).Documents.Items).Href);
+        async Task<(bool Href, bool Number, bool Partner)> TellsAsync(BizActor actor, bool current)
+        {
+            var one = Assert.Single((await app.ReturnsAsync(actor, r => r.DocumentsAsync(May, "81", current: current))).Documents.Items);
+            Assert.Equal((1000m, 190m, InMay(4)), (one.Base, one.Tax, one.Date));
+            return (one.Href is not null, one.DocumentNumber is not null, one.Partner is not null);
+        }
+
+        foreach (var current in new[] { false, true })
+        {
+            Assert.Equal((false, false, false), await TellsAsync(reader, current)); // the figure, not whose invoice it is
+            Assert.Equal((true, true, true), await TellsAsync(TestActors.Person(company, TaxModule.Read, "invoicing.read"), current));
+            Assert.Equal((false, true, true), await TellsAsync(TestActors.Person(company, TaxModule.Read, TaxModule.Returns), current)); // the check names them as well
+        }
         foreach (var actor in new[] { TestActors.Person(company), TestActors.Person(company, "invoicing.read", TaxModule.Export, TaxModule.Returns) })
         {
             Assert.Equal("forbidden", await CodeAsync(() => app.ReturnAsync(actor, May)));

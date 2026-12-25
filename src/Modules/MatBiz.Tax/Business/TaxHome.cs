@@ -9,15 +9,11 @@ using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Todos;
-using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Tax.Business;
 
-/// <summary>
-/// "Zu erledigen": the return of the last period until it went to the tax office, and every finalized one nobody handed in. Only where the country has a form; not for a small business, and not
-/// for a company that has neither a document of the period nor an earlier return.
-/// </summary>
-internal sealed class ReturnTodoSource(TaxScope scope, TaxReader reader, VatReturnService returns) : ITodoSource
+/// <summary>"Zu erledigen": every return there is to do (<see cref="DueReturns"/>), until it went to the tax office.</summary>
+internal sealed class ReturnTodoSource(TaxScope scope, DueReturns due) : ITodoSource
 {
     /// <summary>The kind of the points.</summary>
     public const string Kind = "tax.return.due";
@@ -31,7 +27,7 @@ internal sealed class ReturnTodoSource(TaxScope scope, TaxReader reader, VatRetu
     {
         ArgumentNullException.ThrowIfNull(sink);
         var live = new List<string>();
-        foreach (var period in await DueAsync(ct))
+        foreach (var period in await due.ListAsync(ct))
         {
             live.Add(KeyOf(period));
             await sink.RaiseAsync(
@@ -51,29 +47,6 @@ internal sealed class ReturnTodoSource(TaxScope scope, TaxReader reader, VatRetu
 
         await sink.ResolveMissingAsync(Module, Kind, live, ct);
     }
-
-    private async Task<IReadOnlyList<TaxPeriod>> DueAsync(CancellationToken ct)
-    {
-        var company = await scope.CompanyAsync(ct);
-        var last = await returns.LastPeriodAsync(ct);
-        if (company.SmallBusiness || await scope.FormAsync(last.Year, ct) is null)
-        {
-            return [];
-        }
-
-        var kept = await scope.Db.Return.AsNoTracking().Select(r => new { r.Year, r.Period, r.Sequence, r.State }).ToListAsync(ct);
-        var due = kept.GroupBy(r => (r.Year, r.Period)).Select(g => g.OrderByDescending(r => r.Sequence).First())
-            .Where(r => r.State != VatReturnState.Submitted).Select(r => TaxPeriod.FromKey(r.Year, r.Period)).ToList();
-
-        // a company that went from quarters to months has its last return already
-        var isKept = kept.Exists(r => TaxPeriod.FromKey(r.Year, r.Period).Overlaps(last));
-        if (!isKept && (kept.Count > 0 || (await reader.ReadAsync(last.First, last.Last, ct: ct)).Documents > 0))
-        {
-            due.Add(last);
-        }
-
-        return due;
-    }
 }
 
 /// <summary>"Zu erledigen": the turnover of a small business comes near to its limit (80 %) or is over it.</summary>
@@ -90,7 +63,7 @@ internal sealed class SmallBusinessTodoSource(TaxReportService reports) : ITodoS
     public async Task RefreshAsync(ITodoSink sink, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(sink);
-        var limits = await reports.LimitsAsync(null, fresh: false, ct);
+        var limits = await reports.LimitsAsync(ct);
         var live = new List<string>();
 
         // the last year is over: near to its limit is nothing to do any more
@@ -127,7 +100,7 @@ internal sealed class SmallBusinessTodoSource(TaxReportService reports) : ITodoS
 
 /// <summary>
 /// A notice at an invoice that takes a small business over the limit of the year. It stops nothing and says no figure: whoever writes invoices need not know the turnover. A company that is no
-/// small business costs one look at its data.
+/// small business costs one look at its data, and a small business the sums of one year (<see cref="TaxReportService.TurnoverAsync"/>), not its documents.
 /// </summary>
 internal sealed class SmallBusinessValidator(ICompanyReader companies, TaxReportService reports) : IDocumentValidator
 {
@@ -143,15 +116,15 @@ internal sealed class SmallBusinessValidator(ICompanyReader companies, TaxReport
             return;
         }
 
-        var limits = await reports.LimitsAsync(document.SupplyDateTo ?? document.SupplyDate ?? document.DocumentDate, fresh: true, ct);
-        if (limits.CurrentYear is not { } limit || !string.Equals(document.Currency, limits.Currency, StringComparison.OrdinalIgnoreCase))
+        var year = TaxDay.OfSale(document.Kind, document.DocumentDate, document.SupplyDate, document.SupplyDateTo).Year;
+        if (await reports.TurnoverAsync(year, ct) is not { } turnover || !string.Equals(document.Currency, turnover.Currency, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
         var added = TaxStatements.SmallBusinessTurnover(
-            document.Totals.TaxLines.Select(t => new VatEntry { DocumentId = document.Id, Direction = TaxDirection.Output, TaxCase = t.TaxCase, Percent = t.Percent, Net = t.Net, Tax = t.Tax }), limits.Gross);
-        if (added > 0m && TaxStatements.LevelOf(limit.Turnover + added, limit.Limit) == TaxLimitLevel.Exceeded)
+            document.Totals.TaxLines.Select(t => new VatEntry { DocumentId = document.Id, Direction = TaxDirection.Output, TaxCase = t.TaxCase, Percent = t.Percent, Net = t.Net, Tax = t.Tax }), turnover.Gross);
+        if (added > 0m && TaxStatements.LevelOf(turnover.Amount + added, turnover.Limit) == TaxLimitLevel.Exceeded)
         {
             context.Add(Code, "tax.Problem.SmallBusinessLimit", blocking: false);
         }

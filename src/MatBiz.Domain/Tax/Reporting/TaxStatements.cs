@@ -96,11 +96,18 @@ public static class TaxStatements
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(profile);
-        return entries
-            .Where(e => e.Direction == TaxDirection.Output && profile.Case(e.TaxCase) is { } c
-                && (c.RateRule == TaxRateRule.Destination
-                    || ((c.RateRule == TaxRateRule.ByClass || c.Key == TaxCaseKeys.SmallBusiness) && e.PartnerIsBusiness == false && !profile.IsInland(e.PartnerCountry ?? profile.Country) && EuCountries.Contains(e.PartnerCountry))))
-            .Sum(e => e.Net);
+        return entries.Where(e => IsDistanceSale(e, profile)).Sum(e => e.Net);
+    }
+
+    /// <summary>Whether <paramref name="entry"/> counts for <see cref="DistanceSales"/>.</summary>
+    public static bool IsDistanceSale(VatEntry entry, TaxProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(profile);
+        return entry.Direction == TaxDirection.Output && profile.Case(entry.TaxCase) is { } taxCase
+            && (taxCase.RateRule == TaxRateRule.Destination
+                || ((taxCase.RateRule == TaxRateRule.ByClass || taxCase.Key == TaxCaseKeys.SmallBusiness)
+                    && entry.PartnerIsBusiness == false && !profile.IsInland(entry.PartnerCountry ?? profile.Country) && EuCountries.Contains(entry.PartnerCountry)));
     }
 
     /// <summary>

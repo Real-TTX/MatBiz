@@ -69,6 +69,10 @@
                 <partial name="_TaxLimit" model='new TaxLimitRow(L["tax.Oss.Year", o.CurrentYear.Year].Value, o.CurrentYear, o.Currency)' />
                 <partial name="_TaxLimit" model='new TaxLimitRow(L["tax.Oss.Year", o.PreviousYear.Year].Value, o.PreviousYear, o.Currency)' />
             </ul>
+            @if (o.OtherCurrency > 0)
+            {
+                <div class="mat-card__body"><p class="mat-muted" data-left-out="@o.OtherCurrency">@TaxView.LeftOut(o.OtherCurrency)</p></div>
+            }
             @if (!o.Enabled)
             {
                 <div class="mat-card__body"><p class="mat-muted" id="tax-oss-off">@L["tax.Oss.Off"]</p></div>

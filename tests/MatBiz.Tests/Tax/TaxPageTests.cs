@@ -9,9 +9,12 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tax;
 using MatBiz.Tax.Business;
+using MatBiz.Purchasing.Business;
 using MatBiz.Tests.Filing;
+using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
+using UglyToad.PdfPig;
 using static MatBiz.Tests.Tax.TaxFactory;
 
 namespace MatBiz.Tests.Tax;
@@ -196,12 +199,14 @@ public sealed class TaxPageTests(TaxFactory app)
         }
 
         const string submitting = "/tax/Submitted?period=2026-05";
-        using (var late = await client.PostFormAsync(submitting, new Dictionary<string, string> { ["Date"] = "2026-06-20" }))
+        var id = (await app.ReturnAsync(admin, May)).ReturnId!.Value.ToString();
+        Assert.Contains($"name=\"ReturnId\" value=\"{id}\"", await client.TextAsync(submitting), StringComparison.Ordinal);
+        using (var late = await client.PostFormAsync(submitting, new Dictionary<string, string> { ["ReturnId"] = id, ["Date"] = "2026-06-20" }))
         {
             Assert.Equal(HttpStatusCode.OK, late.StatusCode);
         }
 
-        using (var done = await client.PostFormAsync(submitting, new Dictionary<string, string> { ["Date"] = "2026-06-09", ["Reference"] = "4711" }))
+        using (var done = await client.PostFormAsync(submitting, new Dictionary<string, string> { ["ReturnId"] = id, ["Date"] = "2026-06-09", ["Reference"] = "4711" }))
         {
             Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
         }
@@ -228,6 +233,122 @@ public sealed class TaxPageTests(TaxFactory app)
         Assert.Contains("id=\"tax-correct\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"tax-fields-which\"", await client.TextAsync("/tax/Fields?period=2026-05&field=81"), StringComparison.Ordinal);
         Assert.Contains("data-base=\"38563\"", await client.TextAsync("/tax/Fields?period=2026-05&field=81&current=true"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Handed_in_is_the_return_the_form_was_opened_for()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 1000m);
+        var first = (await app.ReturnsAsync(admin, r => r.FinalizeAsync(May))).ReturnId!.Value;
+        using var client = app.ClientAs(admin);
+        const string submitting = "/tax/Submitted?period=2026-05";
+
+        // somebody keeps a corrected one while the form is open
+        await app.InvoiceOnAsync(admin, contact, InMay(5), 100m);
+        await app.ReturnsAsync(admin, r => r.FinalizeAsync(May));
+        using (var late = await client.PostFormAsync(submitting, new Dictionary<string, string> { ["ReturnId"] = first.ToString(), ["Date"] = "2026-06-09", ["Reference"] = "4711" }))
+        {
+            var html = WebUtility.HtmlDecode(await late.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, late.StatusCode);
+            Assert.Contains("Inzwischen gibt es eine berichtigte Voranmeldung", html, StringComparison.Ordinal);
+            Assert.Contains($"value=\"{first}\"", html, StringComparison.Ordinal);
+        }
+
+        var kept = await app.ReturnsAsync(admin, r => r.ListAsync(2026));
+        Assert.Equal([VatReturnState.Final, VatReturnState.Final], kept.Select(k => k.State));
+
+        // of the two only the newest has a page: the older one is no link to other figures
+        var page = await client.TextAsync("/tax?period=2026-05");
+        var rows = page[page.IndexOf("id=\"tax-kept\"", StringComparison.Ordinal)..];
+        Assert.Contains("data-sequence=\"0\"", rows, StringComparison.Ordinal);
+        Assert.Equal(2, rows.Split("href=\"/tax?period=2026-05\"").Length);
+    }
+
+    [DatabaseFact]
+    public async Task The_page_writes_input_tax_with_a_minus_everywhere()
+    {
+        await using var own = new TaxFactory();
+        var admin = TestActors.Admin(await own.CompanyAsync("Steuer"));
+        await own.VendorsAsync(admin);
+        await own.ApprovedAsync(admin, new SupplierPaper { Number = "A-1", Lines = [new("Ware", 1m, 1000m)] }); // 190.00
+        var again = await own.ApprovedAsync(admin, new SupplierPaper { Number = "A-2", Lines = [new("Ware", 1m, 2000m)] }); // 380.00
+        own.Clock.Advance(TimeSpan.FromDays(20)); // 5 July
+        await own.ReturnsAsync(admin, r => r.FinalizeAsync(June));
+        using var document = PdfDocument.Open((await own.ReturnsAsync(admin, r => r.PdfAsync(June))).Content);
+        Assert.Equal(3, string.Concat(document.GetPages().Select(p => p.Text)).Split("-570,00").Length); // the row and the sum
+
+        // a module that is off takes no name from whoever makes the returns
+        await own.WhileOffAsync(admin.CompanyId!.Value, ModuleIds.Purchasing, async () =>
+        {
+            var below = (await own.ReturnsAsync(admin, r => r.DocumentsAsync(June, "66"))).Documents.Items;
+            Assert.Equal(2, below.Count);
+            Assert.All(below, d => Assert.True(d is { Href: null, DocumentNumber: not null, Partner: "HiFi-Versand" }));
+        });
+
+        // 380 less than it was: a plus in the difference, as in the amount to pay
+        await own.AsAsync(admin, sp => sp.GetRequiredService<IncomingInvoiceService>().CancelAsync(again.Id, "Falsch"));
+        var html = await own.ClientAs(admin).TextAsync("/tax?period=2026-06");
+        var card = html[html.IndexOf("id=\"tax-difference\"", StringComparison.Ordinal)..html.IndexOf("id=\"tax-return\"", StringComparison.Ordinal)];
+        Assert.Contains("data-difference-payable=\"380\"", card, StringComparison.Ordinal);
+        Assert.DoesNotContain("-380,00", card, StringComparison.Ordinal);
+        Assert.Contains("380,00", card[..card.IndexOf("data-difference-payable", StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_page_says_what_holds_without_documents_a_form_or_a_duty()
+    {
+        // a month without documents still has its sums
+        var (company, admin, _) = await StartAsync();
+        using var client = app.ClientAs(admin);
+        var empty = await client.TextAsync("/tax?period=2026-05&show=values");
+        Assert.Contains("id=\"tax-no-fields\"", empty, StringComparison.Ordinal);
+        Assert.True(empty.Contains("data-sum=\"output\"", StringComparison.Ordinal) && empty.Contains("data-sum=\"input\"", StringComparison.Ordinal));
+
+        // the last period of the calendar has none after it
+        Assert.Contains("data-period=\"2999-12\"", await client.AssertPageAsync("/tax?period=2999-12"), StringComparison.Ordinal);
+        await client.AssertPageAsync("/tax/Oss?period=2999-Q4");
+
+        // the check is scrolled to below the bar of the app
+        Assert.Contains("class=\"mat-card mat-anchor\" id=\"tax-check\"", await client.TextAsync("/tax?period=2026-05&check=true"), StringComparison.Ordinal);
+
+        // a small business that owes nothing has nothing to hand in by a day
+        Assert.Contains("id=\"tax-due\"", empty, StringComparison.Ordinal);
+        await app.MasterAsync(company, m => m with { SmallBusiness = true });
+        Assert.DoesNotContain("id=\"tax-due\"", await client.TextAsync("/tax?period=2026-05"), StringComparison.Ordinal);
+
+        // without a form the rate stands in the label, not a dash under a heading of its own
+        var swiss = TestActors.Admin(await app.CompanyAsync("Ausland", "CH"));
+        var html = await app.ClientAs(swiss).TextAsync("/tax?period=2026-05");
+        Assert.Contains("id=\"tax-no-fields\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-sum=\"input\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-label=\"Kennzahl\"", html, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_day_nobody_can_read_is_not_saved_as_none()
+    {
+        var (_, admin, _) = await StartAsync();
+        using var client = app.ClientAs(admin);
+        Dictionary<string, string> Rate(string country, string to) => new() { ["Country"] = country, ["RateClass"] = "standard", ["Percent"] = "20", ["ValidFrom"] = "2027-01-01", ["ValidTo"] = to };
+        using (var wrong = await client.PostFormAsync("/tax/Rate", Rate("FR", "31.02.2027")))
+        {
+            Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
+        }
+
+        Assert.DoesNotContain(await app.SettingsAsync(admin, s => s.RatesAsync()), r => r.Id is not null);
+
+        // what is left after deleting it: the rate of the country only at home
+        foreach (var country in new[] { "FR", "DE" })
+        {
+            using (await client.PostFormAsync("/tax/Rate", Rate(country, "2027-12-31")))
+            {
+                var rate = (await app.SettingsAsync(admin, s => s.RatesAsync())).Single(r => r.Id is not null && r.Country == country);
+                var html = await client.TextAsync("/tax/Rate?id=" + rate.Id);
+                Assert.Equal(country == "FR", html.Contains("Danach gibt es f\u00fcr dieses Land keinen Satz.", StringComparison.Ordinal));
+                Assert.Equal(country == "DE", html.Contains("Danach gilt wieder der Satz des Landes.", StringComparison.Ordinal));
+            }
+        }
     }
 
     [DatabaseFact]

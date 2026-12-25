@@ -13,5 +13,5 @@
             }
         </nav>
     }
-    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@TaxView.Of(Model.Page, Model.Period.Next)" aria-label="@L["tax.Period.Next"]" data-tip="@L["tax.Period.Next"]" id="tax-next">@UiHtml.Icon("chevron-right")</a>
+    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@TaxView.Of(Model.Page, TaxView.After(Model.Period))" aria-label="@L["tax.Period.Next"]" data-tip="@L["tax.Period.Next"]" id="tax-next">@UiHtml.Icon("chevron-right")</a>
 </div>

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Editions;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Tax;
@@ -13,6 +14,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Todos;
 using MatBiz.Tax;
 using MatBiz.Tax.Business;
+using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
@@ -27,7 +29,7 @@ public sealed class TaxStatementTests(TaxFactory app)
     [DatabaseFact]
     public async Task The_recapitulative_statement_groups_by_vat_id()
     {
-        var (_, admin) = await StartAsync();
+        var (company, admin) = await StartAsync();
         var paris = await app.FrenchAsync(admin);
         var vienna = await app.CustomerAsync(admin, c => c with { Name = "Kaffeehaus", Country = "AT", PostalCode = "1010", City = "Wien", VatId = "ATU12345675" });
         await app.InvoiceOnAsync(admin, paris, InMay(4), 100m, change: Case(TaxCaseKeys.IntraEuSupply));
@@ -49,6 +51,12 @@ public sealed class TaxStatementTests(TaxFactory app)
         var (name, csv) = await app.StatementsAsync(admin, s => s.RecapitulativeCsvAsync(May));
         Assert.Equal("Zusammenfassende-Meldung-2026-05.csv", name);
         Assert.Contains("FR;40303265045;Caf\u00e9 Lumi\u00e8re;Lieferung;350.00", Encoding.UTF8.GetString(csv), StringComparison.Ordinal);
+
+        // who the customer is learns whoever may read invoices
+        var reader = TestActors.Person(company, TaxModule.Read, TaxModule.Export);
+        Assert.All((await app.StatementsAsync(reader, s => s.RecapitulativeAsync(May))).Rows, r => Assert.Null(r.Partner));
+        Assert.DoesNotContain("Caf\u00e9", Encoding.UTF8.GetString((await app.StatementsAsync(reader, s => s.RecapitulativeCsvAsync(May))).Content), StringComparison.Ordinal);
+        Assert.All(statement.Rows, r => Assert.NotNull(r.Partner));
     }
 
     [DatabaseFact]
@@ -221,6 +229,98 @@ public sealed class TaxStatementTests(TaxFactory app)
         // no return is due for a small business, and nothing of it stands in the form
         Assert.Empty(await TodosAsync(company, admin, "tax.return.due"));
         Assert.All((await app.ReturnAsync(admin, May)).Fields, f => Assert.Equal(0, f.Documents));
+    }
+
+    [DatabaseFact]
+    public async Task What_the_statements_leave_out_is_counted_and_named()
+    {
+        var (_, admin) = await StartAsync();
+        var paris = await app.FrenchAsync(admin);
+        await app.InvoiceOnAsync(admin, paris, InMay(4), 40_000m, change: d => Case(TaxCaseKeys.IntraEuSupply)(d) with { Currency = "PLN" });
+        await app.SettingsAsync(admin, s => s.SaveRateAsync(new RateInput("AT", "standard", 20m, new DateOnly(2026, 1, 1))));
+        await app.InvoiceOnAsync(admin, await ConsumerAsync(admin, "AT", "1010", "Wien"), InMay(5), 500m, change: d => Case(TaxCaseKeys.Oss)(d) with { Currency = "SEK" });
+
+        var statement = await app.StatementsAsync(admin, s => s.RecapitulativeAsync(May));
+        Assert.Equal((0, 1), (statement.Rows.Count, statement.OtherCurrency));
+        var oss = await app.StatementsAsync(admin, s => s.OssAsync(2026, 2));
+        Assert.Equal((0, 0m, 1), (oss.Rows.Count, oss.CurrentYear.Turnover, oss.OtherCurrency));
+        using var client = app.ClientAs(admin);
+        foreach (var page in new[] { "/tax/Recapitulative?period=2026-05", "/tax/Oss?period=2026-Q2" })
+        {
+            Assert.Contains("1 Beleg in fremder W\u00e4hrung fehlt in den Summen", await client.TextAsync(page), StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Exempt_sales_stand_beside_the_limit_of_a_small_business()
+    {
+        var (company, admin) = await StartAsync();
+        await app.MasterAsync(company, m => m with { SmallBusiness = true });
+        var contact = await app.CustomerAsync(admin);
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 10_000m);
+        await app.InvoiceOnAsync(admin, contact, InMay(5), 95_000m, change: Case(TaxCaseKeys.Exempt, "Heilbehandlung"));
+        await app.InvoiceOnAsync(admin, contact, InMay(6), 700m, change: d => d with { Currency = "USD", EInvoiceFormat = EInvoiceFormat.None });
+
+        // 10,000 of 100,000; only with the 95,000 exempt it would be over
+        var limits = await app.StatementsAsync(admin, s => s.SmallBusinessAsync());
+        var year = limits.CurrentYear!;
+        Assert.Equal((10_000m, 95_000m, TaxLimitLevel.Below, true, 1), (year.Turnover, year.Exempt, year.Level, year.ExceededWithExempt, limits.OtherCurrency));
+        Assert.Empty(await TodosAsync(company, admin, "tax.smallbusiness"));
+        var html = await app.ClientAs(admin).TextAsync("/tax?period=2026-05");
+        Assert.Contains("data-exempt=\"95000\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-exceeded-with-exempt", html, StringComparison.Ordinal);
+        Assert.Contains("data-left-out=\"1\"", html, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_hint_at_a_draft_reckons_with_the_turnover_of_the_page()
+    {
+        var (company, admin) = await StartAsync();
+        await app.MasterAsync(company, m => m with { SmallBusiness = true });
+        var contact = await app.CustomerAsync(admin);
+        var paid = await app.InvoiceOnAsync(admin, contact, InMay(4), 200m, change: d => d with { CashDiscountPercent = 2m, CashDiscountDays = 60 });
+        await app.PayAsync(admin, paid.Id, 196m, 4m, new DateOnly(2026, 6, 5));
+        var part = await app.InvoiceOnAsync(admin, contact, InMay(5), 100m);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, await app.GetAsync(admin, part.Id), 0.5m));
+        await app.CancelAsync(admin, (await app.InvoiceOnAsync(admin, contact, InMay(6), 900m)).Id);
+        await app.InvoiceOnAsync(admin, contact, new DateOnly(2025, 12, 30), 5000m);
+        await app.InvoiceOnAsync(admin, contact, InMay(7), 30m, change: Case(TaxCaseKeys.Exempt, "Steuerfrei"));
+        await app.InvoiceOnAsync(admin, contact, InMay(8), 400m, change: d => d with { Currency = "USD", EInvoiceFormat = EInvoiceFormat.None });
+
+        // 200 - 4 of cash discount + 100 - 50
+        var page = (await app.StatementsAsync(admin, s => s.SmallBusinessAsync())).CurrentYear!;
+        var hint = await app.StatementsAsync(admin, s => s.TurnoverAsync(2026, default));
+        Assert.Equal((246m, 246m), (page.Turnover, hint!.Value.Amount));
+        Assert.Equal(5000m, (await app.StatementsAsync(admin, s => s.TurnoverAsync(2025, default)))!.Value.Amount);
+        Assert.Equal((page.Limit, "EUR"), (hint.Value.Limit, hint.Value.Currency));
+    }
+
+    [DatabaseFact]
+    public async Task The_fields_of_a_case_are_never_lost()
+    {
+        var (_, admin) = await StartAsync();
+        await app.InvoiceOnAsync(admin, await app.CustomerAsync(admin), InMay(4), 100m);
+        Task<TaxCaseDto> SaveAsync(string key, params TaxCaseFieldsDto[] fields) => app.SettingsAsync(admin, s => s.SaveCaseAsync(key, new CaseSettingInput(Fields: fields)));
+
+        // no fields are the standard ones, not none at all
+        Assert.False((await SaveAsync(TaxCaseKeys.Taxable)).OwnFields);
+        Assert.Equal((100m, 19m), Of(await app.ReturnAsync(admin, May), "81"));
+        Assert.Equal("field_unknown", await CodeAsync(() => SaveAsync(TaxCaseKeys.Taxable, [null!])));
+        Assert.Equal("fields_missing", await CodeAsync(() => SaveAsync(TaxCaseKeys.Taxable, new TaxCaseFieldsDto(7m, "86", "86", null))));
+
+        // whether the company owes the tax itself says the case, not the fields it has by now
+        Assert.True((await CaseAsync(TaxCaseKeys.InputReverseCharge)).SelfAssessed);
+        Assert.False((await CaseAsync(TaxCaseKeys.Input)).SelfAssessed);
+        Assert.Equal("field_unknown", await CodeAsync(() => SaveAsync(TaxCaseKeys.InputReverseCharge, new TaxCaseFieldsDto(null, null, null, "67"))));
+
+        // without the input tax: a company that must not take it off reports what it owes
+        await SaveAsync(TaxCaseKeys.InputReverseCharge, new TaxCaseFieldsDto(null, "84", "85", null));
+        await app.VendorsAsync(admin);
+        await app.ApprovedAsync(admin, new SupplierPaper { SellerVat = "FR40303265045", SellerCountry = "FR", Lines = [new("Montage", 1m, 1000m, Percent: 0m, Category: "AE")], ExemptionReason = "Reverse charge" });
+        var june = await app.ReturnAsync(admin, June);
+        Assert.Equal((1000m, 190m, 0m, 190m), (Of(june, "84").Base, Of(june, "85").Tax, Of(june, "67").Tax, june.Payable));
+
+        async Task<TaxCaseDto> CaseAsync(string key) => (await app.SettingsAsync(admin, s => s.CasesAsync())).Single(c => c.Key == key);
     }
 
     [DatabaseFact]

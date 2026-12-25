@@ -12,6 +12,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Domain.Transfer;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Tax.Models;
@@ -31,18 +32,28 @@ public sealed class VatReturnService
 
     private readonly TaxScope _scope;
     private readonly TaxReader _reader;
+    private readonly DueReturns _due;
 
-    internal VatReturnService(TaxScope scope, TaxReader reader)
+    internal VatReturnService(TaxScope scope, TaxReader reader, DueReturns due)
     {
         _scope = scope;
         _reader = reader;
+        _due = due;
     }
 
     /// <summary>Whether the company's returns are monthly or quarterly.</summary>
     public TaxPeriodKind PeriodKind => _scope.PeriodKind;
 
-    /// <summary>The last period that is over, of the length the company chose: what there is to do now.</summary>
-    public async Task<TaxPeriod> LastPeriodAsync(CancellationToken ct = default) => TaxPeriod.Of(await _scope.TodayAsync(ct), _scope.PeriodKind).Previous;
+    /// <summary>The last period that is over, of the length the company chose.</summary>
+    public Task<TaxPeriod> LastPeriodAsync(CancellationToken ct = default) => _due.LastAsync(ct);
+
+    /// <summary>The oldest period a return is to do for; the last one that is over when there is none.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<TaxPeriod> DuePeriodAsync(CancellationToken ct = default)
+    {
+        _scope.Demand(TaxModule.Read);
+        return (await _due.ListAsync(ct)) is [var oldest, ..] ? oldest : await _due.LastAsync(ct);
+    }
 
     /// <summary>The returns kept for <paramref name="year"/>, the newest period first, a correction before what it corrects.</summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
@@ -88,9 +99,11 @@ public sealed class VatReturnService
             var stored = new List<VatEntryDto>();
             foreach (var e in entries)
             {
+                var names = await _scope.NamesAsync(e.DocumentType, ct);
                 stored.Add(new VatEntryDto
                 {
-                    DocumentId = e.DocumentAppId, DocumentType = e.DocumentType, DocumentNumber = e.DocumentNumber, Source = e.Source, Date = e.EntryDate, Partner = e.Partner, TaxCase = e.CaseKey,
+                    DocumentId = e.DocumentAppId, DocumentType = e.DocumentType, DocumentNumber = names ? e.DocumentNumber : null, Source = e.Source, Date = e.EntryDate,
+                    Partner = names ? e.Partner : null, TaxCase = e.CaseKey,
                     TaxCaseName = _scope.CaseName(profile, e.CaseKey), Percent = e.Percent, Base = e.Base, Tax = e.Tax, Href = await _scope.HrefAsync(e.DocumentType, e.DocumentAppId, ct),
                 });
             }
@@ -104,9 +117,11 @@ public sealed class VatReturnService
         var live = new List<VatEntryDto>();
         foreach (var (entry, _, net, tax) in postings.Skip(query.Skip).Take(query.PageSize))
         {
+            var names = await _scope.NamesAsync(entry.DocumentType, ct);
             live.Add(new VatEntryDto
             {
-                DocumentId = entry.DocumentId, DocumentType = entry.DocumentType, DocumentNumber = entry.DocumentNumber, Source = entry.Source, Date = entry.Date, Partner = entry.Partner,
+                DocumentId = entry.DocumentId, DocumentType = entry.DocumentType, DocumentNumber = names ? entry.DocumentNumber : null, Source = entry.Source, Date = entry.Date,
+                Partner = names ? entry.Partner : null,
                 TaxCase = entry.TaxCase, TaxCaseName = _scope.CaseName(profile, entry.TaxCase), Percent = entry.Percent, Base = net, Tax = tax,
                 Href = await _scope.HrefAsync(entry.DocumentType, entry.DocumentId, ct),
             });
@@ -116,7 +131,7 @@ public sealed class VatReturnService
     }
 
     /// <summary>
-    /// Checks <paramref name="period"/>: numbers without a gap, a field for every document, no drafts, VAT IDs written like one, nothing left out. It changes nothing. The numbers and customers it names need
+    /// Checks <paramref name="period"/>: numbers without a gap, a field for every document, no drafts, VAT IDs written like one, nothing left out, nothing written off. It changes nothing. The numbers and customers it names need
     /// <see cref="TaxModule.Returns"/>.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
@@ -130,9 +145,10 @@ public sealed class VatReturnService
         var gaps = await GapsAsync(period, ct);
         var drafts = await DraftsAsync(period, ct);
         var badIds = data.Entries.Concat(data.OtherCurrency)
-            .Where(e => e.IsDocument && NeedsVatId(profile.Case(e.TaxCase)) && !VatId.IsPlausible(e.PartnerVatId))
+            .Where(e => e.IsDocument && !data.Withdrawn.Contains(e.DocumentId) && NeedsVatId(profile.Case(e.TaxCase)) && !VatId.IsPlausible(e.PartnerVatId))
             .DistinctBy(e => e.DocumentId).ToList();
-        var missing = Margin(data).Concat(data.OtherCurrency).Concat(data.WrittenOff).DistinctBy(e => e.DocumentId).ToList();
+        var missing = Margin(data).Concat(data.OtherCurrency).DistinctBy(e => e.DocumentId).ToList();
+        var writtenOff = data.WrittenOff.DistinctBy(e => e.DocumentId).ToList();
         List<TaxCheckPointDto> points =
         [
             Point(TaxCheckCodes.Numbers, "Numbers", gaps.Count, [.. gaps.Take(MostItems).Select(g => new TaxCheckItemDto(g.First == g.Last ? g.First : g.First + " \u2013 " + g.Last, null))]),
@@ -140,6 +156,7 @@ public sealed class VatReturnService
             Point(TaxCheckCodes.Drafts, "Drafts", drafts.Count, drafts.Items),
             Point(TaxCheckCodes.VatIds, "VatIds", badIds.Count, await ItemsAsync(badIds, null, ct)),
             Point(TaxCheckCodes.Complete, "Complete", missing.Count, await ItemsAsync(missing, null, ct)),
+            Point(TaxCheckCodes.WriteOff, "WriteOff", writtenOff.Count, await ItemsAsync(writtenOff, null, ct)),
         ];
         return new TaxCheckDto(period.ToString(), points.TrueForAll(p => p.Passed), points);
     }
@@ -274,6 +291,8 @@ public sealed class VatReturnService
             facts.Add(new LetterFact(_scope.T("tax.Sheet.Reference"), reference));
         }
 
+        // input tax with a minus, as the page and the sum below write it
+        var input = dto.Groups.Where(g => g.Side == VatFieldSide.Input).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         var letter = new LetterInput
         {
             Title = _scope.T(!dto.IsOfficial ? "tax.Return.TitlePlain" : dto.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", _scope.PeriodName(period)),
@@ -287,7 +306,7 @@ public sealed class VatReturnService
             Rows =
             [
                 .. dto.Fields.Where(f => f.Documents > 0).Select(f => (IReadOnlyList<string>)
-                    [f.Number ?? "\u2013", f.Label, f.Content == VatFieldContent.Tax ? "\u2013" : Money(f.Base), f.Content == VatFieldContent.Base ? "\u2013" : Money(f.Tax)]),
+                    [f.Number ?? "\u2013", f.Label, f.Content == VatFieldContent.Tax ? "\u2013" : Money(f.Base), f.Content == VatFieldContent.Base ? "\u2013" : Money(input.Contains(f.Group) ? -f.Tax : f.Tax)]),
             ],
             Sums = [new LetterFact(_scope.T("tax.Sum.Output"), Money(dto.OutputTax)), new LetterFact(_scope.T("tax.Sum.Input"), Money(-dto.InputTax))],
             Total = new LetterFact(_scope.T(dto.Payable < 0m ? "tax.Refund" : "tax.Payable"), Money(Math.Abs(dto.Payable))),
@@ -306,7 +325,12 @@ public sealed class VatReturnService
     internal async Task<VatReturnResult> WorkOutAsync(TaxPeriod period, TaxData data, CancellationToken ct)
     {
         var profile = await _scope.ProfileAsync(ct);
-        return await _scope.FormAsync(period.Year, ct) is { } form ? VatReturnMath.Compute(form, data.Entries, profile) : VatReturnMath.ComputeByCase(data.Entries, profile);
+
+        // a small business takes no input tax off; the company says that without a date, so it holds for every period worked out now (S-04)
+        var noInputTax = (await _scope.CompanyAsync(ct)).SmallBusiness;
+        return await _scope.FormAsync(period.Year, ct) is { } form
+            ? VatReturnMath.Compute(form, data.Entries, profile, noInputTax)
+            : VatReturnMath.ComputeByCase(data.Entries, profile, noInputTax);
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
@@ -494,25 +518,22 @@ public sealed class VatReturnService
     /// <summary>The gaps in the numbers of our invoices and credit notes that end at a document of the period.</summary>
     private async Task<List<NumberGap>> GapsAsync(TaxPeriod period, CancellationToken ct)
     {
-        IReadOnlyList<IssuedNumberRow> numbers;
+        IReadOnlyList<IssuedNumber> numbers;
         using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
         {
             // a year back and everything after: a number may stand on a document dated in another month
-            numbers = [.. (await _scope.Documents.IssuedNumbersAsync([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote], period.First.AddYears(-1), DateOnly.MaxValue, ct))
-                .Select(n => new IssuedNumberRow(n.TypeId, n.Number, n.DocumentDate))];
+            numbers = await _scope.Documents.IssuedNumbersAsync([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote], period.First.AddYears(-1), DateOnly.MaxValue, ct);
         }
 
         var gaps = new List<NumberGap>();
-        foreach (var type in numbers.GroupBy(n => n.Type, StringComparer.Ordinal))
+        foreach (var type in numbers.GroupBy(n => n.TypeId, StringComparer.Ordinal))
         {
-            var dates = type.DistinctBy(n => n.Number).ToDictionary(n => n.Number, n => n.Date, StringComparer.Ordinal);
-            gaps.AddRange(NumberGaps.Find(dates.Keys).Where(g => dates[g.Before] >= period.First && dates[g.Before] <= period.Last));
+            var dates = type.DistinctBy(n => n.Number).ToDictionary(n => n.Number, n => n.DocumentDate, StringComparer.Ordinal);
+            gaps.AddRange(NumberGaps.Find(type.Select(n => new RangeNumber(n.Number, n.DocumentDate, n.NumberRange, n.Pattern))).Where(g => dates[g.Before] >= period.First && dates[g.Before] <= period.Last));
         }
 
         return gaps;
     }
-
-    private sealed record IssuedNumberRow(string Type, string Number, DateOnly Date);
 
     /// <summary>The drafts of invoices and credit notes, ours and those of suppliers, dated in the period.</summary>
     private async Task<(int Count, IReadOnlyList<TaxCheckItemDto> Items)> DraftsAsync(TaxPeriod period, CancellationToken ct)

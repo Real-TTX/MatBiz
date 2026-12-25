@@ -71,6 +71,16 @@ public static class TaxView
         return period.First.Year == 2000 && period.Number == 1 ? period : period.Previous;
     }
 
+    /// <summary>The period after; the same one where the calendar of the module ends.</summary>
+    public static TaxPeriod After(TaxPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        return period.HasNext ? period.Next : period;
+    }
+
+    /// <summary>"2 Belege in fremder Währung fehlen in den Summen: …".</summary>
+    public static string LeftOut(int count) => count == 1 ? Text.T("tax.Notice.Currency.One") : Text.T("tax.Notice.Currency", count.ToString("N0", HomeClock.CultureOf(Language)));
+
     /// <summary>An amount with its currency.</summary>
     public static string Money(decimal amount, string currency) => DocumentFormat.Money(amount, currency, Language);
 

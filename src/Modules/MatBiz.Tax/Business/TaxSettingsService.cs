@@ -158,7 +158,7 @@ public sealed class TaxSettingsService
     /// <param name="ct">Cancels.</param>
     /// <exception cref="BizException">
     /// <c>forbidden</c>, <c>not_found</c>, <c>note_unknown</c> (the case has no note), <c>too_long</c>, <c>fields_fixed</c> (the case goes to no field, or the country has no form),
-    /// <c>field_unknown</c>, <c>fields_twice</c> (a rate twice), <c>conflict</c>.
+    /// <c>field_unknown</c>, <c>fields_twice</c> (a rate twice), <c>fields_missing</c> (a rate the standard fields name is not there), <c>conflict</c>.
     /// </exception>
     public async Task<TaxCaseDto> SaveCaseAsync(string caseKey, CaseSettingInput input, long? revision = null, CancellationToken ct = default)
     {
@@ -235,6 +235,7 @@ public sealed class TaxSettingsService
             Name = _scope.CaseName(profile, taxCase.Key),
             Direction = taxCase.Direction,
             Category = taxCase.Category,
+            SelfAssessed = taxCase.SelfAssessed,
             Active = row?.Active ?? true,
             HasNote = taxCase.NoteKey is not null,
             NoteDe = row?.NoteDe ?? Standard("de"),
@@ -285,12 +286,21 @@ public sealed class TaxSettingsService
         return note.NoteKey;
     }
 
-    /// <summary>The company's own fields as they are stored; null for those of the profile.</summary>
+    /// <summary>
+    /// The company's own fields as they are stored; null for those of the profile. A purchase whose tax the company owes itself needs a field for that, and may have none for the input tax: a company
+    /// that must not take it off reports only what it owes.
+    /// </summary>
     private static string? ReportingOf(TaxCase taxCase, VatReturnForm? form, IReadOnlyList<TaxCaseFieldsDto>? fields)
     {
-        if (fields is null)
+        if (fields is null or { Count: 0 })
         {
             return null;
+        }
+
+        BizException Unknown() => new("field_unknown", "tax.Error.FieldUnknown") { Field = nameof(CaseSettingInput.Fields) };
+        if (fields.Any(f => f is null))
+        {
+            throw Unknown();
         }
 
         static string? Clean(string? field) => string.IsNullOrWhiteSpace(field) ? null : field.Trim();
@@ -310,19 +320,25 @@ public sealed class TaxSettingsService
             throw new BizException("fields_twice", "tax.Error.FieldsTwice") { Field = nameof(CaseSettingInput.Fields) };
         }
 
+        if (taxCase.Reporting.Any(standard => rules.TrueForAll(r => r.Percent != standard.Percent)))
+        {
+            // without a rule the documents of that rate would have no field any more
+            throw new BizException("fields_missing", "tax.Error.FieldsMissing") { Field = nameof(CaseSettingInput.Fields) };
+        }
+
         // a field takes only what it has room for: a base where the form asks for one, a tax where it asks for one, input tax among the input taxes
         var output = form.Groups.Where(g => g.Side == VatFieldSide.Output).SelectMany(g => g.Fields).ToDictionary(f => f.Key, StringComparer.Ordinal);
         var input = form.Groups.Where(g => g.Side == VatFieldSide.Input).SelectMany(g => g.Fields).ToDictionary(f => f.Key, StringComparer.Ordinal);
         foreach (var rule in rules)
         {
             var owes = taxCase.Direction == TaxDirection.Output || taxCase.SelfAssessed;
-            var problem = (rule.BaseField is null && rule.TaxField is null && rule.InputTaxField is null)
+            var problem = (rule.BaseField is null && rule.TaxField is null && (owes || rule.InputTaxField is null))
                 || (rule.BaseField is { } b && (!owes || !output.TryGetValue(b, out var baseField) || baseField.Content == VatFieldContent.Tax))
                 || (rule.TaxField is { } t && (!owes || !output.TryGetValue(t, out var taxField) || taxField.Content == VatFieldContent.Base))
                 || (rule.InputTaxField is { } i && (taxCase.Direction == TaxDirection.Output || !input.ContainsKey(i)));
             if (problem)
             {
-                throw new BizException("field_unknown", "tax.Error.FieldUnknown") { Field = nameof(CaseSettingInput.Fields) };
+                throw Unknown();
             }
         }
 
@@ -356,6 +372,7 @@ internal sealed class CompanyTaxProfileSource(TaxDbContext db, Kernel.Settings.I
     /// <summary>A stored rate as the profile takes it.</summary>
     internal static TaxRate RateOf(Rate row) => new(row.Country, row.RateClass, row.Percent, row.ValidFrom, row.ValidTo);
 
-    /// <summary>The company's own fields of a case; null without any.</summary>
-    internal static IReadOnlyList<TaxReportRule>? RulesOf(CaseSetting? row) => row?.Reporting is { } json ? JsonSerializer.Deserialize<List<TaxReportRule>>(json, BizJson.Options) : null;
+    /// <summary>The company's own fields of a case; null without any, an empty list is none: a case without a field would be missing in the return without a word.</summary>
+    internal static IReadOnlyList<TaxReportRule>? RulesOf(CaseSetting? row) =>
+        row?.Reporting is { } json && JsonSerializer.Deserialize<List<TaxReportRule>>(json, BizJson.Options) is { Count: > 0 } rules ? rules : null;
 }
