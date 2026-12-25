@@ -173,4 +173,7 @@ public sealed record PrintDocument
 
     /// <summary>The Swiss payment part with the receipt (X-04), printed on a page of its own at the end; null for none.</summary>
     public PrintSwissQrBill? SwissQrBill { get; init; }
+
+    /// <summary>What makes it a receipt of a till, on a roll 80 mm wide (E-10); null for a letter.</summary>
+    public PrintReceipt? Receipt { get; init; }
 }

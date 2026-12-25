@@ -125,6 +125,12 @@ public static class DocumentPdf
         var design = DocumentDesigns.Of(stationery.Design);
         return Document.Create(container =>
         {
+            if (doc.Receipt is { } receipt)
+            {
+                container.Page(page => ReceiptPdf.Draw(page, doc, receipt, stationery, labels, fmt, shows, new EveryPass()));
+                return;
+            }
+
             container.Page(page => Letter(page, doc, stationery, labels, fmt, design, accent, shows));
 
             // the Swiss payment part (X-04): a page of its own, the part at its bottom

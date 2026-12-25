@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Kasse" (id "pos", E-10): tills, their shifts, sales with a receipt each, and the closing with counted cash. -->
+
+</Project>

@@ -375,7 +375,7 @@ internal sealed partial class DocumentService
 
         // somebody has to be named, the contact or its address; what takes back an issued document goes through with the names of that one
         var address = Read<DocumentAddressDto>(document.BillingAddress);
-        if (string.IsNullOrWhiteSpace(party?.Name)
+        if (type.NeedsContact && string.IsNullOrWhiteSpace(party?.Name)
             && (document.ContactAppId is null || (document.Kind == DocumentKind.Regular && string.IsNullOrWhiteSpace(address?.Name))))
         {
             Add(problems, Codes.ContactMissing, nameof(DocumentInput.Contact), null);
@@ -383,7 +383,7 @@ internal sealed partial class DocumentService
 
         // goods go to the address for shipping, when there is one
         var toShipping = type.MovesGoods && !type.ShowPrices && !string.IsNullOrWhiteSpace(document.ShippingAddress);
-        if (!type.IsReceived && string.IsNullOrWhiteSpace((toShipping ? Read<DocumentAddressDto>(document.ShippingAddress) : address)?.City))
+        if (type.NeedsContact && !type.IsReceived && string.IsNullOrWhiteSpace((toShipping ? Read<DocumentAddressDto>(document.ShippingAddress) : address)?.City))
         {
             Add(problems, Codes.AddressMissing, type.MovesGoods && !type.ShowPrices ? nameof(DocumentInput.ShippingAddress) : nameof(DocumentInput.BillingAddress), null);
         }
