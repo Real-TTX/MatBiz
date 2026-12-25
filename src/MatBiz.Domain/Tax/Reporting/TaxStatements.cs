@@ -14,7 +14,7 @@ public enum RecapitulativeKind
 }
 
 /// <summary>A line of the recapitulative statement.</summary>
-/// <param name="VatId">The VAT ID of the customer without blanks and dots; empty when the document names none.</param>
+/// <param name="VatId">The VAT ID of the customer without blanks and dots, a Greek one with <c>EL</c>; empty when the document names none.</param>
 /// <param name="Kind">Goods or service.</param>
 /// <param name="Partner">The name of the customer on the last document.</param>
 /// <param name="Documents">How many documents it is made of.</param>
@@ -62,7 +62,7 @@ public static class TaxStatements
         [
             .. entries.Select(e => (Entry: e, Case: profile.Case(e.TaxCase)))
                 .Where(e => e.Case is { RecapitulativeStatement: true })
-                .GroupBy(e => (VatId: VatId.Normalize(e.Entry.PartnerVatId), Kind: e.Case!.Category == TaxCategory.K ? RecapitulativeKind.Goods : RecapitulativeKind.Service))
+                .GroupBy(e => (VatId: VatId.Reported(e.Entry.PartnerVatId), Kind: e.Case!.Category == TaxCategory.K ? RecapitulativeKind.Goods : RecapitulativeKind.Service))
                 .Select(g => new RecapitulativeLine(
                     g.Key.VatId,
                     g.Key.Kind,
@@ -89,8 +89,8 @@ public static class TaxStatements
     }
 
     /// <summary>
-    /// The net amount of the distance sales the threshold looks at: everything taxed where the goods go, and what was taxed at home although a consumer in another member state
-    /// bought it. A service to such a consumer counts too, as a document does not say which of its lines are goods: the sum may be too high, never too low (S-04).
+    /// The net amount of the distance sales the threshold looks at: everything taxed where the goods go, and what was taxed at home, or not at all by a small business, although a consumer in another member state
+    /// bought it (the threshold holds for a small business too; used goods under the margin scheme do not count). A service to such a consumer counts too, as a document does not say which of its lines are goods: the sum may be too high, never too low (S-04).
     /// </summary>
     public static decimal DistanceSales(IEnumerable<VatEntry> entries, TaxProfile profile)
     {
@@ -99,13 +99,14 @@ public static class TaxStatements
         return entries
             .Where(e => e.Direction == TaxDirection.Output && profile.Case(e.TaxCase) is { } c
                 && (c.RateRule == TaxRateRule.Destination
-                    || (c.RateRule == TaxRateRule.ByClass && e.PartnerIsBusiness == false && !profile.IsInland(e.PartnerCountry ?? profile.Country) && EuCountries.Contains(e.PartnerCountry))))
+                    || ((c.RateRule == TaxRateRule.ByClass || c.Key == TaxCaseKeys.SmallBusiness) && e.PartnerIsBusiness == false && !profile.IsInland(e.PartnerCountry ?? profile.Country) && EuCountries.Contains(e.PartnerCountry))))
             .Sum(e => e.Net);
     }
 
     /// <summary>
     /// The turnover the limits of the small business look at: every sale but those taxed abroad (categories O and AE to another country: not taxable here), net, or with
-    /// tax where the limit is a gross one. It goes by the day of supply; the law counts money received (S-04).
+    /// tax where the limit is a gross one. Without the exempt sales (<see cref="ExemptTurnover"/>): most of them do not count, some do, and only a person can tell. It goes by the day of
+    /// supply; the law counts money received (S-04).
     /// </summary>
     public static decimal SmallBusinessTurnover(IEnumerable<VatEntry> entries, bool gross)
     {
@@ -113,11 +114,21 @@ public static class TaxStatements
         return entries.Where(CountsForSmallBusiness).Sum(e => gross ? e.Net + e.Tax : e.Net);
     }
 
+    /// <summary>
+    /// The exempt sales beside <see cref="SmallBusinessTurnover"/>. Section 19 (2) UStG (in Austria section 6 (1) no. 27, in Switzerland article 10 (2) with 21) leaves out most exempt sales, but
+    /// not every one, and the document has its reason only as free text (S-04).
+    /// </summary>
+    public static decimal ExemptTurnover(IEnumerable<VatEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return entries.Where(e => e is { Direction: TaxDirection.Output, TaxCase: TaxCaseKeys.Exempt }).Sum(e => e.Net);
+    }
+
     /// <summary>Whether <paramref name="entry"/> counts for <see cref="SmallBusinessTurnover"/>.</summary>
     public static bool CountsForSmallBusiness(VatEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return entry.Direction == TaxDirection.Output && entry.TaxCase is not (TaxCaseKeys.OutsideScope or TaxCaseKeys.EuService or TaxCaseKeys.Oss);
+        return entry.Direction == TaxDirection.Output && entry.TaxCase is not (TaxCaseKeys.OutsideScope or TaxCaseKeys.EuService or TaxCaseKeys.Oss or TaxCaseKeys.Exempt);
     }
 
     /// <summary>The limits that hold on <paramref name="day"/>; null when the profile knows none for it.</summary>

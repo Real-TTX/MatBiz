@@ -1,3 +1,4 @@
+using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
 
@@ -23,6 +24,63 @@ public sealed class TaxStatementsTests
         Assert.Equal(
             [(string.Empty, RecapitulativeKind.Goods, 7m, 1, false), ("FR12345678901", RecapitulativeKind.Goods, 80m, 2, true), ("FR12345678901", RecapitulativeKind.Service, 50m, 1, true)],
             lines.Select(l => (l.VatId, l.Kind, l.Net, l.Documents, l.Plausible)));
+    }
+
+    [Fact]
+    public void A_greek_customer_has_one_line_whichever_way_its_number_is_written()
+    {
+        var line = Assert.Single(TaxStatements.Recapitulative([Sale(TaxCaseKeys.IntraEuSupply, 1000m, "GR 123456789"), Sale(TaxCaseKeys.IntraEuSupply, 1000m, "EL123456789")], De));
+
+        Assert.Equal(("EL123456789", 2000m, 2, true), (line.VatId, line.Net, line.Documents, line.Plausible));
+        Assert.Equal(["EL123456789", "FR12345678901", ""], new[] { "gr123456789", "FR 12345678901", null }.Select(VatId.Reported));
+    }
+
+    [Fact]
+    public void The_distance_sales_of_a_small_business_count_for_the_threshold()
+    {
+        VatEntry[] entries =
+        [
+            Sale(TaxCaseKeys.SmallBusiness, 15_000m, null, "AT", business: false), Sale(TaxCaseKeys.SmallBusiness, 400m, null, "AT", business: true),
+            Sale(TaxCaseKeys.SmallBusiness, 500m, null, "DE", business: false), Sale(TaxCaseKeys.Margin, 600m, null, "AT", business: false),
+        ];
+
+        Assert.Equal(15_000m, TaxStatements.DistanceSales(entries, De));
+        Assert.Equal(TaxLimitLevel.Exceeded, TaxStatements.LevelOf(15_000m, 10_000m));
+    }
+
+    [Fact]
+    public void The_exempt_part_of_the_turnover_stands_beside_it()
+    {
+        VatEntry[] entries = [Sale(TaxCaseKeys.SmallBusiness, 10_000m, null), Sale(TaxCaseKeys.Exempt, 30_000m, null)];
+
+        Assert.Equal((10_000m, 30_000m), (TaxStatements.SmallBusinessTurnover(entries, gross: false), TaxStatements.ExemptTurnover(entries)));
+        Assert.Equal(10_000m, TaxStatements.SmallBusinessTurnover(entries, gross: true));
+    }
+
+    [Fact]
+    public void A_credit_note_counts_on_its_own_day_and_a_cancellation_on_that_of_the_invoice()
+    {
+        var (december, january, supply, end) = (new DateOnly(2026, 12, 20), new DateOnly(2027, 1, 8), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15));
+
+        // sales: the last day of supply, else the first, else the date
+        Assert.Equal([end, supply, december], new[] { TaxDay.OfSale(DocumentKind.Regular, december, supply, end), TaxDay.OfSale(DocumentKind.Regular, december, supply, null), TaxDay.OfSale(DocumentKind.Regular, december, null, null) });
+        Assert.Equal(january, TaxDay.OfSale(DocumentKind.Correction, january, supply, end, end));
+        Assert.Equal(end, TaxDay.OfSale(DocumentKind.Cancellation, january, january, null, end));
+        Assert.Equal(end, TaxDay.OfSale(DocumentKind.Cancellation, january, supply, end));
+
+        // purchases: the day of arrival, also of a credit note of the supplier; what takes a paper back goes where that one is
+        Assert.Equal([december, supply], new[] { TaxDay.OfPurchase(DocumentKind.Regular, supply, december), TaxDay.OfPurchase(DocumentKind.Regular, supply, null) });
+        Assert.Equal(december, TaxDay.OfPurchase(DocumentKind.Cancellation, january, null, december));
+        Assert.Equal(january, TaxDay.OfPurchase(DocumentKind.Correction, january, null, december));
+    }
+
+    [Fact]
+    public void The_last_period_has_none_after_it()
+    {
+        Assert.False(new TaxPeriod(2999, TaxPeriodKind.Month, 12).HasNext);
+        Assert.False(new TaxPeriod(2999, TaxPeriodKind.Quarter, 4).HasNext);
+        Assert.True(new TaxPeriod(2999, TaxPeriodKind.Month, 11).HasNext);
+        Assert.True(new TaxPeriod(2026, TaxPeriodKind.Month, 12).HasNext);
     }
 
     [Fact]
@@ -107,6 +165,38 @@ public sealed class TaxStatementsTests
     {
         var gaps = NumberGaps.Find(numbers.Split(' '));
         Assert.Equal(expected, string.Join(' ', gaps.Select(g => g.First == g.Last ? g.First : g.First + "-" + g.Last)));
+    }
+
+    [Theory]
+
+    // different numbers of invoices in each month and one without any
+    [InlineData("RE-{YYYY}-{MM}-{NNN}", "RE-2026-01-001/01-05 RE-2026-01-002/01-06 RE-2026-01-003/01-07 RE-2026-02-001/02-01 RE-2026-04-001/04-01 RE-2026-04-002/04-02", "")]
+    [InlineData("RE-{YYYY}-{MM}-{NNN}", "RE-2026-10-001/10-01 RE-2026-11-001/11-01 RE-2026-11-003/11-05", "RE-2026-11-002")]
+    [InlineData("RE-{YYYY}-{MM}-{NNN}", "RE-2026-11-001/11-01 RE-2026-11-004/11-05", "RE-2026-11-002-RE-2026-11-003")]
+
+    // digits side by side: the year is no counter
+    [InlineData("{YYYY}{NNNN}", "20260050/12-30 20270001/2027-01-02 20270003/2027-01-05", "20270002")]
+    [InlineData("RE-{YY}{MM}-{NNN}", "RE-2612-088/12-30 RE-2701-001/2027-01-02 RE-2701-002/2027-01-03", "")]
+    [InlineData("{NNNN}/{YYYY}", "0001/2026/03-01 0003/2026/03-02", "0002/2026")]
+
+    // the pattern was changed in the year: the old numbers are judged by their shape, the new ones go on without a gap
+    [InlineData("R{YYYY}-{NNNN}", "RE-2026-0001/01-05 RE-2026-0003/01-06 R2026-0004/02-01 R2026-0005/02-01", "RE-2026-0002")]
+    public void The_pattern_of_the_range_says_which_digits_count(string pattern, string numbers, string expected)
+    {
+        var list = numbers.Split(' ').Select(n =>
+        {
+            var (number, date) = (n[..n.LastIndexOf('/')], n[(n.LastIndexOf('/') + 1)..]);
+            return new RangeNumber(number, DateOnly.Parse(date.Length == 5 ? "2026-" + date : date, Inv.Culture), "invoicing.invoice", pattern);
+        });
+
+        Assert.Equal(expected, string.Join(' ', NumberGaps.Find(list).Select(g => g.First == g.Last ? g.First : g.First + "-" + g.Last)));
+    }
+
+    [Fact]
+    public void Two_ranges_with_one_pattern_count_apart()
+    {
+        RangeNumber Of(string range, string number) => new(number, Day, range, "{YYYY}-{NNNN}");
+        Assert.Equal(["2026-0002"], NumberGaps.Find([Of("a", "2026-0001"), Of("a", "2026-0003"), Of("b", "2026-0008")]).Select(g => g.First));
     }
 
     [Fact]

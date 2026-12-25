@@ -52,6 +52,13 @@ public static class VatId
         return normalized.Length == 0 ? [] : [.. others.Prepend(normalized).Distinct(StringComparer.Ordinal)];
     }
 
+    /// <summary>The number as a statement to the tax office writes it: normalized, and a Greek one always with <c>EL</c>, also when it is stored with <c>GR</c>.</summary>
+    public static string Reported(string? vatId)
+    {
+        var normalized = Normalize(vatId);
+        return normalized.StartsWith("GR", StringComparison.Ordinal) ? "EL" + normalized[2..] : normalized;
+    }
+
     /// <summary>The ISO code of the country of the number (its first two characters; <c>EL</c> is Greece, <c>GR</c>); null when it is too short.</summary>
     public static string? Country(string? vatId)
     {

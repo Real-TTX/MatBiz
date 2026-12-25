@@ -57,6 +57,9 @@ public sealed record TaxPeriod
     /// <summary>The period after it.</summary>
     public TaxPeriod Next => Of(Last.AddDays(1), Kind);
 
+    /// <summary>Whether there is a period after it: the years end with 2999.</summary>
+    public bool HasNext => Last.Year < 2999 || Last.Month < 12;
+
     /// <summary>The period of <paramref name="kind"/> that contains <paramref name="day"/>.</summary>
     public static TaxPeriod Of(DateOnly day, TaxPeriodKind kind) => new(day.Year, kind, kind == TaxPeriodKind.Month ? day.Month : ((day.Month - 1) / 3) + 1);
 

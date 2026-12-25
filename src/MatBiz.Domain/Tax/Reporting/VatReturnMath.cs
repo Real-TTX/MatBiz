@@ -139,7 +139,11 @@ public static class VatReturnMath
     /// The return over <paramref name="entries"/> on <paramref name="form"/> with the tax cases of <paramref name="profile"/>. The net amount goes to the base field of the case, the
     /// tax to its tax field (to the base field when it has none) and to its input tax field; a self-assessed case fills both sides. A case without fields appears nowhere.
     /// </summary>
-    public static VatReturnResult Compute(VatReturnForm form, IEnumerable<VatEntry> entries, TaxProfile profile)
+    /// <param name="form">The form.</param>
+    /// <param name="entries">The entries.</param>
+    /// <param name="profile">The tax cases.</param>
+    /// <param name="noInputTax">The company takes no input tax off (a small business): what it owes itself it still owes, nothing is taken off.</param>
+    public static VatReturnResult Compute(VatReturnForm form, IEnumerable<VatEntry> entries, TaxProfile profile, bool noInputTax = false)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(entries);
@@ -150,7 +154,7 @@ public static class VatReturnMath
         var unassigned = new List<VatEntry>();
         foreach (var entry in entries)
         {
-            if (Post(entry, cases.GetValueOrDefault(entry.TaxCase), fields) is not { } posted)
+            if (Post(entry, cases.GetValueOrDefault(entry.TaxCase), fields, noInputTax) is not { } posted)
             {
                 unassigned.Add(entry);
                 continue;
@@ -163,17 +167,20 @@ public static class VatReturnMath
     }
 
     /// <summary>
-    /// The same sums without a form, for a country MatBiz has none of: a line per tax case and rate, output before input. A self-assessed case stands on both sides. Every entry has
-    /// its place, so nothing is unassigned.
+    /// The same sums without a form, for a country MatBiz has none of: a line per tax case and rate, output before input. A self-assessed case stands on both sides. What is taxed
+    /// where the goods go (<see cref="TaxRateRule.Destination"/>) belongs to the return of the one-stop shop and is left out here; every other entry has its place, so nothing is unassigned.
     /// </summary>
-    public static VatReturnResult ComputeByCase(IEnumerable<VatEntry> entries, TaxProfile profile)
+    /// <param name="entries">The entries.</param>
+    /// <param name="profile">The tax cases.</param>
+    /// <param name="noInputTax">As at <see cref="Compute"/>.</param>
+    public static VatReturnResult ComputeByCase(IEnumerable<VatEntry> entries, TaxProfile profile, bool noInputTax = false)
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(profile);
         var output = new Dictionary<(string Case, decimal Percent), VatFormField>();
         var input = new Dictionary<(string Case, decimal Percent), VatFormField>();
         var postings = new List<VatPosting>();
-        foreach (var entry in entries)
+        foreach (var entry in entries.Where(e => profile.Case(e.TaxCase) is not { RateRule: TaxRateRule.Destination }))
         {
             var key = (entry.TaxCase, entry.Percent);
             var self = profile.Case(entry.TaxCase)?.SelfAssessed == true && entry.Direction == TaxDirection.Input;
@@ -182,7 +189,7 @@ public static class VatReturnMath
                 Add(output, key, string.Empty, VatFieldContent.BaseAndTax, entry, entry.Net, self ? entry.SelfAssessedTax : entry.Tax);
             }
 
-            if (entry.Direction == TaxDirection.Input)
+            if (entry.Direction == TaxDirection.Input && !noInputTax)
             {
                 Add(input, key, self ? "-input" : string.Empty, self ? VatFieldContent.Tax : VatFieldContent.BaseAndTax, entry, self ? 0m : entry.Net, self ? entry.SelfAssessedTax : entry.Tax);
             }
@@ -243,7 +250,7 @@ public static class VatReturnMath
     }
 
     /// <summary>What an entry adds to which field; null when it belongs into the return and has no place.</summary>
-    private static List<VatPosting>? Post(VatEntry entry, TaxCase? taxCase, HashSet<string> fields)
+    private static List<VatPosting>? Post(VatEntry entry, TaxCase? taxCase, HashSet<string> fields, bool noInputTax)
     {
         if (taxCase is null)
         {
@@ -267,7 +274,13 @@ public static class VatReturnMath
         }
 
         var owed = taxCase.Direction == TaxDirection.Output ? entry.Tax : entry.SelfAssessedTax;
-        var taken = taxCase.Direction == TaxDirection.Output ? 0m : taxCase.SelfAssessed ? entry.SelfAssessedTax : entry.Tax;
+        var taken = taxCase.Direction == TaxDirection.Output || noInputTax ? 0m : taxCase.SelfAssessed ? entry.SelfAssessedTax : entry.Tax;
+        if (taxCase.SelfAssessed && rule.InputTaxField is null && (rule.BaseField ?? rule.TaxField) is not null)
+        {
+            // the company reports what it owes itself and takes nothing off: its own choice for the case, and no reason to lose what it owes
+            taken = 0m;
+        }
+
         if ((owed != 0m && rule.TaxField is null && rule.BaseField is null) || (taken != 0m && rule.InputTaxField is null))
         {
             return null;

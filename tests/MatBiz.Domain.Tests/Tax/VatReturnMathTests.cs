@@ -43,6 +43,60 @@ public sealed class VatReturnMathTests
     }
 
     [Fact]
+    public void A_small_business_owes_what_it_assesses_itself_and_takes_nothing_off()
+    {
+        // 1,000.00 of a service from abroad: 190.00 are owed; an acquisition of 500.00: 95.00. Nothing comes back.
+        VatEntry[] entries = [Purchase(TaxCaseKeys.InputReverseCharge, 19m, 1000m), Purchase(TaxCaseKeys.InputIntraEu, 19m, 500m), Purchase(TaxCaseKeys.Input, 19m, 200m)];
+        var result = VatReturnMath.Compute(Form, entries, De, noInputTax: true);
+
+        Assert.Equal((1000m, 0m), Of(result, "84"));
+        Assert.Equal((0m, 190m), Of(result, "85"));
+        Assert.Equal((0m, 0m), Of(result, "67"));
+        Assert.Equal((500m, 95m), Of(result, "89"));
+        Assert.Equal((0m, 0m), Of(result, "61"));
+        Assert.Equal((0m, 0m), Of(result, "66"));
+        Assert.Equal((285m, 0m, 285m), (result.OutputTax, result.InputTax, result.Payable));
+        Assert.Empty(result.Unassigned);
+
+        // the same for a country without a form: 20 % of 1,000.00 are owed
+        var austria = TaxProfiles.Find("AT")!;
+        var self = austria.Cases.First(c => c is { SelfAssessed: true, Direction: TaxDirection.Input });
+        var byCase = VatReturnMath.ComputeByCase([Purchase(self.Key, 20m, 1000m), Purchase(TaxCaseKeys.Input, 20m, 100m)], austria, noInputTax: true);
+        Assert.Equal((200m, 0m, 200m), (byCase.OutputTax, byCase.InputTax, byCase.Payable));
+        Assert.Equal((1000m, 200m), byCase.Figures.Where(f => f.HasValue).Select(f => (f.Base, f.Tax)).Single());
+    }
+
+    [Fact]
+    public void A_case_without_a_field_for_its_input_tax_still_says_what_is_owed()
+    {
+        TaxProfile With(params TaxReportRule[] rules) => De.WithOwn(cases: [De.Case(TaxCaseKeys.InputReverseCharge)! with { Reporting = rules }]);
+        VatEntry[] entries = [Purchase(TaxCaseKeys.InputReverseCharge, 19m, 1000m)];
+
+        var owed = VatReturnMath.Compute(Form, entries, With(new TaxReportRule(null, "84", "85", null)));
+        Assert.Equal((1000m, 190m, 0m), (Of(owed, "84").Base, Of(owed, "85").Tax, owed.InputTax));
+        Assert.Equal(190m, owed.Payable);
+        Assert.Empty(owed.Unassigned);
+
+        // tax that is owed and has no field at all is named, never lost
+        var lost = VatReturnMath.Compute(Form, entries, With(new TaxReportRule(null, null, null, "67")));
+        Assert.Equal(entries, lost.Unassigned);
+        Assert.Equal(0m, lost.Payable);
+    }
+
+    [Fact]
+    public void Without_a_form_the_one_stop_shop_stays_out_of_the_return()
+    {
+        // 1,000.00 at home with 20 % and 1,000.00 to a consumer in Germany with 19 %, which the one-stop shop reports
+        var austria = TaxProfiles.Find("AT")!;
+        VatEntry[] entries = [Sale(TaxCaseKeys.Taxable, 20m, 1000m), Sale(TaxCaseKeys.Oss, 19m, 1000m) with { PartnerCountry = "DE", PartnerIsBusiness = false }];
+        var result = VatReturnMath.ComputeByCase(entries, austria);
+
+        Assert.Equal((200m, 200m), (result.OutputTax, result.Payable));
+        Assert.Equal((1000m, 200m), result.Figures.Select(f => (f.Base, f.Tax)).Single());
+        Assert.Equal(190m, TaxStatements.Oss(entries, austria).Single().Tax);
+    }
+
+    [Fact]
     public void A_credit_note_lowers_base_and_tax()
     {
         var result = VatReturnMath.Compute(
