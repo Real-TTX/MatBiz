@@ -26,6 +26,11 @@ internal sealed class TaxEditionStep(TaxScope scope, TaxSettingsService settings
     public async Task ApplyAsync(JsonElement section, CancellationToken ct)
     {
         var plan = (await PlanAsync(section, ct)).Where(c => c.Kind == EditionChangeKind.Set).Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        if (plan.Count == 0)
+        {
+            return;
+        }
+
         if (plan.Contains(Period))
         {
             var period = section.GetProperty(Period).GetString();

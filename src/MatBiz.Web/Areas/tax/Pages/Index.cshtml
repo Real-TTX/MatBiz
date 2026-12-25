@@ -14,6 +14,7 @@
     var period = Model.Period;
     var state = TaxView.State(r.State);
     var name = TaxView.Period(period);
+    var title = L[!r.IsOfficial ? "tax.Return.TitlePlain" : r.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", name].Value;
 }
 @*
     The VAT return (S-01, mock-up 06): the head with the period and its switch, the table in the order of the form, each count the way to the documents of its field, the amount to pay. Input tax
@@ -69,7 +70,7 @@
         }
         <section class="mat-card" id="tax-return" data-state="@r.State" data-official="@(r.IsOfficial ? "true" : "false")">
             <div class="mat-card__head mat-flex-wrap">
-                <h2 class="mat-card__title">@L[!r.IsOfficial ? "tax.Return.TitlePlain" : r.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", name]</h2>
+                <h2 class="mat-card__title">@title</h2>
                 @if (r.IsOfficial)
                 {
                     <span class="@state.Css" id="tax-state">@state.Label</span>
@@ -91,7 +92,7 @@
                     <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@TaxView.Return(period)&amp;handler=Pdf" id="tax-pdf">@UiHtml.Icon("download")<span>PDF</span></a>
                 }
             </div>
-            <mat-table caption="@L["tax.Return.Title", name]">
+            <mat-table caption="@title">
                 <thead>
                     <tr>
                         <th scope="col">@L[r.IsOfficial ? "tax.Column.Field" : "tax.Column.Rate"]</th>

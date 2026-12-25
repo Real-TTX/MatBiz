@@ -276,7 +276,7 @@ public sealed class VatReturnService
 
         var letter = new LetterInput
         {
-            Title = _scope.T(dto.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", _scope.PeriodName(period)),
+            Title = _scope.T(!dto.IsOfficial ? "tax.Return.TitlePlain" : dto.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", _scope.PeriodName(period)),
             Language = _scope.Language,
             Facts = facts,
             Columns =
