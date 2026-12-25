@@ -1,5 +1,6 @@
 using System.Net;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Connections;
 using MatBiz.Host.Connections.Ai;
 using MatBiz.Kernel.Ai;
@@ -117,7 +118,7 @@ public sealed class AiConnectionTests(PurchasingFactory app)
 
         // a model that does not take a form of the answer is asked once more without it
         ai.Asked.Clear();
-        ai.Answer = (_, question) => question.Json.TryGetProperty("response_format", out _) ? Results.StatusCode(400) : null;
+        ai.Answer = (http, question) => question.Json.TryGetProperty("response_format", out _) ? Results.StatusCode(400) : null;
         var answer = await app.InScopeAsync(sp => sp.GetRequiredService<IAiGateway>().CompleteAsync(Question(null) with { Json = true }));
         Assert.Equal(("Hallo.", "test-model-7", 120, 30, false), (answer.Text, answer.Model, answer.TokensIn, answer.TokensOut, answer.Truncated));
         Assert.Equal(2, ai.Asked.Count);

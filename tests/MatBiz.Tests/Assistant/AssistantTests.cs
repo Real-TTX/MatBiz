@@ -11,6 +11,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Records;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
