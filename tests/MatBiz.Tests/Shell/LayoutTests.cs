@@ -142,7 +142,8 @@ public sealed partial class LayoutTests
         var rules = CssComment().Replace(css, string.Empty).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         // beside the accent only the height of a card of two rows (C-10: MatUi spans columns, not rows; no colour in it) and the button that looks like a
         // link, until MatUi has one (P-16); it uses MatUi's colours, never one of its own; and the size of an amount on "Heute" on a phone, which broke before
-        // its sign of the currency (W-05; MatUi makes the value of a mat-stat smaller only inside mat-stats)
+        // its sign of the currency (W-05; MatUi makes the value of a mat-stat smaller only inside mat-stats);
+        // and the heading of a group of rows in the VAT return (S-01: the groups of MatUi, mat-group, fold and lose the cards of a phone; none only names what follows)
         Assert.Equal(
             [
                 "[data-app=\"matbiz\"] { --mat-app-accent: #17b0a7; --mat-app-on-accent: #0b1020; --mat-app-accent-text: #0a7570; }",
@@ -151,6 +152,9 @@ public sealed partial class LayoutTests
                 ".biz-link { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: start; color: var(--mat-accent-text); cursor: pointer; }",
                 ".biz-link:hover { text-decoration: underline; text-underline-offset: 3px; }",
                 "@media (max-width: 720px) { .mat-table td.mat-table__primary .biz-link { color: inherit; } .mat-table td.mat-table__primary .biz-link:hover { text-decoration: none; } }",
+                ".mat-table tr.biz-group, .mat-table tr.biz-group:hover { background: var(--mat-surface-2); }",
+                ".mat-table tr.biz-group th { color: var(--mat-text-muted); }",
+                "@media (max-width: 720px) { .mat-table tr.biz-group th { display: block; padding: 0; } }",
             ],
             rules);
     }

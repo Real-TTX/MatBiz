@@ -194,12 +194,12 @@ public class InvoicingFactory : BizFactory
     public Task SetAsync(long company, params (string Key, string? Value)[] values) => AsAsync(TestActors.Admin(company), sp =>
         sp.GetRequiredService<SettingsService>().SaveAsync(ModuleIds.Invoicing, Contracts.Settings.SettingScope.Company, new Contracts.Settings.SettingsInput(values.ToDictionary(v => v.Key, v => v.Value))));
 
-    /// <summary>Switches <paramref name="module"/> in <paramref name="company"/> off (invoices: the payments before them), runs <paramref name="action"/>, and on again.</summary>
+    /// <summary>Switches <paramref name="module"/> in <paramref name="company"/> off (invoices: the taxes and the payments before them, which need them), runs <paramref name="action"/>, and on again.</summary>
     public async Task WhileOffAsync(long company, string module, Func<Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
         var admin = TestActors.Admin(company);
-        string[] modules = module == ModuleIds.Invoicing ? [ModuleIds.Payments, module] : [module];
+        string[] modules = module == ModuleIds.Invoicing ? [ModuleIds.Tax, ModuleIds.Payments, module] : [module];
         foreach (var id in modules)
         {
             await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(id));
