@@ -1,0 +1,72 @@
+@page
+@model MatBiz.Web.Areas.Assistant.Pages.IndexModel
+@using MatBiz.Assistant
+@using MatBiz.Contracts.Assistant
+@using MatBiz.Web.Areas.Assistant.Pages
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["assistant.Title"].Value;
+    ViewData["PageSub"] = L[Model.SeesAll ? "assistant.Sub.All" : "assistant.Sub.Own"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["assistant.Title"].Value, null) };
+    ViewData["Width"] = "wide";
+    var empty = new EmptyStateModel("sparkles", L["assistant.Empty.Title"].Value, L["assistant.Empty.Text"].Value, false, null, null,
+        Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+}
+@if (Model.SeesAll)
+{
+    @section TopActions {
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@AssistantModule.SettingsPage" id="assistant-settings">@UiHtml.Icon("settings")<span>@L["assistant.Settings.Title"]</span></a>
+    }
+}
+<div class="mat-list" id="proposals">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["assistant.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["assistant.Column.Kind"]</th>
+                    <th scope="col">@L["assistant.Column.Proposal"]</th>
+                    <th scope="col">@L["assistant.Column.Status"]</th>
+                    @if (Model.SeesAll)
+                    {
+                        <th scope="col">@L["assistant.Column.Person"]</th>
+                    }
+                    <th scope="col">@L["assistant.Column.Model"]</th>
+                    <th scope="col">@L["assistant.Column.Time"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    var record = Model.HrefOf(item);
+                    <tr data-proposal="@item.Id" data-status="@item.Status">
+                        <td class="mat-table__primary" data-label="@L["assistant.Column.Kind"]">
+                            @if (record is not null)
+                            {
+                                <a href="@record">@L["assistant.Kind." + item.Kind]</a>
+                            }
+                            else
+                            {
+                                @L["assistant.Kind." + item.Kind]
+                            }
+                        </td>
+                        <td data-label="@L["assistant.Column.Proposal"]">@(Model.Shown(item))</td>
+                        <td data-label="@L["assistant.Column.Status"]"><span class="mat-pill mat-pill--@IndexModel.Tone(item.Status)">@L["assistant.Status." + item.Status]</span></td>
+                        @if (Model.SeesAll)
+                        {
+                            <td data-label="@L["assistant.Column.Person"]">@(item.PersonName ?? "\u2013")</td>
+                        }
+                        <td data-label="@L["assistant.Column.Model"]">@item.Model</td>
+                        <td data-label="@L["assistant.Column.Time"]">@UiDates.Stamp(item.CreatedAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>

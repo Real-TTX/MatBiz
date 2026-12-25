@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Items;
 using MatBiz.Domain;
@@ -6,6 +7,7 @@ using MatBiz.Items;
 using MatBiz.Items.Business;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Assistant;
 using MatBiz.Web.Fields;
 using MatBiz.Web.Hosting;
 using MatUi.Razor;
@@ -15,7 +17,7 @@ namespace MatBiz.Web.Areas.Items.Pages;
 
 /// <summary>The form of an item as a page of its own: new (without id), change, delete. A service hides what only goods have.</summary>
 [RequireRight(ItemsModule.Write)]
-public sealed class EditModel(ItemService items, CategoryService categories, ICustomFields customFields) : UiPageModel
+public sealed class EditModel(ItemService items, CategoryService categories, ICustomFields customFields, ITextSuggester texts) : UiPageModel
 {
     /// <summary>The item; null for a new one.</summary>
     [BindProperty(SupportsGet = true)]
@@ -173,6 +175,20 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
             return await AgainAsync(posted, ct);
         }
     }
+
+    /// <summary>"Text vorschlagen" at the description (C-06): name and text of the item are asked about; nothing is saved.</summary>
+    public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => TextSuggestions.AnswerAsync(
+        this, texts, nameof(Description), act, proposal,
+        () => new TextSuggestionInput(ProposalKind.ItemDescription)
+        {
+            Subject = Name,
+            Text = string.IsNullOrWhiteSpace(Description) ? ShortDescription : Description,
+            TargetType = ItemsModule.ItemType,
+            TargetId = Id,
+        },
+        text => Description = text,
+        () => AgainAsync(CustomFieldForm.Read(Request.Form), ct),
+        ct);
 
     public async Task<IActionResult> OnPostDeleteAsync(CancellationToken ct)
     {

@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Items;
@@ -6,6 +7,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Web.Assistant;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -189,6 +191,30 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         }
 
         return await RedrawAsync(type, document, await BindAsync(type, document, ct), ct);
+    }, ct);
+
+    /// <summary>"Text vorschlagen" at the text of the line (C-06): what the line is and what stands there is asked about, no price; nothing is saved.</summary>
+    public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => RunAsync(async (type, document) =>
+    {
+        var binding = await BindAsync(type, document, ct);
+        return await TextSuggestions.AnswerAsync(
+            this, Service<ITextSuggester>(), DocumentFormBinder.LinePrefix + "." + (Line.IsText ? nameof(DocumentLineForm.Name) : nameof(DocumentLineForm.Description)), act, proposal,
+            () => new TextSuggestionInput(ProposalKind.LineText)
+            {
+                Language = document.Language,
+                DocumentType = type.Name,
+                Subject = Line.IsText ? document.Subject : Line.Name,
+                Text = Line.IsText ? Line.Name : Line.Description,
+                TargetType = type.RecordType,
+                TargetId = document.Id,
+            },
+            text =>
+            {
+                (Line.Name, Line.Description) = Line.IsText ? (text, Line.Description) : (Line.Name, text);
+                binding = binding with { Line = Line.IsText ? binding.Line with { Name = text } : binding.Line with { Description = text } };
+            },
+            () => RedrawAsync(type, document, binding, ct),
+            ct);
     }, ct);
 
     /// <summary>

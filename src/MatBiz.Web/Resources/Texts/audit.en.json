@@ -61,5 +61,6 @@
   "audit.Record.bank.bankAllocation": "Assignment",
   "audit.Record.payments.dunningNoticeItem": "Dunned invoice",
   "audit.Record.purchasing.invoicePayment": "Payment",
-  "audit.Record.tracking.setup": "Serials & batches"
+  "audit.Record.tracking.setup": "Serials & batches",
+  "audit.Action.assistant.proposal.accepted": "suggestion accepted"
 }

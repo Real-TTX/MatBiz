@@ -20,6 +20,7 @@
     var chosen = form.ItemId is { Length: > 0 } item ? new List<Choice> { new(item, Model.ItemLabel ?? form.ItemNumber ?? item) } : new List<Choice>();
     var priceError = Error("UnitPrice");
     var sourced = !Model.IsCounter && Model.Type.OnlyFromSource;
+    var suggestion = new MatBiz.Web.Assistant.TextSuggestionField(Model.IsText ? "Line.Name" : "Line.Description", href + query);
 
     // the fields this page draws: only they overlay the stored line (an item while items is off, data of an extension that is off stay)
     var drawn = new List<string>();
@@ -79,6 +80,10 @@
             @if (Model.IsText)
             {
                 <mat-field name="Line.Name" kind="textarea" label="@L["doc.Line.Text"]" value="@form.Name" rows="4" maxlength="4000" full autofocus="@Model.Focus" />
+                if (!Model.Type.IsReceived)
+                {
+                    <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="suggestion" />
+                }
             }
             else if (Model.IsCounter)
             {
@@ -130,6 +135,10 @@
                 }
                 <mat-field name="Line.Name" label="@L["doc.Line.Name"]" value="@form.Name" maxlength="1000" full autofocus="@(Model.Focus && !Model.ItemsAvailable)" />
                 <mat-field name="Line.Description" kind="textarea" label="@L["doc.Line.Description"]" value="@form.Description" rows="3" maxlength="4000" full />
+                @if (!Model.Type.IsReceived)
+                {
+                    <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="suggestion" />
+                }
                 <mat-field name="Line.Quantity" label="@L["doc.Line.Quantity"]" value="@form.Quantity" inputmode="decimal" maxlength="24" />
                 <mat-field name="Line.Unit" label="@L["doc.Line.Unit"]" value="@form.Unit" maxlength="40" />
                 <div class="mat-field@(priceError is null ? string.Empty : " is-invalid")">

@@ -71,6 +71,7 @@
                         <textarea class="mat-textarea" id="@id" name="Input.@name" rows="3" maxlength="4000" data-doc-text aria-describedby="@id-error">@value</textarea>
                         <span class="mat-error" id="@id-error" aria-live="polite" hidden="@(error is null)">@error</span>
                     </div>
+                    <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="new MatBiz.Web.Assistant.TextSuggestionField("Input." + name, Model.Href)" />
                 }
             </div>
         </div>
