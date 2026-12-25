@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01]
-status: in-arbeit
+status: fertig
 ---
 
 # E-02 · Serien & Chargen
@@ -107,22 +107,22 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 
 ## Fertig, wenn
 
-- [ ] `TrackingRulesTests` in den Domain-Tests: Vorschlag nach Haltbarkeit, gesperrte und leere Chargen übersprungen, Summe der
+- [x] `TrackingRulesTests` in den Domain-Tests: Vorschlag nach Haltbarkeit, gesperrte und leere Chargen übersprungen, Summe der
       Teilmengen, doppelte Seriennummer, Warnfrist.
-- [ ] `TrackingTests.A_serial_comes_in_once_and_leaves_once`: zweiter Zugang derselben Nummer und Abgang einer fremden Nummer werden
+- [x] `TrackingTests.A_serial_comes_in_once_and_leaves_once`: zweiter Zugang derselben Nummer und Abgang einer fremden Nummer werden
       beim Festschreiben abgelehnt.
-- [ ] `TrackingTests.A_batch_never_goes_below_zero_and_two_bookings_at_once_do_not_lose_stock` (gleichzeitig, gegen PostgreSQL).
-- [ ] `TrackingTests.A_draft_may_be_incomplete_but_issuing_is_refused` und `…An_expired_batch_is_refused_or_warned_by_the_setting`.
-- [ ] `TrackingTests.The_same_movement_event_twice_writes_one_entry`.
-- [ ] `TrackingTests.A_manual_booking_stays_open_until_its_numbers_are_assigned`: offener Eintrag, Punkt in „Zu erledigen",
+- [x] `TrackingTests.A_batch_never_goes_below_zero_and_two_bookings_at_once_do_not_lose_stock` (gleichzeitig, gegen PostgreSQL).
+- [x] `TrackingTests.A_draft_may_be_incomplete_but_issuing_is_refused` und `…An_expired_batch_is_refused_or_warned_by_the_setting`.
+- [x] `TrackingTests.The_same_movement_event_twice_writes_one_entry`.
+- [x] `TrackingTests.A_manual_booking_stays_open_until_its_numbers_are_assigned`: offener Eintrag, Punkt in „Zu erledigen",
       Nachtragen; danach stimmt der Bestand je Charge.
-- [ ] `TrackingTests.A_batch_is_traced_from_its_receipt_to_every_customer` (zwei Abgänge an zwei Kontakte, CSV der Empfänger) und
+- [x] `TrackingTests.A_batch_is_traced_from_its_receipt_to_every_customer` (zwei Abgänge an zwei Kontakte, CSV der Empfänger) und
       `…The_mode_of_an_item_with_stock_cannot_change`.
-- [ ] Nach jedem Szenario gilt: Summe der Chargenbestände plus offene Einträge eines Artikels = Bestand aus `IStockReader` (Hilfsprüfung).
-- [ ] Modul aus: Feld an Positionen, Reiter, Seiten und API sind weg (404 `module_off`), die Daten bleiben; Test dazu.
-- [ ] Ende zu Ende im Rahmen aus F-06: Artikel auf Charge stellen, Zugang mit Haltbarkeit, Beleg mit Charge festschreiben, Abgang,
+- [x] Nach jedem Szenario gilt: Summe der Chargenbestände plus offene Einträge eines Artikels = Bestand aus `IStockReader` (Hilfsprüfung).
+- [x] Modul aus: Feld an Positionen, Reiter, Seiten und API sind weg (404 `module_off`), die Daten bleiben; Test dazu.
+- [x] Ende zu Ende im Rahmen aus F-06: Artikel auf Charge stellen, Zugang mit Haltbarkeit, Beleg mit Charge festschreiben, Abgang,
       Rückverfolgung öffnen; geprüft auch bei 390 px.
-- [ ] Texte deutsch und englisch (`Resources/Texts/tracking.de.json`, `tracking.en.json`), Vertragstest und Ereigniskatalog
+- [x] Texte deutsch und englisch (`Resources/Texts/tracking.de.json`, `tracking.en.json`), Vertragstest und Ereigniskatalog
       aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
@@ -139,3 +139,74 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - Der Bestand je Charge ist eine zweite Wahrheit neben dem Bestand des Lagers; die Hilfsprüfung aus „Fertig, wenn" läuft in jedem Test.
 - Rechtliches: Der Bericht 09 nennt Chargen mit Haltbarkeit und Rückverfolgung nur als Merkmal der Branchen (ungeprüft). Dieses Paket
   behauptet keine Erfüllung lebensmittelrechtlicher Pflichten; die Texte der Oberfläche sagen „Rückverfolgung", nicht „konform".
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Das Ereignis weckt nur.** Der Handler liest nicht die Nutzlast von `stock.movement.booked`, sondern das Journal des Lagers ab der letzten gelesenen Stelle (`IStockJournal`, neuer Lesevertrag,
+  umgesetzt in `MatBiz.Stock`). So ist egal, ob ein Ereignis doppelt, verspätet, in falscher Reihenfolge oder gar nicht kommt. Das Schema und die Seiten des Lagers sind unverändert.
+- **Zwei Stellen im Lager sind geändert:** Das Journal nennt bei einem Wareneingang die Bestellung; `IStockJournal` nennt den Wareneingang dazu. Und ein stornierter Lieferschein, auf dem Ware
+  hinausging und andere zurückkam, bucht beides einzeln zurück statt nur die Summe; vorher stand bei gleicher Menge gar nichts im Journal, und die Nummern wären vertauscht geblieben.
+- **Tabellen:** Dazu kommen `TrackingPosition` (bis wohin ein Artikel gelesen ist) und an `TrackingEntry` die Spalten `Sequence`, `Booking`, `Kind`, `LocationName`, `DocumentType`, `PairMovementAppId`
+  (Umbuchung), `ReversalOfId`, `ReplacedById`, `Wanted`, `ReasonKey`, `ReasonArgs` und der Zustand `Offset` (hat sich mit einem Storno erledigt).
+- **Bestand je Charge:** kein Upsert, sondern eine Sperre je Artikel (`HoldItemAsync`), unter der Journal, Einträge und Bestände in einer Transaktion geschrieben werden; dazu `CHECK (Quantity >= 0)`.
+- **`LineFieldType.Lines`** (eine Zeile je Wert), `LineFieldDto.Hint` und `Wide`, `LineFieldError.Code`, `LineContext.Language` und `ILineExtension.ForCopy` sind neu im Kern. Der Wert 5 von `LineFieldType` ist für E-01 frei gelassen.
+- **Eigene Seiten** zusätzlich zur Liste oben: `/tracking/Batches/Edit`, `/tracking/Batches/Block` und `/tracking/Assign` (Nummern einer Bewegung). In einer Tabelle wird nichts eingegeben.
+- **API zusätzlich:** `GET serials/find?number=&item=` für Scanner.
+- **„Alles angekommen"** in der Bestellung legt bei Artikeln mit Nummern einen Entwurf an und öffnet ihn, statt mit einem Fehler zu enden.
+- **Feature** heißt `tracking.numbers`: Ein Feature muss mit der Id des Moduls und einem Punkt beginnen.
+- **Branchen:** Es gibt noch keine Branchendatei, in der das Modul einzuschalten wäre (B-01, B-04).
+
+### Was immer gilt
+
+- Je Lagerort ergeben die bekannten Nummern und die offenen Bewegungen zusammen den Bestand des Lagers, und die Einträge einer Bewegung ergeben ihre Menge. `TrackingFactory.AgreesAsync` prüft beides nach jedem Schritt.
+- Was das Lager gebucht hat, wird nie abgelehnt oder verworfen. Fehlt eine Nummer, wartet die Bewegung als `Open`; passt eine genannte Nummer nicht (schon da, nicht da, liegt an einem anderen Ort),
+  als `Conflict` mit Grund. Je Bewegung wartet höchstens ein Eintrag.
+- Beim Ausstellen, Buchen eines Wareneingangs und beim Buchen von Hand wird eine falsche Nummer dagegen abgelehnt. Davor liest das Modul das Journal bis zum Ende, damit die Buchung von eben zählt. Von Hand darf das Feld leer bleiben,
+  und Gesperrtes oder Abgelaufenes darf hinaus: So wird es ausgebucht.
+- **Modul aus und wieder an:** Beim Einschalten wird das Journal ab der letzten Stelle gelesen. Nummern, die an Belegen stehen, werden zugeordnet, der Rest steht offen. Ein stündlicher Lauf holt nach, was ein verlorenes Ereignis übersah.
+- **Storno:** Eine zweite Buchung desselben Belegs in die Gegenrichtung bringt dieselben Nummern zurück. Was offen war, erledigt sich mit. Ist eine Nummer inzwischen weiter, wird daraus ein Konflikt.
+- **Umbuchung:** Die Nummern gehen von selbst mit, wenn es nur eine Möglichkeit gibt (alles an dem Ort, eine einzige Charge). Sonst steht die Umbuchung einmal offen, und eine Eingabe gilt für beide Hälften.
+- **Art ändern:** nur, wenn an jedem Lagerort 0 liegt und nichts offen ist.
+
+### Was mit den Nummern mitgeht
+
+| Weg | Nummern |
+|---|---|
+| Angebot, Auftrag, Bestellung | haben keine: Dort bewegt sich nichts |
+| Auftrag → Lieferschein, Bestellung → Wareneingang | werden dort eingetragen; bei einem Teil jeder Lieferschein seine eigenen |
+| Lieferschein → Rechnung | gehen mit und stehen auf der Rechnung, wenn Anzahl oder Summe zur Menge passen. Bei einem Teil des Lieferscheins druckt die Rechnung keine, denn welche gemeint sind, ist nicht bekannt |
+| Rechnung ohne Lieferschein, Auftrag als Auslöser (`stock.issueOn`) | Bucht der Auftrag, gelten die Nummern seiner Lieferscheine; ohne sie wartet die Bewegung |
+| Gutschrift | bewegt keine Ware. Rückware kommt über einen stornierten Lieferschein oder eine Position mit negativer Menge zurück |
+| Duplikat eines Belegs | startet ohne Nummern |
+
+### Rechte und Firmen
+
+- Nummer, Verweis und Kontakt eines Belegs sieht nur, wer Belege dieser Art lesen darf; sonst bleibt der Schritt mit Tag und Menge stehen, und die Seite sagt, dass etwas fehlt.
+- Die Empfängerliste (CSV) braucht zusätzlich `transfer.export` und das Leserecht für jede Belegart darin: Eine Rückrufliste ist vollständig oder gar nicht da.
+- Wer einen Lieferschein schreibt, wählt Nummern auch ohne `tracking.read`.
+- Stehen Bewegungen des Artikels noch offen, sagt die Rückverfolgung, dass sie unvollständig sein kann.
+
+### Offen für später
+
+- Der Vorschlag am Lieferschein gilt über alle Lagerorte, denn den Ort bestimmt erst das Lager. Liegt die gewählte Nummer woanders, wird daraus ein Konflikt, der den Ort nennt.
+- Zwischen Ausstellen und Lagerbewegung liegt ein Takt der Outbox: Zwei Lieferscheine mit derselben Nummer im selben Moment gehen beide hinaus, der zweite steht als Konflikt da.
+- Gründe eines Konflikts nennen die erste Nummer; alle stehen in `wanted`.
+- Nummern werden genau verglichen, Groß- und Kleinschreibung zählt.
+
+### Geprüft
+
+- `TrackingRulesTests` (ohne Datenbank), `TrackingTests`, `TrackingDocumentTests`, `TrackingAccessTests`, `TrackingDemoTests` gegen PostgreSQL.
+- Ende zu Ende `78-tracking` bei 1360 px hell und 390 px dunkel, jedes Bild angesehen.
+- Demo: der Streaming-Verstärker mit zwei Seriennummern, das Kabel in zwei Chargen; keine neuen Artikel, Belege oder Bewegungen. Nur Artikel, die kein Demo-Lieferschein bewegt, sonst hinge es davon ab, ob daneben eine App läuft.
+
+## Für die nächsten Pakete
+
+- **B-01 (Handel):** `tracking` in `modules.on`; `tracking.warnDays` 30. **B-04 (Gastronomie, Großhandel):** `tracking.warnDays` 3, `tracking.blockExpired` an.
+- **E-08 (Produktion):** Eine Belegart mit `MovesGoods` bekommt das Feld von selbst; `Direction` sagt, ob Nummern neu sind oder aus dem Bestand kommen. Bucht die Fertigung ohne Beleg, legt sie die Nummern unter
+  `tracking.numbers` in `Extensions` der Bewegung; ohne sie steht die Bewegung unter „Offen".
+- **E-01 (Gebrauchtware):** `LineFieldType` 5 ist frei; `LineContext.Language` ist gleich gebaut wie dort und fällt beim Zusammenführen zusammen.
+- **D-08 (Scanner):** Das Feld für Seriennummern nimmt eine Nummer je Zeile, also auch einen Scanner mit Enter; `GET serials/find` sagt, wo eine Nummer ist.
+- **Garantie, Service:** `ITrackingReader.NumbersOfLineAsync` nennt die Nummern einer Position; ohne das Modul ist die Antwort leer.
+- Wer dem Lager folgt, nimmt `IStockJournal` und merkt sich die Stelle; Buchungen eines Artikels stehen dort in der Reihenfolge, in der sie festgeschrieben wurden.
