@@ -37827,11 +37827,10 @@
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
-              "null",
               "integer",
               "string"
             ],
-            "description": "What a change names; null while nobody set anything.",
+            "description": "What a change names; 0 while nobody set anything.",
             "format": "int64"
           },
           "itemNumber": {
