@@ -2531,6 +2531,11 @@
         "nullable": true
       },
       {
+        "name": "counterOfDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "counterId",
         "type": "string",
         "nullable": true
@@ -2705,6 +2710,11 @@
       },
       {
         "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfDate",
         "type": "string",
         "nullable": true
       },
@@ -2887,6 +2897,11 @@
         "nullable": true
       },
       {
+        "name": "counterOfDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "counterId",
         "type": "string",
         "nullable": true
@@ -3065,6 +3080,11 @@
         "nullable": true
       },
       {
+        "name": "counterOfDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "counterId",
         "type": "string",
         "nullable": true
@@ -3239,6 +3259,11 @@
       },
       {
         "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfDate",
         "type": "string",
         "nullable": true
       },
@@ -4394,6 +4419,272 @@
         "name": "extensions",
         "type": "object",
         "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.run.created",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.RunCreated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "subscriptionId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "retries",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.run.failed",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.RunFailed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "subscriptionId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "retries",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.subscription.created",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nextRunDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "endDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.subscription.ended",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.Ended",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nextRunDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "endDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.subscription.expiring",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.Expiring",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "days",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.subscription.upcoming",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.Upcoming",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "days",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "subscriptions.subscription.updated",
+    "version": 1,
+    "moduleId": "subscriptions",
+    "descriptionKey": "subscriptions.Event.Updated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nextRunDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "endDate",
+        "type": "string",
+        "nullable": true
       }
     ]
   }

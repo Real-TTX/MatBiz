@@ -13056,6 +13056,525 @@
         }
       }
     },
+    "/api/apps/v1/subscriptions/subscriptions": {
+      "get": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.getSubscriptionsSubscriptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfSubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}": {
+      "get": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.getSubscriptionsSubscriptionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.putSubscriptionsSubscriptionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.deleteSubscriptionsSubscriptionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/from-invoice/{documentId}": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsFromInvoiceByDocumentId",
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FromInvoiceInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/pause": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsByIdPause",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/resume": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsByIdResume",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/end": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsByIdEnd",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsByIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelContractInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/run": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.postSubscriptionsSubscriptionsByIdRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RunInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/runs": {
+      "get": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.getSubscriptionsSubscriptionsByIdRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubscriptionRunDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/subscriptions/subscriptions/{id}/upcoming": {
+      "get": {
+        "tags": [
+          "subscriptions"
+        ],
+        "operationId": "subscriptions.getSubscriptionsSubscriptionsByIdUpcoming",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/reports/summary": {
       "get": {
         "tags": [
@@ -15964,6 +16483,20 @@
           }
         },
         "description": "A receipt or an issue booked by hand (\u0060POST stock/bookings\u0060). Nothing booked by hand takes a location below zero."
+      },
+      "CancelContractInput": {
+        "type": "object",
+        "properties": {
+          "cancelledOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was given; null for today.",
+            "format": "date"
+          }
+        },
+        "description": "The notice for a contract."
       },
       "CategoryInput": {
         "required": [
@@ -21475,6 +22008,24 @@
         },
         "description": "One version of a filed document: one uploaded file. The file itself lies in the file store of the kernel (K-15)."
       },
+      "FromInvoiceInput": {
+        "type": "object",
+        "properties": {
+          "interval": {
+            "description": "How often.",
+            "$ref": "#/components/schemas/RecurrenceInterval"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first date; null for the next one after the date of the invoice.",
+            "format": "date"
+          }
+        },
+        "description": "How an invoice goes on as a subscription."
+      },
       "HolidayCopyInput": {
         "required": [
           "from",
@@ -24929,6 +25480,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfSubscriptionDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfSupplierConditionDto": {
         "required": [
           "items",
@@ -27060,6 +27676,15 @@
         },
         "description": "A pointer to one record of any module: its type (\u0060sales.invoice\u0060, \u0060contacts.contact\u0060) and its id."
       },
+      "RecurrenceInterval": {
+        "enum": [
+          "Weekly",
+          "Monthly",
+          "Quarterly",
+          "HalfYearly",
+          "Yearly"
+        ]
+      },
       "RefundInput": {
         "type": "object",
         "properties": {
@@ -28182,6 +28807,63 @@
           }
         },
         "description": "A secret made for an action of a rule (a new webhook): shown in this answer only, never again."
+      },
+      "RunInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The next date as the person saw it: an invoice that is there for it already is the answer, never a second one. Null for the next date there is.",
+            "format": "date"
+          }
+        },
+        "description": "Which date a person runs."
+      },
+      "RunResultDto": {
+        "required": [
+          "date",
+          "documentId",
+          "documentNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The date of the series.",
+            "format": "date"
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice; null when it failed.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is no invoice."
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether the invoice of the date was there already.",
+            "default": false
+          }
+        },
+        "description": "What a run did."
       },
       "SavedViewInput": {
         "required": [
@@ -29399,6 +30081,720 @@
         ],
         "description": "The state of a stocktake."
       },
+      "SubscriptionDto": {
+        "required": [
+          "id",
+          "name",
+          "contactId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the company calls it."
+          },
+          "contactId": {
+            "type": "string",
+            "description": "The customer.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer; null without the right to read contacts."
+          },
+          "interval": {
+            "$ref": "#/components/schemas/RecurrenceInterval"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "The first date; every other one is counted from it.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day; null for none.",
+            "format": "date"
+          },
+          "nextRunDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The date of the next invoice; null while it is paused, over, or none is left before its end.",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "started": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was started first; null for one that was never started.",
+            "format": "date-time"
+          },
+          "autoIssue": {
+            "type": "boolean",
+            "description": "Whether its invoices are issued at once; else they stay drafts."
+          },
+          "autoSend": {
+            "type": "boolean",
+            "description": "Whether its invoices are sent by mail at once."
+          },
+          "statePeriod": {
+            "type": "boolean",
+            "description": "Whether the subject of an invoice names the period. The invoice itself always has it."
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days to pay; null for what is agreed with the customer.",
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount in percent; it counts only beside int? SubscriptionDto.PaymentTermDays.",
+            "format": "double"
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days of the cash discount.",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the invoices."
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice it was made from.",
+            "format": "uuid"
+          },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minimumTermMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The minimum term in months; 0 for none.",
+            "format": "int32"
+          },
+          "renewalMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "By how many months the contract renews; 0 when it goes on without a fixed term.",
+            "format": "int32"
+          },
+          "noticeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days of notice.",
+            "format": "int32"
+          },
+          "cancelledOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the notice was given; null for a contract nobody cancelled.",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case of the invoices; null for the one of the customer."
+          },
+          "exemptionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The discount on the whole invoice in percent.",
+            "format": "double"
+          },
+          "discountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The discount on the whole invoice as an amount.",
+            "format": "double"
+          },
+          "discountLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What an invoice asks for without tax.",
+            "format": "double"
+          },
+          "grossAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What an invoice asks for.",
+            "format": "double"
+          },
+          "monthlyAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it brings in a month without tax; 0 unless it is active.",
+            "format": "double"
+          },
+          "createdCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many invoices it made.",
+            "format": "int32"
+          },
+          "lastRun": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the last run made no invoice; null when it did."
+          },
+          "failedAttempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often the date failed that is due.",
+            "format": "int32"
+          },
+          "retryAfter": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is tried again; null when it waits for a person, or nothing failed.",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionLineDto"
+            },
+            "description": "The lines; empty in a list."
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A subscription: the template of a series of invoices, and the contract behind it when there is one."
+      },
+      "SubscriptionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of an existing one, or the one a client chose for a new one.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read (\u0060PUT\u0060).",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the company calls it; empty for a name from the customer and the first line."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/RecurrenceInterval"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first date; null for today.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "start": {
+            "type": "boolean",
+            "description": "Whether a new one starts at once; it needs a line then. One that exists is started with \u0060resume\u0060."
+          },
+          "autoIssue": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether its invoices are issued at once; null for the setting of the company (a new one) or what it was."
+          },
+          "autoSend": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether its invoices are sent at once; null for the setting of the company (a new one) or what it was."
+          },
+          "statePeriod": {
+            "type": "boolean"
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days to pay; null for what is agreed with the customer.",
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount in percent; it counts only beside int? SubscriptionInput.PaymentTermDays.",
+            "format": "double"
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days of the cash discount.",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minimumTermMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "renewalMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "noticeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sourceDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice a new one is made from.",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency; null for the one of the company."
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case of the invoices; null for the one of the customer."
+          },
+          "exemptionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentLineInput"
+            },
+            "description": "The lines, in their order; a line without an id is new. What only a document has (fields, extensions, a source) is left out."
+          }
+        },
+        "description": "What a subscription is made or changed from: the whole template. What it says counts for the invoices that come, never for those that are there."
+      },
+      "SubscriptionLineDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentLineKind"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case of its own; null for the one of the invoice."
+          },
+          "rateClass": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Quantity times price less its discount.",
+            "format": "double"
+          }
+        },
+        "description": "A line of the template, of the same shape as the line of a document."
+      },
+      "SubscriptionMailState": {
+        "enum": [
+          "None",
+          "Pending",
+          "Handed",
+          "Failed"
+        ],
+        "description": "Where the mail of an invoice of a run stands."
+      },
+      "SubscriptionRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A change that was made against Revision."
+      },
+      "SubscriptionRunDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduledDate": {
+            "type": "string",
+            "description": "The date of the series, also the date of the invoice.",
+            "format": "date"
+          },
+          "runDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionRunStatus"
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft, and without the right to read invoices."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isManual": {
+            "type": "boolean",
+            "description": "Whether a person asked for it."
+          },
+          "mail": {
+            "$ref": "#/components/schemas/SubscriptionMailState"
+          },
+          "mailError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the mail service did not take the mail."
+          }
+        },
+        "description": "A run: the invoice of a date, or why there is none."
+      },
+      "SubscriptionRunStatus": {
+        "enum": [
+          "Created",
+          "Failed"
+        ],
+        "description": "How a run went."
+      },
       "SubscriptionsInput": {
         "required": [
           "types"
@@ -29417,6 +30813,14 @@
           }
         },
         "description": "The kinds of event a person wants to be told about from now on (the list replaces the one before)."
+      },
+      "SubscriptionStatus": {
+        "enum": [
+          "Paused",
+          "Active",
+          "Ended"
+        ],
+        "description": "Where a subscription stands."
       },
       "SuccessorInput": {
         "required": [
@@ -31066,6 +32470,9 @@
     },
     {
       "name": "purchasing"
+    },
+    {
+      "name": "subscriptions"
     },
     {
       "name": "reports"
