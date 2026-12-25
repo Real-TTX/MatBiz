@@ -1,0 +1,251 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.DetailsModel
+@using MatBiz.Contracts.Subscriptions
+@using MatBiz.Web.Areas.Subscriptions.Pages
+@using MatBiz.Domain.Documents
+@using MatBiz.Subscriptions
+@using MatBiz.Web.Areas.Subscriptions
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var s = Model.Subscription;
+    var state = SubscriptionView.State(s);
+    var writes = Model.Has(SubscriptionsModule.Write) && s.Status != SubscriptionStatus.Ended;
+    var runs = Model.Has(SubscriptionsModule.Run) && Model.Has("invoicing.write") && s.NextRunDate is not null;
+    var failed = s.Status == SubscriptionStatus.Active && s.LastError is not null;
+    ViewData["Title"] = s.Name;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { s.ContactName, SubscriptionView.Interval(s.Interval) }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["subscriptions.Title"].Value, SubscriptionsModule.Pages), (s.Name, null) };
+    ViewData["ActiveHref"] = SubscriptionsModule.Pages;
+}
+@section TopActions {
+    @if (runs && !failed)
+    {
+        <form method="post" asp-page-handler="Run" asp-route-id="@s.Id">
+            <input type="hidden" name="Id" value="@s.Id" />
+            <input type="hidden" name="Date" value="@DocumentFormat.Iso(s.NextRunDate)" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-subscription-run data-confirm="@L["subscriptions.Run.Confirm", SubscriptionView.Day(s.NextRunDate)]" data-confirm-ok="@L["subscriptions.Action.Run"]">@UiHtml.Icon("play")<span>@L["subscriptions.Action.Run"]</span></button>
+        </form>
+    }
+    @if (writes && s.Status == SubscriptionStatus.Paused && s.Lines.Count > 0)
+    {
+        <form method="post" asp-page-handler="Resume" asp-route-id="@s.Id">
+            <input type="hidden" name="Id" value="@s.Id" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-subscription-resume>@UiHtml.Icon("play")<span>@L[s.Started is null ? "subscriptions.Action.Start" : "subscriptions.Action.Resume"]</span></button>
+        </form>
+    }
+    @if (writes && s.Status == SubscriptionStatus.Active)
+    {
+        <form method="post" asp-page-handler="Pause" asp-route-id="@s.Id">
+            <input type="hidden" name="Id" value="@s.Id" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-subscription-pause>@UiHtml.Icon("pause")<span>@L["subscriptions.Action.Pause"]</span></button>
+        </form>
+    }
+    @if (writes)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@SubscriptionView.Edit(s.Id)" data-subscription-edit>@UiHtml.Icon("edit")<span>@L["subscriptions.Action.Edit"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@if (failed)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" data-subscription-error>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <strong>@L["subscriptions.Failed.Title", SubscriptionView.Day(s.NextRunDate)]</strong>
+            <p>@s.LastError</p>
+            @if (runs)
+            {
+                <form method="post" asp-page-handler="Run" asp-route-id="@s.Id">
+                    <input type="hidden" name="Id" value="@s.Id" />
+                    <input type="hidden" name="Date" value="@DocumentFormat.Iso(s.NextRunDate)" />
+                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-subscription-rerun>@UiHtml.Icon("refresh")<span>@L["subscriptions.Action.Rerun"]</span></button>
+                </form>
+            }
+        </div>
+    </div>
+}
+@switch (Model.Tab)
+{
+    case DetailsModel.ContractTab:
+        <div class="mat-card" data-subscription-contract>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Contract"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    @if (s.ContractNumber is { } number)
+                    {
+                        <dt>@L["subscriptions.Field.ContractNumber"]</dt>
+                        <dd class="mat-mono">@number</dd>
+                    }
+                    <dt>@L["subscriptions.Contract.Start"]</dt>
+                    <dd>@SubscriptionView.Day(s.StartDate)</dd>
+                    <dt>@L["subscriptions.Contract.Minimum"]</dt>
+                    <dd>@SubscriptionView.Months(s.MinimumTermMonths)</dd>
+                    <dt>@L["subscriptions.Contract.Renewal"]</dt>
+                    <dd>@SubscriptionView.Months(s.RenewalMonths)</dd>
+                    <dt>@L["subscriptions.Contract.Notice"]</dt>
+                    <dd>@SubscriptionView.Days(s.NoticeDays)</dd>
+                    @if (s.CancelledOn is { } cancelled)
+                    {
+                        <dt>@L["subscriptions.Contract.Cancelled"]</dt>
+                        <dd data-contract="cancelled">@SubscriptionView.Day(cancelled)</dd>
+                    }
+                    @if (s.EndDate is { } end)
+                    {
+                        <dt>@L["subscriptions.Contract.End"]</dt>
+                        <dd data-contract="end"><strong>@SubscriptionView.Day(end)</strong></dd>
+                    }
+                </dl>
+                @if (writes)
+                {
+                    <div class="mat-btn-row mat-btn-row--plain mat-mt-4">
+                        @if (s.CancelledOn is null && Model.EarliestEnd is { } earliest)
+                        {
+                            <a class="mat-btn mat-btn--secondary" href="@SubscriptionsModule.Pages/Cancel?id=@s.Id" data-subscription-cancel>@UiHtml.Icon("calendar")<span>@L["subscriptions.Action.Cancel", SubscriptionView.Day(earliest)]</span></a>
+                        }
+                        <form method="post" asp-page-handler="End" asp-route-id="@s.Id">
+                            <input type="hidden" name="Id" value="@s.Id" />
+                            <button type="submit" class="mat-btn mat-btn--danger" data-subscription-end data-confirm="@L["subscriptions.End.Confirm"]" data-confirm-ok="@L["subscriptions.Action.End"]" data-confirm-danger>@UiHtml.Icon("x")<span>@L["subscriptions.Action.End"]</span></button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+        break;
+
+    case DetailsModel.RunsTab:
+        <div class="mat-card @(Model.Runs.Count == 0 ? null : "mat-card--flush")" data-subscription-runs>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Tab.runs"]</h2></div>
+            <div class="mat-card__body">
+                @if (Model.Runs.Count == 0)
+                {
+                    <p class="mat-muted">@L["subscriptions.Runs.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["subscriptions.Tab.runs"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["subscriptions.Runs.Date"]</th>
+                                <th scope="col">@L["subscriptions.Runs.Result"]</th>
+                                <th scope="col">@L["subscriptions.Runs.Invoice"]</th>
+                                <th scope="col">@L["subscriptions.Runs.When"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in Model.Runs)
+                            {
+                                var result = SubscriptionView.Run(run);
+                                <tr data-run="@run.Status">
+                                    <td class="mat-table__primary mat-nowrap" data-label="@L["subscriptions.Runs.Date"]">@SubscriptionView.Day(run.ScheduledDate)</td>
+                                    <td data-label="@L["subscriptions.Runs.Result"]">
+                                        <span class="@result.Css">@result.Label</span>
+                                        @if (run.Mail != SubscriptionMailState.None)
+                                        {
+                                            <span class="mat-pill" data-run-mail="@run.Mail">@L["subscriptions.Mail." + run.Mail]</span>
+                                        }
+                                        @if ((run.Message ?? run.MailError) is { } message)
+                                        {
+                                            <div class="mat-small mat-text-muted">@message</div>
+                                        }
+                                    </td>
+                                    <td class="mat-nowrap" data-label="@L["subscriptions.Runs.Invoice"]">
+                                        @if (run.DocumentId is { } document && Model.Has("invoicing.read"))
+                                        {
+                                            <a class="@(run.DocumentNumber is null ? null : "mat-mono")" href="@SubscriptionView.Invoice(document)" data-run-invoice>@(run.DocumentNumber ?? L["subscriptions.Runs.Draft"].Value)</a>
+                                        }
+                                        else
+                                        {
+                                            <text>&ndash;</text>
+                                        }
+                                    </td>
+                                    <td data-label="@L["subscriptions.Runs.When"]">@UiDates.Stamp(run.RunDate)@(run.IsManual ? " \u00b7 " + L["subscriptions.Runs.Manual"].Value : null)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        break;
+
+    default:
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-8 mat-stack">
+                <div class="mat-card @(s.Lines.Count == 0 ? null : "mat-card--flush")" data-subscription-lines>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Lines"]</h2></div>
+                    <div class="mat-card__body">
+                        @if (s.Lines.Count == 0)
+                        {
+                            <p class="mat-muted">@L["subscriptions.Lines.Empty"]</p>
+                        }
+                        else
+                        {
+                            <mat-table caption="@L["subscriptions.Section.Lines"]">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">@L["doc.Line.Name"]</th>
+                                        <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
+                                        <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                                        <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in s.Lines)
+                                    {
+                                        <tr>
+                                            @if (line.Kind == DocumentLineKind.Text)
+                                            {
+                                                <td class="mat-table__primary" colspan="4">@line.Name</td>
+                                            }
+                                            else
+                                            {
+                                                <td class="mat-table__primary" data-label="@L["doc.Line.Name"]">@line.Name</td>
+                                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, Model.PageLanguage)</td>
+                                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@SubscriptionView.Money(line.UnitPrice, s.Currency)</td>
+                                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]">@SubscriptionView.Money(line.Amount, s.Currency)</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </mat-table>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="mat-col-12 mat-col-lg-4 mat-stack">
+                <div class="mat-card" data-subscription-facts>
+                    <div class="mat-card__body">
+                        <dl class="mat-kv">
+                            <dt>@L["subscriptions.Column.State"]</dt>
+                            <dd><span class="@state.Css" data-state="@state.Key">@state.Label</span></dd>
+                            <dt>@L["subscriptions.Column.Next"]</dt>
+                            <dd data-fact="next"><strong>@SubscriptionView.Day(s.NextRunDate)</strong></dd>
+                            <dt>@L["subscriptions.Column.Amount"]</dt>
+                            <dd class="mat-nowrap" data-fact="amount">@SubscriptionView.Money(s.GrossAmount, s.Currency)</dd>
+                            @if (s.MonthlyAmount != 0m)
+                            {
+                                <dt>@L["subscriptions.Fact.Monthly"]</dt>
+                                <dd class="mat-nowrap" data-fact="monthly">@SubscriptionView.Money(s.MonthlyAmount, s.Currency)</dd>
+                            }
+                            <dt>@L["subscriptions.Fact.Does"]</dt>
+                            <dd data-fact="does">@L[s.AutoSend ? "subscriptions.Does.Send" : s.AutoIssue ? "subscriptions.Does.Issue" : "subscriptions.Does.Draft"]</dd>
+                        </dl>
+                    </div>
+                </div>
+                @if (Model.Upcoming.Count > 0)
+                {
+                    <div class="mat-card" data-subscription-upcoming>
+                        <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Upcoming.Title"]</h2></div>
+                        <div class="mat-card__body">
+                            @foreach (var day in Model.Upcoming)
+                            {
+                                <div data-upcoming="@DocumentFormat.Iso(day)">@SubscriptionView.DayLong(day)</div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        break;
+}

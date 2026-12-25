@@ -1,0 +1,99 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.EditModel
+@using MatBiz.Subscriptions
+@using MatBiz.Subscriptions.Business
+@using MatBiz.Web.Areas.Subscriptions
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Name ?? L["subscriptions.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = stored is null
+        ? (Model.SourceNumber is { } number ? L["subscriptions.Edit.Sub.From", number].Value : L["subscriptions.Edit.Sub.New"].Value)
+        : L["subscriptions.Edit.Sub"].Value;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["subscriptions.Title"].Value, SubscriptionsModule.Pages), (title, null) }
+        : new List<(string, string?)> { (L["subscriptions.Title"].Value, SubscriptionsModule.Pages), (title, SubscriptionView.Details(stored.Id)), (L["subscriptions.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = SubscriptionsModule.Pages;
+    var form = Model.Form;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-from="@Model.From" novalidate id="subscription-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (Model.Id is { } id)
+    {
+        <input type="hidden" name="Id" value="@id" />
+    }
+    @if (Model.From is { } from)
+    {
+        <input type="hidden" name="From" value="@from" />
+    }
+    <input type="hidden" name="Form.Key" value="@form.Key" />
+    <input type="hidden" name="Form.Revision" value="@form.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Series"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Form.ContactId" kind="picker" label="@L["subscriptions.Field.Contact"]" value="@form.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" required full />
+            <mat-field name="Form.Name" label="@L["subscriptions.Field.Name"]" value="@form.Name" maxlength="120" autocomplete="off" hint="@L["subscriptions.Field.Name.Hint"]" full />
+            <mat-field name="Form.Interval" kind="select" label="@L["subscriptions.Field.Interval"]" value="@form.Interval" options="Model.Intervals" />
+            <mat-field name="Form.StartDate" kind="date" label="@L["subscriptions.Field.Start"]" value="@form.StartDate" required />
+            <mat-field name="Form.EndDate" kind="date" label="@L["subscriptions.Field.End"]" value="@form.EndDate" hint="@L["subscriptions.Field.End.Hint"]" />
+        </div>
+    </div>
+    @if (Model.Lines is { } lines)
+    {
+        <partial name="/Pages/Shared/Documents/_DocumentLines.cshtml" model="lines" />
+    }
+    else if (Model.SourceLines.Count > 0)
+    {
+        <div class="mat-card" data-subscription-source>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Lines"]</h2></div>
+            <div class="mat-card__body">
+                @foreach (var line in Model.SourceLines)
+                {
+                    <p>@line</p>
+                }
+            </div>
+        </div>
+    }
+    <div class="mat-cols">
+        <div class="mat-col-12 @(Model.Lines is null ? null : "mat-col-lg-8")">
+            <div class="mat-card mat-h-100">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Invoice"]</h2></div>
+                <div class="mat-card__body mat-form__grid">
+                    <mat-field name="Form.Title" label="@L["subscriptions.Field.Title"]" value="@form.Title" maxlength="200" autocomplete="off" full />
+                    <mat-field name="Form.StatePeriod" kind="switch" label="@L["subscriptions.Field.StatePeriod"]" value="@(form.StatePeriod ? "true" : "false")" full />
+                    <mat-field name="Form.Term" kind="select" label="@L["subscriptions.Field.Term"]" value="@form.Term" options="Model.Terms" full />
+                    <mat-field name="Form.IntroText" kind="textarea" label="@L["subscriptions.Field.Intro"]" value="@form.IntroText" rows="2" maxlength="4000" full />
+                    <mat-field name="Form.ClosingText" kind="textarea" label="@L["subscriptions.Field.Closing"]" value="@form.ClosingText" rows="2" maxlength="4000" full />
+                    <mat-field name="Form.AutoIssue" kind="switch" label="@L["subscriptions.Field.AutoIssue"]" value="@(form.AutoIssue ? "true" : "false")" full />
+                    <mat-field name="Form.AutoSend" kind="switch" label="@L["subscriptions.Field.AutoSend"]" value="@(form.AutoSend ? "true" : "false")" full />
+                </div>
+            </div>
+        </div>
+        @if (Model.Lines is { } totals)
+        {
+            <div class="mat-col-12 mat-col-lg-4">
+                <partial name="/Pages/Shared/Documents/_DocumentTotals.cshtml" model="totals" />
+            </div>
+        }
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Contract"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Form.ContractNumber" label="@L["subscriptions.Field.ContractNumber"]" value="@form.ContractNumber" maxlength="60" autocomplete="off" />
+            <mat-field name="Form.MinimumTermMonths" kind="number" label="@L["subscriptions.Field.MinimumTerm"]" value="@form.MinimumTermMonths" min="0" max="@SubscriptionService.MaxMonths" />
+            <mat-field name="Form.RenewalMonths" kind="number" label="@L["subscriptions.Field.Renewal"]" value="@form.RenewalMonths" min="0" max="@SubscriptionService.MaxMonths" />
+            <mat-field name="Form.NoticeDays" kind="number" label="@L["subscriptions.Field.Notice"]" value="@form.NoticeDays" min="0" max="@SubscriptionService.MaxNotice" />
+        </div>
+    </div>
+    @if (stored is null && Model.SourceLines.Count == 0)
+    {
+        <mat-buttons save="@L["subscriptions.Next"].Value" back="@SubscriptionsModule.Pages" />
+    }
+    else
+    {
+        <mat-buttons save="@L["subscriptions.Save"].Value" back="@(stored is null ? SubscriptionsModule.Pages : SubscriptionView.Details(stored.Id))"
+                     delete-handler="@(stored is { CreatedCount: 0 } ? "Delete" : null)" delete-confirm="@L["subscriptions.DeleteConfirm"]" />
+    }
+</form>

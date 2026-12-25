@@ -1,0 +1,57 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.ContactModel
+@using MatBiz.Subscriptions
+@using MatBiz.Web.Areas.Subscriptions
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Items.Items.Count == 0 ? null : "mat-card--flush")" data-subscriptions-contact>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["subscriptions.Title"]</h2>
+        @if (Model.Has(SubscriptionsModule.Write))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SubscriptionsModule.EditPage?contact=@Model.Id" data-subscription-new>@L["subscriptions.New"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Items.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["subscriptions.Contact.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["subscriptions.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["subscriptions.Column.Name"]</th>
+                        <th scope="col">@L["subscriptions.Column.Interval"]</th>
+                        <th scope="col">@L["subscriptions.Column.Next"]</th>
+                        <th scope="col">@L["subscriptions.Column.State"]</th>
+                        <th scope="col" class="mat-num">@L["subscriptions.Column.Amount"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Items.Items)
+                    {
+                        var state = SubscriptionView.State(s);
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["subscriptions.Column.Name"]"><a href="@SubscriptionView.Details(s.Id)">@s.Name</a></td>
+                            <td data-label="@L["subscriptions.Column.Interval"]">@SubscriptionView.Interval(s.Interval)</td>
+                            <td class="mat-nowrap" data-label="@L["subscriptions.Column.Next"]">@SubscriptionView.Day(s.NextRunDate)</td>
+                            <td data-label="@L["subscriptions.Column.State"]"><span class="@state.Css">@state.Label</span></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["subscriptions.Column.Amount"]">@SubscriptionView.Money(s.GrossAmount, s.Currency)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+    @if (Model.Items.Matching > Model.Items.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@SubscriptionsModule.Pages?contact=@Model.Id">@L["subscriptions.Contact.All", Model.Items.Matching]</a></div>
+    }
+</div>

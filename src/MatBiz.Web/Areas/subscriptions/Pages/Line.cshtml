@@ -1,0 +1,18 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.LineModel
+@using MatBiz.Subscriptions
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = view.LineId is null
+        ? (view.IsText ? L["doc.Line.NewText"].Value : L["doc.Line.New"].Value)
+        : (view.IsText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Label", view.Position].Value);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["subscriptions.Title"].Value, SubscriptionsModule.Pages), (Model.Name, view.DocumentHref), (title, null) };
+    ViewData["ActiveHref"] = SubscriptionsModule.Pages;
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/documents.js" asp-append-version="true"></script>
+}
+<partial name="/Pages/Shared/Documents/_DocumentLineEditor.cshtml" model="view" />

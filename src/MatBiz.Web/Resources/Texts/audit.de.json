@@ -54,6 +54,8 @@
   "audit.Record.kernel.documentLine": "Position",
   "audit.Record.kernel.documentShare": "Freigabe",
   "audit.Record.staff.workSession": "Arbeitszeit",
+  "audit.Record.subscriptions.subscriptionLine": "Position",
+  "audit.Record.subscriptions.subscriptionRun": "Lauf",
   "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",
   "audit.Record.payments.allocation": "Zuordnung",
   "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung",

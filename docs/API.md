@@ -387,6 +387,28 @@ ist. Jede Buchung nimmt eine selbst gewählte `id`: neu ist `201` mit `Location`
   `notice_not_found`, `notice_changed`, `mail_waiting`, `mail_sent`, `mail_unclear`, `mail_not_configured`, `mail_bad_address`.
 - Die Fehlertexte nennen Nummern und Beträge einer Rechnung nur mit `invoicing.read`.
 
+### `subscriptions` (Abos und wiederkehrende Rechnungen, E-04)
+
+Unter `/api/apps/v1/subscriptions` (Modul `subscriptions`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `subscriptions.read`, `.write`, `.run`. Wer ein
+Abo speichert oder ausführt, braucht dazu `invoicing.write`, und `invoicing.issue`, wenn es seine Rechnungen ausstellt. Namen von Kunden brauchen
+`contacts.read`, Nummern von Rechnungen `invoicing.read` (sonst `null`).
+
+| Weg | Was |
+|---|---|
+| `GET subscriptions` | Liste (K-12): `status` (`active`, `failed`, `paused`, `ended`), `interval`, `contact`, `q`, `sort` (`next`, `name`, `amount`) |
+| `POST subscriptions`, `GET/PUT/DELETE subscriptions/{id}` | anlegen (`start: true` startet sofort), lesen, ändern, löschen (nur ohne erstellte Rechnung) |
+| `POST subscriptions/from-invoice/{documentId}` | eine ausgestellte Rechnung als Abo fortführen (`interval`, `startDate`) |
+| `POST subscriptions/{id}/pause`, `…/resume`, `…/end` | pausieren, starten oder fortsetzen (nächster Termin ab heute), für immer beenden |
+| `POST subscriptions/{id}/cancel` | den Vertrag kündigen (`cancelledOn`, leer: heute); `endDate` ist der früheste Tag, den Laufzeit und Frist erlauben |
+| `POST subscriptions/{id}/run` | die Rechnung des nächsten Termins jetzt erstellen (`date`: der Termin, den der Aufrufer sah) |
+| `GET subscriptions/{id}/runs`, `…/upcoming?count=` | die Läufe, die nächsten Termine |
+
+- Je Abo und Termin gibt es höchstens eine Rechnung. `run` mit einem `date`, das schon eine hat, antwortet mit ihr und `existing: true`.
+- `run` antwortet auch dann `200`, wenn keine Rechnung entstand: `error` sagt warum, und der Lauf steht als `Failed` in `runs`.
+- `mail` eines Laufs: `None`, `Pending` (geht noch an den Versand), `Handed` (übergeben; alles Weitere steht an der Rechnung), `Failed`.
+- Codes: `subscription_ended`, `subscription_not_active`, `subscription_no_dates`, `subscription_moved` (ein anderer Termin ist dran), `subscription_used`,
+  `subscription_source`, `no_lines`.
+
 ### `stock` (Lager & Bestand, W-01)
 
 Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`

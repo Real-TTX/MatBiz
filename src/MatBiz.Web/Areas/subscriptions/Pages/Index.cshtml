@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.IndexModel
+@using MatBiz.Contracts.Subscriptions
+@using MatBiz.Subscriptions
+@using MatBiz.Web.Areas.Subscriptions
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["subscriptions.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(SubscriptionsModule.Write);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<SubscriptionDto>("name", @<a href="@SubscriptionView.Details(item.Id)">@item.Name</a>),
+            BizTable.Column<SubscriptionDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<SubscriptionDto>("interval", @<text>@SubscriptionView.Interval(item.Interval)</text>),
+            BizTable.Column<SubscriptionDto>("next", @<span class="mat-nowrap">@SubscriptionView.Day(item.NextRunDate)</span>),
+            BizTable.Column<SubscriptionDto>("amount", @<span class="mat-nowrap">@SubscriptionView.Money(item.GrossAmount, item.Currency)</span>),
+            BizTable.Column<SubscriptionDto>("state", @<span class="@SubscriptionView.State(item).Css" data-state="@SubscriptionView.State(item).Key">@SubscriptionView.State(item).Label</span>),
+        ],
+        s => writes && s.Status != SubscriptionStatus.Ended
+            ? [new RowAction("edit", L["subscriptions.Action.Edit"].Value, SubscriptionView.Edit(s.Id))]
+            : [new RowAction("eye", L["subscriptions.Action.Open"].Value, SubscriptionView.Details(s.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@SubscriptionsModule.EditPage" data-subscription-new>@UiHtml.Icon("plus")<span>@L["subscriptions.New"]</span></a>
+    }
+}
+<div class="mat-list" data-subscriptions>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(SubscriptionsModule.SubscriptionIcon, L["subscriptions.Empty.Title"].Value, L["subscriptions.Empty.Text"].Value, writes ? SubscriptionsModule.EditPage : null, writes ? L["subscriptions.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

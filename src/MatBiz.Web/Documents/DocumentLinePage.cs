@@ -46,6 +46,22 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     /// <summary>What the partial draws.</summary>
     public DocumentLineView View { get; private set; } = null!;
 
+    /// <summary>What has the line: the stored document, or a template of one that a module keeps itself (E-04), as the draft it would give. Null for none.</summary>
+    protected virtual Task<DocumentDto?> LoadAsync(CancellationToken ct) => Documents.GetAsync(Id, ct);
+
+    /// <summary>Stores <paramref name="change"/> in what has the line, against <paramref name="revision"/>.</summary>
+    protected virtual Task<DocumentDto> StoreAsync(Guid id, long revision, LineChange change, CancellationToken ct) => Editor.ChangeLineAsync(id, revision, change, ct);
+
+    /// <summary>The page the line belongs to (with the line to look at).</summary>
+    protected virtual string DocumentHref(DocumentTypeDto type, Guid document, Guid? line) =>
+        ListHref(type) + "/Edit?id=" + document + (line is { } l ? "&focus=" + l + "#line-" + l : string.Empty);
+
+    /// <summary>The page that shows what has the line when it cannot be changed any more.</summary>
+    protected virtual string DetailsHref(DocumentTypeDto type, Guid document) => ListHref(type) + "/Details?id=" + document;
+
+    /// <summary>Whether the page has the fields other modules add to a line (K-13); a template has no place for them.</summary>
+    protected virtual bool HasExtensions => true;
+
     private IDocumentEditor Editor => Service<IDocumentEditor>();
 
     private IItemReader Items => Service<IItemReader>();
@@ -91,7 +107,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         DocumentDto saved;
         try
         {
-            saved = await Editor.ChangeLineAsync(
+            saved = await StoreAsync(
                 document.Id,
                 Revision,
                 LineId is { } lineId ? new LineChange(LineChangeKind.Change, lineId, line) : new LineChange(LineChangeKind.Add, Line: line with { Id = null }),
@@ -133,7 +149,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         try
         {
-            await Editor.ChangeLineAsync(document.Id, Revision, new LineChange(LineChangeKind.Remove, lineId), ct);
+            await StoreAsync(document.Id, Revision, new LineChange(LineChangeKind.Remove, lineId), ct);
         }
         catch (BizConflictException)
         {
@@ -244,7 +260,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         try
         {
-            var document = await Documents.GetAsync(Id, ct);
+            var document = await LoadAsync(ct);
             if (document is null || document.TypeId != TypeId)
             {
                 return NotFound();
@@ -257,7 +273,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
                     FlashError(T("doc.Editor.Fixed"));
                 }
 
-                return Redirect(ListHref(type) + "/Details?id=" + document.Id);
+                return Redirect(DetailsHref(type, document.Id));
             }
 
             if (type.OnlyFromSource && LineId is null && !string.Equals(New, "text", StringComparison.OrdinalIgnoreCase))
@@ -348,6 +364,11 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     /// <summary>The fields of the extensions of <paramref name="line"/> in the document.</summary>
     private async Task<IReadOnlyList<DocumentLineExtensionField>> ExtensionsAsync(DocumentDto document, DocumentLineInput line, CancellationToken ct)
     {
+        if (!HasExtensions)
+        {
+            return [];
+        }
+
         var input = DocumentInputs.From(document) with { Lines = [line] };
         var all = await Editor.LineFieldsAsync(TypeId, document.Id, input, ct);
         return all.Count > 0 ? all[0] : [];
@@ -417,7 +438,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     private async Task<IActionResult> ConflictAsync(DocumentTypeDto type, DocumentDto old, LineBinding binding, CancellationToken ct)
     {
         // what was typed stays in the form beside the message; the next save stores it on the document as it is now
-        var current = await Documents.GetAsync(old.Id, ct) ?? old;
+        var current = await LoadAsync(ct) ?? old;
         ModelState.Clear();
         AddError(null, T("doc.Line.Conflict"));
         Revision = current.Revision;
@@ -603,8 +624,4 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     private DocumentLineInput NewLine() => string.Equals(New, "text", StringComparison.OrdinalIgnoreCase)
         ? new DocumentLineInput { Kind = DocumentLineKind.Text }
         : new DocumentLineInput { Kind = DocumentLineKind.Item, Quantity = 1m, RateClass = "standard" };
-
-    /// <summary>The page of the document (with the line to look at).</summary>
-    private string DocumentHref(DocumentTypeDto type, Guid document, Guid? line) =>
-        ListHref(type) + "/Edit?id=" + document + (line is { } l ? "&focus=" + l + "#line-" + l : string.Empty);
 }

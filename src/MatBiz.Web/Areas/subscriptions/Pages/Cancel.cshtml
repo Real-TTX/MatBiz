@@ -1,0 +1,35 @@
+@page
+@model MatBiz.Web.Areas.Subscriptions.Pages.CancelModel
+@using MatBiz.Subscriptions
+@using MatBiz.Web.Areas.Subscriptions
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["subscriptions.Cancel.Title"].Value;
+    ViewData["PageSub"] = Model.Subscription.Name;
+    var back = SubscriptionView.Details(Model.Id, "contract");
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["subscriptions.Title"].Value, SubscriptionsModule.Pages), (Model.Subscription.Name, back), (L["subscriptions.Cancel.Title"].Value, null) };
+    ViewData["ActiveHref"] = SubscriptionsModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="get" id="subscription-cancel-day">
+    <input type="hidden" name="id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="On" kind="date" label="@L["subscriptions.Cancel.On"]" value="@DocumentFormat.Iso(Model.On)" required full />
+        </div>
+        <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--secondary">@L["subscriptions.Cancel.Check"]</button>
+        </div>
+    </div>
+</form>
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="subscription-cancel">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="On" value="@DocumentFormat.Iso(Model.On)" />
+    <p data-cancel-end>@L["subscriptions.Cancel.Ends", SubscriptionView.Day(Model.Ends)]</p>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary" data-cancel-do>@L["subscriptions.Action.Cancel", SubscriptionView.Day(Model.Ends)]</button>
+        <a class="mat-btn mat-btn--secondary" href="@back">@L["subscriptions.Back"]</a>
+    </div>
+</form>

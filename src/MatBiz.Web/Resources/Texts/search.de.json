@@ -20,6 +20,8 @@
   "search.Group.sample.note": "Notizen",
   "search.Group.staff.absence": "Abwesenheiten",
   "search.Group.staff.employee": "Beschäftigte",
+  "search.Group.subscriptions.run": "Läufe von Abos",
+  "search.Group.subscriptions.subscription": "Abos",
   "search.Group.stock.location": "Lagerorte",
   "search.Group.stock.stocktake": "Inventuren",
   "search.Group.purchasing.order": "Bestellungen",

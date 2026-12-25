@@ -54,6 +54,8 @@
   "audit.Record.kernel.documentLine": "Line",
   "audit.Record.kernel.documentShare": "Share",
   "audit.Record.staff.workSession": "Working time",
+  "audit.Record.subscriptions.subscriptionLine": "Line",
+  "audit.Record.subscriptions.subscriptionRun": "Run",
   "audit.Error.Forbidden": "You may not read the audit log.",
   "audit.Record.payments.allocation": "Allocation",
   "audit.Record.payments.dunningNoticeItem": "Dunned invoice",
