@@ -111,20 +111,20 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
 
 ## Fertig, wenn
 
-- [ ] Test `Without_a_binding_nothing_of_the_assistant_shows`: Modul an, keine Bindung: kein Knopf im Editor, keine Features in
+- [x] Test `Without_a_binding_nothing_of_the_assistant_shows`: Modul an, keine Bindung: kein Knopf im Editor, keine Features in
       `GET me`, `POST suggestions/text` antwortet `409` mit `assistant_not_connected`.
-- [ ] Test `A_suggestion_is_a_proposal_and_saves_nothing`: nach dem Vorschlag ist der Beleg in der Datenbank unverändert (`Revision` gleich).
-- [ ] Test `An_accepted_proposal_is_in_the_audit_log_with_person_and_model` und `A_discarded_proposal_leaves_no_trace_on_the_record`.
-- [ ] Test `The_key_is_never_logged_stored_or_answered` (Log, `Proposal`, API, Seite „Verbindungen").
-- [ ] Test `A_scanned_invoice_becomes_a_guess_and_its_sums_are_computed_by_MatBiz` (der Fake liefert eine falsche Summe; der Entwurf
+- [x] Test `A_suggestion_is_a_proposal_and_saves_nothing`: nach dem Vorschlag ist der Beleg in der Datenbank unverändert (`Revision` gleich).
+- [x] Test `An_accepted_proposal_is_in_the_audit_log_with_person_and_model` und `A_discarded_proposal_leaves_no_trace_on_the_record`.
+- [x] Test `The_key_is_never_logged_stored_or_answered` (Log, `Proposal`, API, Seite „Verbindungen").
+- [x] Test `A_scanned_invoice_becomes_a_guess_and_its_sums_are_computed_by_MatBiz` (der Fake liefert eine falsche Summe; der Entwurf
       trägt die berechnete und den Hinweis) und `A_broken_answer_of_the_model_is_no_error`.
-- [ ] Test `An_e_invoice_never_goes_to_the_model` (XML vorhanden: der Fake sieht keine Anfrage).
-- [ ] Test `The_daily_limit_and_a_timeout_say_so_and_the_form_keeps_working`.
-- [ ] Vertragstest: die Endpunkte unter `/api/apps/v1/assistant` stehen in `tests/contracts`. Modul aus: Seiten 404, API 404
+- [x] Test `An_e_invoice_never_goes_to_the_model` (XML vorhanden: der Fake sieht keine Anfrage).
+- [x] Test `The_daily_limit_and_a_timeout_say_so_and_the_form_keeps_working`.
+- [x] Vertragstest: die Endpunkte unter `/api/apps/v1/assistant` stehen in `tests/contracts`. Modul aus: Seiten 404, API 404
       `module_off`, `ITextSuggester` liefert „nicht verfügbar".
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06, App gestartet mit `MATAI_URL` auf einen kleinen Fake-Dienst des Testrahmens): Angebot
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06, App gestartet mit `MATAI_URL` auf einen kleinen Fake-Dienst des Testrahmens): Angebot
       öffnen, „Text vorschlagen", „Übernehmen", speichern; der Text steht im Angebot und im Verlauf; bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -165,6 +165,9 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
 - **Nur eine Person fragt.** Ohne handelnde Person (Hintergrund) ist der Erkenner nicht da. Annehmen und verwerfen kann nur, wer gefragt hat.
 - **Verlauf:** mit `assistant.use` die eigenen Vorschläge, mit `assistant.manage` alle, weil darin Rechnungsdaten stehen können.
 - **Tageslimit:** zählt jede beantwortete Anfrage, auch eine unbrauchbare, und die gerade laufenden mit. Unbrauchbares steht als „Verworfen" ohne Inhalt im Verlauf.
+- **Von selbst an ist das Modul nirgends.** Als Erweiterung ist es in einer neuen Firma aus, und keine Branche schaltet es ein: Ohne Verbindung tut es nichts, also
+  verspricht die Einrichtung es nicht. Eine Branche darf es empfehlen (B-02, B-03). Die Musterbranche der Entwicklung nannte `assistant` als Beispiel für ein Modul, das es
+  noch nicht gibt; dort steht jetzt `nothere`, das nie eines wird.
 - **Status der API:** `assistant_not_connected`, `assistant_off`, `assistant_decided` 409, `assistant_limit` 429, `assistant_unreachable` und `assistant_failed` 422.
 
 ## Abweichungen
