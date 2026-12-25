@@ -78,7 +78,7 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 |---|---|---|
 | `Rate` | `Country`, `RateClass`, `Percent`, `ValidFrom`, `ValidTo` | keine Überschneidung je (`Country`, `RateClass`) |
 | `CaseSetting` | `CaseKey`, `Active`, `NoteDe`, `NoteEn`, `Reporting` (jsonb) | eine Zeile je Fall; fehlt sie, gilt das Länderprofil |
-| `Return` | `Year`, `Period` (`M01` bis `M12`, `Q1` bis `Q4`), `Sequence` (0 = erste, danach Berichtigungen), `State` (`Final`, `Submitted`), `FormYear`, `Figures` (jsonb), `Payable`, `FinalizedAt`, `FinalizedBy`, `SubmittedDate`, `Reference` | eindeutig (`Year`, `Period`, `Sequence`); nie geändert außer `State`, `SubmittedDate`, `Reference` |
+| `Return` | `Year`, `Period` (`M01` bis `M12`, `Q1` bis `Q4`), `Sequence` (0 = erste, danach Berichtigungen), `State` (`Final`, `Submitted`), `FormYear`, `NoInputTax`, `Figures` (jsonb), `Payable`, `FinalizedAt`, `FinalizedBy`, `SubmittedDate`, `Reference` | eindeutig (`Year`, `Period`, `Sequence`); nie geändert außer `State`, `SubmittedDate`, `Reference` |
 | `ReturnEntry` | `ReturnId`, `DocumentAppId`, `DocumentNumber`, `Source`, `CaseKey`, `Percent`, `Field`, `Base`, `Tax` | angelegt mit dem Abschluss, nie geändert |
 
 ### Dienste (Business)
@@ -156,9 +156,21 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 - **Lesen:** Ein Zeitraum wird je Aufruf einmal gelesen; die Zahl der Abfragen hängt nicht von der Zahl der Belege ab (Test).
 - **Kleinunternehmer:** kein Vorsteuerabzug, aber die selbst geschuldete Steuer. Steuerfreie Umsätze stehen neben der Grenze, nicht in ihr. Der Hinweis am Entwurf liest nur Summen
   (`TaxReader.SalesAsync`), ein Test vergleicht sie mit der Seite.
-- **Fällige Voranmeldungen** (`DueReturns`, `ReturnPeriods`): jeder abgelaufene Zeitraum ab der ältesten abgelegten Voranmeldung, für den es keine gibt, und jede nicht abgegebene. Ohne abgelegte
-  beginnt es mit dem Zeitraum vor dem Einschalten des Moduls. Nach dem Wechsel von Monat zu Quartal bleiben die restlichen Monate fällig. `/tax` öffnet den ältesten fälligen Zeitraum.
-- **Lücken in Nummern** liest `NumberGaps` mit dem Muster des Nummernkreises; geraten wird nur, was nicht dazu passt.
+- **Kleinunternehmer und abgelegte Voranmeldungen:** `Return.NoInputTax` sagt, ob ohne Vorsteuer gerechnet wurde. Damit wird der Zeitraum danach immer neu gerechnet (Seite, Belege einer Kennzahl,
+  Prüfung, Abschluss); der Schalter von heute gilt nur für Zeiträume ohne Voranmeldung. **Bekannte Grenze:** Wer mit falschem Schalter abgeschlossen hat, kann das nicht mehr über den Schalter berichtigen.
+- **Fällige Voranmeldungen** (`ReturnPeriods.DueAsync`, eine reine Regel; alle Fälle stehen als Tabelle in `ReturnPeriodsTests`):
+  - Fällig ist jede abgelegte, die nicht abgegeben ist, und jeder abgelaufene Zeitraum ohne Voranmeldung ab der ältesten abgelegten. Ohne abgelegte beginnt es mit dem Zeitraum vor dem Einschalten des
+    Moduls, frühestens mit dem ersten Beleg.
+  - Das laufende Jahr hat die Länge aus der Einstellung, ein vergangenes die seiner jüngsten Voranmeldung. Wer im Januar umstellt, schuldet das 4. Quartal also weiter als Quartal (oder die Monate als Monate).
+  - Hat ein Monat eines Quartals seine Voranmeldung, sind die übrigen Monate einzeln fällig, auch im laufenden Quartal.
+  - Ein Kleinunternehmer schuldet nur Zeiträume mit selbst geschuldeter Steuer aus einer Eingangsrechnung, die noch gilt, oder mit Steuer in den Umsätzen (ohne OSS).
+  - `/tax` öffnet den ältesten fälligen Zeitraum.
+  - **Bekannte Grenzen:** Die Einstellung gilt ab sofort, auch für das laufende Jahr: Wer schon im Dezember umstellt, sieht bis Neujahr die neuen Zeiträume. Ohne eine Voranmeldung im alten Jahr gilt
+    auch dort die Einstellung. Wer kein Kleinunternehmer mehr ist, wird nach allen Zeiträumen seit der ältesten Voranmeldung gefragt, weil der Schalter kein Datum hat.
+- **Lücken in Nummern** liest `NumberGaps` mit dem Muster des Nummernkreises. Was nicht dazu passt, wird nach seiner Form beurteilt; Ziffern, die Jahr oder Monat des Belegdatums sind, zählen dabei nie
+  als Zähler. Zwei Beispiele bleiben falsch, bis der Zähler am Beleg steht (unten).
+- **Ausbuchungen** mit Steuer nennt der Zeitraum, in dem sie gebucht sind; die Prüfung hält dort an. Wird eine später zurückgenommen, steht das dort als eigener Hinweis und hält nichts an.
+- **Wechsel des Landes:** Eine abgelegte Voranmeldung bleibt, wie sie ist, ohne Abweichung: Kennzahlen zweier Länder lassen sich nicht vergleichen.
 - **Nummer und Partner** eines Belegs sieht, wer ihn lesen darf oder Voranmeldungen erstellt; die Zahlen sieht jeder mit `tax.read`.
 - **Abschluss:** hinter einer Sperre wird frisch gelesen, dann werden `Return` und `ReturnEntry` angelegt; dazu ein eindeutiger Schlüssel. Zwei gleichzeitig ergeben eine Voranmeldung. `TaxDbContext`
   lehnt jede Änderung abgelegter Zahlen ab. `Stamp` verhindert, dass man andere Zahlen abschließt, als man gesehen hat. Eine berichtigte entsteht nur, wenn sich eine Zahl geändert hat.
@@ -191,7 +203,7 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 5. Anzahlungen und Abschlagsrechnungen zählen nach Leistungsdatum, nicht nach Geldeingang. Istversteuerung gibt es nicht.
 6. Ausbuchungen (uneinbringliche Forderungen) mindern nichts, sie werden nur genannt.
 7. Kleinunternehmer: gerechnet nach Leistungsdatum; das Gesetz zählt vereinnahmtes Geld. Welche steuerfreien Umsätze zählen (§ 19 Abs. 2 UStG), sagt der Beleg nicht: Sie stehen als eigener Betrag da.
-   Der Schalter an der Firma hat kein Datum: Nach einem Wechsel rechnet auch ein alter, nicht abgeschlossener Zeitraum mit ihm.
+   Der Schalter an der Firma hat kein Datum: Nach einem Wechsel rechnet auch ein alter, nicht abgeschlossener Zeitraum mit ihm; ein abgeschlossener behält seinen Stand.
 8. Schwelle der Fernverkäufe: Auch Leistungen an Verbraucher im EU-Ausland zählen mit. Die Summe kann zu hoch sein, nie zu niedrig.
 9. Abgabefrist, Dauerfristverlängerung und Meldezeitraum der Zusammenfassenden Meldung.
 10. Skonto auf eine später stornierte Rechnung wird am Tag des Stornos zurückgenommen, nicht im Zeitraum der Zahlung: Zwei Zeiträume weichen um diesen Betrag ab, zusammen stimmen sie.
@@ -200,10 +212,15 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 ### Für die nächsten Pakete
 
 - **S-02 (DATEV):** Knopf in `TopActions` von `Areas/tax/Pages/Index.cshtml`, Recht `tax.export`. Die Einträge eines Zeitraums gibt `TaxReader.ReadAsync`, mit Fall, Satz, Quelle und Beleg.
-- **Eigenes kleines Paket (Belegkern), Satz bei einem Leistungszeitraum:** Über einen Satzwechsel hinweg gilt heute der Satz des ersten Leistungstags, die Steuer zählt aber am letzten. Den Satz nach
-  `SupplyDateTo ?? SupplyDate ?? DocumentDate` wählen, an drei Stellen gleich: `DocumentService.Compute.cs`, `DocumentLinePage.cs`, `InvoiceMapping.cs`.
-- **S-03 (Hinweistext):** Ein eigener Hinweistext steht am Beleg nur als Schlüssel. Ist das Modul Steuer aus, zeigt der Beleg (und die Gutschrift dazu) den Standardsatz. S-03 speichert beim Ausstellen
-  Schlüssel, Sprache und Wortlaut; ein Gegenbeleg übernimmt ihn, die Prüfsummen alter Belege bleiben gültig.
+- **Eigenes kleines Paket (Belegkern)**, drei Dinge, die am Beleg fehlen:
+  1. **Satz bei einem Leistungszeitraum:** Über einen Satzwechsel hinweg gilt heute der Satz des ersten Leistungstags, die Steuer zählt aber am letzten. Den Satz nach
+     `SupplyDateTo ?? SupplyDate ?? DocumentDate` wählen, an drei Stellen gleich: `DocumentService.Compute.cs`, `DocumentLinePage.cs`, `InvoiceMapping.cs`.
+  2. **Zähler der Nummer:** Beim Ausstellen Zähler und Zählzeitraum am Beleg speichern; `NumberGaps` gruppiert dann nach Nummernkreis und Zeitraum, egal welches Muster galt. Bis dahin meldet die Prüfung
+     falsche Lücken, wenn alte Nummern zufällig zum neuen Muster passen oder das Muster hin und zurück wechselt:
+     - `RE-{YYYY}-{MM}{NNN}` mit `RE-2026-11001` bis `11003` und `RE-2026-12001`, danach `RE-{YYYY}-{NNNN}`: gemeldet wird `RE-2026-11004` bis `RE-2026-12000`.
+     - 1 bis 3 mit Muster A, 4 und 5 mit B, ab 6 wieder A: gemeldet werden 4 und 5.
+  3. **Hinweistext:** Ein eigener Hinweistext steht am Beleg nur als Schlüssel. Ist das Modul Steuer aus, zeigt der Beleg (und die Gutschrift dazu) den Standardsatz. Beim Ausstellen Schlüssel, Sprache und
+     Wortlaut speichern; ein Gegenbeleg übernimmt ihn, die Prüfsummen alter Belege bleiben gültig.
 - **S-03 (Festschreiben):** ein weiterer Punkt in der Karte „Prüfung" (`#tax-check`). Der Abschluss sperrt keine Belege, er legt Zahlen ab. `period_overlaps` verhindert Monat und Quartal zugleich.
 - **S-04:** `VatReturnForm.ToCheck` und die Liste oben. Ein neues Jahr ist ein neuer Eintrag in `VatReturnForm`, abgelegte behalten ihr `FormYear`.
 - **E-01 (§ 25a):** Belege mit dem Fall `margin` haben keine Kennzahl und stehen als Hinweis da (`VatReturnService.Margin`). E-01 gibt `TaxReader.LoadAsync` je Beleg einen Eintrag mit der Marge und

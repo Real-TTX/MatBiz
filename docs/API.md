@@ -563,7 +563,7 @@ vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle), `tax.export` (CSV; d
 
 - `GET tax/vat-returns/{period}` (`VatReturnDto`): die Kennzahlen in der Reihenfolge des Vordrucks (`groups`, `fields`), `outputTax`, `inputTax`, `payable` (unter null: Erstattung),
   `dueDate`. Gutschriften zählen am eigenen Tag, ein Storno am Tag des Belegs, den es zurücknimmt. `state` ist `Draft` mit den Zahlen von jetzt, oder `Final`/`Submitted` mit denen des Abschlusses; was sich seither geändert hat, steht in `difference`. `documents` zählt
-  die Belege, aus denen die Zahlen bestehen. `notices` nennt, was fehlt (`margin`, `currency`, `unassigned`, `write_off`, `purchasing_off`, `payments_off`, `only_documents`).
+  die Belege, aus denen die Zahlen bestehen. `notices` nennt, was fehlt (`margin`, `currency`, `unassigned`, `write_off`, `write_off_taken_back`, `purchasing_off`, `payments_off`, `only_documents`).
   In einem Land ohne Vordruck ist `isOfficial` falsch, `number` leer, und die Zahlen stehen je Steuerfall und Satz (`no_form`).
 - `GET …/{period}/fields/{field}/documents?page=&pageSize=&current=` (`VatDocumentsDto`): die Einträge einer Kennzahl; über alle Seiten ergeben sie die Kennzahl. Bei einer
   abgeschlossenen Voranmeldung sind es die abgelegten, mit `current=true` die von jetzt. `href` nur für jemanden, der den Beleg öffnen darf; `documentNumber` und
