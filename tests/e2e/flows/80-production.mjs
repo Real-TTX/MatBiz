@@ -150,7 +150,7 @@ export default async function production({ page, base, view, check, shot, noOver
   await open(`/production/Edit?item=${speaker.id}`);
   await page.fill('#production-form [name="Quantity"]', '50');
   await go('#production-form button[type="submit"]');
-  check(await page.locator('[data-available] .mat-pill--danger').count() === 2, 'the order says which components are missing');
+  check(await page.locator('[data-component] .mat-pill--error').count() === 2, 'the order says which components are missing');
   await picture('order-short');
   await go('[data-production-cancel]');
   await page.click('#production-cancel button[type="submit"]');

@@ -91,6 +91,10 @@
                             <tr data-component="@c.ComponentNumber">
                                 <td class="mat-table__primary" data-label="@L["production.Column.Component"]">
                                     @c.ComponentName
+                                    @if (open && c.IsShort)
+                                    {
+                                        <span class="mat-pill mat-pill--error" data-short>@L["production.Short"]</span>
+                                    }
                                     <div class="mat-small mat-text-muted mat-mono">@c.ComponentNumber</div>
                                 </td>
                                 <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Planned"]" data-planned>@ProductionView.Quantity(c.Quantity, c.Unit)</td>
@@ -107,13 +111,7 @@
                                 <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Consumed"]" data-consumed>@ProductionView.Quantity(c.ConsumedQuantity, c.Unit)</td>
                                 @if (open)
                                 {
-                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Available"]" data-available>
-                                        @if (c.IsShort)
-                                        {
-                                            <span class="mat-pill mat-pill--danger">@L["production.Short"]</span>
-                                        }
-                                        @(c.Available is { } available ? ProductionView.Quantity(available, c.Unit) : "\u2013")
-                                    </td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Available"]" data-available>@(c.Available is { } available ? ProductionView.Quantity(available, c.Unit) : "\u2013")</td>
                                 }
                             </tr>
                         }

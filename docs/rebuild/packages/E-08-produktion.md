@@ -163,6 +163,7 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
 - **Eigene Tabellen, keine Belegart.** Ein Auftrag hat keinen Kontakt, keinen Preis und keine eingetippten Positionen; `MovesGoods` und `OnlyFromSource` hätten hier nur Ausnahmen gebraucht.
 - **Das Lager wurde doch etwas geändert** (der Auftrag verlangt Reservierung und Rücknahme): `IStockBooking.ReverseAsync` und `ReserveAsync`, `IStockReader.HeldByAsync`, `StockBooking.ReversalOf`,
   `StockReservation.ReferenceType` (Migration `StockHolds`, bisherige Zeilen gelten als Kundenauftrag). Die Reservierungen eines ausgeschalteten Moduls gibt das Lager frei.
+- Die Karte „Letzte Bewegungen" gibt Reservierungen höchstens die Hälfte der Plätze, solange es genug Buchungen gibt (`StockService.LatestAsync`). Ein Auftrag hält je Komponente eine Zeile und verdrängte sonst alle Buchungen.
 - Eine Rücknahme bringt genau die Nummern zurück, die hinausgingen (`StockJournalEntry.Reverses`), und nimmt den Artikel zu den Kosten heraus, mit denen er kam.
 - `UnitCost` steht an der Meldung, der Auftrag zeigt den Durchschnitt seiner Meldungen. Verbrauchte Mengen werden gerechnet, nicht gespeichert.
 - Rezeptwechsel mitten im Auftrag gibt es nicht: Läuft er, ändert man die tatsächliche Menge. Eine neue Komponente braucht einen neuen Auftrag.

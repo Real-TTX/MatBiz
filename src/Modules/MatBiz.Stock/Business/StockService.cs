@@ -246,17 +246,21 @@ public sealed class StockService
         return new PageResult<ReservationDto>([.. page.Items.Select(r => r with { Unit = units.GetValueOrDefault(r.ItemId, string.Empty) })], page.Total, page.Matching, page.Page, page.PageSize);
     }
 
-    /// <summary>The latest that happened, the newest first: lines of the journal and what orders hold since (a reservation never stands in the journal).</summary>
+    /// <summary>
+    /// The latest that happened, the newest first: lines of the journal and what orders hold since (a reservation never stands in the journal). One order can hold
+    /// many items, so what is held takes at most half of the places as long as there are movements for the others.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<IReadOnlyList<StockNews>> LatestAsync(int count, CancellationToken ct = default)
     {
         var movements = await MovementsAsync(ListRequest.Default with { PageSize = count }, null, ct);
         var reservations = await ReservationsAsync(ListRequest.Default with { PageSize = count, Sort = StockLists.ReservedSort, Descending = true }, null, ct);
         var day = await _context.DaysAsync(ct);
+        var held = Math.Max(count / 2, count - movements.Items.Count);
         return
         [
             .. movements.Items.Select(m => (m.Booked, News: new StockNews(m.MovementDate, m, null)))
-                .Concat(reservations.Items.Select(r => (Booked: r.Reserved, News: new StockNews(day(r.Reserved), null, r))))
+                .Concat(reservations.Items.Take(held).Select(r => (Booked: r.Reserved, News: new StockNews(day(r.Reserved), null, r))))
                 .OrderByDescending(n => n.News.Day).ThenByDescending(n => n.Booked).Take(count).Select(n => n.News),
         ];
     }

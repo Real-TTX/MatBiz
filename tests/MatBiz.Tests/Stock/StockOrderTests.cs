@@ -43,6 +43,38 @@ public sealed class StockOrderTests(StockFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_latest_shows_movements_however_much_an_order_holds()
+    {
+        var (_, admin) = await app.CompanyAsync("Neuestes");
+        var items = new List<ItemDto>();
+        for (var i = 0; i < 6; i++)
+        {
+            items.Add(await app.ItemAsync(admin, "Teil " + i));
+        }
+
+        // without a movement the order has every place
+        await app.ConfirmedAsync(admin, [.. items.Select(i => (i, 1m))]);
+        Assert.Equal((0, 4), await LatestAsync());
+
+        // one movement has its place, the order the others
+        await app.BookAsync(admin, items[0].Id, 5m);
+        Assert.Equal((1, 3), await LatestAsync());
+
+        // enough movements, and an order that is newer than all of them: half each
+        await app.BookAsync(admin, items[1].Id, 5m);
+        await app.BookAsync(admin, items[2].Id, 5m);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await app.ConfirmedAsync(admin, [.. items.Select(i => (i, 1m))]);
+        Assert.Equal((2, 2), await LatestAsync());
+
+        async Task<(int Movements, int Held)> LatestAsync()
+        {
+            var latest = await app.StockAsync(admin, s => s.LatestAsync(4));
+            return (latest.Count(n => n.Movement is not null), latest.Count(n => n.Reservation is not null));
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_cancelled_order_lets_go_of_its_goods()
     {
         var (company, admin) = await app.CompanyAsync("Storno");
