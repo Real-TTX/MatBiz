@@ -1,5 +1,38 @@
 [
   {
+    "type": "assistant.proposal.accepted",
+    "version": 1,
+    "moduleId": "assistant",
+    "descriptionKey": "assistant.Event.ProposalAccepted",
+    "fields": [
+      {
+        "name": "proposalId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "targetType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "targetId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "model",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "automation.rule.failed",
     "version": 1,
     "moduleId": "automation",
