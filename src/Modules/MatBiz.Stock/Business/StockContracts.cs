@@ -4,6 +4,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Stock;
 using MatBiz.Stock.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Stock.Business;
 

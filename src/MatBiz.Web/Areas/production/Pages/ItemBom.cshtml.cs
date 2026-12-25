@@ -1,7 +1,7 @@
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Production;
 using MatBiz.Contracts.Records;
-using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
 using MatBiz.Production;

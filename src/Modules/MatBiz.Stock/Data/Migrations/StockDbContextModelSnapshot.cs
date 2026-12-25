@@ -177,6 +177,9 @@ namespace MatBiz.Stock.Data.Migrations
                     b.Property<Guid>("Key")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReversalOf")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
@@ -419,6 +422,13 @@ namespace MatBiz.Stock.Data.Migrations
 
                     b.Property<decimal>("Quantity")
                         .HasColumnType("numeric(14,3)");
+
+                    b.Property<string>("ReferenceType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("sales.order");
 
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01]
-status: offen
+status: fertig
 ---
 
 # E-08 · Produktion
@@ -137,3 +137,48 @@ Schema `production`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel nur als `AppId
 - Gebucht wird im Standardlagerort. Herstellkosten: der Durchschnittspreis aus `IStockReader` (`StockLevelDto`, W-01); fehlt er,
   gilt der Einkaufspreis aus `IItemReader`. Fehlt beides, bleibt `UnitCost` leer, und die Seite sagt das.
 - `CompleteAsync` nimmt eine Zeilensperre auf den Auftrag (`FOR UPDATE`), damit zwei gleichzeitige Abschlüsse nur ein Ereignis ergeben.
+
+## Umsetzung
+
+MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-production.mjs`.
+
+### Was es gibt
+
+- **Stückliste** je Artikel, jede Komponente auf eigener Seite („Speichern und nächste"). Kein Kreis über alle Stufen, auch nicht, wenn zwei gleichzeitig speichern (Sperre je Firma).
+- **Auftrag** `Planned` → `Started` → `Completed`, daneben `Cancelled` mit Grund. Er kopiert die Komponenten. Ändert sich die Stückliste danach, sagt es ein geplanter Auftrag, und ein Knopf übernimmt sie.
+- **Fertig melden** ganz oder in Teilen (`ProductionOutput`), **Zurücknehmen** mit Grund, **Rest nicht mehr fertigen**.
+- Reiter „Stückliste" und „Fertigung" am Artikel, Kachel, Suche, CSV, `GET changes`, Demo (Aktiv-Subwoofer).
+
+### Wie gebucht wird
+
+- `ProductionStock.SyncAsync` macht das Lager so, wie der Auftrag es sagt. Es läuft gleich nach dem Speichern, mit jedem eigenen Ereignis noch einmal, stündlich und beim Einschalten des Moduls.
+  Scheitert das Lager, bleibt die Meldung „Wird gebucht", und die Outbox versucht es wieder.
+- Eine Meldung ist **eine** Buchung: alle Komponenten hinaus, der Artikel herein. Schlüssel im Lager ist die Id der Meldung. Ein Absturz zwischen Buchung und Vermerk bucht deshalb nichts zweimal.
+- Die Kosten je Stück werden **vor** dem ersten Versuch festgeschrieben, damit ein zweiter Versuch dieselben nimmt. Komponente: Durchschnittspreis, sonst Einkaufspreis. Fehlt einer, bleiben sie leer.
+- Ein Teil nimmt seinen Anteil an der tatsächlichen Menge; was gerundet wurde, gleicht der nächste aus, der letzte nimmt den Rest. Komponenten mit Seriennummern gehen in ganzen Stücken.
+- Doppelklick: `RequestId`. Zwei Personen: Zeilensperre und `revision`.
+
+### Entscheidungen
+
+- **Eigene Tabellen, keine Belegart.** Ein Auftrag hat keinen Kontakt, keinen Preis und keine eingetippten Positionen; `MovesGoods` und `OnlyFromSource` hätten hier nur Ausnahmen gebraucht.
+- **Das Lager wurde doch etwas geändert** (der Auftrag verlangt Reservierung und Rücknahme): `IStockBooking.ReverseAsync` und `ReserveAsync`, `IStockReader.HeldByAsync`, `StockBooking.ReversalOf`,
+  `StockReservation.ReferenceType` (Migration `StockHolds`, bisherige Zeilen gelten als Kundenauftrag). Die Reservierungen eines ausgeschalteten Moduls gibt das Lager frei.
+- Eine Rücknahme bringt genau die Nummern zurück, die hinausgingen (`StockJournalEntry.Reverses`), und nimmt den Artikel zu den Kosten heraus, mit denen er kam.
+- `UnitCost` steht an der Meldung, der Auftrag zeigt den Durchschnitt seiner Meldungen. Verbrauchte Mengen werden gerechnet, nicht gespeichert.
+- Rezeptwechsel mitten im Auftrag gibt es nicht: Läuft er, ändert man die tatsächliche Menge. Eine neue Komponente braucht einen neuen Auftrag.
+- Das Feature heißt `production.orders` (nie die bloße Modul-Id). Symbol `wrench`; `layers` gehört den Chargen.
+- `production.requireComponents` prüft den Bestand am Standardlagerort, denn dort wird gebucht, und lässt je Firma nur eine Meldung zur Zeit durch.
+- Meldungen ohne Lagerbuchung (`production.bookStock` aus) bleiben für immer ohne, auch wenn die Einstellung wieder an ist.
+
+### Bekannte Grenzen
+
+- Gebucht wird nur am Standardlagerort. Mehrstufig fertigt man mit einem Auftrag je Stufe.
+- Zurückgenommen wird mit dem heutigen Tag. Ist der Artikel schon verkauft, geht der Bestand ins Minus wie überall im Lager.
+- Eine Stückliste ist kein Treffer der Suche; man findet sie über den Artikel.
+
+### Für spätere Pakete
+
+- E-09, E-10, E-12: `ReserveAsync(source, lines)` setzt, was ein Vorgang hält (leer gibt frei); `ReferenceType` muss mit `<modul>.` beginnen. `ReverseAsync(source, key)` nimmt die Buchung mit diesem Schlüssel
+  genau einmal zurück.
+- `_LineFields.cshtml` mit `LineFieldsModel` zeichnet die Felder von `ILineExtension` in jedem Formular, auch mehrere Positionen in einem.
+- B-04: Rezepturen setzen auf `Bom` auf.
