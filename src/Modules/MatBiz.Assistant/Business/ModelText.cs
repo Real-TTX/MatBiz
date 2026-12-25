@@ -11,6 +11,12 @@ internal static partial class ModelText
     /// <summary>The longest text a suggestion has: the shortest of the fields it is for takes that much.</summary>
     public const int MaxLength = 2000;
 
+    /// <summary>What is looked at of an answer: more is no text for a field, and nobody shall keep the server busy with it.</summary>
+    private const int MostRead = 40_000;
+
+    /// <summary>How often markup inside markup is taken away; after that every angle bracket goes.</summary>
+    private const int MostRounds = 20;
+
     /// <summary>
     /// A plain text for a field: without thoughts of the model, markup, characters nobody sees, and quotation marks around it, at most <see cref="MaxLength"/> long.
     /// Null when nothing is left.
@@ -24,14 +30,21 @@ internal static partial class ModelText
             return null;
         }
 
+        (answer, truncated) = answer.Length > MostRead ? (answer[..MostRead], true) : (answer, truncated);
         var text = Thoughts().Replace(answer.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'), string.Empty);
         text = Hidden(Fence().Replace(text, string.Empty));
 
         // as long as something falls away: what is left of "<<b>script>" would be a tag again
-        for (var before = string.Empty; before != text;)
+        var rounds = 0;
+        for (var before = string.Empty; before != text && rounds < MostRounds; rounds++)
         {
             before = text;
             text = Tag().Replace(text, string.Empty);
+        }
+
+        if (rounds == MostRounds)
+        {
+            text = text.Replace("<", string.Empty, StringComparison.Ordinal).Replace(">", string.Empty, StringComparison.Ordinal);
         }
 
         text = Heading().Replace(text, string.Empty).Replace("**", string.Empty, StringComparison.Ordinal);
