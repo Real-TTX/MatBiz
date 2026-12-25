@@ -182,7 +182,7 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
         var own = choices[^1];
         Assert.True(own.IsOwnChoice);
         Assert.Equal(("Eigene Auswahl", 2 + ProductModules.Core.Count), (own.Name, own.ModuleCount));
-        Assert.Equal(1 + (ProductModules.Ids.Contains("assistant") ? 1 : 0), choices[1].ModuleCount); // muster: sample and assistant, when installed
+        Assert.Equal(1, choices[1].ModuleCount); // muster: sample; the other id it names is never a module
     }
 
     [DatabaseFact]
