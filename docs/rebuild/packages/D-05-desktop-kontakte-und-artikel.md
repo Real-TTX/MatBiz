@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-03, D-04, V-01, V-02]
-status: offen
+status: fertig
 ---
 
 # D-05 · Kontakte und Artikel
@@ -140,3 +140,21 @@ für jede weitere Seite: Wer D-06 oder D-07 baut, macht es so wie hier.
   Funktion `Terms.Of(key)`, damit die Wörter nicht in jeder Seite stehen; ohne Begriff vom Server gilt der deutsche Standard.
 - Die Größe M setzt voraus, dass D-03 und D-04 stehen. Reicht eine Sitzung nicht, ist der Schnitt: erst Kontakte vollständig mit allen
   Tests, dann Artikel.
+
+## Umsetzung (25.12.2026)
+
+Repo MatBizDesktop, Branch `wp/D-05-kontakte-artikel`.
+
+- **Muster für jede Seite:** `CLAUDE.md` des Clients, Abschnitt „So entsteht eine Seite". Vorlage ist `ContactPages.cs`, zweites Beispiel `ItemPages.cs`.
+- **Rahmen:** `RecordListPage<T>` (Liste), `RecordForm<T>` (Formular eines Datensatzes), `FormPage` (Formular eines Teils, z. B. Anschrift oder Preis),
+  `PartList<T>` (Tabelle im Formular, online gelesen). Konflikt, „Änderungen verwerfen?", Firmenwechsel, fehlende Verbindung und Fehler am Feld sind darin erledigt.
+- **Bausteine:** `BizCells`, `ChoiceBox`, `DateInput`, `CustomFieldsPanel`, `ConflictBar`, `Formats`, `Lookups`, `Terms`, `WriteAccess`.
+- **Anmelden:** Arten und Seiten stehen je in einer Zeile in `ModulePages`; `Register` und `RegisterRecord` gehören zusammen.
+- **Eingaben:** Jede geht durch `Input(…)`; `InputOf(dto)` gibt jedes Feld zurück, denn der Server leert, was fehlt.
+- **Teile eines Datensatzes** lädt ein Formular über `AtHome(…)`, so fragt es nach einem Firmenwechsel nie die andere Firma.
+- **Wertelisten** liest `Lookups` beim Öffnen der Firma und nach jedem neuen `me`; der nächste Abgleich legt sie in den Cache.
+- **Abweichungen:** Das Recht heißt `items.purchase_prices`. Preise lassen sich nur anlegen und löschen, der Server hat kein PUT. Eine Person am Kontakt wird
+  mit „Zuordnung lösen" getrennt.
+- **Für D-06:** Positionen bekommen eine eigene Seite (`FormPage`). „Neues Angebot", „Neue Rechnung" und der Reiter „Belege" gehören in `ContactForm`; der Platz
+  für weitere Knöpfe kommt in `RecordForm`, nicht je Seite. `ItemService.PriceFor`, `NetPriceOf` und `RateClasses` sind bereit.
+- **Für D-07:** Bestand und Lieferantenkonditionen als weiterer Reiter mit `PartList` in `ItemForm`; `TracksStock` wird durchgereicht, aber nicht gezeigt.
