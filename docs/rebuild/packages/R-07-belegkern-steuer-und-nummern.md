@@ -92,7 +92,7 @@ ein Leistungszeitraum über einen Satzwechsel bekommt den richtigen Satz, und ei
 **Prüfsumme:** Zähler, Zeitraum und Wortlaut stehen darin, aber nur, wenn der Beleg sie hat. Ein Beleg von vorher behält seine Prüfsumme; der Test vergleicht mit einem Wert, den der Stand vor diesem
 Paket errechnet hat.
 
-**Datenbank:** eine Migration des Kerns (`DocumentNumberAndNotes`), drei Spalten, die leer sein dürfen. Contracts 0.58.0, Domain 0.31.0, nur Ergänzungen. Rendering ist unverändert.
+**Datenbank:** eine Migration des Kerns (`DocumentNumberAndNotes`), drei Spalten, die leer sein dürfen. Contracts 0.60.0, Domain 0.33.0, nur Ergänzungen. Rendering ist unverändert.
 
 **Bekannte Grenzen**
 
