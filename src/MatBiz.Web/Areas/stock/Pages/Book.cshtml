@@ -48,6 +48,12 @@
                 var value = Model.Ext.TryGetValue(extension + "." + field.Key, out var posted) ? posted : field.Value;
                 switch (field.Type)
                 {
+                    case LineFieldType.Info:
+                        <div class="mat-field">
+                            <span class="mat-label">@field.Title</span>
+                            <span>@(string.IsNullOrWhiteSpace(field.Value) ? "\u2013" : field.Value)</span>
+                        </div>
+                        break;
                     case LineFieldType.Bool:
                         <mat-field name="@name" kind="switch" label="@field.Title" value="@value" />
                         break;

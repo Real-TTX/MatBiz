@@ -4999,6 +4999,198 @@
     ]
   },
   {
+    "type": "tracking.batch.blocked",
+    "version": 1,
+    "moduleId": "tracking",
+    "descriptionKey": "tracking.Event.BatchBlocked",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "bestBefore",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tracking.batch.created",
+    "version": 1,
+    "moduleId": "tracking",
+    "descriptionKey": "tracking.Event.BatchCreated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "bestBefore",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tracking.batch.expiring",
+    "version": 1,
+    "moduleId": "tracking",
+    "descriptionKey": "tracking.Event.BatchExpiring",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "bestBefore",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tracking.serial.registered",
+    "version": 1,
+    "moduleId": "tracking",
+    "descriptionKey": "tracking.Event.SerialRegistered",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "bestBefore",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "used.item.sold",
     "version": 1,
     "moduleId": "used",

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -59,6 +60,31 @@ public interface ILineExtensions
         IReadOnlyDictionary<string, JsonElement>? data,
         LineStage stage,
         CancellationToken ct = default);
+}
+
+/// <summary>What extensions print at a line: the same on paper and in an e-invoice.</summary>
+internal static class LinePrinting
+{
+    /// <summary>The texts of <paramref name="printing"/> under <paramref name="line"/>, in their order; each knows what the others have to say there.</summary>
+    public static async Task<List<string>> PrintAsync(this IReadOnlyList<ILineExtension> printing, DocumentDto document, DocumentLineDto line, string language, CancellationToken ct)
+    {
+        var context = new LineContext(document.TypeId, document.Id, line.Id, line.ItemId, line.Quantity)
+        {
+            Language = language,
+            Printed = printing.Where(e => line.Extensions.ContainsKey(e.Id)).ToDictionary(e => e.Id, e => line.Extensions[e.Id], StringComparer.Ordinal),
+        };
+        var texts = new List<string>();
+        foreach (var extension in printing)
+        {
+            JsonElement? data = context.Printed.TryGetValue(extension.Id, out var own) ? own : null;
+            if (await extension.PrintTextAsync(context, data, ct) is { Length: > 0 } text)
+            {
+                texts.Add(text);
+            }
+        }
+
+        return texts;
+    }
 }
 
 /// <summary>An extension of lines in a manifest (<see cref="LineManifest.LineExtension{T}"/>).</summary>

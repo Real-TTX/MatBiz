@@ -18,6 +18,11 @@ public sealed record LineContext(string DocumentType, Guid DocumentId, Guid Line
     /// <summary>The language of the document while its line is printed (E-01); null while it is edited or checked.</summary>
     public string? Language { get; init; }
 
+    /// <summary>
+    /// The data of every extension that prints at the line, by its id (E-02): what another one says already need not stand there twice. Null while it is edited or checked.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement>? Printed { get; init; }
+
     /// <summary>The location the goods come to or leave, where somebody chose it (a booking by hand, E-02); null where the stock decides it later.</summary>
     public Guid? LocationId { get; init; }
 }

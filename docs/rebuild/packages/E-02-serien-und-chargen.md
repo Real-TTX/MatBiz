@@ -152,7 +152,7 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - **Tabellen:** Dazu kommen `TrackingPosition` (bis wohin ein Artikel gelesen ist), `TrackingClaim` (vergebene Nummern, siehe unten) und an `TrackingEntry` die Spalten `Sequence`, `Booking`, `Kind`, `LocationName`, `DocumentType`, `PairMovementAppId`
   (Umbuchung), `ReversalOfId`, `ReplacedById`, `Wanted`, `ReasonKey`, `ReasonArgs` und der Zustand `Offset` (hat sich mit einem Storno erledigt).
 - **Bestand je Charge:** kein Upsert, sondern eine Sperre je Artikel (`HoldItemAsync`), unter der Journal, Einträge und Bestände in einer Transaktion geschrieben werden; dazu `CHECK (Quantity >= 0)`.
-- **`LineFieldType.Lines`** (eine Zeile je Wert), `LineFieldDto.Hint` und `Wide`, `LineFieldError.Code`, `LineContext.Language` und `LocationId` und `ILineExtension.ForCopy` sind neu im Kern. Der Wert 5 von `LineFieldType` ist für E-01 frei gelassen.
+- **`LineFieldType.Lines`** (eine Zeile je Wert), `LineFieldDto.Hint` und `Wide`, `LineFieldError.Code`, `LineContext.LocationId` und `Printed` und `ILineExtension.ForCopy` sind neu im Kern.
 - **Eigene Seiten** zusätzlich zur Liste oben: `/tracking/Batches/Edit`, `/tracking/Batches/Block` und `/tracking/Assign` (Nummern einer Bewegung). In einer Tabelle wird nichts eingegeben.
 - **API zusätzlich:** `GET serials/find?number=&item=` für Scanner.
 - **„Alles angekommen"** in der Bestellung legt bei Artikeln mit Nummern einen Entwurf an und öffnet ihn, statt mit einem Fehler zu enden.
@@ -198,6 +198,14 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 | Gutschrift | bewegt keine Ware. Rückware kommt über einen stornierten Lieferschein oder eine Position mit negativer Menge zurück |
 | Duplikat eines Belegs | startet ohne Nummern |
 
+### Gebrauchtware (E-01)
+
+- Die Seriennummer am Stück ist ein Text und bucht nichts; die hier geführte gehört zum Bestand. Beide Felder treffen sich nie im selben Formular: Zustand und Seriennummer des Stücks stehen an Angebot, Auftrag, Rechnung
+  und Ankaufbeleg, die geführten Nummern werden an Lieferschein, Wareneingang und beim Buchen von Hand eingetragen.
+- Auf Rechnung und Gutschrift drucken beide, auf Papier und in der E-Rechnung. Ist die Nummer dieselbe, steht sie einmal da, als „Seriennummer: …" beim Zustand (`LineContext.Printed` sagt, was die anderen drucken).
+  Sind sie verschieden, stehen beide da: Dann stimmt eine der Angaben nicht.
+- Der Ankaufbeleg bucht kein Lager. Ein angekauftes Stück kommt mit einem Wareneingang oder einer Buchung von Hand ins Lager, und dort wird seine Nummer eingetragen.
+
 ### Rechte und Firmen
 
 - Nummer, Verweis und Kontakt eines Belegs sieht nur, wer Belege dieser Art lesen darf; sonst bleibt der Schritt mit Tag und Menge stehen, und die Seite sagt, dass etwas fehlt.
@@ -221,7 +229,7 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 
 ### Geprüft
 
-- `TrackingRulesTests` (ohne Datenbank), `TrackingTests`, `TrackingDocumentTests`, `TrackingClaimTests`, `TrackingEdgeTests`, `TrackingAccessTests`, `TrackingDemoTests` gegen PostgreSQL.
+- `TrackingRulesTests` (ohne Datenbank), `TrackingTests`, `TrackingDocumentTests`, `TrackingClaimTests`, `TrackingEdgeTests`, `TrackingUsedTests`, `TrackingAccessTests`, `TrackingDemoTests` gegen PostgreSQL.
 - Ende zu Ende `78-tracking` bei 1360 px hell und 390 px dunkel, jedes Bild angesehen.
 - Demo: der Streaming-Verstärker mit zwei Seriennummern, das Kabel in zwei Chargen; keine neuen Artikel, Belege oder Bewegungen. Nur Artikel, die kein Demo-Lieferschein bewegt, sonst hinge es davon ab, ob daneben eine App läuft.
 
@@ -230,7 +238,7 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - **B-01 (Handel):** `tracking` in `modules.on`; `tracking.warnDays` 30. **B-04 (Gastronomie, Großhandel):** `tracking.warnDays` 3, `tracking.blockExpired` an.
 - **E-08 (Produktion):** Eine Belegart mit `MovesGoods` bekommt das Feld von selbst; `Direction` sagt, ob Nummern neu sind oder aus dem Bestand kommen. Bucht die Fertigung ohne Beleg, legt sie die Nummern unter
   `tracking.numbers` in `Extensions` der Bewegung; ohne sie steht die Bewegung unter „Offen".
-- **E-01 (Gebrauchtware):** `LineFieldType` 5 ist frei; `LineContext.Language` ist gleich gebaut wie dort und fällt beim Zusammenführen zusammen.
+- **Wer an Positionen druckt:** `LineContext.Printed` nennt die Daten aller Erweiterungen, die dort drucken, nach ihrer Id. Was schon dasteht, druckt man nicht noch einmal.
 - **D-08 (Scanner):** Das Feld für Seriennummern nimmt eine Nummer je Zeile, also auch einen Scanner mit Enter; `GET serials/find` sagt, wo eine Nummer ist.
 - **Garantie, Service:** `ITrackingReader.NumbersOfLineAsync` nennt die Nummern einer Position; ohne das Modul ist die Antwort leer.
 - Wer dem Lager folgt, nimmt `IStockJournal` und merkt sich die Stelle; Buchungen eines Artikels stehen dort in der Reihenfolge, in der sie festgeschrieben wurden.

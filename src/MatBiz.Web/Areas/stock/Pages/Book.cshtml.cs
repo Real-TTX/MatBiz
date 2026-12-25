@@ -65,7 +65,7 @@ public sealed class BookModel(StockService stock, LocationService locations) : S
         Fields = await Stock.FieldsAsync(ItemId, quantity ?? 0m, locationId: LocationId, ct: ct);
 
         // the item was chosen in this form (or another one than before): its fields are shown first, with everything that was typed. An empty field is posted too
-        if (ModelState.IsValid && quantity is not null && Fields.Where(f => f.Field.Type != LineFieldType.Bool).GroupBy(f => f.ExtensionId, StringComparer.Ordinal)
+        if (ModelState.IsValid && quantity is not null && Fields.Where(f => f.Field.Type is not (LineFieldType.Bool or LineFieldType.Info)).GroupBy(f => f.ExtensionId, StringComparer.Ordinal)
                 .Any(e => e.All(f => !Ext.ContainsKey(f.ExtensionId + "." + f.Field.Key))))
         {
             HasNewFields = true;

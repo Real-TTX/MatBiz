@@ -257,13 +257,9 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         var notes = new Dictionary<Guid, List<string>>();
         foreach (var line in items)
         {
-            foreach (var extension in printing)
+            if (await printing.PrintAsync(document, line, language, ct) is { Count: > 0 } texts)
             {
-                System.Text.Json.JsonElement? data = line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
-                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity) { Language = language }, data, ct) is { Length: > 0 } text)
-                {
-                    (notes.TryGetValue(line.Id, out var list) ? list : notes[line.Id] = []).Add(text);
-                }
+                notes[line.Id] = texts;
             }
         }
 

@@ -28,7 +28,7 @@ internal sealed class UsedLineExtension(UsedScope scope, IUsedItemReader pieces)
 {
     private const string Condition = "condition";
 
-    private const string Serial = "serialNumber";
+    private const string Serial = UsedNames.PieceSerial;
 
     public string Id => UsedNames.PieceExtension;
 

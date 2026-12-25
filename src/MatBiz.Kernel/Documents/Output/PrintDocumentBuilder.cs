@@ -428,23 +428,13 @@ internal sealed class PrintDocumentBuilder(
                 continue;
             }
 
-            var notes = new List<string>();
-            foreach (var extension in printing)
-            {
-                JsonElement? data = line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
-                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity) { Language = language }, data, ct) is { Length: > 0 } text)
-                {
-                    notes.Add(text);
-                }
-            }
-
             lines.Add(new PrintLine
             {
                 Position = ++position,
                 ItemNumber = Clean(line.ItemNumber),
                 Name = line.Name,
                 Description = Clean(line.Description),
-                Notes = notes,
+                Notes = await printing.PrintAsync(document, line, language, ct),
                 Quantity = line.Quantity,
                 Unit = Clean(line.Unit),
                 UnitPrice = line.UnitPrice,

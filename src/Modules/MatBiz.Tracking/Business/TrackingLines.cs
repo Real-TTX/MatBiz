@@ -5,6 +5,7 @@ using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Tracking;
+using MatBiz.Contracts.Used;
 using MatBiz.Domain.Stock;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tracking;
@@ -331,7 +332,11 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
         var language = line.Language ?? scope.Actor.Language;
         if (numbers.Serials.Count > 0)
         {
-            return TrackingRules.CheckSerials(line.Quantity, numbers.Serials).Count == 0 ? Text.In(language, "tracking.Print.Serials", string.Join(", ", numbers.Serials)) : null;
+            // the number of a used piece stands there already (E-01)
+            var said = line.Printed?.GetValueOrDefault(UsedNames.PieceExtension) is { ValueKind: JsonValueKind.Object } piece && piece.TryGetProperty(UsedNames.PieceSerial, out var serial)
+                && serial.ValueKind == JsonValueKind.String ? TrackingRules.Clean(serial.GetString()) : null;
+            var named = numbers.Serials.Where(n => n != said).ToList();
+            return named.Count > 0 && TrackingRules.CheckSerials(line.Quantity, numbers.Serials).Count == 0 ? Text.In(language, "tracking.Print.Serials", string.Join(", ", named)) : null;
         }
 
         var parts = TrackingRules.Merge(numbers.Parts(line.Quantity));
@@ -340,8 +345,8 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
             return null;
         }
 
-        var named = parts.Select(p => p.Number).ToList();
-        var dates = await scope.Db.Batch.AsNoTracking().Where(b => b.ItemAppId == item && named.Contains(b.Number)).ToDictionaryAsync(b => b.Number, b => b.BestBefore, StringComparer.Ordinal, ct);
+        var batches = parts.Select(p => p.Number).ToList();
+        var dates = await scope.Db.Batch.AsNoTracking().Where(b => b.ItemAppId == item && batches.Contains(b.Number)).ToDictionaryAsync(b => b.Number, b => b.BestBefore, StringComparer.Ordinal, ct);
         return string.Join("; ", parts.Select(p =>
         {
             var text = (dates.GetValueOrDefault(p.Number) ?? p.BestBefore) is { } day

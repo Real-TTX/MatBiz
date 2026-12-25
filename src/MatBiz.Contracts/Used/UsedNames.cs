@@ -69,4 +69,7 @@ public static class UsedNames
 
     /// <summary>The extension of the lines of sales documents: condition and serial number as they stood when the document was written.</summary>
     public const string PieceExtension = "used.piece";
+
+    /// <summary>The serial number in the data of <see cref="PieceExtension"/>: text, missing when the piece has none.</summary>
+    public const string PieceSerial = "serialNumber";
 }

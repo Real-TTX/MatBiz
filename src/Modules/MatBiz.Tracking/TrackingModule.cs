@@ -84,7 +84,7 @@ public sealed class TrackingModule : BizModule
 
     public override ModuleArea Area => ModuleArea.Goods;
 
-    public override int Order => 38;
+    public override int Order => 37;
 
     public override IReadOnlyList<string> Requires => [ModuleIds.Stock];
 
