@@ -562,24 +562,28 @@ Umsatzsteuer-Voranmeldung, Zusammenfassende Meldung, OSS, Kleinunternehmer, Sät
 vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle), `tax.export` (CSV; dazu `tax.read`). `{period}` ist ein Monat (`2026-11`) oder ein Quartal (`2026-Q4`). Gesendet wird nichts.
 
 - `GET tax/vat-returns/{period}` (`VatReturnDto`): die Kennzahlen in der Reihenfolge des Vordrucks (`groups`, `fields`), `outputTax`, `inputTax`, `payable` (unter null: Erstattung),
-  `dueDate`. `state` ist `Draft` mit den Zahlen von jetzt, oder `Final`/`Submitted` mit denen des Abschlusses; was sich seither geändert hat, steht in `difference`. `documents` zählt
+  `dueDate`. Gutschriften zählen am eigenen Tag, ein Storno am Tag des Belegs, den es zurücknimmt. `state` ist `Draft` mit den Zahlen von jetzt, oder `Final`/`Submitted` mit denen des Abschlusses; was sich seither geändert hat, steht in `difference`. `documents` zählt
   die Belege, aus denen die Zahlen bestehen. `notices` nennt, was fehlt (`margin`, `currency`, `unassigned`, `write_off`, `purchasing_off`, `payments_off`, `only_documents`).
   In einem Land ohne Vordruck ist `isOfficial` falsch, `number` leer, und die Zahlen stehen je Steuerfall und Satz (`no_form`).
 - `GET …/{period}/fields/{field}/documents?page=&pageSize=&current=` (`VatDocumentsDto`): die Einträge einer Kennzahl; über alle Seiten ergeben sie die Kennzahl. Bei einer
-  abgeschlossenen Voranmeldung sind es die abgelegten, mit `current=true` die von jetzt. `href` nur für jemanden, der den Beleg öffnen darf.
-- `POST …/{period}/check` (`TaxCheckDto`): `numbers`, `cases`, `drafts`, `vat_ids`, `complete`; ändert nichts.
+  abgeschlossenen Voranmeldung sind es die abgelegten, mit `current=true` die von jetzt. `href` nur für jemanden, der den Beleg öffnen darf; `documentNumber` und
+  `partner` sind leer für jemanden, der ihn weder lesen noch Voranmeldungen erstellen darf.
+- `POST …/{period}/check` (`TaxCheckDto`): `numbers`, `cases`, `drafts`, `vat_ids`, `complete`, `write_off` (ausgebuchte Rechnungen); ändert nichts.
 - `POST …/{period}/finalize` (`VatFinalizeInput`): `stamp` aus `VatReturnDto` lehnt ab, wenn sich die Zahlen seither geändert haben (`figures_changed`); `acceptOpen` schließt trotz
   offener Punkte ab, sonst `check_open`. Ist schon abgeschlossen und nichts anders, kommt dieselbe Voranmeldung zurück; sonst entsteht eine berichtigte (`sequence` + 1).
 - `POST tax/vat-returns/{id}/submitted` (`VatSubmittedInput`): Tag und Referenz der Abgabe, auch zum Verbessern. `GET tax/vat-returns?year=2026`: was abgelegt ist.
 - `GET …/{period}/csv` (`tax.export`): eine Zeile je Kennzahl, dann die Summen und die Zahllast.
-- `GET tax/recapitulative/{period}` (`RecapitulativeDto`): je USt-IdNr. und Art (`Goods`, `Services`) die Summe; `plausible` prüft nur die Schreibweise.
+- `GET tax/recapitulative/{period}` (`RecapitulativeDto`): je USt-IdNr. (griechische mit `EL`) und Art (`Goods`, `Service`) die Summe, dazu `goods` und `services`; `plausible` prüft nur die
+  Schreibweise, `partner` ist leer ohne Leserecht für Rechnungen. `otherCurrency` zählt hier wie bei `oss` und `small-business` die Belege in fremder Währung, die fehlen.
 - `GET tax/oss/{period}` (`OssDto`, nur Quartale): je Land und Satz; `currentYear`/`previousYear` sind die Fernverkäufe gegen die Schwelle.
-- `GET tax/small-business` (`SmallBusinessDto`): Umsatz beider Jahre gegen die Grenzen; `applies` falsch, wenn die Firma keine Kleinunternehmerin ist.
+- `GET tax/small-business` (`SmallBusinessDto`): Umsatz beider Jahre gegen die Grenzen; `applies` falsch, wenn die Firma keine Kleinunternehmerin ist. Steuerfreie Umsätze stehen für sich in `exempt`;
+  `exceededWithExempt` sagt, dass erst sie über die Grenze führen.
 - `GET/POST tax/rates`, `PUT/DELETE tax/rates/{id}` (`revision`): Sätze des Landesprofils (`id` leer) und eigene; ein eigener geht in seinem Zeitraum vor.
-- `GET tax/cases`, `PUT tax/cases/{key}` (`revision`; `CaseSettingInput`): für neue Belege anbieten, Hinweistext, Kennzahlen. Leere Felder stellen den Stand des Landesprofils her.
+- `GET tax/cases`, `PUT tax/cases/{key}` (`revision`; `CaseSettingInput`): für neue Belege anbieten, Hinweistext, Kennzahlen (`fields`: eine Zeile je Satz des Landesprofils). Leere Felder, auch eine
+  leere Liste, stellen den Stand des Landesprofils her. `selfAssessed` sagt, ob die Firma die Steuer eines Einkaufs selbst schuldet; dann braucht er eine Kennzahl dafür, die Vorsteuer darf fehlen.
 
 Codes: `period_invalid`, `no_form`, `period_not_over`, `period_overlaps` (Monat und Quartal zugleich), `check_open`, `figures_changed`, `date_invalid`, `country_unknown`,
-`rate_class_unknown`, `percent_invalid`, `rates_overlap`, `note_unknown`, `fields_fixed`, `fields_twice`, `field_unknown`, `too_long`, `409 conflict`.
+`rate_class_unknown`, `percent_invalid`, `rates_overlap`, `note_unknown`, `fields_fixed`, `fields_twice`, `fields_missing`, `field_unknown`, `too_long`, `409 conflict`.
 
 ### `staff` (Personal, E-13)
 

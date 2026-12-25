@@ -150,8 +150,16 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 
 - **Eine Quelle für jede Zahl:** `VatReturnMath` (Domain) macht aus Einträgen Buchungen „Eintrag → Kennzahl" (`VatPosting`). Kennzahl, Summen, Zahllast, Liste der Belege, CSV, Blatt und
   Ablage lesen dieselben Buchungen. Gerundet wird hier nichts; jeder Eintrag hat die Cent seines Belegs. Einzige Ausnahme: die selbst geschuldete Steuer auf ein Skonto (`VatReturnMath.Discount`).
-- **Was in einen Zeitraum gehört**, entscheidet nur `TaxReader.LoadAsync`: Verkauf nach dem letzten Leistungstag (sonst Belegdatum), Einkauf nach Eingangsdatum, Skonto nach dem Tag der Zahlung.
-  Ein Zeitraum wird je Aufruf einmal gelesen; die Zahl der Abfragen hängt nicht von der Zahl der Belege ab (Test).
+- **Was in einen Zeitraum gehört**, entscheidet nur `TaxDay` (Domain): Verkauf nach dem letzten Leistungstag (sonst Belegdatum), Einkauf nach Eingangsdatum; eine Gutschrift (`Correction`) nach
+  ihrem eigenen Tag, ein Storno (`Cancellation`) nach dem Tag des Belegs, den es zurücknimmt. Die Leser filtern danach in SQL (`InvoiceDateKind.TaxDay`, `PurchaseInvoiceDate.TaxDay`) und liefern den
+  Tag im Feld `TaxDay`; ein Test hält beides zusammen. Skonto zählt am Tag der Zahlung. Voranmeldung, Meldungen und Grenzen lesen dieselben Einträge.
+- **Lesen:** Ein Zeitraum wird je Aufruf einmal gelesen; die Zahl der Abfragen hängt nicht von der Zahl der Belege ab (Test).
+- **Kleinunternehmer:** kein Vorsteuerabzug, aber die selbst geschuldete Steuer. Steuerfreie Umsätze stehen neben der Grenze, nicht in ihr. Der Hinweis am Entwurf liest nur Summen
+  (`TaxReader.SalesAsync`), ein Test vergleicht sie mit der Seite.
+- **Fällige Voranmeldungen** (`DueReturns`, `ReturnPeriods`): jeder abgelaufene Zeitraum ab der ältesten abgelegten Voranmeldung, für den es keine gibt, und jede nicht abgegebene. Ohne abgelegte
+  beginnt es mit dem Zeitraum vor dem Einschalten des Moduls. Nach dem Wechsel von Monat zu Quartal bleiben die restlichen Monate fällig. `/tax` öffnet den ältesten fälligen Zeitraum.
+- **Lücken in Nummern** liest `NumberGaps` mit dem Muster des Nummernkreises; geraten wird nur, was nicht dazu passt.
+- **Nummer und Partner** eines Belegs sieht, wer ihn lesen darf oder Voranmeldungen erstellt; die Zahlen sieht jeder mit `tax.read`.
 - **Abschluss:** hinter einer Sperre wird frisch gelesen, dann werden `Return` und `ReturnEntry` angelegt; dazu ein eindeutiger Schlüssel. Zwei gleichzeitig ergeben eine Voranmeldung. `TaxDbContext`
   lehnt jede Änderung abgelegter Zahlen ab. `Stamp` verhindert, dass man andere Zahlen abschließt, als man gesehen hat. Eine berichtigte entsteht nur, wenn sich eine Zahl geändert hat.
 - **Belegzahl im Kopf:** die Belege, aus denen die Zahlen bestehen, bei einer abgeschlossenen also die abgelegten.
@@ -175,20 +183,27 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 
 ### Wartet auf die Steuerberatung (S-04)
 
-1. **Gutschrift und Storno** tragen das Leistungsdatum ihrer Rechnung und zählen darum in deren Zeitraum. § 17 UStG spricht für den Zeitraum der Änderung. Eine Stelle: `TaxReader.LoadAsync`.
-   Ist der Zeitraum schon abgeschlossen, erscheint so eine Gutschrift als Abweichung, nicht im laufenden Monat.
+1. **Gutschrift und Storno:** Eine Gutschrift mindert die Steuer im Zeitraum ihres eigenen Datums (§ 17 UStG), die eines Lieferanten am Tag ihres Eingangs. Ein Storno nimmt eine falsche Rechnung zurück und
+   zählt im Zeitraum dieser Rechnung; ist er abgeschlossen, führt es zu einer berichtigten Voranmeldung. Eine Stelle: `TaxDay`. Zu bestätigen, auch für die Zusammenfassende Meldung und OSS.
 2. Alle Kennzahlen und ihre Zuordnung, auch die für den Erwerb und § 13b.
 3. Volle Euro: Die Bemessungsgrundlagen behalten hier ihre Cent.
 4. Vorsteuer nach Eingangsdatum; innergemeinschaftlicher Erwerb und § 13b haben eigene Regeln für den Zeitpunkt.
 5. Anzahlungen und Abschlagsrechnungen zählen nach Leistungsdatum, nicht nach Geldeingang. Istversteuerung gibt es nicht.
 6. Ausbuchungen (uneinbringliche Forderungen) mindern nichts, sie werden nur genannt.
-7. Kleinunternehmer: gerechnet nach Leistungsdatum; das Gesetz zählt vereinnahmtes Geld.
+7. Kleinunternehmer: gerechnet nach Leistungsdatum; das Gesetz zählt vereinnahmtes Geld. Welche steuerfreien Umsätze zählen (§ 19 Abs. 2 UStG), sagt der Beleg nicht: Sie stehen als eigener Betrag da.
+   Der Schalter an der Firma hat kein Datum: Nach einem Wechsel rechnet auch ein alter, nicht abgeschlossener Zeitraum mit ihm.
 8. Schwelle der Fernverkäufe: Auch Leistungen an Verbraucher im EU-Ausland zählen mit. Die Summe kann zu hoch sein, nie zu niedrig.
 9. Abgabefrist, Dauerfristverlängerung und Meldezeitraum der Zusammenfassenden Meldung.
+10. Skonto auf eine später stornierte Rechnung wird am Tag des Stornos zurückgenommen, nicht im Zeitraum der Zahlung: Zwei Zeiträume weichen um diesen Betrag ab, zusammen stimmen sie.
+11. Satz bei einem Leistungszeitraum über einen Satzwechsel: heute der des ersten Tags, § 27 Abs. 1 UStG sieht auf den letzten (eigenes Paket, unten).
 
 ### Für die nächsten Pakete
 
 - **S-02 (DATEV):** Knopf in `TopActions` von `Areas/tax/Pages/Index.cshtml`, Recht `tax.export`. Die Einträge eines Zeitraums gibt `TaxReader.ReadAsync`, mit Fall, Satz, Quelle und Beleg.
+- **Eigenes kleines Paket (Belegkern), Satz bei einem Leistungszeitraum:** Über einen Satzwechsel hinweg gilt heute der Satz des ersten Leistungstags, die Steuer zählt aber am letzten. Den Satz nach
+  `SupplyDateTo ?? SupplyDate ?? DocumentDate` wählen, an drei Stellen gleich: `DocumentService.Compute.cs`, `DocumentLinePage.cs`, `InvoiceMapping.cs`.
+- **S-03 (Hinweistext):** Ein eigener Hinweistext steht am Beleg nur als Schlüssel. Ist das Modul Steuer aus, zeigt der Beleg (und die Gutschrift dazu) den Standardsatz. S-03 speichert beim Ausstellen
+  Schlüssel, Sprache und Wortlaut; ein Gegenbeleg übernimmt ihn, die Prüfsummen alter Belege bleiben gültig.
 - **S-03 (Festschreiben):** ein weiterer Punkt in der Karte „Prüfung" (`#tax-check`). Der Abschluss sperrt keine Belege, er legt Zahlen ab. `period_overlaps` verhindert Monat und Quartal zugleich.
 - **S-04:** `VatReturnForm.ToCheck` und die Liste oben. Ein neues Jahr ist ein neuer Eintrag in `VatReturnForm`, abgelegte behalten ihr `FormYear`.
 - **E-01 (§ 25a):** Belege mit dem Fall `margin` haben keine Kennzahl und stehen als Hinweis da (`VatReturnService.Margin`). E-01 gibt `TaxReader.LoadAsync` je Beleg einen Eintrag mit der Marge und
@@ -196,4 +211,4 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 - **X-03 (ELSTER):** liest eine abgelegte Voranmeldung (`Return.Figures`, `FormYear`), nie einen Entwurf, und vermerkt die Abgabe mit `MarkSubmittedAsync`. Volle Euro rundet erst X-03.
 - **X-04:** Ein Vordruck für Österreich oder die Schweiz ist ein `VatReturnForm` und die Kennzahlen an den Steuerfällen; die Seite braucht nichts Neues.
 - **D-Pakete:** `GET tax/vat-returns/{period}` hat fertige Namen und Hinweise in der Sprache der Person. `Stamp` beim Abschließen mitgeben.
-- **Auswertungen:** Der Umsatz dort geht nach Rechnungsdatum. Über Mai und Juni zusammen stimmen beide überein, ein einzelner Monat darf abweichen (`The_turnover_agrees_with_the_reports`).
+- **Auswertungen:** Der Umsatz dort geht nach Rechnungsdatum, eine Gutschrift in beiden nach ihrem eigenen. Über Mai und Juni zusammen stimmen beide überein, ein einzelner Monat darf abweichen (`The_turnover_agrees_with_the_reports`).
