@@ -1,0 +1,171 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Shifts.DetailsModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Domain.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var r = Model.Report;
+    var s = r.Shift;
+    var state = PosView.State(s);
+    var language = MatBiz.Kernel.Texts.BizLanguages.Current;
+    var isOpen = s.State == TillShiftState.Open;
+    string Money(decimal amount) => PosView.Money(amount, s.Currency);
+    ViewData["Title"] = PosView.Name(s);
+    ViewData["PageSub"] = s.RegisterName + " \u00b7 " + (s.ClosedAt is { } closed ? L["pos.Shift.FromTo", Model.Time(s.OpenedAt), Model.Time(closed)].Value : L["pos.Till.OpenSince", Model.Time(s.OpenedAt)].Value);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pos.Shifts.Title"].Value, PosModule.ShiftsPage), (PosView.Name(s), null) };
+    ViewData["ActiveHref"] = PosModule.ShiftsPage;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (isOpen && Model.Has(PosRights.Close))
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PosModule.ShiftsPage/Cash?id=@s.Id" data-shift-cash>@UiHtml.Icon("currency")<span>@L["pos.Action.Cash"]</span></a>
+        <a class="mat-btn mat-btn--primary" href="@PosModule.ShiftsPage/Close?id=@s.Id" data-shift-close>@UiHtml.Icon("lock")<span>@L["pos.Action.Close"]</span></a>
+    }
+    else if (!isOpen)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PosModule.ShiftPage?handler=Csv&amp;id=@s.Id" download data-shift-csv>@UiHtml.Icon("download")<span>@L["pos.Action.Csv"]</span></a>
+        <button type="button" class="mat-btn mat-btn--primary" data-print data-shift-print>@UiHtml.Icon("print")<span>@L["pos.Action.Print"]</span></button>
+    }
+}
+@if (r.IsTraining)
+{
+    <div class="mat-alert mat-alert--warning" role="status">
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["pos.Report.Training"]</div>
+    </div>
+}
+<div class="mat-card" data-shift="@s.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["pos.Report.Cash"]</h2>
+        <span class="@state.Css" data-shift-state="@s.State">@state.Label</span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["pos.Report.Opening"]</dt>
+            <dd class="mat-nowrap">@Money(s.OpeningCash)</dd>
+            <dt>@L["pos.Report.CashSales"]</dt>
+            <dd class="mat-nowrap">@Money(r.CashSales)</dd>
+            <dt>@L["pos.Report.Deposits"]</dt>
+            <dd class="mat-nowrap">@Money(r.Deposits)</dd>
+            <dt>@L["pos.Report.Withdrawals"]</dt>
+            <dd class="mat-nowrap">@Money(-r.Withdrawals)</dd>
+            <dt>@L["pos.Report.Expected"]</dt>
+            <dd class="mat-nowrap" data-shift-expected><strong>@Money(s.ExpectedCash)</strong></dd>
+            @if (s.CountedCash is { } counted)
+            {
+                <dt>@L["pos.Report.Counted"]</dt>
+                <dd class="mat-nowrap" data-shift-counted><strong>@Money(counted)</strong></dd>
+                <dt>@L["pos.Report.Difference"]</dt>
+                <dd class="mat-nowrap @PosView.Tone(s.Difference)" data-shift-difference><strong>@Money(s.Difference ?? 0m)</strong></dd>
+            }
+        </dl>
+    </div>
+</div>
+<div class="mat-card" data-shift-sales>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Report.Payments"]</h2></div>
+    @if (r.Payments.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["pos.Report.NoSales"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["pos.Report.Payments"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["pos.Column.Payment"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Count"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Column.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in r.Payments)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["pos.Column.Payment"]">@p.Label</td>
+                        <td class="mat-num" data-label="@L["pos.Report.Count"]">@p.Count</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Column.Amount"]">@Money(p.Amount)</td>
+                    </tr>
+                }
+                <tr>
+                    <td class="mat-table__primary"><strong>@L["pos.Report.Total"]</strong></td>
+                    <td class="mat-num" data-label="@L["pos.Report.Count"]">@r.Payments.Sum(p => p.Count)</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Column.Amount"]" data-shift-total><strong>@Money(r.Total)</strong></td>
+                </tr>
+            </tbody>
+        </mat-table>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["pos.Report.Receipts"]</dt>
+                <dd>@L["pos.Report.Receipts.Value", r.Sales, r.Cancellations]</dd>
+                <dt>@L["pos.Report.Numbers"]</dt>
+                <dd class="mat-mono mat-break">@(r.FirstNumber == r.LastNumber ? r.FirstNumber : r.FirstNumber + " \u2013 " + r.LastNumber)</dd>
+            </dl>
+        </div>
+    }
+</div>
+@if (r.Taxes.Count > 0)
+{
+    <div class="mat-card" data-shift-taxes>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Report.Taxes"]</h2></div>
+        <mat-table caption="@L["pos.Report.Taxes"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["pos.Report.Rate"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Net"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Tax"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Gross"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in r.Taxes)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["pos.Report.Rate"]">@t.Label @DocumentFormat.PercentSign(t.Percent, language)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Net"]">@Money(t.Net)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Tax"]">@Money(t.Tax)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Gross"]">@Money(t.Gross)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        @if (r.Rounding != 0m)
+        {
+            <div class="mat-card__body"><dl class="mat-kv"><dt>@L["pos.Report.Rounding"]</dt><dd class="mat-nowrap">@Money(r.Rounding)</dd></dl></div>
+        }
+    </div>
+}
+@if (r.Moves.Count > 0)
+{
+    <div class="mat-card" data-shift-moves>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Report.Moves"]</h2></div>
+        <mat-table caption="@L["pos.Report.Moves"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["pos.Field.Reason"]</th>
+                    <th scope="col">@L["pos.Column.Time"]</th>
+                    <th scope="col">@L["pos.Report.By"]</th>
+                    <th scope="col" class="mat-num">@L["pos.Report.Column.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in r.Moves)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-break" data-label="@L["pos.Field.Reason"]">@m.Reason</td>
+                        <td class="mat-nowrap" data-label="@L["pos.Column.Time"]">@Model.Clock(m.At)</td>
+                        <td data-label="@L["pos.Report.By"]">@(m.By ?? "\u2013")</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Column.Amount"]">@Money(m.Kind == CashMoveKind.Deposit ? m.Amount : -m.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
+@if (!isOpen)
+{
+    <p class="mat-muted" data-shift-people>@L["pos.Report.People", s.OpenedBy ?? "\u2013", s.ClosedBy ?? "\u2013"]</p>
+}

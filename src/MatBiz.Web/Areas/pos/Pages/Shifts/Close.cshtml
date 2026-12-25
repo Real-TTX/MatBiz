@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Shifts.CloseModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@{
+    Layout = "_BizLayout";
+    var s = Model.Shift;
+    ViewData["Title"] = L["pos.Action.Close"].Value;
+    ViewData["PageSub"] = L["pos.Close.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (s.RegisterName, PosView.Till(s.RegisterId)), (L["pos.Action.Close"].Value, null) };
+    ViewData["ActiveHref"] = PosModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="till-close">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Entries" value="@Model.Entries" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="CountedCash" label="@L["pos.Field.CountedCash"]" value="@Model.CountedCash" inputmode="decimal" autocomplete="off" required autofocus full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pos.Action.Close"].Value" back="@PosView.Till(s.RegisterId)" />
+</form>

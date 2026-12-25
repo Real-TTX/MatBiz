@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Shifts.CashModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@{
+    Layout = "_BizLayout";
+    var s = Model.Shift;
+    ViewData["Title"] = L["pos.Action.Cash"].Value;
+    ViewData["PageSub"] = L["pos.Cash.Sub", PosView.Money(s.ExpectedCash, s.Currency)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (s.RegisterName, PosView.Till(s.RegisterId)), (L["pos.Action.Cash"].Value, null) };
+    ViewData["ActiveHref"] = PosModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="till-cash">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Kind" kind="picker" label="@L["pos.Field.MoveKind"]" value="@Model.Kind.ToString()" options="Model.Kinds" required />
+            <mat-field name="Amount" label="@L["pos.Field.Amount"]" value="@Model.Amount" inputmode="decimal" autocomplete="off" required />
+            <mat-field name="Reason" label="@L["pos.Field.Reason"]" value="@Model.Reason" placeholder="@L["pos.Cash.Reason.Example"]" maxlength="200" autocomplete="off" required full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pos.Action.Book"].Value" back="@PosView.Till(s.RegisterId)" />
+</form>

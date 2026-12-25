@@ -146,6 +146,7 @@ public sealed class RegisterService
                     SortOrder = k.SortOrder,
                     EveryRegister = k.RegisterId is null,
                     ItemNumber = item?.Number,
+                    ItemName = item?.Name,
                     Price = prices.GetValueOrDefault(k.ItemAppId),
                     IsSellable = item?.Status == ItemStatus.Active && !used.Contains(k.ItemAppId),
                     ImageFileId = item?.MainImageFileId,

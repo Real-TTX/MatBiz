@@ -69,6 +69,9 @@ public sealed record PosKeyDto
 
     public string? ItemNumber { get; init; }
 
+    /// <summary>The name of the item; null when it is gone.</summary>
+    public string? ItemName { get; init; }
+
     /// <summary>The gross price for one; null when the item has none.</summary>
     public decimal? Price { get; init; }
 

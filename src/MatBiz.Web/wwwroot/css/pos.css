@@ -1,0 +1,35 @@
+/* The till (E-10): keys beside the basket on a wide screen, below each other on a phone, where the total and the button to pay stay at the lower edge. Only MatUi's variables, no colour of its own. */
+.biz-till { display: grid; gap: var(--mat-space-5); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.biz-till__goods { display: grid; gap: var(--mat-space-3); min-width: 0; }
+.biz-till__search .mat-input { width: 100%; }
+.biz-till__group { margin: var(--mat-space-2) 0 0; font-size: var(--mat-fs-sm); color: var(--mat-text-muted); font-weight: 600; }
+.biz-till__keys { display: grid; gap: var(--mat-space-3); grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+.biz-till__key { font: inherit; text-align: start; cursor: pointer; min-height: 4.5rem; }
+.biz-till__key:hover { border-color: var(--mat-text-faint); background: var(--mat-surface-2); }
+.biz-till__label { font-weight: 600; overflow-wrap: anywhere; }
+.biz-till__lines, .biz-till__parts { list-style: none; margin: 0; padding: 0; }
+.biz-till__line { display: flex; gap: var(--mat-space-3); align-items: baseline; justify-content: space-between; width: 100%; min-height: 44px; padding: var(--mat-space-2) 0; border: 0; border-bottom: 1px solid var(--mat-border); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.biz-till__line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.biz-till__how { display: block; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
+.biz-till__sums { margin: var(--mat-space-3) 0 0; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
+.biz-till__row { display: flex; justify-content: space-between; gap: var(--mat-space-3); }
+.biz-till__row dd { margin: 0; }
+.biz-till__foot { display: grid; gap: var(--mat-space-3); }
+.biz-till__total, .biz-till__due { display: flex; justify-content: space-between; align-items: baseline; gap: var(--mat-space-3); }
+.biz-till__total strong, .biz-till__due strong { font-size: var(--mat-fs-2xl); white-space: nowrap; }
+.biz-till__pay { flex: 1 1 auto; }
+.biz-till__part { display: flex; justify-content: space-between; align-items: center; gap: var(--mat-space-3); min-height: 44px; }
+.biz-till__kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--mat-space-2); border: 0; margin: var(--mat-space-4) 0; padding: 0; }
+.biz-till__kind { position: relative; }
+.biz-till__kind:has(:checked) { border-color: var(--mat-accent); background: var(--mat-accent-soft); }
+.biz-till__kind:has(:focus-visible) { box-shadow: var(--mat-focus-ring); }
+.biz-till__suggestions { display: flex; flex-wrap: wrap; gap: var(--mat-space-2); margin-bottom: var(--mat-space-4); }
+.biz-till__fields { display: grid; gap: var(--mat-space-4); margin-top: var(--mat-space-4); }
+.biz-till [hidden], .mat-dialog [hidden] { display: none; }
+@media (min-width: 900px) {
+  .biz-till { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
+  .biz-till__basket { position: sticky; top: calc(var(--mat-topbar-h) + var(--mat-space-4)); }
+}
+@media (max-width: 899.98px) {
+  .biz-till__foot { position: sticky; bottom: 0; z-index: 2; background: var(--mat-surface); border-top: 1px solid var(--mat-border); }
+}

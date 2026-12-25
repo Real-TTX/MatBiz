@@ -1,0 +1,213 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.IndexModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Domain.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@{
+    Layout = "_BizLayout";
+    var register = Model.Register;
+    var shift = Model.Shift;
+    ViewData["Title"] = register?.Name ?? L["pos.Menu.Till"].Value;
+    ViewData["PageSub"] = shift is null ? L["pos.Till.Closed"].Value : L["pos.Till.OpenSince", Model.Time(shift.OpenedAt)].Value;
+    ViewData["ActiveHref"] = PosModule.Pages;
+    var closes = shift is not null && Model.Has(PosRights.Close);
+}
+@section TopActions {
+    @if (closes)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PosModule.ShiftsPage/Cash?id=@shift!.Id" data-till-cash>@UiHtml.Icon("currency")<span>@L["pos.Action.Cash"]</span></a>
+        @if (Model.Has(PosRights.Read))
+        {
+            <a class="mat-btn mat-btn--secondary" href="@PosModule.ShiftsPage/Close?id=@shift!.Id" data-till-close>@UiHtml.Icon("lock")<span>@L["pos.Action.Close"]</span></a>
+        }
+    }
+    @if (Model.Has(PosRights.Manage))
+    {
+        <a class="mat-btn mat-btn--ghost" href="@PosModule.RegistersPage" data-till-registers>@UiHtml.Icon("settings")<span>@L["pos.Registers.Title"]</span></a>
+    }
+}
+@section Scripts {
+    @if (shift is not null)
+    {
+        <script src="/_content/MatBiz.Web/js/pos.js" asp-append-version="true"></script>
+    }
+}
+<link rel="stylesheet" href="/_content/MatBiz.Web/css/pos.css" asp-append-version="true" />
+@if (Model.IsPractice)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-till-practice>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["pos.Practice"]</div>
+    </div>
+}
+@if (Model.IsDefaultContactLost)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-till-contact-lost>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["pos.DefaultContactLost"]</div>
+    </div>
+}
+@if (Model.Registers.Count > 1)
+{
+    <nav class="mat-tabs mat-tabs--pills" aria-label="@L["pos.Registers.Title"]" data-till-choice>
+        @foreach (var r in Model.Registers)
+        {
+            <a class="mat-tab @(r.Id == register?.Id ? "is-active" : null)" href="@PosView.Till(r.Id)" aria-current="@(r.Id == register?.Id ? "page" : null)">@r.Name</a>
+        }
+    </nav>
+}
+@if (register is null)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel(PosModule.TillIcon, L["pos.Till.None.Title"].Value, L["pos.Till.None.Text"].Value, false, Model.Has(PosRights.Manage) ? PosModule.RegisterPage : null, L["pos.Register.New"].Value))" />
+}
+else if (shift is null)
+{
+    <form class="mat-form biz-till-open" method="post" asp-page-handler="Open" novalidate id="till-open">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="RegisterId" value="@register.Id" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Till.Open.Title"]</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="OpeningCash" label="@L["pos.Field.OpeningCash"]" value="@Model.OpeningCash" hint="@L["pos.Field.OpeningCash.Hint"]" inputmode="decimal" autocomplete="off" required full />
+            </div>
+        </div>
+        <mat-buttons save="@L["pos.Action.Open"].Value" back="@(Model.Has(PosRights.Read) ? PosModule.SalesPage : "/")" />
+    </form>
+}
+else
+{
+    <div class="biz-till" data-till="@register.Id"
+         data-text-lost="@L["pos.Js.Lost"]" data-text-notfound="@L["pos.Js.NotFound"]" data-text-problem="@L["pos.Js.Problem"]"
+         data-text-session="@L["pos.Js.Session"]" data-text-remove="@L["pos.Js.Remove"]">
+        <section class="biz-till__goods" aria-label="@L["pos.Till.Goods"]">
+            <form class="biz-till__search" role="search" data-till-search novalidate>
+                <label class="mat-sr-only" for="till-q">@L["pos.Till.Search"]</label>
+                <input class="mat-input" type="search" id="till-q" name="q" placeholder="@L["pos.Till.Search"]" autocomplete="off" enterkeyhint="search" autofocus />
+            </form>
+            <ul class="mat-itemlist mat-itemlist--inset" data-till-found hidden></ul>
+            <p class="mat-muted" role="status" data-till-none hidden>@L["pos.Till.NothingFound"]</p>
+            @foreach (var group in Model.Keys)
+            {
+                @if (group.Key.Length > 0)
+                {
+                    <h2 class="biz-till__group">@group.Key</h2>
+                }
+                <div class="biz-till__keys">
+                    @foreach (var key in group)
+                    {
+                        <button type="button" class="mat-tile biz-till__key" data-till-key="@key.ItemId">
+                            <span class="mat-tile__body">
+                                <span class="biz-till__label">@key.Label</span>
+                                <span class="mat-tile__meta">@(key.Price is { } price ? PosView.Money(price, shift.Currency) : L["pos.Key.NoPrice"].Value)</span>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+            @if (Model.Keys.Count == 0)
+            {
+                <p class="mat-muted">@L["pos.Till.NoKeys"]@if (Model.Has(PosRights.Manage)) { <text> <a href="@PosModule.RegisterPage?id=@register.Id">@L["pos.Key.Add"]</a></text> }</p>
+            }
+        </section>
+        <section class="mat-card biz-till__basket" aria-label="@L["pos.Basket.Title"]">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Basket.Title"]</h2></div>
+            <div class="mat-card__body">
+                @if (Model.AsksCustomer)
+                {
+                    <mat-field name="till-contact" kind="picker" label="@L["pos.Field.Customer"]" options="Array.Empty<Choice>()" picker="source-url=/contacts?handler=Pick" full />
+                }
+                <p class="mat-muted" data-till-empty>@L["pos.Basket.Empty"]</p>
+                <ul class="biz-till__lines" data-till-lines></ul>
+                <p class="mat-error" role="alert" data-till-problem hidden></p>
+                <dl class="biz-till__sums" data-till-sums hidden>
+                    <div data-till-taxes></div>
+                    <div class="biz-till__row" data-till-rounding-row hidden><dt>@L["pos.Report.Rounding"]</dt><dd data-till-rounding></dd></div>
+                </dl>
+            </div>
+            <div class="mat-card__foot biz-till__foot">
+                <div class="biz-till__total" aria-live="polite"><span>@L["pos.Basket.Total"]</span><strong data-till-total></strong></div>
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <button type="button" class="mat-btn mat-btn--primary mat-btn--lg biz-till__pay" data-till-pay disabled>@L["pos.Action.Pay"]</button>
+                    <button type="button" class="mat-btn mat-btn--ghost" data-till-clear hidden>@L["pos.Action.Clear"]</button>
+                </div>
+            </div>
+        </section>
+        <form method="post" asp-page-handler="Pay" hidden data-till-form>
+            <input type="hidden" name="Cart" />
+            <input type="hidden" name="Key" />
+        </form>
+    </div>
+
+    <dialog class="mat-dialog" id="till-line" aria-labelledby="till-line-title" data-till-line>
+        <form method="dialog" novalidate>
+            <div class="mat-dialog__head">
+                <h2 class="mat-dialog__title" id="till-line-title" data-line-title></h2>
+                <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-dialog__close" aria-label="@L["pos.Action.Dismiss"]" data-dialog-close>@UiHtml.Icon("x")</button>
+            </div>
+            <div class="mat-dialog__body">
+                <p class="mat-error" role="alert" data-line-problem hidden></p>
+                <div class="mat-form__grid">
+                    <mat-field name="line-quantity" label="@L["pos.Field.Quantity"]" inputmode="decimal" autocomplete="off" />
+                    <mat-field name="line-price" label="@L["pos.Field.Price"]" inputmode="decimal" autocomplete="off" />
+                    <mat-field name="line-discount" label="@L["pos.Field.Discount"]" inputmode="decimal" autocomplete="off" />
+                </div>
+                <div class="biz-till__fields" data-line-fields></div>
+            </div>
+            <div class="mat-dialog__foot">
+                <button type="button" class="mat-btn mat-btn--ghost mat-text-danger" data-line-remove>@L["pos.Action.RemoveLine"]</button>
+                <button type="submit" class="mat-btn mat-btn--primary" data-line-apply>@L["pos.Action.Apply"]</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="mat-dialog" id="till-pay" aria-labelledby="till-pay-title" data-till-paying>
+        <form method="dialog" novalidate>
+            <div class="mat-dialog__head">
+                <h2 class="mat-dialog__title" id="till-pay-title">@L["pos.Pay.Title"]</h2>
+                <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-dialog__close" aria-label="@L["pos.Action.Dismiss"]" data-dialog-close>@UiHtml.Icon("x")</button>
+            </div>
+            <div class="mat-dialog__body">
+                <div class="biz-till__due"><span>@L["pos.Pay.Due"]</span><strong data-pay-due></strong></div>
+                <ul class="biz-till__parts" data-pay-parts></ul>
+                <fieldset class="biz-till__kinds">
+                    <legend class="mat-sr-only">@L["pos.Pay.Kind"]</legend>
+                    @foreach (var kind in Enum.GetValues<TenderKind>())
+                    {
+                        <label class="mat-btn mat-btn--secondary biz-till__kind"><input class="mat-sr-only" type="radio" name="pay-kind" value="@kind" checked="@(kind == TenderKind.Cash)" />@L["pos.Tender." + kind]</label>
+                    }
+                </fieldset>
+                <div class="biz-till__suggestions" data-pay-suggestions></div>
+                <div class="mat-form__grid">
+                    <mat-field name="pay-amount" label="@L["pos.Pay.Given"]" inputmode="decimal" autocomplete="off" full />
+                    <mat-field name="pay-reference" label="@L["pos.Pay.Reference"]" maxlength="100" autocomplete="off" full />
+                </div>
+                <div class="biz-till__due" data-pay-change-row aria-live="polite" hidden><span>@L["pos.Receipt.Change"]</span><strong data-pay-change></strong></div>
+                <p class="mat-error" role="alert" data-pay-problem hidden></p>
+            </div>
+            <div class="mat-dialog__foot">
+                <button type="button" class="mat-btn mat-btn--secondary" data-pay-part>@L["pos.Action.AddPart"]</button>
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--lg" data-pay-finish>@L["pos.Action.Finish"]</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="mat-dialog" id="till-lost" aria-labelledby="till-lost-title" data-till-lost>
+        <div class="mat-dialog__head"><h2 class="mat-dialog__title" id="till-lost-title">@L["pos.Lost.Title"]</h2></div>
+        <div class="mat-dialog__body"><p data-lost-text>@L["pos.Js.Lost"]</p></div>
+        <div class="mat-dialog__foot"><button type="button" class="mat-btn mat-btn--primary" data-lost-again>@L["pos.Action.Again"]</button></div>
+    </dialog>
+
+    <dialog class="mat-dialog" id="till-done" aria-labelledby="till-done-title" data-till-done>
+        <div class="mat-dialog__head"><h2 class="mat-dialog__title" id="till-done-title">@L["pos.Done.Title"]</h2></div>
+        <div class="mat-dialog__body">
+            <div class="biz-till__due" data-done-change-row><span>@L["pos.Receipt.Change"]</span><strong data-done-change></strong></div>
+            <p class="mat-muted"><span class="mat-mono" data-done-number></span> · <span class="mat-nowrap" data-done-total></span></p>
+        </div>
+        <div class="mat-dialog__foot">
+            <a class="mat-btn mat-btn--secondary" target="_blank" rel="noopener" href="@PosModule.SalesPage" data-done-receipt>@UiHtml.Icon("print")<span>@L["pos.Action.PrintReceipt"]</span></a>
+            <button type="button" class="mat-btn mat-btn--primary" data-done-next>@L["pos.Action.Next"]</button>
+        </div>
+    </dialog>
+}

@@ -1,0 +1,35 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Registers.KeyModel
+@using MatBiz.Pos
+@{
+    Layout = "_BizLayout";
+    var back = PosModule.RegisterPage + "?id=" + Model.Register.ToString("D");
+    var title = Model.Stored?.Label ?? L["pos.Key.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Till.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pos.Registers.Title"].Value, PosModule.RegistersPage), (Model.Till.Name, back), (title, null) };
+    ViewData["ActiveHref"] = PosModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-register="@Model.Register" novalidate id="key-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Register" value="@Model.Register" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="ItemId" kind="picker" label="@L["pos.Column.Item"]" value="@Model.ItemId" options="Model.Items" picker="source-url=/pos/Registers/Key?handler=Pick" required full />
+            <mat-field name="Label" label="@L["pos.Field.Label"]" value="@Model.Label" hint="@L["pos.Field.Label.Hint"]" maxlength="60" autocomplete="off" />
+            <mat-field name="Group" label="@L["pos.Field.Group"]" value="@Model.Group" maxlength="60" autocomplete="off" />
+            <mat-field name="EveryRegister" kind="switch" label="@L["pos.Field.EveryRegister"]" value="@(Model.EveryRegister ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pos.Action.SaveKey"].Value" back="@back" />
+</form>
+@if (Model.Stored is not null)
+{
+    <form method="post" asp-page-handler="Remove" asp-route-id="@Model.Id" asp-route-register="@Model.Register" id="key-remove">
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <button type="submit" class="mat-btn mat-btn--ghost mat-text-danger" data-confirm="@L["pos.Key.Remove.Ask"]">@UiHtml.Icon("trash")<span>@L["pos.Action.RemoveKey"]</span></button>
+    </form>
+}
