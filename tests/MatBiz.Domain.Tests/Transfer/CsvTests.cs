@@ -69,6 +69,17 @@ public sealed class CsvTests
         Assert.Equal("-238,00", back.Rows[0][0]);
     }
 
+    [Fact]
+    public void What_was_written_is_read_as_it_was()
+    {
+        string[] texts = ["-A123", "+49 30 1234", "=x", "- Haube; verkratzt", "@cmd", "\tTab", "-238,00", "'n Abend", "'", "'238"];
+        var back = Csv.Read(Csv.Write(["Text", "Ende"], texts.Select(t => (IReadOnlyList<string?>)[t, "x"])));
+        Assert.Equal(texts, back.Rows.Select(r => r[0]));
+
+        // a second time adds nothing either
+        Assert.Equal(texts, Csv.Read(Csv.Write(back.Headers, back.Rows.Select(r => (IReadOnlyList<string?>)[.. r.Cells]))).Rows.Select(r => r[0]));
+    }
+
     [Theory]
     [InlineData("1.234,56", 1234.56)]
     [InlineData("1234.56", 1234.56)]

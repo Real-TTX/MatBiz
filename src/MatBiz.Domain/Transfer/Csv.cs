@@ -21,7 +21,8 @@ public sealed record CsvTable(IReadOnlyList<string> Headers, IReadOnlyList<CsvRo
 /// CSV as spreadsheets write it (port of generation 2's <c>Csv</c>). Reading: the separator <c>;</c>, <c>,</c> or tab is the one the first line has
 /// most of; cells in quotes may hold the separator, doubled quotes and line breaks; UTF-8 with or without BOM, UTF-16 with BOM, else Windows-1252
 /// (what German Excel writes as "CSV (Trennzeichen-getrennt)"). Writing: semicolon, UTF-8 with BOM, CRLF, a cell that a spreadsheet would run as a
-/// formula made harmless by a leading apostrophe, except a cell that is wholly a number (<c>-238,00</c> stays a number).
+/// formula made harmless by a leading apostrophe, except a cell that is wholly a number (<c>-238,00</c> stays a number). Reading takes exactly that
+/// apostrophe away again, so a file that was exported is imported as it was.
 /// </summary>
 public static class Csv
 {
@@ -57,7 +58,7 @@ public static class Csv
         var headers = records[0].Cells.Select(h => h.Trim()).ToArray();
         var rows = records.Skip(1)
             .Where(r => r.Cells.Any(c => !string.IsNullOrWhiteSpace(c)))
-            .Select(r => new CsvRow(r.Line, Fit(r.Cells, headers.Length)))
+            .Select(r => new CsvRow(r.Line, Fit([.. r.Cells.Select(Plain)], headers.Length)))
             .ToList();
         return new CsvTable(headers, rows, separator);
     }
@@ -84,13 +85,18 @@ public static class Csv
     public static string Cell(string? value)
     {
         value ??= string.Empty;
-        if (value.Length > 0 && Array.IndexOf(FormulaStarts, value[0]) >= 0 && !IsNumber(value))
+        if (IsFormula(value))
         {
             value = "'" + value;
         }
 
         return value.IndexOfAny([';', '"', '\n', '\r']) >= 0 ? "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : value;
     }
+
+    /// <summary>The value of a cell of a file: without the apostrophe <see cref="Cell"/> put before it.</summary>
+    private static string Plain(string cell) => cell is ['\'', ..] && IsFormula(cell[1..]) ? cell[1..] : cell;
+
+    private static bool IsFormula(string value) => value.Length > 0 && Array.IndexOf(FormulaStarts, value[0]) >= 0 && !IsNumber(value);
 
     /// <summary>
     /// Whether <paramref name="value"/> is wholly a number a spreadsheet reads as one: a sign, digits with <c>.</c> or <c>,</c> between them
