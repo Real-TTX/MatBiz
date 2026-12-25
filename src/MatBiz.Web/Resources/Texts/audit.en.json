@@ -69,5 +69,6 @@
   "audit.Record.production.bom": "Bill of materials",
   "audit.Record.production.bomLine": "Component",
   "audit.Record.production.orderComponent": "Component",
-  "audit.Record.production.productionOutput": "Reported pieces"
+  "audit.Record.production.productionOutput": "Reported pieces",
+  "audit.Action.assistant.proposal.accepted": "suggestion accepted"
 }

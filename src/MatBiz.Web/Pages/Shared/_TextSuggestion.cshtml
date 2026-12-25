@@ -1,0 +1,34 @@
+@model MatBiz.Web.Assistant.TextSuggestionField
+@using MatBiz.Contracts.Assistant
+@using MatBiz.Web.Assistant
+@inject ITextSuggester Texts
+@*
+    "Text vorschlagen" at a text field (C-06), inside the form of the page: nothing while the assistant is not there for the person. The suggestion stands under the field with
+    "Übernehmen" and "Verwerfen"; only the first one writes into the field, and nobody but the person saves the form. assistant.js spares the round trips. The form needs a
+    submit button of its own before this one, else Enter in a field would ask the assistant.
+*@
+@if (await Texts.IsAvailableAsync(Context.RequestAborted))
+{
+    var state = ViewData[TextSuggestions.Key] as TextSuggestionState is { } known && known.Field == Model.Field ? known : null;
+    var shown = state?.Proposal;
+    <div class="mat-field mat-field--full" data-suggest data-suggest-field="@Model.Id" data-suggest-ask="@Model.UrlOf("ask")" data-suggest-take="@Model.UrlOf("take")" data-suggest-drop="@Model.UrlOf("drop")"
+         data-suggest-failed="@L["assistant.Error.Unreachable"]">
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formnovalidate formaction="@Model.UrlOf("ask")" data-suggest-button>@UiHtml.Icon("sparkles")<span>@L["assistant.Button.Suggest"]</span></button>
+        </div>
+        <span class="mat-error" role="alert" data-suggest-error hidden="@(state?.Error is null)">@state?.Error</span>
+        <div class="mat-card" role="group" aria-label="@L["assistant.Suggestion"]" data-suggest-box hidden="@(shown is null)">
+            <div class="mat-card__body mat-stack mat-stack--sm">
+                <textarea class="mat-textarea" rows="5" readonly aria-label="@L["assistant.Suggestion"]" data-suggest-text>@shown?.Text</textarea>
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" formnovalidate formaction="@Model.UrlOf("take", shown?.Id)" data-suggest-accept>@L["assistant.Button.Take"]</button>
+                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formnovalidate formaction="@Model.UrlOf("drop", shown?.Id)" data-suggest-discard>@L["assistant.Button.Drop"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (Context.Items.TryAdd(TextSuggestions.Key, true))
+    {
+        <script src="/_content/MatBiz.Web/js/assistant.js" asp-append-version="true" defer></script>
+    }
+}

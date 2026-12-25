@@ -69,5 +69,6 @@
   "audit.Record.production.bom": "Stückliste",
   "audit.Record.production.bomLine": "Komponente",
   "audit.Record.production.orderComponent": "Komponente",
-  "audit.Record.production.productionOutput": "Fertigmeldung"
+  "audit.Record.production.productionOutput": "Fertigmeldung",
+  "audit.Action.assistant.proposal.accepted": "Vorschlag übernommen"
 }

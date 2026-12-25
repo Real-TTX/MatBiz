@@ -1,9 +1,11 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Payments;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Payments;
 using MatBiz.Payments.Business;
+using MatBiz.Web.Assistant;
 using MatBiz.Web.Documents;
 using MatBiz.Web.Hosting;
 using MatUi.Razor;
@@ -16,7 +18,7 @@ namespace MatBiz.Web.Areas.Payments.Pages.Dunning;
 /// deleted, so the others keep their places.
 /// </summary>
 [RequireRight(PaymentsModule.Manage)]
-public sealed class LevelModel(DunningService dunning, IBizHost host) : PaymentPageModel(host)
+public sealed class LevelModel(DunningService dunning, IBizHost host, ITextSuggester texts) : PaymentPageModel(host)
 {
     /// <summary>The place of the level; null for a new one.</summary>
     [BindProperty(SupportsGet = true)]
@@ -98,6 +100,14 @@ public sealed class LevelModel(DunningService dunning, IBizHost host) : PaymentP
             return Place is { } place ? [.. levels.Select(l => l.Level == place ? level : l)] : [.. levels, level];
         },
         "payments.Flash.LevelSaved",
+        ct);
+
+    /// <summary>"Text vorschlagen" at the text of the letter (C-06): the name of the level and what stands there is asked about; nothing is saved.</summary>
+    public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => TextSuggestions.AnswerAsync(
+        this, texts, nameof(LetterText), act, proposal,
+        () => new TextSuggestionInput(ProposalKind.DunningText) { Subject = Name, Text = LetterText },
+        text => LetterText = text,
+        async () => Look(await dunning.LevelsAsync(ct)) ? Page() : NotFound(),
         ct);
 
     /// <summary>Takes the last level away.</summary>

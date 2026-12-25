@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
@@ -12,6 +13,7 @@ using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Web.Assistant;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -306,6 +308,27 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
 
         return await RedrawAsync(type, binding with { Input = result.Input }, ct, follow: false);
+    }, ct);
+
+    /// <summary>"Text vorschlagen" at the texts of the document (C-06): the kind, the subject and the lines without prices are asked about; nothing is saved.</summary>
+    public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? field, [FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => RunAsync((type, binding) =>
+    {
+        var closing = field == "Input." + nameof(DocumentForm.ClosingText);
+        return TextSuggestions.AnswerAsync(
+            this, Service<ITextSuggester>(), "Input." + (closing ? nameof(DocumentForm.ClosingText) : nameof(DocumentForm.IntroText)), act, proposal,
+            () => new TextSuggestionInput(closing ? ProposalKind.DocumentClosing : ProposalKind.DocumentIntro)
+            {
+                Language = binding.Input.Language,
+                DocumentType = type.Name,
+                Subject = binding.Input.Subject,
+                Lines = [.. binding.Input.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Name)).Select(l => new TextSuggestionLine(l.Name!, l.Kind == DocumentLineKind.Text ? null : l.Quantity, l.Unit))],
+                Text = closing ? Input.ClosingText : Input.IntroText,
+                TargetType = type.RecordType,
+                TargetId = Id,
+            },
+            text => (Input.IntroText, Input.ClosingText) = closing ? (Input.IntroText, text) : (text, Input.ClosingText),
+            () => RedrawAsync(type, binding, ct, keepForm: true),
+            ct);
     }, ct);
 
     /// <summary>

@@ -12,6 +12,8 @@
 }
 @* the empty handler: the page may have come from another one, and the browser would send to that again *@
 <form class="mat-form" method="post" asp-page-handler="" asp-route-place="@Model.Place" novalidate id="dunning-level">
+    @* Enter in a field saves: the first submit button of a form is the one it presses *@
+    <button type="submit" class="mat-sr-only" tabindex="-1" aria-hidden="true">@L["payments.Level.Save"]</button>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Place" value="@Model.Place" />
     <input type="hidden" name="Revision" value="@Model.Revision" />
@@ -24,6 +26,7 @@
             <mat-field name="MailTemplate" kind="select" label="@L["payments.Field.MailTemplate"]" value="@Model.MailTemplate" options="MatBiz.Web.Areas.Payments.Pages.Dunning.LevelModel.Templates" />
             <mat-field name="ChargeInterest" kind="switch" label="@L["payments.Field.ChargeInterest"]" hint="@L["payments.Field.ChargeInterest.Hint"]" value="@(Model.ChargeInterest ? "true" : "false")" full />
             <mat-field name="LetterText" kind="textarea" label="@L["payments.Field.LetterText"]" hint="@L["payments.Field.LetterText.Hint"]" value="@Model.LetterText" maxlength="2000" rows="4" full />
+            <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="new MatBiz.Web.Assistant.TextSuggestionField("LetterText", PaymentsModule.DunningPages + "/Level" + (Model.Place is { } place ? "?place=" + place : string.Empty))" />
         </div>
     </div>
     <mat-buttons save="@L["payments.Level.Save"].Value" back="@PaymentsModule.LevelPages" delete-handler="@(Model.MayDelete ? "Delete" : null)" delete-confirm="@L["payments.Level.DeleteConfirm"]" />

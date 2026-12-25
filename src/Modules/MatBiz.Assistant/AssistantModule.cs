@@ -75,7 +75,7 @@ public sealed class AssistantModule : BizModule
 
     public override string Id => ModuleIds.Assistant;
 
-    public override string Icon => "spark";
+    public override string Icon => "sparkles";
 
     public override ModuleTier Tier => ModuleTier.Extension;
 
@@ -94,7 +94,7 @@ public sealed class AssistantModule : BizModule
         .Feature<TextsCondition>(AssistantFeatures.Texts)
         .Feature<DocumentsCondition>(AssistantFeatures.Documents)
         .Feature<ConnectedCondition>(HistoryFeature)
-        .Menu(new MenuEntry("assistant.Menu.Assistant", Pages, "spark", AssistantRights.Use, Order: 90) { Feature = HistoryFeature })
+        .Menu(new MenuEntry("assistant.Menu.Assistant", Pages, "sparkles", AssistantRights.Use, Order: 90) { Feature = HistoryFeature })
         .Setting(new SettingDefinition(TextsKey, "assistant.Setting.Texts", SettingType.Bool) { Default = "true", HintKey = "assistant.Setting.Texts.Hint", Group = "assistant.Group.Suggestions" })
         .Setting(new SettingDefinition(DocumentsKey, "assistant.Setting.Documents", SettingType.Bool) { Default = "true", HintKey = "assistant.Setting.Documents.Hint", Group = "assistant.Group.Suggestions" })
         .Setting(Choice(ToneKey, "assistant.Setting.Tone", Tones, "assistant.Tone."))

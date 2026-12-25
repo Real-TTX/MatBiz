@@ -1,0 +1,11 @@
+@page
+@model MatBiz.Web.Areas.Assistant.Pages.SettingsModel
+@using MatBiz.Assistant
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["assistant.Settings.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["assistant.Title"].Value, AssistantModule.Pages), (L["assistant.Settings.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<div class="mat-alert mat-alert--info" id="assistant-leaves"><div class="mat-alert__body">@(Model.Target is { } target ? L["assistant.Leaves", target] : L["assistant.Leaves.Nothing"])</div></div>
+<partial name="_SettingsForm" model="Model.View" />
