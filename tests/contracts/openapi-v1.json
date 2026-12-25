@@ -3958,6 +3958,14 @@
             }
           },
           {
+            "name": "supplyDay",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
             "name": "priceMode",
             "in": "query",
             "schema": {
@@ -23388,6 +23396,13 @@
           "text": {
             "type": "string",
             "description": "The note in the language of the document."
+          },
+          "taxCases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tax cases of the lines that ask for it."
           }
         },
         "description": "A mandatory note on the document (from the tax cases of its lines)."

@@ -116,6 +116,26 @@ public sealed class NumberTests(NumbersFactory app)
         Assert.Equal("P-00002", await app.TakeAsync(actor, TallyModule.Plain, new DateOnly(2027, 1, 1)));
     }
 
+    /// <summary>R-07: a document keeps the counter and its period, which the number alone does not tell once the pattern changed.</summary>
+    [DatabaseFact]
+    public async Task A_number_that_is_taken_says_how_it_was_counted()
+    {
+        var actor = TestActors.Admin(NumbersFactory.NewCompany());
+        Task<TakenNumber> TakenAsync(string range) => app.AsAsync(actor, async sp =>
+        {
+            var db = sp.GetRequiredService<SampleDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var taken = await sp.GetRequiredService<INumbers>().TakeAsync(db, range, Day);
+            await transaction.CommitAsync();
+            return taken;
+        });
+
+        Assert.Equal(new TakenNumber("T-2026-0001", 1, "2026"), await TakenAsync(TallyModule.Slip));
+        Assert.Equal(new TakenNumber("T-2026-0002", 2, "2026"), await TakenAsync(TallyModule.Slip));
+        Assert.Equal(new TakenNumber("M-2606-001", 1, "2026-06"), await TakenAsync(TallyModule.Monthly));
+        Assert.Equal(new TakenNumber("P-00001", 1, string.Empty), await TakenAsync(TallyModule.Plain));
+    }
+
     [DatabaseFact]
     public async Task Two_companies_count_on_their_own()
     {

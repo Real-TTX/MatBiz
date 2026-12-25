@@ -445,7 +445,7 @@ public sealed class VatReturnTests(TaxFactory app)
         // one that is really missing, in the month itself
         await app.InvoiceOnAsync(admin, contact, InMay(20), 10m);
         await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Kernel.Data.KernelDbContext>().Database.ExecuteSqlAsync(
-            $"""UPDATE kernel."Document" SET "Number" = 'RE-202605005' WHERE "Number" = 'RE-202605003' AND "CompanyId" = {admin.CompanyId}"""));
+            $"""UPDATE kernel."Document" SET "Number" = 'RE-202605005', "NumberCounter" = 5 WHERE "Number" = 'RE-202605003' AND "CompanyId" = {admin.CompanyId}"""));
         var point = await PointAsync();
         Assert.Equal((1, "RE-202605003 \u2013 RE-202605004"), (point.Count, point.Items.Single().Text));
     }
