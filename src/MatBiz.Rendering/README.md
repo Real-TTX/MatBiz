@@ -10,6 +10,7 @@ dem Inhalt, dazu die Seiten als PNG für die Vorschau.
   Titel und Angaben, Text, Tabelle, Summen, Schluss, alles schon als Text in der Sprache des Briefs.
 - `LetterFrame` ist Kopf, Anschriftfeld und Fuß für jedes Schreiben (Beleg, Mahnung).
 - Das Druckmodell (`PrintDocument`, `PrintStationery`) trägt nur Werte: Summen kommen fertig gerechnet an, das Paket rechnet nichts.
+- `PrintDocument.Receipt` (`PrintReceipt`, E-10): derselbe Beleg als Kassenbon auf einer endlosen Seite für die 80-mm-Rolle, mit Zahlungen, Hinweis oben und unten und den Zeilen der Sicherheitseinrichtung.
 - `PrintDocument.LinesTitle` und `ShowItemNumbers` (W-02): die Überschrift der Positionen und die Artikelnummer hinter dem Namen, für Papier, das mit der Ware geht.
 - Das Anschriftfeld hält sieben Zeilen in voller Größe; sind es mehr, werden sie kleiner, damit alles im Fenster steht (`LetterFrame.AddressHeight`).
 - `PrintLabels.For(language)`: die festen Wörter des Papiers auf Deutsch und Englisch; Zahlen und Datum in der Sprache des Belegs (`DocFmt`).
