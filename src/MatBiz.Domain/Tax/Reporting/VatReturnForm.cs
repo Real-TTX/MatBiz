@@ -64,6 +64,9 @@ public sealed record VatReturnForm
     /// <summary>The number of the amount to pay (<c>83</c>); null without a form.</summary>
     public string? PayableNumber { get; init; }
 
+    /// <summary>The day from which every invoice to a business has to be an e-invoice; null where the country has none.</summary>
+    public DateOnly? EInvoiceDuty { get; init; }
+
     /// <summary>What a tax adviser still has to confirm (S-04).</summary>
     public IReadOnlyList<string> ToCheck { get; init; } = [];
 
@@ -82,7 +85,8 @@ public sealed record VatReturnForm
         Country = "DE",
         Year = 2026,
         PayableNumber = "83",
-        ToCheck = [nameof(Groups), nameof(PayableNumber), nameof(VatFormField.Number), nameof(VatFormField.LabelKey), nameof(VatFormField.Content)],
+        EInvoiceDuty = new DateOnly(2028, 1, 1),
+        ToCheck = [nameof(Groups), nameof(PayableNumber), nameof(EInvoiceDuty), nameof(VatFormField.Number), nameof(VatFormField.LabelKey), nameof(VatFormField.Content)],
         Groups =
         [
             new("taxable", "tax.form.Group.Taxable", VatFieldSide.Output,

@@ -110,7 +110,8 @@ public sealed record TaxCaseCountDto(string Key, string Name, TaxDirection Direc
 /// <param name="Outgoing">The invoices and credit notes issued.</param>
 /// <param name="EInvoices">Those that are e-invoices.</param>
 /// <param name="Incoming">The approved invoices and credit notes of suppliers; null while the module purchasing is off.</param>
-public sealed record EInvoiceShareDto(int Outgoing, int EInvoices, int? Incoming);
+/// <param name="DutyFrom">The day from which every invoice to a business has to be one; null where the country has no such day.</param>
+public sealed record EInvoiceShareDto(int Outgoing, int EInvoices, int? Incoming, DateOnly? DutyFrom);
 
 /// <summary>The recapitulative statement of a period.</summary>
 public sealed record RecapitulativeDto

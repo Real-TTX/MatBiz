@@ -15,6 +15,7 @@ internal static class TextSources
     internal static void AddAppTexts()
     {
         TextCatalog.AddSource(typeof(Web.Hosting.MatBizWeb).Assembly);
+        TextCatalog.AddSource(typeof(Domain.Tax.TaxTexts).Assembly);
         TextCatalog.AddSource(typeof(Program).Assembly);
     }
 }

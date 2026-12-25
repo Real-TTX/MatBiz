@@ -135,11 +135,11 @@ public sealed class VatReturnService
         var missing = Margin(data).Concat(data.OtherCurrency).Concat(data.WrittenOff).DistinctBy(e => e.DocumentId).ToList();
         List<TaxCheckPointDto> points =
         [
-            Point(TaxCheckCodes.Numbers, "tax.Check.Numbers", gaps.Count, [.. gaps.Take(MostItems).Select(g => new TaxCheckItemDto(g.First == g.Last ? g.First : g.First + " \u2013 " + g.Last, null))]),
-            Point(TaxCheckCodes.Cases, "tax.Check.Cases", now.Unassigned.DistinctBy(e => e.DocumentId).Count(), await ItemsAsync(now.Unassigned.DistinctBy(e => e.DocumentId), profile, ct)),
-            Point(TaxCheckCodes.Drafts, "tax.Check.Drafts", drafts.Count, drafts.Items),
-            Point(TaxCheckCodes.VatIds, "tax.Check.VatIds", badIds.Count, await ItemsAsync(badIds, null, ct)),
-            Point(TaxCheckCodes.Complete, "tax.Check.Complete", missing.Count, await ItemsAsync(missing, null, ct)),
+            Point(TaxCheckCodes.Numbers, "Numbers", gaps.Count, [.. gaps.Take(MostItems).Select(g => new TaxCheckItemDto(g.First == g.Last ? g.First : g.First + " \u2013 " + g.Last, null))]),
+            Point(TaxCheckCodes.Cases, "Cases", now.Unassigned.DistinctBy(e => e.DocumentId).Count(), await ItemsAsync(now.Unassigned.DistinctBy(e => e.DocumentId), profile, ct)),
+            Point(TaxCheckCodes.Drafts, "Drafts", drafts.Count, drafts.Items),
+            Point(TaxCheckCodes.VatIds, "VatIds", badIds.Count, await ItemsAsync(badIds, null, ct)),
+            Point(TaxCheckCodes.Complete, "Complete", missing.Count, await ItemsAsync(missing, null, ct)),
         ];
         return new TaxCheckDto(period.ToString(), points.TrueForAll(p => p.Passed), points);
     }
@@ -484,8 +484,8 @@ public sealed class VatReturnService
 
     // ------------------------------------------------------------------------------------------------------------- the check
 
-    private TaxCheckPointDto Point(string code, string key, int count, IReadOnlyList<TaxCheckItemDto> items) =>
-        new(code, count == 0, count switch { 0 => _scope.T(key + ".Ok"), 1 => _scope.T(key + ".One"), _ => _scope.T(key + ".Many", count.ToString(HomeCulture)) }, count, items);
+    private TaxCheckPointDto Point(string code, string part, int count, IReadOnlyList<TaxCheckItemDto> items) =>
+        new(code, count == 0, count switch { 0 => _scope.T("tax.Check." + part + ".Ok"), 1 => _scope.T("tax.Check." + part + ".One"), _ => _scope.T("tax.Check." + part + ".Many", count.ToString(HomeCulture)) }, count, items);
 
     /// <summary>The gaps in the numbers of our invoices and credit notes that end at a document of the period.</summary>
     private async Task<List<NumberGap>> GapsAsync(TaxPeriod period, CancellationToken ct)

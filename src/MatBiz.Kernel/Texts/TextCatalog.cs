@@ -30,7 +30,7 @@ public static class BizLanguages
 
 /// <summary>
 /// The texts of the interface, from embedded JSON files <c>Resources/Texts/&lt;file&gt;.&lt;language&gt;.json</c> of every assembly added
-/// with <see cref="AddSource"/> (MatBiz.Web for the modules, the host for its own). A file is a flat object key → text; a key begins with the
+/// with <see cref="AddSource"/> (MatBiz.Web for the modules, MatBiz.Domain for <c>tax</c>, the host for its own). A file is a flat object key → text; a key begins with the
 /// name of its file (<c>sample.Title</c> lives in <c>sample.de.json</c> and <c>sample.en.json</c>). Placeholders are <c>{0}</c>, <c>{1}</c>
 /// (string.Format). A missing key comes back as the key itself, which the tests catch before it ships.
 /// </summary>

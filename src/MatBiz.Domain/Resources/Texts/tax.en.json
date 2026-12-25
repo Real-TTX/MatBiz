@@ -223,7 +223,7 @@
   "tax.EInvoice.Incoming.One": "1 supplier invoice approved",
   "tax.EInvoice.Incoming.Many": "{0} supplier invoices approved",
   "tax.EInvoice.Open": "Open",
-  "tax.EInvoice.Duty": "Mandatory for all invoices to businesses from 1 January 2028.",
+  "tax.EInvoice.Duty": "Mandatory for all invoices to businesses from {0}.",
   "tax.Case.NoTax": "no tax",
   "tax.Case.On": "Offered",
   "tax.Case.Off": "Switched off",

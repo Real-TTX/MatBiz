@@ -124,7 +124,7 @@ public sealed class TaxReportService
         ArgumentNullException.ThrowIfNull(period);
         _scope.Demand(TaxModule.Read);
         var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
-        return new EInvoiceShareDto(data.Outgoing, data.EInvoices, data.Incoming);
+        return new EInvoiceShareDto(data.Outgoing, data.EInvoices, data.Incoming, (await _scope.FormAsync(period.Year, ct))?.EInvoiceDuty);
     }
 
     /// <summary>

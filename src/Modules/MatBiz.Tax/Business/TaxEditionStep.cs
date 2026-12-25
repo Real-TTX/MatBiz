@@ -25,14 +25,17 @@ internal sealed class TaxEditionStep(TaxScope scope, TaxSettingsService settings
 
     public async Task ApplyAsync(JsonElement section, CancellationToken ct)
     {
-        var plan = (await PlanAsync(section, ct)).Where(c => c.Kind == EditionChangeKind.Set).ToList();
-        if (plan.Find(c => c.Key == Period) is { Value: { } period })
+        var plan = (await PlanAsync(section, ct)).Where(c => c.Kind == EditionChangeKind.Set).Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        if (plan.Contains(Period))
         {
+            var period = section.GetProperty(Period).GetString();
             await scope.Services.GetRequiredService<SettingsService>()
                 .SaveAsync(ModuleIds.Tax, SettingScope.Company, new SettingsInput(new Dictionary<string, string?> { [TaxModule.VatPeriod] = period }), ct);
         }
 
-        var cases = plan.Where(c => c.Key.StartsWith(Cases + ".", StringComparison.Ordinal)).ToDictionary(c => c.Key[(Cases.Length + 1)..], c => c.Value == bool.TrueString, StringComparer.Ordinal);
+        var cases = section.TryGetProperty(Cases, out var named)
+            ? named.EnumerateObject().Where(c => plan.Contains(Cases + "." + c.Name)).ToDictionary(c => c.Name, c => c.Value.GetBoolean(), StringComparer.Ordinal)
+            : [];
         if (cases.Count > 0)
         {
             await settings.SwitchAsync(cases, ct);
@@ -56,21 +59,22 @@ internal sealed class TaxEditionStep(TaxScope scope, TaxSettingsService settings
             {
                 var known = property.Value.ValueKind == JsonValueKind.String && Enum.GetNames<TaxPeriodKind>().Contains(property.Value.GetString(), StringComparer.Ordinal);
                 var kind = !known ? EditionChangeKind.Unavailable : scope.OwnSetting(TaxModule.VatPeriod) is null ? EditionChangeKind.Set : EditionChangeKind.Skip;
-                plan.Add(new EditionChangeDto(Section, kind, Period, scope.T("tax.Setting.Period"), property.Value.ToString()));
+                plan.Add(new EditionChangeDto(Section, kind, Period, scope.T("tax.Setting.Period"), known ? scope.T("tax.Kind." + property.Value.GetString()) : null));
             }
             else if (property.Name == Cases && property.Value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var entry in property.Value.EnumerateObject())
                 {
                     var known = profile.Case(entry.Name) is not null;
-                    var kind = !known || entry.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ? EditionChangeKind.Unavailable
+                    var says = entry.Value.ValueKind is JsonValueKind.True or JsonValueKind.False;
+                    var kind = !known || !says ? EditionChangeKind.Unavailable
                         : chosen.Add(entry.Name) ? EditionChangeKind.Set : EditionChangeKind.Skip;
-                    plan.Add(new EditionChangeDto(Section, kind, Cases + "." + entry.Name, known ? scope.CaseName(profile, entry.Name) : null, entry.Value.ToString()));
+                    plan.Add(new EditionChangeDto(Section, kind, Cases + "." + entry.Name, known ? scope.CaseName(profile, entry.Name) : null, says ? scope.T(entry.Value.GetBoolean() ? "tax.Case.On" : "tax.Case.Off") : null));
                 }
             }
             else
             {
-                plan.Add(new EditionChangeDto(Section, EditionChangeKind.Unavailable, property.Name, null, property.Value.ToString()));
+                plan.Add(new EditionChangeDto(Section, EditionChangeKind.Unavailable, property.Name));
             }
         }
 

@@ -223,7 +223,7 @@
   "tax.EInvoice.Incoming.One": "1 Eingangsrechnung freigegeben",
   "tax.EInvoice.Incoming.Many": "{0} Eingangsrechnungen freigegeben",
   "tax.EInvoice.Open": "Öffnen",
-  "tax.EInvoice.Duty": "Ab 01.01.2028 Pflicht für alle Ausgangsrechnungen an Unternehmen.",
+  "tax.EInvoice.Duty": "Ab {0} Pflicht für alle Ausgangsrechnungen an Unternehmen.",
   "tax.Case.NoTax": "ohne Steuer",
   "tax.Case.On": "Wird angeboten",
   "tax.Case.Off": "Ausgeschaltet",

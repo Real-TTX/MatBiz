@@ -255,9 +255,9 @@
                         }
                     </li>
                 }
-                @if (r.Country == "DE")
+                @if (Model.EInvoices.DutyFrom is { } duty)
                 {
-                    <li class="mat-item mat-item--wrap"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty"]</span></span></li>
+                    <li class="mat-item mat-item--wrap"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty", TaxView.Day(duty)]</span></span></li>
                 }
             </ul>
         </section>

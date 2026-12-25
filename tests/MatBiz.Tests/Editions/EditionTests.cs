@@ -116,13 +116,13 @@ public sealed class EditionTests(EditionsFactory app)
         var preview = await app.EditionsAsync(EditionActors.Member(company), e => e.PreviewAsync("probe"));
 
         Assert.Equal(
-            ["nothere", "nothere.list", "nothere.thing:x", "nothere.key", "nothere.tile"],
+            ["nothere", "nothere.list", "nothere.thing:x", "nothere.key", "nothere.tile", "profile"],
             preview.Changes.Where(c => c.Kind == EditionChangeKind.Unavailable).Select(c => c.Key));
 
-        // a section without a step (the tax profile comes with S-01) is "not applied yet"
+        // the module tax (S-01) knows the section and says what of it it does not know
         var tax = preview.Sections.Single(s => s.Section == "tax");
-        Assert.False(tax.IsApplied);
-        Assert.Empty(tax.Changes);
+        Assert.True(tax.IsApplied);
+        Assert.Equal((EditionChangeKind.Unavailable, "profile"), tax.Changes.Select(c => (c.Kind, c.Key)).Single());
         Assert.True(preview.Sections.Single(s => s.Section == "numbers").IsApplied);
 
         // the home page (K-18): the tile of the shop is set, the one of a module that is not there is left out

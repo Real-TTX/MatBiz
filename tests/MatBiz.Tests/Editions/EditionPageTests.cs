@@ -105,7 +105,7 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.DoesNotContain("data-change=\"nothere\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<span class=\"mat-item__title\">nothere", html, StringComparison.Ordinal);
         Assert.Contains("noch nicht verfügbar", html, StringComparison.Ordinal);
-        Assert.Contains("wird noch nicht angewendet", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("wird noch nicht angewendet", html, StringComparison.Ordinal); // every section has its step since S-01
         Assert.Contains("Von dieser Branche nicht gebraucht", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/Settings/Modules#module-extra\"", html, StringComparison.Ordinal);
 

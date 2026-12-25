@@ -27,6 +27,9 @@ public static class MatBizWeb
         ArgumentNullException.ThrowIfNull(services);
 
         TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
+
+        // the texts of the module tax stand beside the names of its cases and rates, which the rules of the domain print (S-01)
+        TextCatalog.AddSource(typeof(Domain.Tax.TaxTexts).Assembly);
         services.TryAddSingleton(new RightGuardOptions());
 
         // K-18: how "Heute" draws its charts: with mat-chart, unless the configuration Home:MatChart says false
