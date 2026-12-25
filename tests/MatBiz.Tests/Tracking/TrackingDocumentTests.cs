@@ -51,6 +51,28 @@ public sealed class TrackingDocumentTests(TrackingFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_part_of_several_batches_is_printed_on_no_invoice_even_when_one_had_no_quantity()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var item = await app.ItemAsync(admin, TrackingMode.Batch);
+        await app.InvoicesAsync(admin);
+        await app.ReceiveAsync(admin, item, 10m, Batches(("TA", 6m, null), ("TB", 4m, null)));
+
+        // the first row takes the rest of the line: the rest of the delivery, not of an invoice
+        var delivery = await app.ShipAsync(admin, item, 10m, Batches(("TA", null, null), ("TB", 4m, null)));
+        var part = await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(InvoicingDocuments.Invoice, [delivery.Id], [new SuccessorLineInput(delivery.Lines.Single(l => l.ItemId == item.Id).Id, 5m)])));
+        Assert.DoesNotContain("Charge", await app.PdfTextAsync(admin, part.Id), StringComparison.Ordinal);
+        await app.DocsAsync(admin, async d =>
+        {
+            await d.DeleteDraftAsync(part.Id, part.Revision);
+            return 0;
+        });
+        var paper = await app.PdfTextAsync(admin, (await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(InvoicingDocuments.Invoice, [delivery.Id])))).Id);
+        Assert.Contains("Charge TA (6)", paper, StringComparison.Ordinal);
+        Assert.Contains("Charge TB (4)", paper, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Partial_deliveries_name_their_own_numbers_and_a_line_with_another_item_loses_them()
     {
         var (_, admin) = await app.CompanyAsync();
@@ -126,6 +148,31 @@ public sealed class TrackingDocumentTests(TrackingFactory app)
 
         // and all of it back again
         await app.TakeBackAsync(admin, delivery.Id);
+        await app.AgreesAsync(admin, item);
+        Assert.Empty(await app.OpenAsync(admin, item));
+        Assert.Equal((SerialStatus.Out, SerialStatus.InStock), ((await app.SerialAsync(admin, item, "E-1")).Status, (await app.SerialAsync(admin, item, "E-2")).Status));
+    }
+
+    [DatabaseFact]
+    public async Task A_cancelled_order_that_moved_both_ways_brings_each_piece_back()
+    {
+        var (company, admin) = await app.CompanyAsync();
+        await app.SetAsync(company.Id, StockModule.IssueOn, StockModule.IssueOnOrder, ModuleIds.Stock);
+        var item = await app.ItemAsync(admin, TrackingMode.Serial);
+        await app.ReceiveAsync(admin, item, 2m, Serials("E-1", "E-2"));
+        await app.BookAsync(admin, item, -1m, Serials("E-1"));
+        await app.DispatchAsync();
+        var order = await app.OrderAsync(admin, await app.CustomerAsync(admin), (item, 1m), (item, -1m));
+        var draft = await app.PackAsync(admin, order, 1m, -1m);
+        await app.IssueAsync(admin, await app.NumberedAsync(admin, draft.Id, Serials("E-2"), Serials("E-1")));
+        await app.DispatchAsync();
+        await app.DocsAsync(admin, async d => await d.TransitionAsync(order.Id, OrderActions.Complete, (await d.GetAsync(order.Id))!.Revision));
+        await app.AgreesAsync(admin, item);
+        Assert.Equal((SerialStatus.InStock, SerialStatus.Out), ((await app.SerialAsync(admin, item, "E-1")).Status, (await app.SerialAsync(admin, item, "E-2")).Status));
+
+        await app.TakeBackAsync(admin, draft.Id);
+        await app.DispatchAsync();
+        await app.DocsAsync(admin, async d => await d.TransitionAsync(order.Id, OrderActions.Cancel, (await d.GetAsync(order.Id))!.Revision, "Zur\u00fcck"));
         await app.AgreesAsync(admin, item);
         Assert.Empty(await app.OpenAsync(admin, item));
         Assert.Equal((SerialStatus.Out, SerialStatus.InStock), ((await app.SerialAsync(admin, item, "E-1")).Status, (await app.SerialAsync(admin, item, "E-2")).Status));

@@ -473,6 +473,18 @@ public static partial class ArchitectureRules
         return violations;
     }
 
+    /// <summary>A <c>mat-alert--…</c> below <paramref name="folders"/> MatUi does not know: it draws such a banner as a mere information, whatever it says.</summary>
+    public static IReadOnlyList<string> UnknownAlerts(IEnumerable<string> folders) =>
+        [.. folders.SelectMany(f => Repo.SourceFiles(f, ".cshtml"))
+            .SelectMany(f => UnknownAlerts(File.ReadAllText(f)).Select(a => $"{Repo.Relative(f)}:{a.Line}: mat-alert--{a.Name}"))];
+
+    /// <summary>The unknown ones of a page; one whose name is worked out (<c>mat-alert--@tone</c>) is not looked at.</summary>
+    public static IReadOnlyList<(int Line, string Name)> UnknownAlerts(string page) =>
+        [.. AlertRegex().Matches(page).Where(m => m.Groups["name"].Value is not ("danger" or "info" or "success" or "warning")).Select(m => (LineOf(page, m.Index), m.Groups["name"].Value))];
+
+    [GeneratedRegex("mat-alert--(?<name>[a-z]+)")]
+    private static partial Regex AlertRegex();
+
     /// <summary>
     /// A page with <c>OnPost</c> and another <c>OnPost…</c> below <paramref name="folders"/> whose own form names neither a handler (<c>asp-page-handler=""</c> for <c>OnPost</c>) nor an
     /// <c>action</c>: once the other one answered with the page itself, its address has <c>?handler=…</c>, and the form's "Speichern" runs that one again.

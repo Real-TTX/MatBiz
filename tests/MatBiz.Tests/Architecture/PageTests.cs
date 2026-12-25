@@ -26,4 +26,11 @@ public sealed class PageTests
     [Fact]
     public void No_page_has_an_inline_style_or_script() =>
         Expect.None(ArchitectureRules.InlineStylesAndScripts([Repo.Web, Repo.Host]));
+
+    [Fact]
+    public void Every_banner_is_one_MatUi_knows()
+    {
+        Expect.None(ArchitectureRules.UnknownAlerts([Repo.Web, Repo.Host]));
+        Assert.Equal((2, "error"), Assert.Single(ArchitectureRules.UnknownAlerts("<div class=\"mat-alert mat-alert--info\">\n<div class=\"mat-alert mat-alert--error\">")));
+    }
 }

@@ -5,6 +5,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
+using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
@@ -118,6 +119,10 @@ public sealed class TrackingFactory : BizFactory
             : l).ToList();
         return await DocsAsync(actor, d => d.UpdateAsync(draft, input with { Lines = lines }, document.Revision));
     }
+
+    /// <summary>The fields of a line, as a page draws them.</summary>
+    public Task<IReadOnlyList<LineFieldDto>> FieldsAsync(BizActor actor, LineContext line, JsonElement? data = null) =>
+        AsAsync(actor, sp => ActivatorUtilities.CreateInstance<TrackingLineExtension>(sp).FieldsAsync(line, data, CancellationToken.None));
 
     // ------------------------------------------------------------------------------------------------------------- goods
 

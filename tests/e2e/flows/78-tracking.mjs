@@ -207,8 +207,15 @@ export default async function tracking({ page, base, view, check, shot, noOverfl
   await go('#tracking-assign button[type="submit"]');
   check(at() === '/tracking/Open' && !(await text('main')).includes(cleaner.name), 'nothing of it waits any more');
 
-  await open(`/stock/Book?item=${amplifier.id}`);
+  // an item chosen in the form: its fields come first, with everything that was typed, and only then it is booked
+  await open('/stock/Book');
+  await set(page, '#stock-book [name="item"]', amplifier.id);
   await page.fill('#stock-book [name="Quantity"]', '1');
+  await page.fill('#stock-book [name="Note"]', 'aus dem Regal');
+  await go('#stock-book [data-stock-save]');
+  check(await page.locator('[data-stock-new-fields]').count() === 1 && await page.locator('#stock-book [name="Ext[tracking.numbers.serials]"]').count() === 1, 'the form asks for the numbers of the chosen item');
+  check(await page.inputValue('#stock-book [name="Quantity"]') === '1' && await page.inputValue('#stock-book [name="Note"]') === 'aus dem Regal', 'and keeps what was typed');
+  await picture('book-fields');
   await go('#stock-book [data-stock-save]');
   await until('/tracking/Open', '[data-open-assignments]', amplifier.name);
   await go(`[data-open-assignments] a:has-text("${amplifier.name}")`);
