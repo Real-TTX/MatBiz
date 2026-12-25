@@ -28,6 +28,8 @@
   "search.Group.purchasing.receipt": "Wareneingänge",
   "search.Group.payments.payment": "Zahlungen",
   "search.Group.payments.dunningNotice": "Mahnungen",
+  "search.Group.bank.transaction": "Bankumsätze",
+  "search.Group.bank.account": "Bankkonten",
   "search.Group.purchasing.invoice": "Eingangsrechnungen",
   "search.Group.purchasing.creditNote": "Lieferantengutschriften"
 }

@@ -1,0 +1,109 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.AssignModel
+@using MatBiz.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var t = Model.Movement;
+    string Money(decimal amount) => BankView.Money(amount, t.Currency);
+    ViewData["Title"] = L["bank.Assign.Title"].Value;
+    ViewData["PageSub"] = BankView.Name(t) + " \u00b7 " + Money(Math.Sign(t.Amount) * t.Rest);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (BankView.Name(t), BankView.Transaction(t.Id)), (L["bank.Assign.Title"].Value, null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Proposal is { } proposal)
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-q="@Model.Query" novalidate id="bank-assign">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        @foreach (var key in Model.Keys)
+        {
+            <input type="hidden" name="Keys" value="@key" />
+        }
+        @for (var i = 0; i < proposal.Items.Count; i++)
+        {
+            var item = proposal.Items[i];
+            <div class="mat-card" data-assign-item="@BankView.Number(item)">
+                <div class="mat-card__head mat-d-flex mat-flex-wrap mat-items-center mat-justify-between">
+                    <h2 class="mat-card__title mat-mono">@BankView.Number(item)</h2>
+                    <span class="mat-nowrap mat-muted">@L["bank.Assign.Open", Money(item.Open)]</span>
+                </div>
+                <div class="mat-card__body mat-form__grid">
+                    <input type="hidden" name="Items" value="@item.ItemId" />
+                    <input type="hidden" name="Kinds" value="@item.Kind" />
+                    <mat-field name="@($"Amounts[{i}]")" label="@L["bank.Column.Amount"]" value="@Model.Amounts[i]" inputmode="decimal" maxlength="24" hint="@item.PartnerName" required full />
+                    @if (item.DiscountAllowed > 0m)
+                    {
+                        <mat-field name="@($"Discounts[{i}]")" label="@L["bank.Assign.Discount"]" value="@Model.Discounts[i]" inputmode="decimal" maxlength="24" hint="@L["bank.Assign.Discount.Hint", Money(item.DiscountAllowed)]" full />
+                    }
+                </div>
+            </div>
+        }
+        @if (proposal.Rest > 0m)
+        {
+            <div class="mat-card" data-assign-rest>
+                <div class="mat-card__body">
+                    @if (proposal.CanCredit)
+                    {
+                        <mat-field name="Credit" kind="switch" label="@L["bank.Assign.Credit", Money(proposal.Rest)]" hint="@L["bank.Assign.Credit.Hint"]" value="@(Model.Credit ? "true" : "false")" full />
+                    }
+                    else
+                    {
+                        <p>@L["bank.Assign.Rest", Money(proposal.Rest)]</p>
+                    }
+                </div>
+            </div>
+        }
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" id="bank-assign-do">@UiHtml.Icon("check")<span>@L["bank.Assign.Do"]</span></button>
+            <a class="mat-btn mat-btn--secondary" href="@BankView.Assign(t.Id)">@UiHtml.Icon("back")<span>@L["bank.Assign.Other"]</span></a>
+        </div>
+    </form>
+}
+else
+{
+    <form class="mat-form" method="get" id="bank-assign-search">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <mat-field name="q" label="@L["bank.Assign.Search"]" value="@Model.Query" maxlength="100" autocomplete="off" full />
+    </form>
+    <form class="mat-form" method="post" asp-page-handler="Check" asp-route-id="@Model.Id" novalidate id="bank-assign-choose">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="q" value="@Model.Query" />
+        @if (Model.Matches.Count == 0)
+        {
+            <partial name="_MatEmpty" model="@(new EmptyStateModel(BankModule.BankIcon, L["bank.Assign.None.Title"].Value, L["bank.Assign.None.Text"].Value, false, null, null))" />
+        }
+        else
+        {
+            <div class="mat-card" id="Items">
+                <div class="mat-card__body">
+                    <div class="mat-checks" role="group" aria-label="@L["bank.Assign.Items"]">
+                        @foreach (var m in Model.Matches)
+                        {
+                            <label class="mat-check" data-choice="@BankView.Number(m)">
+                                <input type="checkbox" name="Items" value="@m.ItemId" checked="@Model.Items.Contains(m.ItemId)" disabled="@(!m.CanAssign)" />
+                                <span class="mat-check__text">
+                                    <span><strong class="mat-mono">@BankView.Number(m)</strong> · <span class="mat-nowrap">@BankView.Money(m.Open, m.Currency)</span></span>
+                                    <small class="mat-muted">@string.Join(" \u00b7 ", new[] { m.PartnerName, m.CanAssign ? L["bank.Assign.Due", BankView.Day(m.DueDate ?? m.DocumentDate)].Value : L["bank.Assign.OtherCurrency"].Value }.Where(x => !string.IsNullOrEmpty(x)))</small>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                    @if (Model.HasMore)
+                    {
+                        <p class="mat-muted mat-mt-4">@L["bank.Assign.More"]</p>
+                    }
+                </div>
+            </div>
+        }
+        <div class="mat-btn-row">
+            @if (Model.Matches.Count > 0)
+            {
+                <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["bank.Import.Next"]</span></button>
+            }
+            <a class="mat-btn mat-btn--secondary" href="@BankView.Transaction(t.Id)">@UiHtml.Icon("back")<span>@L["bank.Back"]</span></a>
+        </div>
+    </form>
+}

@@ -417,6 +417,34 @@ Abo speichert oder ausführt, braucht dazu `invoicing.write`, und `invoicing.iss
 - `priceMode` ist `Net`, wenn nichts mitkommt, wie bei jedem Beleg; die Vorgabe der Firma setzt nur die Seite.
 - `subscriptions.run.failed` hört, wer `subscriptions.read` hat: Es nennt weder die Rechnung noch den Kunden.
 
+### `bank` (Bank, E-06)
+
+Unter `/api/apps/v1/bank` (Modul `bank`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `bank.read`, `.import` (Dateien einlesen), `.match`
+(zuordnen, aufheben, beiseitelegen), `.manage` (Konten). Rechnungen stehen nur mit `invoicing.read` bzw. `purchasing.read` in den Antworten, sonst fehlen Nummer und
+Verweis. Gebucht wird im Modul der Rechnung: Zuordnen und Aufheben brauchen auch dessen Rechte.
+
+Ein Umsatz wird nie geändert und nie gelöscht. Er ist `Open`, `Matched` (die Teile ergeben genau seinen Betrag) oder `Ignored` (mit Notiz). `amount` hat ein
+Vorzeichen: Eingang positiv.
+
+| Weg | Was |
+|---|---|
+| `GET/POST accounts`, `GET/PUT/DELETE accounts/{id}` | Konten mit Saldo und Zahl der offenen Umsätze; `DELETE` schaltet ein Konto nur ab |
+| `POST accounts/{id}/imports/preview` | eine Datei lesen, ohne etwas zu speichern: Formular mit `file` (CSV, CAMT oder MT940, höchstens 10 MB) und bei Bedarf `mapping` (JSON, Spalten ab 0). Die Antwort nennt Format, Spalten, die ersten Zeilen, `added`, `duplicates`, `problems` (`code` und Text) und einen `token` |
+| `POST accounts/{id}/imports` | übernehmen: `{ "token", "mapping" }` eine Stunde lang, oder die Datei selbst. Was schon da ist, zählt als Dublette |
+| `GET accounts/{id}/imports` | die eingelesenen Dateien |
+| `GET transactions`, `GET transactions/{id}` | Liste (K-12): `state`, `direction` (`in`, `out`), `account`, `q`, `sort` (`date`, `amount`, `name`); ein Umsatz mit seinen Zuordnungen |
+| `GET transactions/{id}/candidates?all=&q=` | Vorschläge mit Punkten und Gründen, der beste zuerst; `all=true` hängt jeden anderen offenen Posten an |
+| `GET transactions/{id}/proposal?item=&item=&discount=` | was der Umsatz von diesen Posten begleicht und welches Skonto am Buchungstag gilt; bucht nichts |
+| `POST transactions/{id}/assign` | `{ "allocations": [{ "id", "kind", "itemId", "amount", "discount", "credit" }] }`: je Teil eine Zahlung. `credit` bleibt als Guthaben des Kunden |
+| `POST transactions/{id}/unassign` | `{ "allocationId", "reason" }`: die Zahlung zurücknehmen; ohne `allocationId` alle |
+| `POST transactions/{id}/ignore`, `…/reopen` | beiseitelegen (`note` Pflicht), zurückholen |
+| `POST transactions/auto-match` | `{ "accountId" }` (leer: alle Konten): bucht, was eindeutig ist → `checked`, `matched` |
+
+- Gib jedem Teil eine selbst gewählte `id`: Derselbe Aufruf noch einmal bucht nichts, sondern antwortet mit dem, was gilt.
+- Lehnt das Modul der Rechnung einen Teil ab, werden dieser und die folgenden nicht zugeordnet; die davor bleiben.
+- Codes: `already_matched` und `busy` (beide `409`), `ignored`, `exceeds_movement`, `exceeds_open`, `item_not_found`, `item_twice`, `currency_mismatch`, `id_taken`,
+  `nothing_assigned`; beim Einlesen `missing_columns`, `too_large`, `file_gone` (die Vorschau ist zu alt), `several_accounts`, `wrong_currency`; dazu die Codes von `payments` und `purchasing`.
+
 ### `stock` (Lager & Bestand, W-01)
 
 Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`

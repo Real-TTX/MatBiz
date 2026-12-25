@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.UnassignModel
+@using MatBiz.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var t = Model.Movement;
+    ViewData["Title"] = L["bank.Unassign.Title"].Value;
+    ViewData["PageSub"] = L["bank.Unassign.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (BankView.Name(t), BankView.Transaction(t.Id)), (L["bank.Unassign.Title"].Value, null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-allocation="@Model.Allocation" novalidate id="bank-unassign">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Allocation" value="@Model.Allocation" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Model.Name</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["bank.Column.Reason"]" value="@Model.Reason" maxlength="300" autocomplete="off" autofocus full />
+        </div>
+    </div>
+    <mat-buttons save="@L["bank.Action.Unassign"].Value" save-icon="undo" back="@BankView.Transaction(t.Id)" />
+</form>

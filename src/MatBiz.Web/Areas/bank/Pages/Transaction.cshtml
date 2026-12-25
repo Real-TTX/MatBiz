@@ -1,0 +1,143 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.TransactionModel
+@using MatBiz.Bank
+@using MatBiz.Contracts.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var t = Model.Movement;
+    var state = BankView.State(t);
+    string Money(decimal amount) => BankView.Money(amount, t.Currency);
+    ViewData["Title"] = BankView.Name(t);
+    ViewData["PageSub"] = BankView.Day(t.BookingDate) + " \u00b7 " + t.AccountName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (BankView.Name(t), null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<div class="mat-card" data-movement="@t.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title mat-nowrap" data-movement-amount>@Money(t.Amount)</h2>
+        <span class="@state.Css" data-movement-state="@t.State">@state.Label</span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            @if (t.Purpose is { } purpose)
+            {
+                <dt>@L["bank.Column.Purpose"]</dt>
+                <dd class="mat-break">@purpose</dd>
+            }
+            @if (t.CounterpartyIban is { } iban)
+            {
+                <dt>@L["bank.Column.Iban"]</dt>
+                <dd class="mat-mono mat-break">@(MatBiz.Domain.Companies.Iban.IsValid(iban) ? MatBiz.Domain.Companies.Iban.Format(iban) : iban)</dd>
+            }
+            @if (t.EndToEndId is { } reference)
+            {
+                <dt>@L["bank.Column.Reference"]</dt>
+                <dd class="mat-break">@reference</dd>
+            }
+            @if (t.ValueDate is { } value && value != t.BookingDate)
+            {
+                <dt>@L["bank.Column.ValueDate"]</dt>
+                <dd>@BankView.Day(value)</dd>
+            }
+            @if (t.Assigned > 0m && t.Rest > 0m)
+            {
+                <dt>@L["bank.Column.Rest"]</dt>
+                <dd class="mat-nowrap" data-movement-rest><strong>@Money(t.Rest)</strong></dd>
+            }
+            @if (t.Note is { } note)
+            {
+                <dt>@L["bank.Column.Note"]</dt>
+                <dd class="mat-break" data-movement-note>@note</dd>
+            }
+        </dl>
+    </div>
+    @if (Model.Has(BankRights.Match) && t.State != BankTransactionState.Matched)
+    {
+        <div class="mat-card__foot">
+            @if (t.State == BankTransactionState.Ignored)
+            {
+                <form method="post" asp-page-handler="Reopen" asp-route-id="@t.Id" id="bank-reopen">
+                    <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("undo")<span>@L["bank.Action.Reopen"]</span></button>
+                </form>
+            }
+            else
+            {
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <a class="mat-btn @(Model.Matches.Count == 0 ? "mat-btn--primary" : "mat-btn--secondary")" href="@BankView.Assign(t.Id)" data-movement-assign>@UiHtml.Icon("link")<span>@L["bank.Action.Choose"]</span></a>
+                    @if (t.Assigned == 0m)
+                    {
+                        <a class="mat-btn mat-btn--secondary" href="/bank/Ignore?id=@t.Id" data-movement-ignore>@UiHtml.Icon("x-circle")<span>@L["bank.Action.Ignore"]</span></a>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+@if (t.Allocations.Count > 0)
+{
+    <div class="mat-card" data-allocations>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Allocations.Title"]</h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                @foreach (var a in t.Allocations)
+                {
+                    <dt class="mat-mono">@if (Model.Hrefs.TryGetValue(a.Id, out var href)) { <a href="@href">@a.DocumentNumber</a> } else { <text>@(a.DocumentNumber ?? L["bank.Allocations.Hidden"].Value)</text> }</dt>
+                    <dd data-allocation="@(a.TakenBack ? "back" : "stands")">
+                        <strong class="mat-nowrap">@Money(a.Amount)</strong>
+                        @if (a.Discount > 0m)
+                        {
+                            <span class="mat-nowrap">· @L["bank.Allocations.Discount", Money(a.Discount)]</span>
+                        }
+                        @if (a.Credit > 0m)
+                        {
+                            <span class="mat-nowrap">· @L["bank.Allocations.Credit", Money(a.Credit)]</span>
+                        }
+                        @if (a.TakenBack)
+                        {
+                            <span class="mat-pill">@L["bank.Allocations.Back"]</span>
+                        }
+                        else if (a.PaymentId is null)
+                        {
+                            <span class="mat-pill mat-pill--warning">@L["bank.Allocations.Pending"]</span>
+                        }
+                        else if (Model.Has(BankRights.Match))
+                        {
+                            <br /><a href="/bank/Unassign?id=@t.Id&amp;allocation=@a.Id" data-unassign>@L["bank.Action.Unassign"]</a>
+                        }
+                    </dd>
+                }
+            </dl>
+            @if (t.MatchedAutomatically)
+            {
+                <p class="mat-muted mat-mt-4" data-automatic>@L["bank.Allocations.Automatic"]</p>
+            }
+        </div>
+    </div>
+}
+@if (Model.Matches.Count > 0)
+{
+    <div class="mat-card" data-matches>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Matches.Title"]</h2></div>
+        @foreach (var m in Model.Matches)
+        {
+            <div class="mat-card__body" data-match="@BankView.Number(m)">
+                <div class="mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
+                    <div>
+                        <strong class="mat-mono">@BankView.Number(m)</strong> · <span class="mat-nowrap">@BankView.Money(m.Open, m.Currency)</span>
+                        @if (m.PartnerName is { } partner)
+                        {
+                            <div>@partner</div>
+                        }
+                        <div class="mat-small mat-text-muted">@string.Join(" \u00b7 ", m.Reasons.Select(r => r.Text))</div>
+                    </div>
+                    @if (Model.Has(BankRights.Match) && m.CanAssign)
+                    {
+                        <a class="mat-btn @(m == Model.Matches[0] ? "mat-btn--primary" : "mat-btn--secondary")" href="@BankView.Assign(t.Id, m.ItemId)" data-match-assign>@UiHtml.Icon("link")<span>@L["bank.Action.Assign"]</span></a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

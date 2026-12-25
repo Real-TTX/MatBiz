@@ -1,0 +1,95 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.IndexModel
+@using MatBiz.Bank
+@using MatBiz.Contracts.Bank
+@using MatBiz.Web.Areas.Bank
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["bank.Transactions.Title"].Value;
+    ViewData["PageSub"] = L["bank.Transactions.Sub"].Value;
+    var list = Model.List;
+    var canImport = Model.Has(BankRights.Import) && Model.Accounts.Any(a => a.IsActive);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<BankTransactionDto>("name", @<a href="@BankView.Transaction(item.Id)">@BankView.Name(item)</a>),
+            BizTable.Column<BankTransactionDto>("date", @<span class="mat-nowrap">@BankView.Day(item.BookingDate)</span>),
+            BizTable.Column<BankTransactionDto>("purpose", @<span class="mat-break">@(item.Purpose is { Length: > 90 } purpose ? purpose[..90] + "\u2026" : item.Purpose ?? "\u2013")</span>, hideOnPhone: true),
+            BizTable.Column<BankTransactionDto>("account", @<text>@item.AccountName</text>, hideOnPhone: true),
+            BizTable.Column<BankTransactionDto>("documents", @<span class="mat-mono">@MatBiz.Web.Areas.Bank.Pages.IndexModel.Documents(item)</span>, hideOnPhone: true),
+            BizTable.Column<BankTransactionDto>("state", @<span class="@BankView.State(item).Css" data-movement-state="@item.State">@BankView.State(item).Label</span>),
+            BizTable.Column<BankTransactionDto>("amount", @<span class="mat-nowrap @(item.Amount > 0m ? "mat-text-success" : null)">@BankView.Money(item.Amount, item.Currency)</span>),
+        ],
+        t => t.State == BankTransactionState.Open && Model.Has(BankRights.Match)
+            ? [new RowAction("link", L["bank.Action.Assign"].Value, BankView.Transaction(t.Id))]
+            : [new RowAction("eye", L["bank.Action.Open"].Value, BankView.Transaction(t.Id))]);
+}
+@section TopActions {
+    @if (Model.Has(BankRights.Manage))
+    {
+        <a class="mat-btn mat-btn--secondary" href="@BankModule.AccountPage" data-account-new>@UiHtml.Icon("plus")<span>@L["bank.Account.New"]</span></a>
+    }
+    @if (canImport)
+    {
+        <a class="mat-btn mat-btn--primary" href="@BankModule.ImportPage" data-bank-import>@UiHtml.Icon("upload")<span>@L["bank.Action.Import"]</span></a>
+    }
+}
+@if (Model.Accounts.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel(BankModule.BankIcon, L["bank.Accounts.Empty.Title"].Value, L["bank.Accounts.Empty.Text"].Value, false, Model.Has(BankRights.Manage) ? BankModule.AccountPage : null, L["bank.Account.New"].Value))" />
+}
+else
+{
+    <div class="mat-card" data-accounts>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Accounts.Title"]</h2></div>
+        <mat-table caption="@L["bank.Accounts.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["bank.Column.Account"]</th>
+                    <th scope="col">@L["bank.Column.Iban"]</th>
+                    <th scope="col">@L["bank.Column.BalanceDate"]</th>
+                    <th scope="col" class="mat-num">@L["bank.Column.Balance"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model.Accounts)
+                {
+                    <tr data-account="@a.Id">
+                        <td class="mat-table__primary" data-label="@L["bank.Column.Account"]">
+                            <a href="@BankModule.AccountPage?id=@a.Id">@a.Name</a>
+                            @if (!a.IsActive)
+                            {
+                                <span class="mat-pill">@L["bank.Account.Off"]</span>
+                            }
+                        </td>
+                        <td class="mat-mono mat-nowrap" data-label="@L["bank.Column.Iban"]">@(a.Iban is null ? "\u2013" : MatBiz.Domain.Companies.Iban.Format(a.Iban))</td>
+                        <td class="mat-nowrap" data-label="@L["bank.Column.BalanceDate"]">@BankView.Day(a.BalanceDate)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["bank.Column.Balance"]" data-balance>@(a.Balance is { } balance ? BankView.Money(balance, a.Currency) : "\u2013")</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+    <div class="mat-list" data-movements>
+        <partial name="_BizViews" model="Model.Views" />
+        <partial name="_MatToolbar" model="list.Toolbar" />
+        @if (list.Result.Items.Count == 0)
+        {
+            <partial name="_MatEmpty" model="@list.Empty(BankModule.BankIcon, L["bank.Transactions.Empty.Title"].Value, L["bank.Transactions.Empty.Text"].Value, canImport ? BankModule.ImportPage : null, canImport ? L["bank.Action.Import"].Value : null)" />
+        }
+        else
+        {
+            <partial name="_BizTable" model="table" />
+        }
+        <partial name="_MatPager" model="list.Pager" />
+    </div>
+    @if (Model.OpenCount > 0 && Model.Has(BankRights.Match))
+    {
+        <form method="post" asp-page-handler="AutoMatch" id="bank-auto">
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("check")<span>@L["bank.Action.AutoMatch"]</span></button>
+            </div>
+        </form>
+    }
+}

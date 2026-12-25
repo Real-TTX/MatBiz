@@ -1,0 +1,42 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.DocumentModel
+@using MatBiz.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = BankModule.Pages;
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card" data-document-movements>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Tab.Document"]</h2></div>
+    @if (Model.Movements.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["bank.Document.None"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["bank.Tab.Document"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["bank.Column.Name"]</th>
+                    <th scope="col">@L["bank.Column.Date"]</th>
+                    <th scope="col">@L["bank.Column.Account"]</th>
+                    <th scope="col" class="mat-num">@L["bank.Column.Assigned"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.Movements)
+                {
+                    <tr data-movement="@t.Id">
+                        <td class="mat-table__primary" data-label="@L["bank.Column.Name"]"><a href="@BankView.Transaction(t.Id)">@BankView.Name(t)</a></td>
+                        <td class="mat-nowrap" data-label="@L["bank.Column.Date"]">@BankView.Day(t.BookingDate)</td>
+                        <td data-label="@L["bank.Column.Account"]">@t.AccountName</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["bank.Column.Assigned"]">@BankView.Money(t.Allocations.Where(a => a.DocumentId == Model.Id && !a.TakenBack).Sum(a => a.Amount), t.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

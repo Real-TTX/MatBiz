@@ -28,6 +28,8 @@
   "search.Group.purchasing.receipt": "Goods receipts",
   "search.Group.payments.payment": "Payments",
   "search.Group.payments.dunningNotice": "Dunning letters",
+  "search.Group.bank.transaction": "Bank transactions",
+  "search.Group.bank.account": "Bank accounts",
   "search.Group.purchasing.invoice": "Supplier invoices",
   "search.Group.purchasing.creditNote": "Supplier credit notes"
 }

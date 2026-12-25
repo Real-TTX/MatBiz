@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.IgnoreModel
+@using MatBiz.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var t = Model.Movement;
+    ViewData["Title"] = L["bank.Ignore.Title"].Value;
+    ViewData["PageSub"] = L["bank.Ignore.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (BankView.Name(t), BankView.Transaction(t.Id)), (L["bank.Ignore.Title"].Value, null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="bank-ignore">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@BankView.Name(t) · <span class="mat-nowrap">@BankView.Money(t.Amount, t.Currency)</span></h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Note" label="@L["bank.Column.Note"]" value="@Model.Note" placeholder="@L["bank.Ignore.Note.Example"]" maxlength="500" autocomplete="off" required autofocus full />
+        </div>
+    </div>
+    <mat-buttons save="@L["bank.Action.Ignore"].Value" back="@BankView.Transaction(t.Id)" />
+</form>

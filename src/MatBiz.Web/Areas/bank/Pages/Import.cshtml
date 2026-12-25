@@ -1,0 +1,137 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.ImportModel
+@using MatBiz.Bank
+@using MatBiz.Contracts.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var preview = Model.Preview;
+    ViewData["Title"] = L["bank.Import.Title"].Value;
+    ViewData["PageSub"] = preview is null ? L["bank.Import.Sub"].Value : string.Join(" \u00b7 ", new[] { Model.AccountName, preview.FileName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (L["bank.Import.Title"].Value, null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+@if (preview is null)
+{
+    <form class="mat-form" method="post" enctype="multipart/form-data" asp-page-handler="" asp-route-account="@Model.Account" asp-route-token="@Model.Token" novalidate id="bank-import">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                @if (Model.Accounts.Count == 1)
+                {
+                    <input type="hidden" name="account" value="@Model.Account" />
+                    <p class="mat-muted" data-import-account>@L["bank.Import.Into", Model.AccountName]</p>
+                }
+                else
+                {
+                    <mat-field name="account" kind="select" label="@L["bank.Column.Account"]" value="@Model.Account?.ToString("D")" options="Model.Accounts" required full />
+                }
+                <mat-field name="file" kind="file" label="@L["bank.Import.File"]" hint="@L["bank.Import.File.Hint"]" required accept=".csv,.txt,.xml,.sta,.mt940,.940" max-size="@(MatBiz.Web.Areas.Bank.Pages.ImportModel.MaxSizeMb + " MB")"
+                           msg-required="@L["bank.Error.FileRequired"]" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["bank.Import.Next"].Value" save-icon="arrow-right" back="@BankModule.Pages" />
+    </form>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="Import" novalidate id="bank-import-check">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="account" value="@Model.Account" />
+        <input type="hidden" name="token" value="@Model.Token" />
+        @if (preview.Problems.Count > 0)
+        {
+            <div class="mat-alert @(preview.CanImport ? "mat-alert--warning" : "mat-alert--danger")" role="alert" data-import-problems>
+                @UiHtml.Icon("alert")
+                <div class="mat-alert__body">
+                    @foreach (var problem in preview.Problems.Take(5))
+                    {
+                        <p data-problem="@problem.Code">@problem.Text</p>
+                    }
+                    @if (preview.Problems.Count > 5)
+                    {
+                        <p>@L["bank.Import.MoreProblems", preview.Problems.Count - 5]</p>
+                    }
+                </div>
+            </div>
+        }
+        @if (preview.Total > 0)
+        {
+            <div class="mat-card" data-import-result>
+                <div class="mat-card__body">
+                    <dl class="mat-kv">
+                        <dt>@L["bank.Import.New"]</dt>
+                        <dd data-import="added"><strong>@preview.Added</strong></dd>
+                        <dt>@L["bank.Import.Known"]</dt>
+                        <dd data-import="duplicates">@preview.Duplicates</dd>
+                        @if (preview.Balance is { } balance)
+                        {
+                            <dt>@L["bank.Import.Balance", BankView.Day(preview.BalanceDate)]</dt>
+                            <dd class="mat-nowrap">@BankView.Money(balance, preview.Lines[0].Currency)</dd>
+                        }
+                    </dl>
+                    @if (preview.Similar > 0)
+                    {
+                        <p class="mat-text-warning mat-mt-4" data-import="similar">@L["bank.Import.Similar", preview.Similar]</p>
+                    }
+                </div>
+            </div>
+            <div class="mat-card" data-import-lines>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Import.First"]</h2></div>
+                <mat-table caption="@L["bank.Import.First"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["bank.Column.Name"]</th>
+                            <th scope="col">@L["bank.Column.Date"]</th>
+                            <th scope="col" class="mat-num">@L["bank.Column.Amount"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in preview.Lines)
+                        {
+                            <tr>
+                                <td class="mat-table__primary" data-label="@L["bank.Column.Name"]">
+                                    <div class="mat-text-start">
+                                        <span>@(line.CounterpartyName ?? L["bank.Unnamed"].Value)</span>
+                                        @if (line.IsDuplicate)
+                                        {
+                                            <span class="mat-pill">@L["bank.Import.IsKnown"]</span>
+                                        }
+                                        <div class="mat-small mat-text-muted mat-break">@(line.Purpose is { Length: > 90 } purpose ? purpose[..90] + "\u2026" : line.Purpose)</div>
+                                    </div>
+                                </td>
+                                <td class="mat-nowrap" data-label="@L["bank.Column.Date"]">@BankView.Day(line.BookingDate)</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["bank.Column.Amount"]">@BankView.Money(line.Amount, line.Currency)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </div>
+        }
+        @if (preview.Headers.Count > 0)
+        {
+            <div class="mat-card" data-import-columns>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Import.Columns"]</h2></div>
+                <div class="mat-card__body mat-form__grid">
+                    @foreach (var (field, value) in Model.Fields)
+                    {
+                        <mat-field name="@field" kind="select" label="@L["bank.Map." + field]" value="@value" options="Model.Headers" />
+                    }
+                    <mat-field name="InvertSign" kind="switch" label="@L["bank.Map.InvertSign"]" value="@(preview.Mapping?.InvertSign == true ? "true" : "false")" full />
+                </div>
+            </div>
+        }
+        <div class="mat-btn-row">
+            @if (preview.CanImport)
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" id="bank-import-do">@UiHtml.Icon("check")<span>@L["bank.Import.Do"]</span></button>
+            }
+            @if (preview.Headers.Count > 0)
+            {
+                <button type="submit" class="mat-btn @(preview.CanImport ? "mat-btn--secondary" : "mat-btn--primary")" asp-page-handler="Columns" id="bank-import-columns">@L["bank.Import.Again"]</button>
+            }
+            <a class="mat-btn mat-btn--secondary" href="@BankModule.ImportPage?account=@Model.Account">@UiHtml.Icon("back")<span>@L["bank.Import.Other"]</span></a>
+        </div>
+    </form>
+}

@@ -58,6 +58,7 @@
   "audit.Record.subscriptions.subscriptionRun": "Lauf",
   "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",
   "audit.Record.payments.allocation": "Zuordnung",
+  "audit.Record.bank.bankAllocation": "Zuordnung",
   "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung",
   "audit.Record.purchasing.invoicePayment": "Zahlung"
 }

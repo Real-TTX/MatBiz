@@ -1,0 +1,76 @@
+@page
+@model MatBiz.Web.Areas.Bank.Pages.Accounts.EditModel
+@using MatBiz.Bank
+@using MatBiz.Contracts.Bank
+@using MatBiz.Web.Areas.Bank
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Name ?? L["bank.Account.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L[stored is null ? "bank.Account.New.Sub" : "bank.Account.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (title, null) };
+    ViewData["ActiveHref"] = BankModule.Pages;
+    ViewData["Width"] = "narrow";
+    var writes = Model.Has(BankRights.Manage);
+}
+@if (writes)
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="bank-account">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Name" label="@L["bank.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+                <mat-field name="Iban" label="@L["bank.Column.Iban"]" value="@Model.Iban" hint="@L["bank.Field.Iban.Hint"]" maxlength="42" autocomplete="off" full />
+                <mat-field name="BankName" label="@L["bank.Field.BankName"]" value="@Model.BankName" maxlength="200" autocomplete="off" />
+                <mat-field name="Bic" label="@L["bank.Field.Bic"]" value="@Model.Bic" maxlength="14" autocomplete="off" />
+                <mat-field name="Currency" kind="picker" label="@L["bank.Column.Currency"]" value="@Model.Currency" options="PlaceChoices.Currencies(Model.Currency)" />
+                <mat-field name="IsActive" kind="switch" label="@L["bank.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["bank.Account.Save"].Value" back="@BankModule.Pages" />
+    </form>
+}
+else if (stored is not null)
+{
+    <div class="mat-card">
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["bank.Column.Iban"]</dt>
+                <dd class="mat-mono">@(stored.Iban is null ? "\u2013" : MatBiz.Domain.Companies.Iban.Format(stored.Iban))</dd>
+                <dt>@L["bank.Field.BankName"]</dt>
+                <dd>@(stored.BankName ?? "\u2013")</dd>
+            </dl>
+        </div>
+    </div>
+}
+@if (Model.Imports.Count > 0)
+{
+    <div class="mat-card" data-imports>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Imports.Title"]</h2></div>
+        <mat-table caption="@L["bank.Imports.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["bank.Imports.File"]</th>
+                    <th scope="col">@L["bank.Column.Date"]</th>
+                    <th scope="col" class="mat-num">@L["bank.Import.New"]</th>
+                    <th scope="col" class="mat-num">@L["bank.Import.Known"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Model.Imports)
+                {
+                    <tr data-import-row="@i.Id">
+                        <td class="mat-table__primary mat-break" data-label="@L["bank.Imports.File"]">@if (i.FileId is not null) { <a href="@BankModule.AccountPage?handler=File&amp;id=@stored!.Id&amp;import=@i.Id" download>@(i.FileName ?? i.Source.ToString())</a> } else { <text>@(i.FileName ?? i.Source.ToString())</text> }</td>
+                        <td class="mat-nowrap" data-label="@L["bank.Column.Date"]">@Model.Day(i.ImportDate)</td>
+                        <td class="mat-num" data-label="@L["bank.Import.New"]">@i.Added</td>
+                        <td class="mat-num" data-label="@L["bank.Import.Known"]">@i.Duplicates</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
