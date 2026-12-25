@@ -300,9 +300,10 @@ public sealed class SupplierInvoiceReviewTests(PurchasingFactory app)
             return await sp.GetRequiredService<Kernel.Companies.CompanyService>().SaveAsync(current.Id, current.ToInput() with { VatId = "CHE-111.222.333 MWST" }, current.Revision);
         });
 
+        // more than a small invoice, which need not name the buyer
         foreach (var (number, vat, differs) in new[] { ("1", "CHE-111.222.333", false), ("2", "CHE-111.222.333 TVA", false), ("3", "CHE-111.222.334", true) })
         {
-            var draft = await app.ImportAsync(admin, new SupplierPaper { Number = number, Buyer = "Anders geschrieben", BuyerVat = vat });
+            var draft = await app.ImportAsync(admin, new SupplierPaper { Number = number, Buyer = "Anders geschrieben", BuyerVat = vat, Lines = [new("Lautsprecher", 2m, 500m)] });
             Assert.Equal((number, differs), (number, (await app.ChecksAsync(admin, draft.Id)).ContainsKey(InvoiceCheckCodes.BuyerDiffers)));
         }
 
