@@ -12,6 +12,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Payments.Business;
 using MatBiz.Purchasing.Business;
 using MatBiz.Tax;
+using MatBiz.Tests.Payments;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -86,6 +87,31 @@ public sealed partial class DatevExportTests
         Assert.Equal("tax", Assert.Single((await PreviewAsync(admin, MayRange)).LeftOut).Code);
     }
 
+    [DatabaseFact]
+    public async Task A_document_to_book_by_hand_is_named_when_it_came_after_the_export_of_its_month()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.VendorsAsync(admin);
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var listed = await app.ApprovedAsync(admin, Wrong("A-1", 6), "So bekommen");
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, MayRange)).Id))
+        {
+            Assert.Contains(listed.Number!, Text(zip, "Nicht-im-Export.csv", Encoding.UTF8), StringComparison.Ordinal);
+        }
+
+        // the adviser has it on the list of May
+        Assert.DoesNotContain((await PreviewAsync(admin, JuneRange)).Notices, n => n.Code is "earlier" or "earlier_by_hand");
+
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        var late = await app.ApprovedAsync(admin, Wrong("A-2", 28), "So bekommen");
+        var notices = (await PreviewAsync(admin, JuneRange)).Notices;
+        Assert.Equal([late.Number!], notices.Single(n => n.Code == "earlier_by_hand").Examples);
+        Assert.DoesNotContain(notices, n => n.Code == "earlier");
+
+        static SupplierPaper Wrong(string number, int day) => new() { Number = number, Date = InMay(day), Supply = InMay(day), Lines = [new("Lautsprecher", 1m, 100m)], TaxOff = -9m };
+    }
+
     // ------------------------------------------------------------------------------------------------------------- what came after its month
 
     [DatabaseFact]
@@ -129,7 +155,35 @@ public sealed partial class DatevExportTests
         await ExportAsync(admin, new DatevRange(MayRange.From, JuneRange.To));
         await app.AsAsync(admin, async sp => await sp.GetRequiredService<PaymentService>().OffsetAsync(new OffsetInput(await ItemAsync(sp, credit.Id), await ItemAsync(sp, second.Id), Date: new DateOnly(2026, 6, 15))));
         var july = await PreviewAsync(admin, new DatevRange(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31)));
-        Assert.DoesNotContain(july.Notices, n => n.Code == "earlier");
+        Assert.DoesNotContain(july.Notices, n => n.Code is "earlier" or "earlier_by_hand");
+        Assert.Empty((await PreviewAsync(admin, JuneRange)).LeftOut);
+    }
+
+    [DatabaseFact]
+    public async Task A_written_off_rest_goes_out_without_the_accounts_of_what_is_exported()
+    {
+        // the cancellation takes back a cash discount and a write-off in one record: the first is exported, the second waits
+        var (_, admin, contact) = await StartAsync();
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 200m, change: d => d with { CashDiscountPercent = 2m, CashDiscountDays = 60 });
+        await app.AsAsync(admin, async sp => await sp.GetRequiredService<PaymentService>().WriteOffAsync(await ItemAsync(sp, invoice.Id), new WriteOffInput(10m, "Kulanz", InMay(5))));
+        await PayByAsync(admin, invoice.Id, 223.44m, InMay(20), "transfer", 4.56m);
+        await app.CancelAsync(admin, invoice.Id);
+        await PaymentsFactory.DispatchAsync(app);
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, JuneRange)).Id))
+        {
+            Assert.Contains(Rows(zip), r => (r[0], r[1], r[7]) == ("4,56", "S", "8736"));
+        }
+
+        foreach (var (key, account) in new[] { ("DiscountGranted~taxable~19~~", (string?)null), ("DiscountGranted~~~~", null), ("WriteOff~~~~", "2400"), ("WriteOff~taxable~19~~", "2406") })
+        {
+            await AccountAsync(admin, key, account);
+        }
+
+        Assert.Empty((await PreviewAsync(admin, JuneRange)).Gaps);
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, JuneRange)).Id))
+        {
+            Assert.Equal([("10,00", "S", "2406")], Rows(zip).Select(r => (r[0], r[1], r[7])));
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------------- personal accounts
@@ -167,6 +221,110 @@ public sealed partial class DatevExportTests
             var isMoney = row[6] == "1200";
             Assert.Equal(row[0] is "233,24" && row[7] == creditor || row[7] == "3736" ? creditor : debtor, isMoney ? row[7] : row[6]);
         }
+    }
+
+    [DatabaseFact]
+    public async Task An_offset_between_two_accounts_is_named_for_the_tax_adviser_and_not_booked()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var first = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        await PayByAsync(admin, first.Id, 119m, InMay(10), "transfer");
+        var ledger = await BookingsAsync(MayRange); // on 10000
+        await SettingsAsync(admin, s => s.SaveAsync(Each));
+        var credit = await app.IssueAsync(admin, await app.CreditAsync(admin, await app.GetAsync(admin, first.Id), 1m));
+        var second = await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 3), 100m);
+        var offset = await app.AsAsync(admin, async sp => await sp.GetRequiredService<PaymentService>().OffsetAsync(new OffsetInput(await ItemAsync(sp, credit.Id), await ItemAsync(sp, second.Id))));
+
+        var line = Assert.Single((await PreviewAsync(admin, JuneRange)).LeftOut);
+        Assert.Equal(("transfer", 1, 119m), (line.Code, line.Count, line.Amount));
+        ledger.AddRange(await BookingsAsync(JuneRange, (119m, "10000", "10001", [credit.Number!, second.Number!])));
+
+        // with what the list says both accounts are even, as in MatBiz; the next export does not ask for it again
+        Assert.Equal((-119m, 119m), (Balance(ledger, "10000"), Balance(ledger, "10001")));
+        Assert.Empty((await PreviewAsync(admin, JuneRange)).LeftOut);
+
+        // taken back: the same the other way
+        await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().ReverseAsync(offset.Id, new ReverseInput("Zurueck")));
+        await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 4), 1m);
+        await BookingsAsync(JuneRange, (119m, "10001", "10000", [credit.Number!, second.Number!]));
+
+        Task<List<List<string>>> BookingsAsync(DatevRange range, params (decimal Amount, string Debit, string Credit, string[] Numbers)[] transfers) => ExportedAsync(admin, range, transfers);
+    }
+
+    [DatabaseFact]
+    public async Task The_rest_of_a_payment_on_another_account_than_its_document_is_named_and_its_reversal_goes_back_where_the_money_came_in()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var ledger = await ExportedAsync(admin, MayRange); // on 10000
+        await SettingsAsync(admin, s => s.SaveAsync(Each));
+        var paid = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().RecordAsync(new PaymentInput { Date = InMay(25), Amount = 119m, Method = "transfer", ContactId = contact }));
+        ledger.AddRange(await ExportedAsync(admin, MayRange)); // on 10001
+        await app.AsAsync(admin, async sp => await sp.GetRequiredService<PaymentService>().AllocateAsync(paid.Id, new AllocateInput([new AllocationInput(await ItemAsync(sp, invoice.Id), 119m)], InMay(31))));
+
+        // it came after the export of May, so June names it too
+        Assert.Equal([invoice.Number!], (await PreviewAsync(admin, JuneRange)).Notices.Single(n => n.Code == "earlier_by_hand").Examples);
+        await app.InvoiceOnAsync(admin, contact, InMay(30), 1m);
+        ledger.AddRange(await ExportedAsync(admin, MayRange, (119m, "10001", "10000", [invoice.Number!])));
+        Assert.DoesNotContain((await PreviewAsync(admin, JuneRange)).Notices, n => n.Code == "earlier_by_hand");
+
+        await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().ReverseAsync(paid.Id, new ReverseInput("Geplatzt")));
+        ledger.AddRange(await ExportedAsync(admin, JuneRange, (119m, "10000", "10001", [invoice.Number!])));
+        Assert.Equal((119m, 1.19m), (Balance(ledger, "10000"), Balance(ledger, "10001"))); // both moves cancel out, whether somebody made them or not
+        Assert.Contains(ledger, r => (r[0], r[1], r[6], r[7]) == ("119,00", "H", "1200", "10001"));
+    }
+
+    [DatabaseFact]
+    public async Task An_offset_with_a_supplier_between_two_accounts_is_named_once()
+    {
+        var (_, admin, _) = await StartAsync();
+        await app.VendorsAsync(admin);
+        var bill = await app.ApprovedAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5) });
+        await ExportedAsync(admin, MayRange); // on 70000
+        await SettingsAsync(admin, s => s.SaveAsync(Each));
+        var credit = await app.ApprovedAsync(admin, new SupplierPaper { Number = "GS-1", TypeCode = "381", Lines = [new("Bonus", 1m, 50m)] });
+        var offset = await app.AsAsync(admin, sp => sp.GetRequiredService<PayablesService>().OffsetAsync(credit.Id, new SupplierOffsetInput(bill.Id)));
+        await ExportedAsync(admin, JuneRange, (59.50m, "70000", "70001", [credit.Number!, bill.Number!]));
+
+        await app.AsAsync(admin, sp => sp.GetRequiredService<PayablesService>().ReverseAsync(offset.Id, new ReverseInput("Zurueck")));
+        await app.ApprovedAsync(admin, new SupplierPaper { Number = "A-2" });
+        await ExportedAsync(admin, JuneRange, (59.50m, "70001", "70000", [credit.Number!, bill.Number!]));
+    }
+
+    [DatabaseFact]
+    public async Task A_contact_gets_its_number_only_with_a_booking()
+    {
+        var (_, admin, contact) = await StartAsync(individual: true);
+        await app.VendorsAsync(admin);
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var wrong = await app.ApprovedAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5), Lines = [new("Lautsprecher", 1m, 100m)], TaxOff = -9m }, "So bekommen");
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, MayRange)).Id))
+        {
+            Assert.Equal(["10001"], Table(Text(zip, "EXTF_Debitoren-Kreditoren.csv", Windows1252())).Select(r => r[0]));
+        }
+
+        Assert.Null(await CreditorAsync());
+        await app.ApprovedAsync(admin, new SupplierPaper { Number = "A-2", Date = InMay(7), Supply = InMay(5) });
+        await ExportAsync(admin, MayRange);
+        Assert.Equal("70001", await CreditorAsync());
+
+        Task<string?> CreditorAsync() => app.AsAsync(admin, sp => sp.GetRequiredService<IDatevAccounts>().PartyAsync(wrong.ContactId, DatevRole.Creditor));
+    }
+
+    [DatabaseFact]
+    public async Task A_former_collective_account_stays_one_when_the_accounts_become_longer()
+    {
+        var (_, admin, first) = await StartAsync();
+        var second = await app.CustomerAsync(admin, c => c with { Name = "Zweiter" });
+        var invoice = await app.InvoiceOnAsync(admin, first, InMay(4), 100m);
+        await ExportAsync(admin, MayRange); // on 10000
+        await AccountAsync(admin, "DebtorCollective~~~~", null);
+        await SettingsAsync(admin, s => s.SaveAsync(Each with { AccountLength = 5, DebtorFrom = 100_000 }));
+        await app.InvoiceOnAsync(admin, second, new DateOnly(2026, 6, 2), 10m);
+        await PayByAsync(admin, invoice.Id, 119m, new DateOnly(2026, 6, 3), "transfer");
+        using var zip = await ZipAsync(admin, (await ExportAsync(admin, JuneRange)).Id);
+        Assert.Equal([("11,90", "100001", "84000"), ("119,00", "12000", "100000")], Rows(zip).Select(r => (r[0], r[6], r[7])).Order());
+        Assert.Equal("100001", await PartyAsync(admin, second));
     }
 
     [DatabaseFact]
@@ -366,6 +524,24 @@ public sealed partial class DatevExportTests
             Assert.Equal("range_invalid", await RefusedAsync(() => PreviewAsync(admin, new DatevRange(new DateOnly(year, 12, 1), new DateOnly(year, 12, 31)))));
         }
     }
+
+    /// <summary>Exports <paramref name="range"/>, whose list names exactly <paramref name="transfers"/>, and gives the bookings.</summary>
+    private async Task<List<List<string>>> ExportedAsync(BizActor admin, DatevRange range, params (decimal Amount, string Debit, string Credit, string[] Numbers)[] transfers)
+    {
+        using var zip = await ZipAsync(admin, (await ExportAsync(admin, range)).Id);
+        var list = zip.GetEntry("Nicht-im-Export.csv") is null ? [] : Text(zip, "Nicht-im-Export.csv", Encoding.UTF8).Split('\n').Where(l => l.Contains("Umbuchen zwischen", StringComparison.Ordinal)).Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Equal(transfers.Length, list.Count);
+        foreach (var ((amount, debit, credit, numbers), line) in transfers.Zip(list))
+        {
+            Assert.EndsWith(FormattableString.Invariant($";{amount:0.00};EUR;{debit};{credit}"), line, StringComparison.Ordinal);
+            Assert.All(numbers, n => Assert.Contains(n, line, StringComparison.Ordinal));
+        }
+
+        return Rows(zip);
+    }
+
+    /// <summary>What the bookings leave on a personal account: debit is more.</summary>
+    private static decimal Balance(List<List<string>> rows, string account) => rows.Sum(r => r[6] == account ? Signed(r) : r[7] == account ? -Signed(r) : 0m);
 
     private static async Task<Guid> ItemAsync(IServiceProvider services, Guid document) => (await services.GetRequiredService<OpenItemService>().ForDocumentAsync(document))!.Item.Id;
 }

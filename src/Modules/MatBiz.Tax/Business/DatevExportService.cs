@@ -369,9 +369,10 @@ public sealed class DatevExportService
         {
             await zip.AddListAsync(
                 _scope.T("tax.Datev.File.LeftOut") + ".csv",
-                [_scope.T("tax.Datev.Column.Reason"), _scope.T("tax.Column.Document"), _scope.T("tax.Column.Date"), _scope.T("tax.Column.Partner"), _scope.T("tax.Datev.Column.Amount"), _scope.T("tax.Datev.Column.Currency")],
+                [_scope.T("tax.Datev.Column.Reason"), _scope.T("tax.Column.Document"), _scope.T("tax.Column.Date"), _scope.T("tax.Column.Partner"), _scope.T("tax.Datev.Column.Amount"), _scope.T("tax.Datev.Column.Currency"),
+                    _scope.T("tax.Datev.Column.Debit"), _scope.T("tax.Datev.Column.Credit")],
                 work.LeftOut.Select(l => (IReadOnlyList<string?>)
-                    [_scope.T("tax.Datev.LeftOut." + l.Code), l.Number, l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.Partner, l.Amount.ToString("0.00", CultureInfo.InvariantCulture), l.Currency]),
+                    [_scope.T("tax.Datev.LeftOut." + l.Code), l.Number, l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.Partner, l.Amount.ToString("0.00", CultureInfo.InvariantCulture), l.Currency, l.Debit, l.Credit]),
                 ct);
         }
 
@@ -450,10 +451,41 @@ public sealed class DatevExportService
             var parties = new PartyBook(_scope, work.Book, keep: false);
             await parties.LoadAsync(ct);
             var judge = await DatevJudge.CreateAsync(_scope, work.Book, parties, earlier, again: false, ct);
-            Add("earlier", [.. judge.Decide().Where(r => r.IsWaiting).Select(r => r.Number)]);
+            var decisions = judge.Decide().ToList();
+            Add("earlier", [.. decisions.Where(r => r.IsWaiting).Select(r => r.Number)]);
+            Add("earlier_by_hand", await ByHandAsync(decisions, earlier, ct));
         }
 
         return notices;
+    }
+
+    /// <summary>
+    /// What of earlier months no file ever named although somebody has to book it by hand: a document whose tax does not fit its rate, and what belongs from one personal account to another. An export
+    /// notes the latter; the document is not exported, so it counts as named when it was there before an export of its day.
+    /// </summary>
+    private async Task<IReadOnlyCollection<string?>> ByHandAsync(IReadOnlyList<DatevDecision> decisions, DatevRecords earlier, CancellationToken ct)
+    {
+        List<string?> numbers = [.. decisions.SelectMany(d => d.LeftOut).Where(l => l.Code == DatevLeftOut.Transfer).Select(l => l.Number)];
+        var documents = decisions.Where(d => d.Source is DatevSource.Invoices or DatevSource.SupplierInvoices).SelectMany(d => d.LeftOut.Where(l => l.Code == DatevLeftOut.Tax).Select(l => (d.Source, LeftOut: l))).ToList();
+        if (documents.Count == 0)
+        {
+            return numbers;
+        }
+
+        var since = earlier.Purchases.ToDictionary(p => p.Id, p => p.ApprovedAt);
+        if (documents.Where(d => d.Source == DatevSource.Invoices).Select(d => d.LeftOut.RecordId).ToList() is { Count: > 0 } invoices)
+        {
+            foreach (var invoice in await _scope.Documents.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote], Ids: invoices), ct))
+            {
+                since[invoice.Id] = invoice.IssuedAt;
+            }
+        }
+
+        var oldest = documents.Min(d => d.LeftOut.Date);
+        var exports = await _scope.Db.DatevExport.AsNoTracking().Where(e => e.To >= oldest).ToListAsync(ct);
+        numbers.AddRange(documents.Where(d => !exports.Any(e => e.From <= d.LeftOut.Date && e.To >= d.LeftOut.Date && SourcesOf(e).Contains(d.Source) && since.GetValueOrDefault(d.LeftOut.RecordId) < e.CreatedAt))
+            .Select(d => d.LeftOut.Number));
+        return numbers;
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers

@@ -49,7 +49,11 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
         // nor one documents were booked on, of a collective account the company had before
         foreach (var account in await scope.Db.DatevExportItem.AsNoTracking().Where(i => i.Account != null).Select(i => i.Account).Distinct().ToListAsync(ct))
         {
-            _used.Add(int.Parse(account!, NumberStyles.None, CultureInfo.InvariantCulture));
+            // as long as the accounts are now: that is how what belongs to these documents is booked on
+            if (DatevAccountPlan.Fit(account!, book.Setting.AccountLength + 1) is { } fitted)
+            {
+                _used.Add(int.Parse(fitted, NumberStyles.None, CultureInfo.InvariantCulture));
+            }
         }
     }
 
@@ -89,6 +93,11 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
 
         return account.ToString(CultureInfo.InvariantCulture);
     }
+
+    /// <summary>The account a contact has now, without giving it one; null for none.</summary>
+    public string? Now(Guid? contact, DatevRole role) =>
+        !Individual || contact is not { } id ? book.Plan.Plain(role == DatevRole.Debtor ? DatevPurpose.DebtorCollective : DatevPurpose.CreditorCollective)
+        : _known.TryGetValue((id, role), out var account) ? account.ToString(CultureInfo.InvariantCulture) : null;
 
     /// <summary>The first number nobody has from <paramref name="account"/> on.</summary>
     private int Free(int account)

@@ -188,7 +188,7 @@ public sealed record DatevSourceDto(DatevSource Source, int Records, int Booking
 public sealed record DatevGapDto(DatevGapCode Code, string Text, string? Key, int Count, IReadOnlyList<string> Examples);
 
 /// <summary>Something that is in no file.</summary>
-/// <param name="Code"><c>currency</c>, <c>write_off</c>, <c>fee</c>, <c>prepaid</c> or <c>tax</c> (the tax does not fit the rate).</param>
+/// <param name="Code"><c>currency</c>, <c>write_off</c>, <c>fee</c>, <c>prepaid</c>, <c>tax</c> (the tax does not fit the rate) or <c>transfer</c> (an offset or an allocation joins two personal accounts; the list in the ZIP names both).</param>
 /// <param name="Text">Why, as a sentence.</param>
 /// <param name="Count">How many records.</param>
 /// <param name="Amount">What they add up to; null for several currencies.</param>
@@ -196,7 +196,7 @@ public sealed record DatevGapDto(DatevGapCode Code, string Text, string? Key, in
 public sealed record DatevLeftOutDto(string Code, string Text, int Count, decimal? Amount, IReadOnlyList<string> Examples);
 
 /// <summary>Something one should know.</summary>
-/// <param name="Code"><c>accounts_to_check</c>, <c>tax_differs</c>, <c>paper</c>, <c>tax_day</c> or <c>earlier</c>.</param>
+/// <param name="Code"><c>accounts_to_check</c>, <c>tax_differs</c>, <c>paper</c>, <c>tax_day</c>, <c>earlier</c> or <c>earlier_by_hand</c>.</param>
 /// <param name="Text">The same as a sentence.</param>
 /// <param name="Count">How many it is about.</param>
 /// <param name="Examples">The numbers of the first of them.</param>

@@ -19,12 +19,28 @@ internal sealed record DatevRecords(
 
     /// <summary>The records and whatever they take back, pay or use up: what may stand on an account already.</summary>
     public IEnumerable<Guid> Related =>
-        Ids.Concat(Invoices.Select(i => i.Invoice.CounterOfAppId).Concat(Purchases.Select(p => p.CounterOfId)).Concat(Payments.SelectMany(p => new[] { p.ReversesId, p.OriginId })).Concat(SupplierPayments.Select(p => p.ReversesId)).OfType<Guid>())
+        Ids.Concat(Invoices.Select(i => i.Invoice.CounterOfAppId).Concat(Purchases.Select(p => p.CounterOfId)).Concat(Payments.SelectMany(p => new[] { p.ReversesId, p.OriginId })).Concat(SupplierPayments.SelectMany(p => new[] { p.ReversesId, p.OffsetWithId })).OfType<Guid>())
             .Concat(Payments.SelectMany(p => p.Allocations).Select(a => a.DocumentAppId)).Concat(SupplierPayments.Select(p => p.InvoiceId));
 }
 
 /// <summary>Something that is in no booking of the file.</summary>
-internal sealed record DatevLeftOut(string Code, Guid RecordId, string? Number, DateOnly Date, string? Partner, decimal Amount, string Currency);
+/// <param name="Code">Why; <see cref="Transfer"/> for an amount that belongs from one personal account to another.</param>
+/// <param name="RecordId">The record.</param>
+/// <param name="Number">Its number, or those of the documents it joins.</param>
+/// <param name="Date">Its day.</param>
+/// <param name="Partner">The customer or supplier.</param>
+/// <param name="Amount">The amount.</param>
+/// <param name="Currency">Its currency.</param>
+/// <param name="Debit">Of a transfer: the account it goes to the debit of; null when the contact has none yet.</param>
+/// <param name="Credit">Of a transfer: the account it goes to the credit of.</param>
+internal sealed record DatevLeftOut(string Code, Guid RecordId, string? Number, DateOnly Date, string? Partner, decimal Amount, string Currency, string? Debit = null, string? Credit = null)
+{
+    /// <summary>Two personal accounts of one contact do not balance without somebody moving it.</summary>
+    public const string Transfer = "transfer";
+
+    /// <summary>The tax does not fit the rate.</summary>
+    public const string Tax = "tax";
+}
 
 /// <summary>A paper that belongs to the file.</summary>
 internal sealed record DatevPaper(string Name, Guid DocumentId, bool HasXml, Guid? FileId);
@@ -74,10 +90,12 @@ internal sealed class DatevJudge
     private readonly HashSet<(DatevRecordKind Kind, Guid Id)> _before;
     private readonly Dictionary<Guid, string> _accounts;
     private readonly Dictionary<Guid, DatevDestination> _destinations;
+    private readonly Dictionary<(Guid Reversal, Guid Document), decimal> _late;
 
     private DatevJudge(
-        DatevBook book, PartyBook parties, string currency, bool again, DatevRecords records, HashSet<(DatevRecordKind, Guid)> before, Dictionary<Guid, string> accounts, Dictionary<Guid, DatevDestination> destinations) =>
-        (_book, _parties, _currency, _again, _records, _before, _accounts, _destinations) = (book, parties, currency, again, records, before, accounts, destinations);
+        DatevBook book, PartyBook parties, string currency, bool again, DatevRecords records, HashSet<(DatevRecordKind, Guid)> before, Dictionary<Guid, string> accounts, Dictionary<Guid, DatevDestination> destinations,
+        Dictionary<(Guid, Guid), decimal> late) =>
+        (_book, _parties, _currency, _again, _records, _before, _accounts, _destinations, _late) = (book, parties, currency, again, records, before, accounts, destinations, late);
 
     /// <summary>Whether an earlier export has this of a record.</summary>
     public bool Has(DatevRecordKind kind, Guid id) => _before.Contains((kind, id));
@@ -94,7 +112,8 @@ internal sealed class DatevJudge
         HashSet<(DatevRecordKind, Guid)> before = ids.Count == 0
             ? []
             : [.. (await scope.Db.DatevExportItem.AsNoTracking().Where(i => !i.Repeat && ids.Contains(i.RecordAppId)).Select(i => new { i.Kind, i.RecordAppId }).ToListAsync(ct)).Select(i => (i.Kind, i.RecordAppId))];
-        return new DatevJudge(book, parties, (await scope.CompanyAsync(ct)).Currency, again, records, before, await AccountsAsync(scope, book, records, ct), await DestinationsAsync(scope, records, ct));
+        return new DatevJudge(
+            book, parties, (await scope.CompanyAsync(ct)).Currency, again, records, before, await AccountsAsync(scope, book, records, ct), await DestinationsAsync(scope, records, ct), await LateAsync(scope, records, ct));
     }
 
     /// <summary>The records one after another, documents before payments.</summary>
@@ -172,7 +191,7 @@ internal sealed class DatevJudge
         if (outcome.LeftOut.Count > 0)
         {
             // booked by hand, so not exported: neither its account nor its paper is of this file
-            return decision with { LeftOut = [new DatevLeftOut("tax", document.Id, document.Number, document.Date, partner, document.Total, document.Currency)] };
+            return decision with { LeftOut = [new DatevLeftOut(DatevLeftOut.Tax, document.Id, document.Number, document.Date, partner, document.Total, document.Currency)] };
         }
 
         if (outcome.Gaps.Count > 0)
@@ -210,20 +229,37 @@ internal sealed class DatevJudge
                 : decision with { LeftOut = [new DatevLeftOut("currency", payment.Id, number, payment.Date, payment.ContactName, payment.Amount, payment.Currency)] };
         }
 
+        // what a payment took with it that had gone to a document later came in with its rest: the money goes back from that account
+        var rest = AccountOf(payment.OriginId ?? payment.ReversesId) ?? _parties.Now(payment.ContactAppId, DatevRole.Debtor);
+        List<DatevPaymentLine> lines = [];
+        foreach (var a in payment.Allocations.Where(a => a.Kind != AllocationKind.Offset && (a.Kind == AllocationKind.WriteOff ? !wrote : !paid)))
+        {
+            var line = new DatevPaymentLine(
+                a.Kind switch { AllocationKind.Payment => DatevPaymentPart.Money, AllocationKind.WriteOff => DatevPaymentPart.WriteOff, _ => DatevPaymentPart.Discount },
+                a.DocumentNumber, a.Amount, a.Taxes, _destinations.GetValueOrDefault(a.DocumentAppId), AccountOf(a.DocumentAppId));
+            if (a.Kind == AllocationKind.Payment && rest is not null && rest != line.Party && _late.TryGetValue((payment.Id, a.DocumentAppId), out var late))
+            {
+                lines.Add(line with { Amount = -late, Party = rest });
+                line = line with { Amount = a.Amount + late };
+            }
+
+            lines.Add(line);
+        }
+
         // a rest that was written off goes out when there is an account for it, maybe later than the payment itself
         var (outcome, party) = Pay(
             new DatevPayment
             {
                 Id = payment.Id, Kind = DatevRecordKind.Payment, Date = payment.Date, Amount = paid ? 0m : payment.Amount, Fee = paid ? 0m : payment.Fee, Method = payment.Method ?? string.Empty,
                 Text = string.Join(' ', payment.ContactName, payment.Reference), Currency = payment.Currency,
-                Lines =
-                [
-                    .. payment.Allocations.Where(a => a.Kind != AllocationKind.Offset && (a.Kind == AllocationKind.WriteOff ? !wrote : !paid)).Select(a => new DatevPaymentLine(
-                        a.Kind switch { AllocationKind.Payment => DatevPaymentPart.Money, AllocationKind.WriteOff => DatevPaymentPart.WriteOff, _ => DatevPaymentPart.Discount },
-                        a.DocumentNumber, a.Amount, a.Taxes, _destinations.GetValueOrDefault(a.DocumentAppId), AccountOf(a.DocumentAppId))),
-                ],
+                Lines = lines,
             },
             AccountOf(payment.Id, payment.ReversesId, payment.OriginId), payment.ContactAppId, payment.ContactName);
+        if (party is not null)
+        {
+            _accounts[payment.Id] = party;
+        }
+
         List<DatevRecordKind> takes = [];
 
         // whatever is in the file never goes out again; a fee nothing was booked of waits for its account, a cash discount alone for its document
@@ -243,8 +279,55 @@ internal sealed class DatevJudge
             LeftOut =
             [
                 .. outcome.LeftOut.Select(l => new DatevLeftOut(CodeOf(l.Purpose), payment.Id, number, payment.Date, payment.ContactName, l.Amount, payment.Currency)),
+                .. paid ? [] : Transfers(MovesOf(payment, rest), payment.Id, payment.Date, payment.ContactName, payment.Currency),
             ],
         };
+    }
+
+    /// <summary>What a payment does to personal accounts beside its money: an amount is what the account is credited with.</summary>
+    private IEnumerable<(string? Account, decimal Amount, string? Number)> MovesOf(ReceivedPaymentDto payment, string? rest)
+    {
+        var now = _parties.Now(payment.ContactAppId, DatevRole.Debtor);
+        foreach (var a in payment.Allocations)
+        {
+            var account = AccountOf(a.DocumentAppId) ?? now;
+            if (a.Kind == AllocationKind.Offset)
+            {
+                yield return (account, a.Amount, a.DocumentNumber);
+            }
+            else if (a.Kind == AllocationKind.Payment)
+            {
+                // from the rest of an earlier payment to the document, or back
+                var moved = payment.Amount == 0m ? a.Amount : -_late.GetValueOrDefault((payment.Id, a.DocumentAppId));
+                yield return (account, moved, a.DocumentNumber);
+                yield return (rest, -moved, a.DocumentNumber);
+            }
+        }
+    }
+
+    /// <summary>
+    /// What somebody has to move so that the accounts agree with MatBiz: one line per pair of accounts, none while everything stands on the same one. It is not booked: a new account of an old
+    /// customer is a matter between the company and its tax adviser.
+    /// </summary>
+    private static IEnumerable<DatevLeftOut> Transfers(IEnumerable<(string? Account, decimal Amount, string? Number)> moves, Guid id, DateOnly date, string? partner, string currency)
+    {
+        var accounts = moves.GroupBy(m => m.Account ?? string.Empty, StringComparer.Ordinal).Select(g => (Account: g.Key, Open: g.Sum(m => m.Amount), Numbers: g.Select(m => m.Number).OfType<string>().ToList()))
+            .Where(g => g.Open != 0m).OrderBy(g => g.Account, StringComparer.Ordinal).ToList();
+        var credits = new Queue<(string Account, decimal Open, List<string> Numbers)>(accounts.Where(a => a.Open > 0m));
+        foreach (var debit in accounts.Where(a => a.Open < 0m))
+        {
+            for (var open = -debit.Open; open > 0m && credits.TryDequeue(out var credit);)
+            {
+                var amount = Math.Min(open, credit.Open);
+                yield return new DatevLeftOut(DatevLeftOut.Transfer, id, string.Join(" / ", debit.Numbers.Intersect(credit.Numbers) is var both && both.Any() ? both : debit.Numbers.Concat(credit.Numbers).Distinct()),
+                    date, partner, amount, currency, debit.Account.Length > 0 ? debit.Account : null, credit.Account.Length > 0 ? credit.Account : null);
+                open -= amount;
+                if (credit.Open > amount)
+                {
+                    credits.Enqueue(credit with { Open = credit.Open - amount });
+                }
+            }
+        }
     }
 
     private DatevDecision SupplierPayment(SupplierPaymentDto payment)
@@ -277,8 +360,28 @@ internal sealed class DatevJudge
         return decision with
         {
             Outcome = outcome, Total = payment.Amount, Takes = outcome.Bookings.Count > 0 || outcome.LeftOut.Count == 0 ? [DatevRecordKind.SupplierPayment] : [], Party = party,
-            LeftOut = [.. outcome.LeftOut.Select(l => new DatevLeftOut(CodeOf(l.Purpose), payment.Id, payment.InvoiceNumber, payment.Date, payment.SupplierName, l.Amount, payment.Currency))],
+            LeftOut =
+            [
+                .. outcome.LeftOut.Select(l => new DatevLeftOut(CodeOf(l.Purpose), payment.Id, payment.InvoiceNumber, payment.Date, payment.SupplierName, l.Amount, payment.Currency)),
+                .. Transfers(MovesOf(payment), payment.Id, payment.Date, payment.SupplierName, payment.Currency),
+            ],
         };
+    }
+
+    /// <summary>An offset with a supplier has a record at each of its documents: the one with the smaller id speaks for both.</summary>
+    private IEnumerable<(string? Account, decimal Amount, string? Number)> MovesOf(SupplierPaymentDto payment)
+    {
+        if (payment.Offset == 0m || payment.OffsetWithId is not { } other || payment.InvoiceId.CompareTo(other) > 0)
+        {
+            return [];
+        }
+
+        var now = _parties.Now(payment.SupplierId, DatevRole.Creditor);
+        return
+        [
+            (AccountOf(payment.InvoiceId) ?? now, -payment.Offset, payment.InvoiceNumber),
+            (AccountOf(other) ?? now, payment.Offset, _records.SupplierPayments.FirstOrDefault(p => p.InvoiceId == other)?.InvoiceNumber),
+        ];
     }
 
     /// <summary>
@@ -297,7 +400,7 @@ internal sealed class DatevJudge
         return (DatevRules.Payment(payment with { Party = party }, _book.Plan), party.Length > 0 ? party : null);
     }
 
-    private static string CodeOf(DatevPurpose purpose) => purpose switch { DatevPurpose.WriteOff => "write_off", DatevPurpose.Fee => "fee", _ => "tax" };
+    private static string CodeOf(DatevPurpose purpose) => purpose switch { DatevPurpose.WriteOff => "write_off", DatevPurpose.Fee => "fee", _ => DatevLeftOut.Tax };
 
     private bool Own(string of) => string.Equals(of, _currency, StringComparison.OrdinalIgnoreCase);
 
@@ -361,6 +464,23 @@ internal sealed class DatevJudge
 
             return read;
         }
+    }
+
+    /// <summary>What a reversal takes back that did not come with the payment but went to a document later, out of its rest: the reversal names both as one.</summary>
+    private static async Task<Dictionary<(Guid Reversal, Guid Document), decimal>> LateAsync(TaxScope scope, DatevRecords records, CancellationToken ct)
+    {
+        var reversals = records.Payments.Where(p => p.ReversesId is not null && p.Amount != 0m).ToList();
+        var documents = reversals.SelectMany(p => p.Allocations).Where(a => a.Kind == AllocationKind.Payment).Select(a => a.DocumentAppId).Distinct().ToList();
+        if (documents.Count == 0)
+        {
+            return [];
+        }
+
+        var all = await scope.Services.GetRequiredService<IReceivablesReader>().PaymentsOfAsync(documents, ct);
+        var back = all.Select(p => p.ReversesId).OfType<Guid>().ToHashSet();
+        var later = all.Where(p => p.Kind == PaymentKind.Allocation && p.OriginId is not null && p.ReversesId is null && !back.Contains(p.Id)).ToLookup(p => p.OriginId!.Value);
+        return reversals.SelectMany(r => later[r.ReversesId!.Value].SelectMany(p => p.Allocations).Where(a => a.Kind == AllocationKind.Payment).Select(a => (Key: (r.Id, a.DocumentAppId), a.Amount)))
+            .GroupBy(a => a.Key).ToDictionary(g => g.Key, g => g.Sum(a => a.Amount));
     }
 
     /// <summary>Where the invoices went whose cash discount belongs into the columns of the EU; the invoice itself may lie in another month.</summary>
