@@ -161,6 +161,12 @@ public sealed record DocumentTypeDefinition
     /// </summary>
     public bool SupplyDateAtIssue { get; init; }
 
+    /// <summary>
+    /// The tax case its documents begin with, whatever the partner is (E-01: a purchase voucher has no input tax); a person may choose another one. Null: the case of
+    /// the contact, else what the tax engine suggests.
+    /// </summary>
+    public string? DefaultTaxCase { get; init; }
+
     /// <summary>Whether its documents have a date or a period of supply; without one the core stores none and the pages show no field.</summary>
     public bool HasSupplyDate { get; init; } = true;
 
@@ -275,6 +281,11 @@ public sealed record DocumentIssueStepDefinition(Type Implementation, string Mod
 /// <param name="ModuleId">The module.</param>
 public sealed record PriceSourceDefinition(Type Implementation, string ModuleId);
 
+/// <summary>What proposes the tax case of a line in a manifest (<see cref="ILineTaxCaseSource"/>).</summary>
+/// <param name="Implementation">The source.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record LineTaxCaseSourceDefinition(Type Implementation, string ModuleId);
+
 /// <summary>A source of tax data in a manifest (<see cref="ITaxProfileSource"/>).</summary>
 /// <param name="Implementation">The source.</param>
 /// <param name="ModuleId">The module.</param>
@@ -327,6 +338,14 @@ public static class DocumentManifest
     {
         ArgumentNullException.ThrowIfNull(module);
         return module.Add(new PriceSourceDefinition(typeof(TSource), module.ModuleId));
+    }
+
+    /// <summary>What proposes the tax case of a line when an item is put on a document (<see cref="ILineTaxCaseSource"/>, E-01).</summary>
+    public static ModuleBuilder LineTaxCaseSource<TSource>(this ModuleBuilder module)
+        where TSource : class, ILineTaxCaseSource
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new LineTaxCaseSourceDefinition(typeof(TSource), module.ModuleId));
     }
 
     private static ModuleBuilder Add(ModuleBuilder module, DocumentTypeDefinition definition, Type? handler)

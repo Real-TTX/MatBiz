@@ -91,6 +91,10 @@ public static class KernelServices
         services.AddContractFallback<Contracts.Purchasing.IPayablesReader, NullPayablesReader>();
         services.AddContractFallback<Contracts.Purchasing.IPayablesBooking, NullPayablesBooking>();
 
+        // E-01: what is known of used goods and their margins while the module used is off
+        services.AddContractFallback<Contracts.Used.IUsedItemReader, NullUsedItemReader>();
+        services.AddContractFallback<Contracts.Used.IMarginReader, NullMarginReader>();
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"

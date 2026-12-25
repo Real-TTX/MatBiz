@@ -164,6 +164,12 @@ public sealed class TaxProfile
     /// <summary>The key in <see cref="TaxTexts"/> of the name of the rate class <paramref name="rateClass"/> in this country.</summary>
     public string ClassNameKey(string rateClass) => Variant(TaxTexts.ClassName(rateClass), "tax.class.");
 
+    /// <summary>
+    /// The key in <see cref="TaxTexts"/> of the mark a line of the case <paramref name="caseKey"/> has on paper in place of a rate ("§ 25a"), in this country; null
+    /// for a case whose lines name their rate. A case with a mark states no tax: neither the lines nor the totals may show one.
+    /// </summary>
+    public string? CaseMarkKey(string caseKey) => Variant(TaxTexts.CaseMark(caseKey), "tax.mark.") is var key && TaxTexts.Has(key) ? key : null;
+
     private string Variant(string key, string prefix)
         => TextVariant is { Length: > 0 } variant && TaxTexts.Has(prefix + variant + "." + key[prefix.Length..])
             ? prefix + variant + "." + key[prefix.Length..]

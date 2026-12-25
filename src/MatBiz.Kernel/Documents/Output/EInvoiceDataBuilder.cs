@@ -38,7 +38,7 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         // the positions as the paper numbers them, and what extensions of lines print under them (PrintDocumentBuilder.LinesAsync)
         var items = document.Lines.Where(l => l.Kind == DocumentLineKind.Item).OrderBy(l => l.Position).ToList();
         var numbers = items.Select((l, i) => (l.Id, Number: i + 1)).ToDictionary(x => x.Id, x => x.Number);
-        var printed = await PrintedNotesAsync(document, type, items, ct);
+        var printed = await PrintedNotesAsync(document, type, items, language, ct);
 
         var lines = new List<EInvoiceLine>();
         var groups = new List<Group>();
@@ -251,7 +251,7 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
     }
 
     /// <summary>What the extensions of lines print under each position (serial numbers …), by line.</summary>
-    private async Task<Dictionary<Guid, List<string>>> PrintedNotesAsync(DocumentDto document, DocumentTypeDefinition type, List<DocumentLineDto> items, CancellationToken ct)
+    private async Task<Dictionary<Guid, List<string>>> PrintedNotesAsync(DocumentDto document, DocumentTypeDefinition type, List<DocumentLineDto> items, string language, CancellationToken ct)
     {
         var printing = extensions.For(new LineScope(type.Id, type.MovesGoods));
         var notes = new Dictionary<Guid, List<string>>();
@@ -260,7 +260,7 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
             foreach (var extension in printing)
             {
                 System.Text.Json.JsonElement? data = line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
-                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity), data, ct) is { Length: > 0 } text)
+                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity) { Language = language }, data, ct) is { Length: > 0 } text)
                 {
                     (notes.TryGetValue(line.Id, out var list) ? list : notes[line.Id] = []).Add(text);
                 }

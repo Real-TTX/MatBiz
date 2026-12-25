@@ -39,6 +39,12 @@ public sealed record PrintLine
     /// <summary>The tax rate; the column appears only when the positions have more than one.</summary>
     public decimal TaxPercent { get; init; }
 
+    /// <summary>
+    /// What stands in place of the rate for a position on which no tax may be stated ("§ 25a", E-01): in the column of the rates, or as a small line under the
+    /// text when every position has one. Null for a position with a rate.
+    /// </summary>
+    public string? TaxMark { get; init; }
+
     /// <summary>The amount of the position (after its discount), net or gross as the prices.</summary>
     public decimal Amount { get; init; }
 }
@@ -80,6 +86,12 @@ public sealed record PrintTotals
 
     /// <summary>One line per tax case and rate.</summary>
     public IReadOnlyList<PrintTaxLine> TaxLines { get; init; } = [];
+
+    /// <summary>
+    /// Whether the totals hold positions on which no tax may be stated (<see cref="PrintLine.TaxMark"/>): then no net amount is printed, for it would hold their
+    /// price with the tax in it, and every tax line names what it is on.
+    /// </summary>
+    public bool HasUnstatedTax { get; init; }
 
     /// <summary>The cash discount; null without one.</summary>
     public PrintCashDiscount? CashDiscount { get; init; }

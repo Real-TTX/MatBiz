@@ -64,6 +64,9 @@ public static class TaxTexts
     /// <summary>The key of the name of a tax case.</summary>
     public static string CaseName(string caseKey) => "tax.case." + caseKey;
 
+    /// <summary>The key of the mark a line of a tax case has on paper in place of a rate; most cases have none (<see cref="TaxProfile.CaseMarkKey"/>).</summary>
+    public static string CaseMark(string caseKey) => "tax.mark." + caseKey;
+
     /// <summary>The key of the name of a rate class.</summary>
     public static string ClassName(string rateClass) => "tax.class." + rateClass;
 

@@ -179,7 +179,7 @@ internal sealed class PrintDocumentBuilder(
             RecipientLines = Recipient(document, type, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
-            Lines = await LinesAsync(document, type, ct),
+            Lines = await LinesAsync(document, type, profile, language, ct),
             PricesGross = document.PriceMode == PriceMode.Gross,
             Totals = Totals(document, profile, language),
             TaxNotes = [.. document.Notes.Select(n => n.Text).Append(Clean(document.ExemptionReason)).OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)],
@@ -415,7 +415,7 @@ internal sealed class PrintDocumentBuilder(
 
     private static string Plain(string name) => string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private async Task<List<PrintLine>> LinesAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
+    private async Task<List<PrintLine>> LinesAsync(DocumentDto document, DocumentTypeDefinition type, TaxProfile profile, string language, CancellationToken ct)
     {
         var printing = extensions.For(new LineScope(type.Id, type.MovesGoods));
         var lines = new List<PrintLine>();
@@ -432,7 +432,7 @@ internal sealed class PrintDocumentBuilder(
             foreach (var extension in printing)
             {
                 JsonElement? data = line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
-                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity), data, ct) is { Length: > 0 } text)
+                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity) { Language = language }, data, ct) is { Length: > 0 } text)
                 {
                     notes.Add(text);
                 }
@@ -450,6 +450,7 @@ internal sealed class PrintDocumentBuilder(
                 UnitPrice = line.UnitPrice,
                 DiscountPercent = line.DiscountPercent,
                 TaxPercent = line.TaxPercent,
+                TaxMark = Mark(profile, line.TaxCase, language),
                 Amount = line.Amount,
             });
         }
@@ -457,9 +458,16 @@ internal sealed class PrintDocumentBuilder(
         return lines;
     }
 
+    /// <summary>The mark of a line on which no tax may be stated (margin scheme); null for every other case.</summary>
+    private static string? Mark(TaxProfile profile, string? taxCase, string language) =>
+        taxCase is not null && profile.CaseMarkKey(taxCase) is { } key ? TaxTexts.Get(key, language) : null;
+
     private static PrintTotals Totals(DocumentDto document, TaxProfile profile, string language)
     {
         var totals = document.Totals;
+
+        // a case with a mark states no tax, not even "0 %": the paper has no line for it (its note says why), the e-invoice its exempt group
+        var stated = totals.TaxLines.Where(t => profile.CaseMarkKey(t.TaxCase) is null).ToList();
 
         // the names of the cases are the country's; a standard rated line names the tax (PrintDocument.TaxName: "MWST" in Switzerland)
         string? Label(DocumentTaxLineDto t) => t.Category == TaxCategory.S ? null : TaxTexts.Get(profile.CaseNameKey(t.TaxCase), language);
@@ -474,7 +482,8 @@ internal sealed class PrintDocumentBuilder(
             Gross = totals.Gross,
 
             // the standard rate is "Umsatzsteuer" on paper; every other case says its name
-            TaxLines = [.. totals.TaxLines.Select(t => new PrintTaxLine(Label(t), t.Percent, t.Net, t.Tax))],
+            TaxLines = [.. stated.Select(t => new PrintTaxLine(Label(t), t.Percent, t.Net, t.Tax))],
+            HasUnstatedTax = stated.Count < totals.TaxLines.Count,
             CashDiscount = totals.CashDiscount is { } cash ? new PrintCashDiscount(cash.Percent, cash.Until, cash.Amount, cash.Payable) : null,
             Rounding = totals.Rounding,
         };

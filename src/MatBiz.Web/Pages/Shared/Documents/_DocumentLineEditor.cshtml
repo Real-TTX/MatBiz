@@ -35,7 +35,7 @@
     {
         drawn.AddRange(["Name", "Description", "Quantity"]);
         drawn.AddRange(Model.Type.LineFields.Select(f => "Fields[" + f.Key + "]"));
-        drawn.AddRange(Model.Extensions.Select(e => "Ext[" + e.Key + "]"));
+        drawn.AddRange(Model.Extensions.Where(e => e.Field.Type != LineFieldType.Info).Select(e => "Ext[" + e.Key + "]"));
     }
     else
     {
@@ -46,7 +46,7 @@
 
         drawn.AddRange(["Name", "Description", "Quantity", "Unit", "UnitPrice", "DiscountPercent", "RateClass", "TaxCase"]);
         drawn.AddRange(Model.Type.LineFields.Select(f => "Fields[" + f.Key + "]"));
-        drawn.AddRange(Model.Extensions.Select(e => "Ext[" + e.Key + "]"));
+        drawn.AddRange(Model.Extensions.Where(e => e.Field.Type != LineFieldType.Info).Select(e => "Ext[" + e.Key + "]"));
     }
 }
 <form class="mat-form" method="post" novalidate id="line-form" asp-antiforgery="true" action="@(href)@(query)&amp;handler=Save"
@@ -177,6 +177,12 @@
                     var value = form.Ext.TryGetValue(ext.Key, out var posted) ? posted : ext.Field.Value;
                     switch (ext.Field.Type)
                     {
+                        case LineFieldType.Info:
+                            <div class="mat-field" data-doc-line-info="@ext.Key">
+                                <span class="mat-label">@ext.Field.Title</span>
+                                <span>@(string.IsNullOrWhiteSpace(ext.Field.Value) ? "\u2013" : ext.Field.Value)</span>
+                            </div>
+                            break;
                         case LineFieldType.Bool:
                             <mat-field name="@name" kind="switch" label="@ext.Field.Title" value="@value" />
                             break;

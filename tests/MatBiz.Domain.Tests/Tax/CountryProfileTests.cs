@@ -313,4 +313,16 @@ public sealed class CountryProfileTests
 
         Assert.Equal((Inv.Dec(percent), Enum.Parse<TaxCategory>(category), note), (decision.Percent, decision.Category, decision.NoteKey ?? string.Empty));
     }
+
+    /// <summary>A line of the margin scheme names the rule on paper in place of a rate (E-01); every other case names its rate.</summary>
+    [Theory]
+    [InlineData("DE", "\u00a7 25a")]
+    [InlineData("AT", "\u00a7 24")]
+    [InlineData("CH", "Art. 24a")]
+    public void Only_the_margin_scheme_has_a_mark_in_place_of_the_rate(string country, string mark)
+    {
+        var profile = Of(country);
+        Assert.Equal(mark, TaxTexts.Get(profile.CaseMarkKey(TaxCaseKeys.Margin)!));
+        Assert.All(profile.Cases.Where(c => c.Key != TaxCaseKeys.Margin), c => Assert.Null(profile.CaseMarkKey(c.Key)));
+    }
 }

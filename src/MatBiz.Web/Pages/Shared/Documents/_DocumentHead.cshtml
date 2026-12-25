@@ -82,6 +82,10 @@
                 case DocumentFieldType.Number:
                     <mat-field name="@name" label="@field.Label" value="@value" inputmode="decimal" maxlength="30" />
                     break;
+                case DocumentFieldType.Text when value is { Length: > 100 }:
+                    @* whole sentences (the declaration on a purchase voucher, E-01) are read as such *@
+                    <mat-field name="@name" kind="textarea" label="@field.Label" value="@value" rows="4" maxlength="1000" full />
+                    break;
                 default:
                     <mat-field name="@name" label="@field.Label" value="@value" maxlength="1000" />
                     break;

@@ -343,7 +343,7 @@
         // supplier, the discount is the person's
         const takeItem = async () => {
             const mine = ++choice;
-            const names = ['Name', 'Description', 'Quantity', 'Unit', 'UnitPrice', 'RateClass'];
+            const names = ['Name', 'Description', 'Quantity', 'Unit', 'UnitPrice', 'RateClass', 'TaxCase'];
             const sent = Object.fromEntries(names.map(name => [name, field(name)?.value]));
             const sentFields = Object.fromEntries([...form.elements].filter(el => el.name?.startsWith('Line.Fields[')).map(el => [el.name, el.value]));
             const ask = post(form, itemUrl);

@@ -411,6 +411,19 @@ public sealed record DocumentIssueContext(DocumentTypeDefinition Type, DocumentD
     internal DocumentDto Paper { get; init; } = Document;
 }
 
+/// <summary>
+/// Proposes the tax case of a line when an item is put on a document (<see cref="DocumentManifest.LineTaxCaseSource{TSource}"/>, E-01: a used piece is sold under the
+/// margin scheme). Asked by the editor while its module is on; the first source that knows the item wins, a person may choose another case.
+/// </summary>
+public interface ILineTaxCaseSource
+{
+    /// <summary>
+    /// The case for <paramref name="itemId"/> on <paramref name="input"/>, a document of <paramref name="type"/>; null when the line follows the document. A key
+    /// the country of the company does not know is ignored.
+    /// </summary>
+    Task<string?> ProposeAsync(DocumentTypeDefinition type, DocumentInput input, Guid itemId, CancellationToken ct);
+}
+
 /// <summary>Data of a company laid over its tax profile (<see cref="ITaxProfileSource"/>).</summary>
 /// <param name="Rates">Rates that win over those of the profile in their period; none of them overlaps another one.</param>
 /// <param name="Cases">Cases to add or replace (key).</param>

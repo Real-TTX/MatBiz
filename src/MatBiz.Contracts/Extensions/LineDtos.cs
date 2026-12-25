@@ -13,7 +13,11 @@ public sealed record LineScope(string DocumentType, bool MovesGoods);
 /// <param name="LineId">The line (its <c>AppId</c>).</param>
 /// <param name="ItemId">The item of the line; null for a line of text.</param>
 /// <param name="Quantity">The quantity.</param>
-public sealed record LineContext(string DocumentType, Guid DocumentId, Guid LineId, Guid? ItemId, decimal Quantity);
+public sealed record LineContext(string DocumentType, Guid DocumentId, Guid LineId, Guid? ItemId, decimal Quantity)
+{
+    /// <summary>The language of the document while its line is printed (E-01); null while it is edited or checked.</summary>
+    public string? Language { get; init; }
+}
 
 /// <summary>When the data of a line are checked.</summary>
 public enum LineStage
@@ -42,6 +46,9 @@ public enum LineFieldType
 
     /// <summary>One of <see cref="LineFieldDto.Options"/>.</summary>
     Select = 4,
+
+    /// <summary>Only shown, never entered: the extension knows it itself (E-01: the condition of a used piece).</summary>
+    Info = 5,
 }
 
 /// <summary>A choice of a field of an extension.</summary>

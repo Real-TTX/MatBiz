@@ -261,7 +261,7 @@ internal sealed partial class DocumentService
         var situation = await taxes.SituationAsync(type.Direction, party, ct: ct);
         if (document.TaxCase is null && document.Kind == DocumentKind.Regular)
         {
-            document.TaxCase = TaxEngine.Suggest(profile, situation);
+            document.TaxCase = profile.Case(type.DefaultTaxCase)?.Key ?? TaxEngine.Suggest(profile, situation);
         }
 
         // a counter document keeps the case of its original: what was issued is not judged again by rules that only judge the case (X-04: a

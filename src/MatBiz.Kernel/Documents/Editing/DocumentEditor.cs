@@ -121,8 +121,8 @@ internal sealed class DocumentEditor(
         var shipping = bought || snapshot.Shipping.AppId == snapshot.Billing.AppId ? null : Address(snapshot.Shipping, snapshot, person);
 
         var profile = await taxes.ForCompanyAsync(ct);
-        var taxCase = snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction
-            ? own
+        var taxCase = profile.Case(type.DefaultTaxCase) is { } given ? given.Key
+            : snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction ? own
             : TaxEngine.Suggest(profile, await taxes.SituationAsync(type.Direction, party, ct: ct));
 
         var result = input with
@@ -191,7 +191,8 @@ internal sealed class DocumentEditor(
         }
 
         var group = await PriceGroupAsync(input, ct);
-        var (line, offer) = await PriceAsync(type.Direction, input, input.PriceMode, itemId, quantity, group, ct, strict: true);
+        var taxCase = await ProposedCaseAsync(type, input, itemId, ct);
+        var (line, offer) = await PriceAsync(type.Direction, input, input.PriceMode, itemId, quantity, group, taxCase, ct, strict: true);
         if (line is null)
         {
             throw new BizException("not_found", "doc.Error.ItemNotFound") { Field = nameof(LineRequest.ItemId) };
@@ -208,6 +209,7 @@ internal sealed class DocumentEditor(
             Unit = string.IsNullOrWhiteSpace(line.UnitLabel) ? line.Unit : line.UnitLabel,
             UnitPrice = typed ?? offer?.Price ?? 0m,
             RateClass = line.RateClass,
+            TaxCase = taxCase,
             PriceSource = typed is null ? offer?.Label : null,
             PriceMissing = typed is null && offer is null,
             Fields = FieldsOf(type, offer),
@@ -255,7 +257,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (found, offer) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, ct);
+            var (found, offer) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
             if (line.PriceSource is null)
             {
                 // a stored line whose price is what the item gives now counts as the item's (its source is not stored)
@@ -336,7 +338,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, ct);
+            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, was.TaxCase, ct);
             var late = bought && then is null && (was.UnitPrice == 0m || otherCurrency);
             if (!late && (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4)))
             {
@@ -345,7 +347,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
+            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, line.TaxCase, ct);
             if (late)
             {
                 // the supplier or the currency that has a condition came only now: its price and number
@@ -403,7 +405,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var offer = line.ItemId is { } item ? (await PriceAsync(type.Direction, input, PriceMode.Net, item, line.Quantity, group, ct)).Offer : null;
+            var offer = line.ItemId is { } item ? (await PriceAsync(type.Direction, input, PriceMode.Net, item, line.Quantity, group, line.TaxCase, ct)).Offer : null;
             result.Add(line with { Fields = Merged(line.Fields, FieldsOf(type, offer), keep: first) });
         }
 
@@ -504,13 +506,20 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
+            if (line.Kind == DocumentLineKind.Item && IsFinalPrice(line.TaxCase))
+            {
+                // the price is what the customer pays, net or gross
+                lines.Add(line);
+                continue;
+            }
+
             if (line.Kind == DocumentLineKind.Item && line.ItemId is { } item && input.PriceMode != priceMode)
             {
                 // the item's price (marked, or equal to what the item gives in the old mode) is taken in the new mode; a missing item keeps the line
-                var (_, before) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, ct);
+                var (_, before) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
                 if (line.PriceSource is not null || (before is not null && Rounding.Commercial(before.Price, 4) == Rounding.Commercial(line.UnitPrice, 4)))
                 {
-                    var (_, after) = await PriceAsync(type.Direction, input, priceMode, item, line.Quantity, group, ct);
+                    var (_, after) = await PriceAsync(type.Direction, input, priceMode, item, line.Quantity, group, line.TaxCase, ct);
                     if (after is not null)
                     {
                         lines.Add(line with { UnitPrice = after.Price, PriceSource = after.Label });
@@ -720,10 +729,13 @@ internal sealed class DocumentEditor(
 
     /// <summary>
     /// The item's line (null when the item is gone or the module is off) and the price that wins for it: the item's own (for everybody) and the offers of the price sources of the modules that are
-    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price. What is bought (<paramref name="direction"/>) never has the sales price.
+    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price. What is bought (<paramref name="direction"/>) never has the sales price. Under the margin
+    /// scheme (<paramref name="taxCase"/>) it is the gross price whatever the mode: the tax is in it and is never added.
     /// </summary>
-    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(TaxDirection direction, DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct, bool strict = false)
+    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(
+        TaxDirection direction, DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, string? taxCase, CancellationToken ct, bool strict = false)
     {
+        mode = IsFinalPrice(taxCase) ? PriceMode.Gross : mode;
         var day = input.DocumentDate ?? await clock.TodayAsync(ct);
         ItemLine? line;
         try
@@ -764,6 +776,24 @@ internal sealed class DocumentEditor(
         }
 
         return (line, Choose(offers, settings.Get(PriceRuleSetting)));
+    }
+
+    /// <summary>Whether the price of a line of <paramref name="taxCase"/> is the one the customer pays, also on a document with net prices (margin scheme, E-01).</summary>
+    private static bool IsFinalPrice(string? taxCase) => string.Equals(taxCase, TaxCaseKeys.Margin, StringComparison.Ordinal);
+
+    /// <summary>The tax case a module proposes for the line of <paramref name="itemId"/>; null for none, or one the profile of the company does not know for the direction.</summary>
+    private async Task<string?> ProposedCaseAsync(DocumentTypeDefinition type, DocumentInput input, Guid itemId, CancellationToken ct)
+    {
+        foreach (var source in RecordParts.Of<LineTaxCaseSourceDefinition>(modules, Company(), d => d.ModuleId))
+        {
+            if (await RecordParts.Make<ILineTaxCaseSource>(services, source.Implementation).ProposeAsync(type, input, itemId, ct) is { Length: > 0 } proposed
+                && (await taxes.ForCompanyAsync(ct)).Case(proposed) is { } known && known.Direction == type.Direction)
+            {
+                return known.Key;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The offer that wins by <paramref name="rule"/>: the most specific (on a tie the lower), or with <c>lowest</c> the lowest.</summary>

@@ -545,7 +545,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         // the price of a supplier is for a least quantity (W-03): a smaller one becomes that
         taken.Quantity = resolved.Quantity == quantity ? line.Quantity : DocumentFormat.Number(resolved.Quantity, Language);
         taken.DiscountPercent = line.DiscountPercent;
-        taken.TaxCase = line.TaxCase;
+
+        // the margin scheme comes and goes with the item; every other case is the person's
+        taken.TaxCase = resolved.TaxCase ?? (line.TaxCase == TaxCaseKeys.Margin ? null : line.TaxCase);
         taken.Fields = resolved.Fields is null ? line.Fields : new Dictionary<string, string?>(line.Fields.Concat(taken.Fields).GroupBy(f => f.Key).Select(g => g.Last()), StringComparer.Ordinal);
         taken.Ext = line.Ext;
         taken.SourceLineId = line.SourceLineId;

@@ -237,18 +237,23 @@ public static class DocumentPdf
             columns.Add(new(1.1f, labels.Discount, true, l => l.DiscountPercent == 0m ? string.Empty : fmt.Percent(l.DiscountPercent) + " %"));
         }
 
-        if (items.Select(l => l.TaxPercent).Distinct().Count() > 1)
+        if (HasTaxColumn(items))
         {
-            columns.Add(new(1f, doc.TaxName ?? labels.TaxRate, true, l => fmt.Percent(l.TaxPercent) + " %"));
+            columns.Add(new(1f, doc.TaxName ?? labels.TaxRate, true, l => l.TaxMark ?? fmt.Percent(l.TaxPercent) + " %"));
         }
 
         columns.Add(new(1.9f, doc.PricesGross ? labels.AmountGross : labels.AmountNet, true, l => fmt.Money(l.Amount, doc.Currency)));
         return columns;
     }
 
+    /// <summary>Whether the rates have a column: they differ, or some positions have a rate and others a mark in its place. With marks only there is no tax to name.</summary>
+    private static bool HasTaxColumn(IReadOnlyList<PrintLine> items) =>
+        items.Any(l => l.TaxMark is null) && (items.Any(l => l.TaxMark is not null) || items.Select(l => l.TaxPercent).Distinct().Count() > 1);
+
     private static void Positions(IContainer container, PrintDocument doc, PrintLabels labels, DocFmt fmt, string design, string accent)
     {
         var columns = Columns(doc, labels, fmt);
+        var marked = doc.ShowPrices && !HasTaxColumn([.. doc.Lines.Where(l => !l.IsText)]);
         (design == DocumentDesigns.Accent ? container.Border(0.5f).BorderColor(LetterFrame.Line) : container).Table(table =>
         {
             table.ColumnsDefinition(c =>
@@ -273,7 +278,7 @@ public static class DocumentPdf
             {
                 if (line.IsText)
                 {
-                    table.Cell().ColumnSpan((uint)columns.Count).Element(BodyCell).Element(c => LineText(c, line, bold: false, null));
+                    table.Cell().ColumnSpan((uint)columns.Count).Element(BodyCell).Element(c => LineText(c, line, bold: false, null, null));
                     continue;
                 }
 
@@ -283,7 +288,7 @@ public static class DocumentPdf
                     var cell = table.Cell().Element(BodyCell);
                     if (i == 1)
                     {
-                        cell.Element(c => LineText(c, line, bold: true, doc.ShowItemNumbers ? line.ItemNumber : null));
+                        cell.Element(c => LineText(c, line, bold: true, doc.ShowItemNumbers ? line.ItemNumber : null, marked ? line.TaxMark : null));
                     }
                     else
                     {
@@ -294,8 +299,8 @@ public static class DocumentPdf
         });
     }
 
-    /// <summary>The text of a position: its name, with the number of the item when it is asked for, the description and the notes of the extensions under it.</summary>
-    private static void LineText(IContainer container, PrintLine line, bool bold, string? itemNumber) =>
+    /// <summary>The text of a position: its name, with the number of the item when it is asked for, the description, the notes of the extensions and the tax mark under it.</summary>
+    private static void LineText(IContainer container, PrintLine line, bool bold, string? itemNumber, string? taxMark) =>
         container.Column(c =>
         {
             c.Item().Text(t =>
@@ -317,7 +322,7 @@ public static class DocumentPdf
                 c.Item().Text(line.Description.Trim()).FontSize(8.5f).FontColor(LetterFrame.Muted);
             }
 
-            foreach (var note in line.Notes.Where(n => !string.IsNullOrWhiteSpace(n)))
+            foreach (var note in line.Notes.Append(taxMark).OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)))
             {
                 c.Item().Text(note.Trim()).FontSize(8f).FontColor(LetterFrame.Muted);
             }
@@ -340,13 +345,14 @@ public static class DocumentPdf
 
     /// <summary>
     /// The totals. Net prices: the net amount (after a discount of the document: subtotal, discount, net amount), one line per tax case and rate,
-    /// the total. Gross prices: subtotal and discount when there is one, the total, then the tax included in it, one line per case and rate.
+    /// the total. Gross prices: subtotal and discount when there is one, the total, then the tax included in it, one line per case and rate. With positions on
+    /// which no tax may be stated (<see cref="PrintTotals.HasUnstatedTax"/>) no net amount stands there, and every tax line says what it is on.
     /// </summary>
     private static void Totals(IContainer container, PrintDocument doc, PrintLabels labels, DocFmt fmt, string design, string accent)
     {
         var totals = doc.Totals;
         var money = (decimal amount) => fmt.Money(amount, doc.Currency);
-        var several = totals.TaxLines.Count > 1;
+        var several = totals.TaxLines.Count > 1 || totals.HasUnstatedTax;
         string TaxLabel(PrintTaxLine t, string word) =>
             $"{t.Label ?? word} {fmt.Percent(t.Percent)} %" + (several || doc.PricesGross ? $" {labels.TaxOn} {money(t.Net)}" : string.Empty);
 
@@ -366,7 +372,15 @@ public static class DocumentPdf
 
             if (!doc.PricesGross)
             {
-                Row(col, labels.NetTotal, money(totals.Net));
+                if (!totals.HasUnstatedTax)
+                {
+                    Row(col, labels.NetTotal, money(totals.Net));
+                }
+                else if (totals.TaxLines.Count > 0 && totals.Discount == 0m)
+                {
+                    Row(col, labels.Subtotal, money(totals.LinesTotal));
+                }
+
                 foreach (var tax in totals.TaxLines)
                 {
                     Row(col, TaxLabel(tax, doc.TaxName ?? labels.Vat), money(tax.Tax));
@@ -383,10 +397,14 @@ public static class DocumentPdf
 
             Grand(col, rounded ? labels.Payable : labels.GrandTotal, money(totals.Gross + totals.Rounding), design, accent);
 
-            if (doc.PricesGross)
+            if (doc.PricesGross && (!totals.HasUnstatedTax || totals.TaxLines.Count > 0))
             {
                 col.Item().PaddingTop(1.5f, Unit.Millimetre);
-                Row(col, labels.NetTotal, money(totals.Net), small: true);
+                if (!totals.HasUnstatedTax)
+                {
+                    Row(col, labels.NetTotal, money(totals.Net), small: true);
+                }
+
                 foreach (var tax in totals.TaxLines)
                 {
                     Row(col, TaxLabel(tax, doc.TaxName is { } name ? labels.VatIncludedOf.Replace("{Tax}", name, StringComparison.Ordinal) : labels.VatIncluded), money(tax.Tax), small: true);
