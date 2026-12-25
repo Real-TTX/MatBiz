@@ -326,6 +326,9 @@ namespace MatBiz.Tax.Data.Migrations
                     b.Property<decimal>("InputTax")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<bool>("NoInputTax")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("OutputTax")
                         .HasColumnType("numeric(18,2)");
 

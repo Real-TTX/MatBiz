@@ -131,6 +131,7 @@ namespace MatBiz.Tax.Data.Migrations
                     Country = table.Column<string>(type: "character varying(2)", maxLength: 2, nullable: false),
                     FormYear = table.Column<int>(type: "integer", nullable: false),
                     Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    NoInputTax = table.Column<bool>(type: "boolean", nullable: false),
                     Figures = table.Column<string>(type: "jsonb", nullable: false),
                     OutputTax = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     InputTax = table.Column<decimal>(type: "numeric(18,2)", nullable: false),

@@ -24,6 +24,9 @@ internal sealed record TaxData
     /// </summary>
     public required IReadOnlyList<VatEntry> WrittenOff { get; init; }
 
+    /// <summary>What of an earlier write-off with tax in it was taken back in these days: it lowered no tax here, so it raises none.</summary>
+    public required IReadOnlyList<VatEntry> WriteOffsTakenBack { get; init; }
+
     /// <summary>The documents that were cancelled completely and those that took them back: together they are nothing.</summary>
     public required IReadOnlySet<Guid> Withdrawn { get; init; }
 
@@ -76,7 +79,8 @@ internal sealed class TaxReader(TaxScope scope)
         var payables = scope.Services.GetRequiredService<IPayablesReader>();
         var profile = await scope.ProfileAsync(ct);
         var currency = await scope.CurrencyAsync(ct);
-        List<VatEntry> entries = [], others = [], writtenOff = [];
+        List<VatEntry> entries = [], others = [];
+        var writeOffs = new List<(VatEntry Entry, bool TakenBack)>();
         List<VatEntry> Of(string documentCurrency) => string.Equals(documentCurrency, currency, StringComparison.OrdinalIgnoreCase) ? entries : others;
 
         var issued = await invoices.IssuedAsync(from, to, InvoiceDateKind.TaxDay, ct);
@@ -108,8 +112,7 @@ internal sealed class TaxReader(TaxScope scope)
 
         foreach (var (payment, allocation) in taken)
         {
-            var list = allocation.Kind == AllocationKind.WriteOff ? writtenOff : Of(payment.Currency);
-            list.AddRange(allocation.Taxes.Select(part =>
+            var lowered = allocation.Taxes.Select(part =>
             {
                 var entry = known.TryGetValue(allocation.DocumentAppId, out var invoice)
                     ? Outgoing(invoice, part.TaxCase, part.Percent)
@@ -119,8 +122,24 @@ internal sealed class TaxReader(TaxScope scope)
                         Direction = TaxDirection.Output, TaxCase = part.TaxCase, Percent = part.Percent,
                     };
                 return Lowered(entry with { Source = TaxEntrySource.CashDiscount, Date = payment.Date }, part, profile);
-            }));
+            });
+            if (allocation.Kind == AllocationKind.WriteOff)
+            {
+                // the booking was taken back by hand, or the invoice was cancelled and its write-off with it
+                writeOffs.AddRange(lowered.Select(entry => (entry, payment.ReversesId is not null || payment.Kind == PaymentKind.Cancellation)));
+            }
+            else
+            {
+                Of(payment.Currency).AddRange(lowered);
+            }
         }
+
+        // one that was taken back in the same days is none; what is left of a document was written off here, or only taken back
+        var standing = writeOffs.Where(w => w.Entry.Tax != 0m).GroupBy(w => (w.Entry.DocumentId, w.Entry.TaxCase, w.Entry.Percent))
+            .Where(g => g.Sum(w => w.Entry.Net) != 0m || g.Sum(w => w.Entry.Tax) != 0m).SelectMany(g => g)
+            .GroupBy(w => w.Entry.DocumentId).ToLookup(
+                g => Math.Abs(g.Where(w => w.TakenBack).Sum(w => w.Entry.Net + w.Entry.Tax)) > Math.Abs(g.Where(w => !w.TakenBack).Sum(w => w.Entry.Net + w.Entry.Tax)),
+                g => g.Select(w => w.Entry));
 
         var approved = await purchases.ApprovedAsync(from, to, PurchaseInvoiceDate.TaxDay, ct);
         foreach (var document in approved)
@@ -169,11 +188,8 @@ internal sealed class TaxReader(TaxScope scope)
         {
             Entries = entries,
             OtherCurrency = others,
-            WrittenOff =
-            [
-                // one that was taken back in the same days is none
-                .. writtenOff.Where(e => e.Tax != 0m).GroupBy(e => (e.DocumentId, e.TaxCase, e.Percent)).Where(g => g.Sum(e => e.Net) != 0m || g.Sum(e => e.Tax) != 0m).SelectMany(g => g),
-            ],
+            WrittenOff = [.. standing[false].SelectMany(e => e)],
+            WriteOffsTakenBack = [.. standing[true].SelectMany(e => e)],
             Withdrawn = new HashSet<Guid>(
             [
                 .. cancelled,

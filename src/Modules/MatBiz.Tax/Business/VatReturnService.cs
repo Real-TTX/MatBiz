@@ -74,8 +74,8 @@ public sealed class VatReturnService
         ArgumentNullException.ThrowIfNull(period);
         _scope.Demand(TaxModule.Read);
         var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
-        var now = await WorkOutAsync(period, data, ct);
-        return await DtoAsync(period, now, data, await LatestAsync(period, ct), ct);
+        var kept = await LatestAsync(period, ct);
+        return await DtoAsync(period, await WorkOutAsync(period, data, kept, ct), data, kept, ct);
     }
 
     /// <summary>
@@ -89,7 +89,8 @@ public sealed class VatReturnService
         _scope.Demand(TaxModule.Read);
         var query = (page ?? new PageQuery()).Normalized();
         var profile = await _scope.ProfileAsync(ct);
-        if (!current && await LatestAsync(period, ct) is { } kept)
+        var kept = await LatestAsync(period, ct);
+        if (!current && kept is not null)
         {
             var form = FormOf(kept);
             var figure = Figures(kept).FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
@@ -111,7 +112,7 @@ public sealed class VatReturnService
             return new VatDocumentsDto(period.ToString(), FieldDtos(form, [figure], onlyGiven: true).Single(), new PageResult<VatEntryDto>(stored, count, count, query.Page, query.PageSize));
         }
 
-        var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, ct: ct), ct);
+        var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, ct: ct), kept, ct);
         var shown = now.Figures.FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
         var postings = now.Postings.Where(p => p.Field == field).OrderBy(p => p.Entry.Date).ThenBy(p => p.Entry.DocumentNumber, StringComparer.Ordinal).ToList();
         var live = new List<VatEntryDto>();
@@ -140,7 +141,7 @@ public sealed class VatReturnService
         ArgumentNullException.ThrowIfNull(period);
         _scope.Demand(TaxModule.Returns);
         var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
-        var now = await WorkOutAsync(period, data, ct);
+        var now = await WorkOutAsync(period, data, await LatestAsync(period, ct), ct);
         var profile = await _scope.ProfileAsync(ct);
         var gaps = await GapsAsync(period, ct);
         var drafts = await DraftsAsync(period, ct);
@@ -197,7 +198,7 @@ public sealed class VatReturnService
             await RefuseOverlapAsync(period, ct);
 
             // read again behind the lock: what one keeps is what stands there now
-            var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, fresh: true, ct), ct);
+            var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, fresh: true, ct), latest, ct);
             if (input.Stamp is { Length: > 0 } seen && seen != StampOf(now))
             {
                 throw new BizException("figures_changed", "tax.Error.FiguresChanged");
@@ -205,7 +206,7 @@ public sealed class VatReturnService
 
             if (latest is null || VatReturnMath.Difference(Figures(latest), now.Figures).Count > 0)
             {
-                var row = await NewReturnAsync(period, latest is null ? 0 : latest.Sequence + 1, now, ct);
+                var row = await NewReturnAsync(period, latest, now, ct);
                 _scope.Db.Add(row);
                 await _scope.Db.SaveChangesAsync(ct);
                 _scope.Db.Publish(TaxEvents.ReturnFinalized, 1, EventOf(row, period));
@@ -321,19 +322,23 @@ public sealed class VatReturnService
     internal Task<Return?> LatestAsync(TaxPeriod period, CancellationToken ct) =>
         _scope.Db.Return.AsNoTracking().Where(r => r.Year == period.Year && r.Period == period.Key).OrderByDescending(r => r.Sequence).FirstOrDefaultAsync(ct);
 
-    /// <summary>The figures of now over <paramref name="data"/>, on the form of the country or per tax case.</summary>
-    internal async Task<VatReturnResult> WorkOutAsync(TaxPeriod period, TaxData data, CancellationToken ct)
+    /// <summary>The figures of now over <paramref name="data"/>, on the form of the country or per tax case; <paramref name="latest"/> is the last return kept for the period.</summary>
+    internal async Task<VatReturnResult> WorkOutAsync(TaxPeriod period, TaxData data, Return? latest, CancellationToken ct)
     {
         var profile = await _scope.ProfileAsync(ct);
-
-        // a small business takes no input tax off; the company says that without a date, so it holds for every period worked out now (S-04)
-        var noInputTax = (await _scope.CompanyAsync(ct)).SmallBusiness;
+        var noInputTax = await NoInputTaxAsync(latest, ct);
         return await _scope.FormAsync(period.Year, ct) is { } form
             ? VatReturnMath.Compute(form, data.Entries, profile, noInputTax)
             : VatReturnMath.ComputeByCase(data.Entries, profile, noInputTax);
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// Whether a period is worked out without input tax. A small business takes none off; the company says that without a date, so a period that was kept once stays with what it was kept with, and the
+    /// company of today decides for the others (S-04).
+    /// </summary>
+    private async Task<bool> NoInputTaxAsync(Return? latest, CancellationToken ct) => latest?.NoInputTax ?? (await _scope.CompanyAsync(ct)).SmallBusiness;
 
     /// <summary>The documents with the margin scheme: their tax is a rule of its own (E-01) and is not in the figures.</summary>
     private static IEnumerable<VatEntry> Margin(TaxData data) => data.Entries.Where(e => e.IsDocument && e.TaxCase == TaxCaseKeys.Margin);
@@ -345,7 +350,10 @@ public sealed class VatReturnService
         var company = await _scope.CompanyAsync(ct);
         var form = kept is null ? now.Form : FormOf(kept);
         var figures = kept is null ? now.Figures : Figures(kept);
-        var difference = kept is null ? [] : VatReturnMath.Difference(figures, now.Figures);
+
+        // figures of two forms cannot be compared: after a change of the country the kept return stands as it is
+        var comparable = kept is not null && now.Form.IsOfficial && string.Equals(now.Form.Country, kept.Country, StringComparison.OrdinalIgnoreCase);
+        var difference = comparable ? VatReturnMath.Difference(figures, now.Figures) : [];
         return new VatReturnDto
         {
             Period = period.ToString(),
@@ -375,16 +383,16 @@ public sealed class VatReturnService
                     .Select(e => e.DocumentAppId).Distinct().CountAsync(ct),
             Difference = difference.Count == 0 ? null : new VatDifferenceDto(
                 FieldDtos(form, difference, onlyGiven: true), now.OutputTax - kept!.OutputTax, now.InputTax - kept.InputTax, now.Payable - kept.Payable),
-            Notices = Notices(now, data),
+            Notices = Notices(form, now, data),
             Stamp = StampOf(now),
         };
     }
 
     /// <summary>What the figures leave out, the most important first. The last one always holds: what was never a document is not there.</summary>
-    private List<TaxNoticeDto> Notices(VatReturnResult now, TaxData data)
+    private List<TaxNoticeDto> Notices(VatReturnForm shown, VatReturnResult now, TaxData data)
     {
         var notices = new List<TaxNoticeDto>();
-        if (!now.Form.IsOfficial)
+        if (!shown.IsOfficial)
         {
             notices.Add(new TaxNoticeDto(TaxNoticeCodes.NoForm, _scope.T("tax.Notice.NoForm"), 0));
         }
@@ -393,6 +401,7 @@ public sealed class VatReturnService
         Count(TaxNoticeCodes.Margin, "tax.Notice.Margin", Margin(data));
         Count(TaxNoticeCodes.Currency, "tax.Notice.Currency", data.OtherCurrency);
         Count(TaxNoticeCodes.WriteOff, "tax.Notice.WriteOff", data.WrittenOff);
+        Count(TaxNoticeCodes.WriteOffTakenBack, "tax.Notice.WriteOffTakenBack", data.WriteOffsTakenBack);
         if (data.Incoming is null)
         {
             notices.Add(new TaxNoticeDto(TaxNoticeCodes.PurchasingOff, _scope.T("tax.Notice.PurchasingOff"), 0));
@@ -451,17 +460,18 @@ public sealed class VatReturnService
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
     }
 
-    private async Task<Return> NewReturnAsync(TaxPeriod period, int sequence, VatReturnResult now, CancellationToken ct)
+    private async Task<Return> NewReturnAsync(TaxPeriod period, Return? latest, VatReturnResult now, CancellationToken ct)
     {
         static string? Cut(string? text, int length) => text?.Length > length ? text[..length] : text;
         return new Return
         {
             Year = period.Year,
             Period = period.Key,
-            Sequence = sequence,
+            Sequence = latest is null ? 0 : latest.Sequence + 1,
             Country = now.Form.Country!,
             FormYear = now.Form.Year!.Value,
             Currency = await _scope.CurrencyAsync(ct),
+            NoInputTax = await NoInputTaxAsync(latest, ct),
             Figures = JsonSerializer.Serialize(now.Figures, BizJson.Options),
             OutputTax = now.OutputTax,
             InputTax = now.InputTax,

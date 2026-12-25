@@ -164,6 +164,8 @@
   "tax.Notice.Currency.One": "1 document in another currency is missing from the totals: convert and add it.",
   "tax.Notice.WriteOff": "{0} written-off invoices do not lower the tax here: clarify it with your tax adviser.",
   "tax.Notice.WriteOff.One": "1 written-off invoice does not lower the tax here: clarify it with your tax adviser.",
+  "tax.Notice.WriteOffTakenBack": "{0} write-offs were taken back: this does not change the tax here.",
+  "tax.Notice.WriteOffTakenBack.One": "1 write-off was taken back: this does not change the tax here.",
   "tax.Notice.PurchasingOff": "Input tax is missing: switch on the module Purchasing.",
   "tax.Notice.PaymentsOff": "Cash discounts of customers are missing: switch on the module Payments.",
   "tax.Notice.OnlyDocuments": "Only documents in MatBiz count here: add whatever you record elsewhere.",

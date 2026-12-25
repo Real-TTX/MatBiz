@@ -289,6 +289,118 @@ public sealed class VatReturnTests(TaxFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_write_off_taken_back_later_is_named_as_that()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var paid = await app.InvoiceOnAsync(admin, contact, InMay(4), 1000m);
+        var wrong = await app.InvoiceOnAsync(admin, contact, InMay(5), 500m);
+        async Task<PaymentDto> LoseAsync(Guid invoice) => await app.AsAsync(admin, async sp =>
+        {
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice))!.Item;
+            return await sp.GetRequiredService<PaymentService>().WriteOffAsync(item.Id, new WriteOffInput(null, "Insolvenz", InMay(28)));
+        });
+        async Task<(List<(string, int)> Notices, bool Passed)> SayAsync(TaxPeriod period) => (
+            [.. (await app.ReturnAsync(admin, period)).Notices.Where(n => n.Code.StartsWith("write_off", StringComparison.Ordinal)).Select(n => (n.Code, n.Count))],
+            (await app.ReturnsAsync(admin, r => r.CheckAsync(period))).Points.Single(p => p.Code == TaxCheckCodes.WriteOff).Passed);
+
+        var lost = await LoseAsync(paid.Id);
+        await LoseAsync(wrong.Id);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().ReverseAsync(lost.Id, new ReverseInput("Doch bezahlt", new DateOnly(2026, 6, 10))));
+        var (notices, passed) = await SayAsync(June);
+        Assert.Equal([(TaxNoticeCodes.WriteOffTakenBack, 1)], notices);
+        Assert.True(passed);
+        Assert.Contains((await app.ReturnAsync(admin, June)).Notices, n => n.Text == "1 Ausbuchung wurde zur\u00fcckgenommen: Die Steuer hier \u00e4ndert sich dadurch nicht.");
+
+        // with a cancelled invoice its write-off goes too
+        await app.CancelAsync(admin, wrong.Id);
+        await PaymentsFactory.DispatchAsync(app);
+        (notices, passed) = await SayAsync(June);
+        Assert.Equal([(TaxNoticeCodes.WriteOffTakenBack, 2)], notices);
+        Assert.True(passed);
+
+        // May still names both: whoever lowered the tax by hand did it there
+        (notices, passed) = await SayAsync(May);
+        Assert.Equal([(TaxNoticeCodes.WriteOff, 2)], notices);
+        Assert.False(passed);
+
+        // written off once more is what May says already; another one of June counts there
+        await app.AsAsync(admin, async sp =>
+        {
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(paid.Id))!.Item;
+            return await sp.GetRequiredService<PaymentService>().WriteOffAsync(item.Id, new WriteOffInput(null, "Doch nicht", new DateOnly(2026, 6, 12)));
+        });
+        var third = await app.InvoiceOnAsync(admin, contact, InMay(6), 50m);
+        await app.AsAsync(admin, async sp =>
+        {
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(third.Id))!.Item;
+            return await sp.GetRequiredService<PaymentService>().WriteOffAsync(item.Id, new WriteOffInput(null, "Kulanz", new DateOnly(2026, 6, 12)));
+        });
+        (notices, passed) = await SayAsync(June);
+        Assert.Equal([(TaxNoticeCodes.WriteOff, 1), (TaxNoticeCodes.WriteOffTakenBack, 1)], notices);
+        Assert.False(passed);
+    }
+
+    [DatabaseFact]
+    public async Task A_kept_return_stays_with_or_without_input_tax_as_it_was()
+    {
+        await using var own = new TaxFactory();
+        var admin = TestActors.Admin(await own.CompanyAsync("Steuer"));
+        var company = admin.CompanyId!.Value;
+        var contact = await own.CustomerAsync(admin);
+        await own.VendorsAsync(admin);
+        await own.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 4), 1000m);
+        await own.ApprovedAsync(admin, new SupplierPaper { Number = "A-1" }); // 38.00 of input tax
+        own.Clock.Advance(TimeSpan.FromDays(16)); // 1 July
+        var regular = await own.ReturnsAsync(admin, r => r.FinalizeAsync(June));
+        Assert.Equal(152m, regular.Payable);
+
+        // a small business from now on: nothing of June changed, on the page, below a figure, in the check and behind the lock
+        await own.MasterAsync(company, m => m with { SmallBusiness = true });
+        var june = await own.ReturnAsync(admin, June);
+        Assert.Null(june.Difference);
+        Assert.Equal((152m, regular.Stamp), (june.Payable, june.Stamp));
+        Assert.Equal(38m, (await own.ReturnsAsync(admin, r => r.DocumentsAsync(June, "66", current: true))).Documents.Items.Single().Tax);
+        Assert.Equal(regular.ReturnId, (await own.ReturnsAsync(admin, r => r.FinalizeAsync(June, new VatFinalizeInput(june.Stamp)))).ReturnId);
+
+        // an invoice from before the change that is in no return yet makes a corrected one, still with the input tax
+        await own.MasterAsync(company, m => m with { SmallBusiness = false });
+        await own.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 20), 100m, dated: new DateOnly(2026, 7, 1));
+        await own.MasterAsync(company, m => m with { SmallBusiness = true });
+        june = await own.ReturnAsync(admin, June);
+        Assert.Equal((19m, 0m), (june.Difference!.OutputTax, june.Difference.InputTax));
+        var corrected = await own.ReturnsAsync(admin, r => r.FinalizeAsync(June, new VatFinalizeInput(june.Stamp)));
+        Assert.Equal((1, 209m, 38m, 171m), (corrected.Sequence, corrected.OutputTax, corrected.InputTax, corrected.Payable));
+        Assert.Null(corrected.Difference);
+
+        // the other way: what a small business kept has no input tax afterwards either
+        await own.ApprovedAsync(admin, new SupplierPaper { Number = "A-2", SellerVat = "FR40303265045", SellerCountry = "FR", Lines = [new("Montage", 1m, 1000m, Percent: 0m, Category: "AE")], ExemptionReason = "Reverse charge" });
+        own.Clock.Advance(TimeSpan.FromDays(31)); // 1 August
+        var july = new TaxPeriod(2026, TaxPeriodKind.Month, 7);
+        var small = await own.ReturnsAsync(admin, r => r.FinalizeAsync(july));
+        Assert.Equal((190m, 0m, 190m), (small.OutputTax, small.InputTax, small.Payable));
+        await own.MasterAsync(company, m => m with { SmallBusiness = false });
+        var now = await own.ReturnAsync(admin, july);
+        Assert.Null(now.Difference);
+        Assert.Equal(small.Stamp, now.Stamp);
+        Assert.Equal(small.ReturnId, (await own.ReturnsAsync(admin, r => r.FinalizeAsync(july, new VatFinalizeInput(now.Stamp)))).ReturnId);
+    }
+
+    [DatabaseFact]
+    public async Task A_kept_return_stands_as_it_is_after_a_change_of_the_country()
+    {
+        var (company, admin, contact) = await StartAsync();
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 10_000m);
+        var kept = await app.ReturnsAsync(admin, r => r.FinalizeAsync(May));
+
+        await app.MasterAsync(company, m => m with { Country = "AT", VatId = null });
+        var may = await app.ReturnAsync(admin, May);
+        Assert.Null(may.Difference);
+        Assert.DoesNotContain(may.Notices, n => n.Code == TaxNoticeCodes.NoForm);
+        Assert.Equal((kept.ReturnId, true, 1900m, (10_000m, 1900m)), (may.ReturnId, may.IsOfficial, may.Payable, Of(may, "81")));
+        Assert.Contains((await app.ReturnAsync(admin, June)).Notices, n => n.Code == TaxNoticeCodes.NoForm); // a draft has none
+    }
+
+    [DatabaseFact]
     public async Task The_check_leaves_a_cancelled_document_without_a_vat_id_alone()
     {
         var (_, admin, _) = await StartAsync();

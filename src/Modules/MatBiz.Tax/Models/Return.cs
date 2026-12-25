@@ -32,6 +32,11 @@ internal sealed class Return : CompanyEntity
 
     public string Currency { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Whether it was worked out for a company that takes no input tax off (a small business). The switch at the company has no date: what is worked out again for the period later goes by this value.
+    /// </summary>
+    public bool NoInputTax { get; set; }
+
     /// <summary>The figures of every field as JSON (a list of <c>VatFigure</c>), <c>jsonb</c>.</summary>
     [NoAudit]
     public string Figures { get; set; } = "[]";

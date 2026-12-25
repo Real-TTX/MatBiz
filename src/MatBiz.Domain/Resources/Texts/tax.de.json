@@ -164,6 +164,8 @@
   "tax.Notice.Currency.One": "1 Beleg in fremder Währung fehlt in den Summen: Rechne ihn um und ergänze ihn.",
   "tax.Notice.WriteOff": "{0} ausgebuchte Rechnungen mindern die Steuer hier nicht: Kläre es mit deiner Steuerberatung.",
   "tax.Notice.WriteOff.One": "1 ausgebuchte Rechnung mindert die Steuer hier nicht: Kläre es mit deiner Steuerberatung.",
+  "tax.Notice.WriteOffTakenBack": "{0} Ausbuchungen wurden zurückgenommen: Die Steuer hier ändert sich dadurch nicht.",
+  "tax.Notice.WriteOffTakenBack.One": "1 Ausbuchung wurde zurückgenommen: Die Steuer hier ändert sich dadurch nicht.",
   "tax.Notice.PurchasingOff": "Die Vorsteuer fehlt: Schalte das Modul Einkauf ein.",
   "tax.Notice.PaymentsOff": "Skonto von Kunden fehlt: Schalte das Modul Zahlungen ein.",
   "tax.Notice.OnlyDocuments": "Hier zählen nur Belege aus MatBiz: Ergänze alles, was du woanders erfasst.",

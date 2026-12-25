@@ -143,6 +143,9 @@ public static class TaxNoticeCodes
     /// <summary>Written off receivables did not lower the tax.</summary>
     public const string WriteOff = "write_off";
 
+    /// <summary>A write-off of an earlier period was taken back: it did not lower the tax, so nothing changes.</summary>
+    public const string WriteOffTakenBack = "write_off_taken_back";
+
     /// <summary>The module purchasing is off: input tax is missing.</summary>
     public const string PurchasingOff = "purchasing_off";
 

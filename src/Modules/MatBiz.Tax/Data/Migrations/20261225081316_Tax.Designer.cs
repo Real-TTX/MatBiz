@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Tax.Data.Migrations
 {
     [DbContext(typeof(TaxDbContext))]
-    [Migration("20261225053404_Tax")]
+    [Migration("20261225081316_Tax")]
     partial class Tax
     {
         /// <inheritdoc />
@@ -328,6 +328,9 @@ namespace MatBiz.Tax.Data.Migrations
 
                     b.Property<decimal>("InputTax")
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("NoInputTax")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("OutputTax")
                         .HasColumnType("numeric(18,2)");
