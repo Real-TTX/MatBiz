@@ -460,17 +460,19 @@ nicht, ist die Bewegung trotzdem gebucht und wartet unter `open`. Je Lagerort er
 | `GET batches`, `GET/PUT batches/{id}`, `POST batches` | Liste (K-12): `state` (`stocked`, `expiring`, `blocked`, `empty`), `item`, `q`; eine Charge mit Bestand je Lagerort. `POST` legt eine leere an, der Bestand kommt nur aus dem Lager |
 | `POST batches/{id}/block` (`{ "reason" }`), `…/unblock?revision=` | sperren (Grund ist Pflicht), freigeben |
 | `GET batches/{id}/trace`, `GET serials/{id}/trace` | der Weg: `received`, `issued`, `moved`; `returned` ist, was davon zurückkam; `open` zählt Bewegungen des Artikels ohne Nummer, die dazugehören könnten |
-| `GET batches/{id}/recipients` | wer etwas davon hat, als CSV; braucht auch `transfer.export` und das Leserecht für jede Belegart darin |
+| `GET batches/{id}/recipients` | wer etwas davon hat, als CSV; braucht auch `transfer.export` und das Leserecht für jede Belegart darin. Die letzte Spalte sagt `bestätigt` oder `noch offen`: Lieferungen, die auf Nummern warten oder noch nicht ausgebucht sind |
 | `GET serials`, `GET serials/{id}`, `GET serials/find?number=&item=` | Liste, eine Nummer, genau diese Nummer (für Scanner) |
-| `GET suggest?item=&location=&quantity=` | was zu nehmen ist: was zuerst abläuft zuerst, nie Gesperrtes; `missing` ist, was fehlt |
+| `GET suggest?item=&location=&quantity=` | was zu nehmen ist: was zuerst abläuft zuerst, nie Gesperrtes und nichts, was ein ausgestellter Lieferschein schon nennt; `missing` ist, was fehlt |
 | `GET open?item=&page=` | Bewegungen ohne Nummern; eine Umbuchung steht einmal da. `isConflict` mit `reason` und `wanted`: die genannte Nummer passte nicht |
-| `POST movements/{movementId}/assign` | `{ "serials": [] }` oder `{ "batches": [{ "number", "quantity", "bestBefore" }] }`: alles oder nichts; weniger als die Menge geht. Antwort: der Rest, sonst `204` |
+| `POST movements/{movementId}/assign` | `{ "serials": [] }` oder `{ "batches": [{ "number", "quantity", "bestBefore" }] }`: alles oder nichts; weniger als die Menge geht. Antwort: der Rest, sonst `204`. Ein Fehler nennt die Zeile: `Batches[1].Quantity` |
 | `GET expiring?days=` | Chargen mit Bestand, die bald ablaufen oder abgelaufen sind |
 
 An einer Belegposition stehen die Nummern unter `extensions["tracking.numbers"]`: `{ "serials": ["…"] }` oder `{ "batches": [{ "number", "quantity", "bestBefore" }] }` (gespeichert
 werden sie in der Form der Seite: `serials` mit einer Nummer je Zeile, `batch1`, `quantity1`, `bestBefore1` …; beide Formen werden gelesen). Dasselbe gilt für `extensions` einer Buchung im
 Lager. Ein Entwurf darf unvollständig sein; Ausstellen und Buchen lehnen ab mit `tracking_incomplete`, `tracking_duplicate`, `tracking_not_in_stock`, `tracking_already_in_stock`,
 `tracking_batch_blocked`, `tracking_batch_expired` (bei abgeschalteter Einstellung nur ein Hinweis), `tracking_best_before`, `tracking_best_before_other`.
+
+`GET changes` nennt eine Charge (`tracking.batch`) auch, wenn sich nur ihr Bestand ändert, und `tracking.setup` mit der Antwort von `GET items/{itemId}`, beide nur mit `tracking.read`.
 
 Ereignisse: `tracking.batch.created`, `.blocked`, `.expiring` (einmal je Charge), `tracking.serial.registered`. Weitere Codes: `tracking_mode_stock`, `tracking_open`, `tracking_batch_exists`,
 `tracking_empty`, `tracking_too_many`, `tracking_quantity`, `tracking_number`, `not_open`.
