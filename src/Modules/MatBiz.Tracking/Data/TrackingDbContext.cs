@@ -92,6 +92,7 @@ internal sealed class TrackingDbContext(DbContextOptions<TrackingDbContext> opti
             e.HasIndex(x => new { x.CompanyId, x.ReversalOfId }).HasFilter("\"ReversalOfId\" IS NOT NULL");
             e.HasIndex(x => x.BatchId);
             e.Property(x => x.Quantity).HasColumnType(QuantityType);
+            e.Property(x => x.Unnamed).HasColumnType(QuantityType);
             e.Property(x => x.LocationName).HasMaxLength(Models.TrackingEntry.NameLength);
             e.Property(x => x.DocumentType).HasMaxLength(Models.TrackingEntry.KeyLength);
             e.Property(x => x.DocumentNumber).HasMaxLength(Models.TrackingEntry.LabelLength);

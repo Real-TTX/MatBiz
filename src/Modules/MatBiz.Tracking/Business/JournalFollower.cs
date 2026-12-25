@@ -166,6 +166,7 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         var facts = await FactsAsync(movement, ct);
         var refusals = new List<Refusal>();
         var (left, waits) = await TakeBackAsync(movement, facts, setup.Mode, refusals, ct);
+        var unnamed = 0m;
         if (left != 0m)
         {
             var numbers = await NumbersAsync(movement, facts, setup.Mode, ct);
@@ -174,13 +175,14 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
                 : await _ledger.BatchesAsync(facts, left, numbers.Parts(movement.Quantity).Where(p => p.Number.Length > 0), null, ct);
             refusals.AddRange(moved.Refusals);
             waits += left - moved.Quantity;
+            unnamed = Math.Max(0m, Math.Abs(left) - (setup.Mode == TrackingMode.Serial ? numbers.Serials.Count : numbers.Parts(movement.Quantity).Where(p => p.Number.Length > 0).Sum(p => p.Quantity)));
         }
 
-        Wait(facts, waits, refusals);
+        Wait(facts, waits, refusals, unnamed);
     }
 
     /// <summary>What nobody named, or cannot be, waits as one entry.</summary>
-    private void Wait(TrackingEntry facts, decimal quantity, List<Refusal> refusals)
+    private void Wait(TrackingEntry facts, decimal quantity, List<Refusal> refusals, decimal unnamed = 0m)
     {
         if (quantity == 0m)
         {
@@ -191,6 +193,7 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         if (refusals.Count > 0)
         {
             entry.Wanted = string.Join('\n', refusals.Select(r => r.Number).Distinct(StringComparer.Ordinal));
+            entry.Unnamed = unnamed;
             entry.ReasonKey = refusals[0].Key;
             entry.ReasonArgs = string.Join('\n', refusals[0].Args);
         }
@@ -360,7 +363,7 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         if (entry.Quantity - part is var rest and not 0m)
         {
             var waiting = TrackingLedger.Like(entry, rest, entry.State);
-            (waiting.Wanted, waiting.ReasonKey, waiting.ReasonArgs) = (entry.Wanted, entry.ReasonKey, entry.ReasonArgs);
+            (waiting.Wanted, waiting.Unnamed, waiting.ReasonKey, waiting.ReasonArgs) = (entry.Wanted, Math.Min(entry.Unnamed, Math.Abs(rest)), entry.ReasonKey, entry.ReasonArgs);
             Db.TrackingEntry.Add(waiting);
         }
 
@@ -398,12 +401,14 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         return TrackingLineExtension.Of(line, movement.ItemId);
     }
 
-    /// <summary>The goods of an order went out with the order itself: its delivery notes name the numbers. What earlier movements of the order took is not taken again.</summary>
+    /// <summary>The goods of an order went out with the order itself: its delivery notes name the numbers. What left with the order or one of the notes before is not taken again.</summary>
     private async Task<TrackingNumbers> OfDeliveriesAsync(DocumentDto order, StockJournalEntry movement, TrackingMode mode, CancellationToken ct)
     {
         var numbers = new List<TrackingNumbers>();
+        List<Guid> documents = [order.Id];
         foreach (var successor in (await scope.Documents.ChainAsync(order.Id, ct)).Successors.Where(d => d is { TypeId: SalesDocuments.Delivery, Phase: DocumentPhase.Issued }).OrderBy(d => d.Number, StringComparer.Ordinal))
         {
+            documents.Add(successor.Id);
             if (await DocumentAsync(successor.TypeId, successor.Id, ct) is { } delivery)
             {
                 numbers.AddRange(LinesOf(delivery, movement).Select(l => TrackingLineExtension.Of(l, movement.ItemId) is var line ? line with { Batches = [.. line.Parts(l.Quantity).Select(p => new BatchRow(p.Number, p.Quantity, p.BestBefore))] } : line));
@@ -416,7 +421,7 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         }
 
         var used = await Db.TrackingEntry.AsNoTracking()
-            .Where(t => t.DocumentAppId == order.Id && t.ItemAppId == movement.ItemId && t.State == TrackingEntryState.Assigned && t.ReplacedById == null)
+            .Where(t => t.DocumentAppId != null && documents.Contains(t.DocumentAppId.Value) && t.ItemAppId == movement.ItemId && t.State == TrackingEntryState.Assigned && t.ReplacedById == null)
             .Select(t => new { Serial = t.Serial!.Number, Batch = t.Batch!.Number, t.Quantity }).ToListAsync(ct);
         if (mode == TrackingMode.Serial)
         {

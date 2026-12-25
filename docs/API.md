@@ -472,7 +472,8 @@ werden sie in der Form der Seite: `serials` mit einer Nummer je Zeile, `batch1`,
 Lager. Ein Entwurf darf unvollständig sein; Ausstellen und Buchen lehnen ab mit `tracking_incomplete`, `tracking_duplicate`, `tracking_not_in_stock`, `tracking_already_in_stock`,
 `tracking_batch_blocked`, `tracking_batch_expired` (bei abgeschalteter Einstellung nur ein Hinweis), `tracking_best_before`, `tracking_best_before_other`.
 
-`GET changes` nennt eine Charge (`tracking.batch`) auch, wenn sich nur ihr Bestand ändert, und `tracking.setup` mit der Antwort von `GET items/{itemId}`, beide nur mit `tracking.read`.
+`GET changes` nennt eine Charge (`tracking.batch`) auch, wenn sich nur ihr Bestand ändert, und `tracking.setup` mit der Einstellung eines Artikels
+(`itemId`, `revision`, `mode`, `bestBeforeRequired`, `warnDays`), beide nur mit `tracking.read`. Bestand und offene Bewegungen stehen nicht darin; der Bestand kommt mit `stock.level`.
 
 Ereignisse: `tracking.batch.created`, `.blocked`, `.expiring` (einmal je Charge), `tracking.serial.registered`. Weitere Codes: `tracking_mode_stock`, `tracking_open`, `tracking_batch_exists`,
 `tracking_empty`, `tracking_too_many`, `tracking_quantity`, `tracking_number`, `not_open`.

@@ -103,15 +103,16 @@ public sealed class TraceService
         var back = entries.Where(e => e.ReversalOfId is not null).GroupBy(e => e.ReversalOfId!.Value).ToDictionary(g => g.Key, g => Math.Abs(g.Sum(e => e.Quantity)));
         var found = entries.Where(Goes).GroupBy(e => e.MovementAppId).Select(g => Of(g.First(), g.Sum(e => -e.Quantity - back.GetValueOrDefault(e.AppId)), true)).Where(r => r.Quantity > 0m).ToList();
 
-        // what waits may be of this batch, unless other numbers were named and could not be
+        // what waits may be of this batch, but for what other numbers were named and could not be
         var waiting = (await Db.TrackingEntry.AsNoTracking()
                 .Where(t => t.ItemAppId == batch.ItemAppId && t.ReplacedById == null && t.Quantity < 0m && (t.State == TrackingEntryState.Open || t.State == TrackingEntryState.Conflict))
                 .OrderBy(t => t.Sequence).ToListAsync(ct))
-            .Where(t => Goes(t) && (t.Wanted is null || t.Wanted.Split('\n').Contains(batch.Number, StringComparer.Ordinal))).ToList();
-        found.AddRange(waiting.Select(t => Of(t, -t.Quantity, false)));
+            .Where(Goes).Select(t => (Entry: t, Quantity: t.Wanted is null || t.Wanted.Split('\n').Contains(batch.Number, StringComparer.Ordinal) ? -t.Quantity : t.Unnamed))
+            .Where(t => t.Quantity > 0m).ToList();
+        found.AddRange(waiting.Select(t => Of(t.Entry, t.Quantity, false)));
 
         // the customer has the goods, the stock not yet: they leave with the order, or with nothing at all
-        var documents = waiting.Select(t => t.DocumentAppId).OfType<Guid>().ToHashSet();
+        var documents = waiting.Select(t => t.Entry.DocumentAppId).OfType<Guid>().ToHashSet();
         var claims = await Db.TrackingClaim.AsNoTracking().Where(c => c.ItemAppId == batch.ItemAppId && c.Number == batch.Number).OrderBy(c => c.Id).ToListAsync(ct);
         foreach (var note in claims.Where(c => !documents.Contains(c.DocumentAppId) && !(c.OrderAppId is { } order && documents.Contains(order))).GroupBy(c => c.DocumentAppId))
         {

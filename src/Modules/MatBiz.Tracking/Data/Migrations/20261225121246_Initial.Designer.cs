@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Tracking.Data.Migrations
 {
     [DbContext(typeof(TrackingDbContext))]
-    [Migration("20261225112602_Initial")]
+    [Migration("20261225121246_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -530,6 +530,9 @@ namespace MatBiz.Tracking.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<decimal>("Unnamed")
+                        .HasColumnType("numeric(14,3)");
 
                     b.Property<DateTime>("UpdateDate")
                         .HasColumnType("timestamp with time zone");

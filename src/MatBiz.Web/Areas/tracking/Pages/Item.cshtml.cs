@@ -63,7 +63,7 @@ public sealed class ItemModel(
         }
 
         // 0 says "nobody set it yet": whoever was faster is not overwritten
-        (Revision, Mode, BestBeforeRequired, WarnDays) = (Setup.Revision ?? 0, Setup.Mode, Setup.BestBeforeRequired, Setup.WarnDays?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        (Revision, Mode, BestBeforeRequired, WarnDays) = (Setup.Revision, Setup.Mode, Setup.BestBeforeRequired, Setup.WarnDays?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return Page();
     }
 

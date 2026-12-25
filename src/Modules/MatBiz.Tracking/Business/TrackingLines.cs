@@ -56,7 +56,7 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
 
         var numbers = Of(data, item);
         var comesIn = ComesIn(line);
-        var taken = comesIn == false ? await claims.ForAsync(item, line.DocumentId, ct) : Taken.Nothing;
+        var taken = comesIn != false ? Taken.Nothing : line.DocumentType == BookingScope ? await claims.ForBookingAsync(item, ct) : await claims.ForAsync(item, line.DocumentId, ct);
         return setup.Mode == TrackingMode.Serial ? [await SerialFieldAsync(line, item, numbers, comesIn, taken, ct)] : await BatchFieldsAsync(line, item, setup, numbers, comesIn, taken, ct);
     }
 
@@ -88,7 +88,6 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
         {
             var today = await scope.TodayAsync(ct);
 
-
             // by hand everything that lies there may be booked out, also what may not be sold: that is how it leaves
             var stock = (await assignments.StockAsync(item, line.LocationId, isBooking ? Taken.Nothing : taken, ct))
                 .Where(b => isBooking || (!b.IsBlocked && !(scope.BlockExpired && TrackingRules.IsExpired(b.BestBefore, today))))
@@ -111,7 +110,9 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
 
         var fields = new List<LineFieldDto>();
         var required = !isBooking;
-        var count = Math.Min(TrackingNumbers.MaxRows, Math.Max(MinRows, rows.Count + (comesIn == false ? SpareRows : MinRows)));
+
+        // as many as were typed into: a row that was left empty before them counts too
+        var count = Math.Min(TrackingNumbers.MaxRows, Math.Max(Math.Max(MinRows, rows.Count + (comesIn == false ? SpareRows : MinRows)), rows.Select(r => r.Row).DefaultIfEmpty().Max()));
         for (var row = 0; row < count; row++)
         {
             var no = (row + 1).ToString(CultureInfo.InvariantCulture);
@@ -169,6 +170,11 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
         if (stage == LineStage.Draft || line.Quantity == 0m || await scope.TrackedAsync(item, ct) is null)
         {
             return LineExtensionResult.Ok(kept);
+        }
+
+        if (numbers.UnreadableOf(setup.Mode) is { } unreadable)
+        {
+            return Refused(unreadable, Error("tracking_number", "tracking.Error.Unreadable"));
         }
 
         var isBooking = line.DocumentType == BookingScope;
@@ -393,6 +399,7 @@ internal sealed class TrackingDocumentValidator(TrackingScope scope, AssignmentS
         }
 
         var field = LineExtensionsResult.Prefix + TrackingNames.Numbers + ".";
+        string BatchOf(int row) => field + TrackingNumbers.BatchKey + row.ToString(CultureInfo.InvariantCulture);
         var language = scope.Actor.Language;
         var today = await scope.TodayAsync(ct);
         foreach (var item in lines.GroupBy(l => l.Item))
@@ -428,7 +435,7 @@ internal sealed class TrackingDocumentValidator(TrackingScope scope, AssignmentS
                     continue;
                 }
 
-                var parts = way.SelectMany(l => l.Numbers.Parts(l.Quantity).Where(p => p.Number.Length > 0).Select(p => (l.Id, p.Number, p.Quantity))).GroupBy(p => p.Number, StringComparer.Ordinal).ToList();
+                var parts = way.SelectMany(l => l.Numbers.Parts(l.Quantity).Select((p, at) => (l.Id, p.Number, p.Quantity, l.Numbers.Batches[at].Row))).Where(p => p.Number.Length > 0).GroupBy(p => p.Number, StringComparer.Ordinal).ToList();
                 if (parts.Count == 0)
                 {
                     continue;
@@ -440,12 +447,12 @@ internal sealed class TrackingDocumentValidator(TrackingScope scope, AssignmentS
                     var known = stock.GetValueOrDefault(batch.Key);
                     if (batch.Select(p => p.Id).Distinct().Count() > 1 && batch.Sum(p => p.Quantity) > (known?.OnHand ?? 0m))
                     {
-                        context.Add("tracking_not_in_stock", "tracking.Error.BatchShort", field + TrackingNumbers.BatchKey + "1", batch.Last().Id, true, batch.Key, TrackingScope.Number(known?.OnHand ?? 0m, language));
+                        context.Add("tracking_not_in_stock", "tracking.Error.BatchShort", BatchOf(batch.Last().Row), batch.Last().Id, true, batch.Key, TrackingScope.Number(known?.OnHand ?? 0m, language));
                     }
 
                     if (known is not null && !scope.BlockExpired && TrackingRules.IsExpired(known.BestBefore, today))
                     {
-                        context.Add("tracking_batch_expired", "tracking.Error.BatchExpired", field + TrackingNumbers.BatchKey + "1", batch.First().Id, false, batch.Key, TrackingScope.Day(known.BestBefore!.Value, language));
+                        context.Add("tracking_batch_expired", "tracking.Error.BatchExpired", BatchOf(batch.First().Row), batch.First().Id, false, batch.Key, TrackingScope.Day(known.BestBefore!.Value, language));
                     }
                 }
             }

@@ -107,6 +107,11 @@ public static class StockView
     /// <summary>The item a picker shows as chosen.</summary>
     public static IReadOnlyList<Choice> Chosen(StockLevelDto? item) => item is null ? [] : [new Choice(item.ItemId.ToString("D"), item.ItemNumber + " \u00b7 " + item.ItemName)];
 
+    /// <summary>What was typed into the fields of the extensions as it is, one JSON object for each: which fields there are depends on it (rows of batches).</summary>
+    public static IReadOnlyDictionary<string, JsonElement> Typed(IReadOnlyDictionary<string, string?> typed) =>
+        typed.Where(t => t.Key.Contains('.', StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(t.Value)).GroupBy(t => t.Key[..t.Key.LastIndexOf('.')], StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => JsonSerializer.SerializeToElement(g.ToDictionary(t => t.Key[(t.Key.LastIndexOf('.') + 1)..], t => t.Value, StringComparer.Ordinal)), StringComparer.Ordinal);
+
     /// <summary>
     /// What was typed into the fields of the extensions (<c>&lt;extension&gt;.&lt;key&gt;</c>) as one JSON object for each extension; only declared
     /// <paramref name="fields"/> count. <paramref name="refuse"/> hears of a number that is none.

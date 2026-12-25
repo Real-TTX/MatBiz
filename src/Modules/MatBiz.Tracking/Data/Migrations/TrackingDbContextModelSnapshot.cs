@@ -528,6 +528,9 @@ namespace MatBiz.Tracking.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<decimal>("Unnamed")
+                        .HasColumnType("numeric(14,3)");
+
                     b.Property<DateTime>("UpdateDate")
                         .HasColumnType("timestamp with time zone");
 

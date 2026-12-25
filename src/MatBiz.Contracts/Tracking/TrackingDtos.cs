@@ -48,8 +48,8 @@ public sealed record TrackingSetupDto
 {
     public required Guid ItemId { get; init; }
 
-    /// <summary>What a change names; null while nobody set anything.</summary>
-    public long? Revision { get; init; }
+    /// <summary>What a change names; 0 while nobody set anything.</summary>
+    public long Revision { get; init; }
 
     public string? ItemNumber { get; init; }
 
@@ -73,6 +73,9 @@ public sealed record TrackingSetupDto
     /// <summary>The movements that wait for numbers.</summary>
     public int Open { get; init; }
 }
+
+/// <summary>The setting alone, as <c>GET changes</c> names it (<c>tracking.setup</c>); what is there of the item comes with <c>stock.level</c>.</summary>
+public sealed record TrackingSettingDto(Guid ItemId, long Revision, TrackingMode Mode, bool BestBeforeRequired, int? WarnDays);
 
 /// <summary>How an item is to be tracked.</summary>
 public sealed record TrackingSetupInput(TrackingMode Mode, bool BestBeforeRequired = false, int? WarnDays = null, long? Revision = null);

@@ -201,6 +201,9 @@ internal sealed class TrackingEntry : BizEntity, ICompanyOwned, INotAudited, INo
     /// <summary>The numbers that were named and cannot be, one in each line.</summary>
     public string? Wanted { get; set; }
 
+    /// <summary>How much nobody named a number for although <see cref="Wanted"/> says some: that part may be of any batch.</summary>
+    public decimal Unnamed { get; set; }
+
     /// <summary>Why the first of them cannot be: a key of the text catalogue.</summary>
     public string? ReasonKey { get; set; }
 

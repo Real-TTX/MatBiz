@@ -150,7 +150,7 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
   hinausging und andere zurückkam, bucht beides einzeln zurück statt nur die Summe; vorher stand bei gleicher Menge gar nichts im Journal, und die Nummern wären vertauscht geblieben. Ein stornierter
   Auftrag macht es ebenso, solange er nur einmal gebucht hat.
 - **Tabellen:** Dazu kommen `TrackingPosition` (bis wohin ein Artikel gelesen ist), `TrackingClaim` (vergebene Nummern, siehe unten) und an `TrackingEntry` die Spalten `Sequence`, `Booking`, `Kind`, `LocationName`, `DocumentType`, `PairMovementAppId`
-  (Umbuchung), `ReversalOfId`, `ReplacedById`, `Wanted`, `ReasonKey`, `ReasonArgs` und der Zustand `Offset` (hat sich mit einem Storno erledigt).
+  (Umbuchung), `ReversalOfId`, `ReplacedById`, `Wanted`, `Unnamed`, `ReasonKey`, `ReasonArgs` und der Zustand `Offset` (hat sich mit einem Storno erledigt).
 - **Bestand je Charge:** kein Upsert, sondern eine Sperre je Artikel (`HoldItemAsync`), unter der Journal, Einträge und Bestände in einer Transaktion geschrieben werden; dazu `CHECK (Quantity >= 0)`.
 - **`LineFieldType.Lines`** (eine Zeile je Wert), `LineFieldDto.Hint` und `Wide`, `LineFieldError.Code`, `LineContext.LocationId` und `Printed` und `ILineExtension.ForCopy` sind neu im Kern.
 - **Eigene Seiten** zusätzlich zur Liste oben: `/tracking/Batches/Edit`, `/tracking/Batches/Block` und `/tracking/Assign` (Nummern einer Bewegung). In einer Tabelle wird nichts eingegeben.
@@ -181,11 +181,14 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - **Wozu:** Vorschlag, Auswahl und Prüfung aller anderen Belege zählen sie als vergeben; ein zweiter Lieferschein wird mit `tracking_not_in_stock` abgelehnt, und der Text nennt den ersten (ohne das Leserecht nur, dass es einen gibt).
 - **Entsteht** mit dem Ereignis des ausgestellten Lieferscheins, was auch immer eingestellt ist. Bucht der Lieferschein selbst, lebt sie einen Takt; geht die Ware mit dem Auftrag (`stock.issueOn` = `order`), bis der Auftrag abgeschlossen ist.
 - **Endet,** sobald das Modul die Bewegung des Lieferscheins oder seines Auftrags liest, der Lieferschein storniert wird oder der Artikel eine andere Art bekommt. Geht eine Seriennummer auf anderem Weg hinaus, endet sie auch.
+- **Eine Regel für Buchungen ohne Beleg** (von Hand, Inventur): Sie beenden nur, was sonst nichts mehr ausbucht. Vergeben bleibt eine Charge also, wenn die Ware des Lieferscheins schon gebucht ist und nur noch auf ihre Nummer
+  wartet, oder wenn der offene Auftrag beim Abschluss noch etwas ausbucht. Dieselbe Regel gilt beim Vorschlag: Was nur eine Buchung von Hand hinausbringt, wird beim Buchen von Hand auch angeboten. Wer bucht, ist dafür egal.
 - **Verkäufe buchen nichts aus** (`stock.bookSales` aus): Die Nummer ist dem Kunden zugesagt. Sie bleibt vergeben, bis jemand sie von Hand ausbucht oder den Lieferschein storniert. Buchungen von Hand hält sie nie auf, denn so geht
   die Ware dort hinaus. Die Menge einer Charge zählt dann von selbst für den ältesten Lieferschein.
 - **Einstellung geändert:** Vergebenes bleibt vergeben, und dieselben Wege beenden es. Nichts bleibt für immer hängen: Stornieren und Ausbuchen von Hand gehen immer.
-- **Modul war aus:** Beim Einschalten werden die Lieferscheine zu allen vergebenen Nummern noch einmal angesehen.
+- **Modul war aus:** Beim Einschalten enden die vergebenen Nummern stornierter Lieferscheine. Neue entstehen dabei nicht.
 - **Nach dem Abschluss des Auftrags:** Wird sein Lieferschein storniert, bucht das Lager nichts zurück. Die Nummern des Auftrags, die auf keinem anderen Lieferschein stehen, darf der neue Lieferschein desselben Auftrags wieder nennen.
+  Es zählt, was mit dem Auftrag und allen seinen Lieferscheinen hinausging, abzüglich dessen, was die anderen Lieferscheine nennen und was danach von Hand zurückkam.
 
 ### Was mit den Nummern mitgeht
 
@@ -211,7 +214,7 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - Nummer, Verweis und Kontakt eines Belegs sieht nur, wer Belege dieser Art lesen darf; sonst bleibt der Schritt mit Tag und Menge stehen, und die Seite sagt, dass etwas fehlt.
 - Die Empfängerliste (CSV) braucht zusätzlich `transfer.export` und das Leserecht für jede Belegart darin: Eine Rückrufliste ist vollständig oder gar nicht da. Der Knopf steht nur da, wenn beides stimmt.
 - In ihr stehen nur Kunden, keine Rückgabe an den Lieferanten und keine Inventur. Lieferungen, deren Nummern noch offen sind oder deren Ware noch nicht ausgebucht ist, stehen mit „noch offen" in der Spalte „Zuordnung".
-  Hat eine Lieferung nur andere Nummern genannt, fehlt sie.
+  Hat eine Lieferung nur andere Nummern genannt, fehlt sie. Hat sie für einen Teil keine genannt, steht sie mit diesem Teil da.
 - Wer einen Lieferschein schreibt, wählt Nummern auch ohne `tracking.read`.
 - Stehen Bewegungen des Artikels noch offen, sagt die Rückverfolgung, dass sie unvollständig sein kann.
 
@@ -220,10 +223,12 @@ Schema `tracking`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel, Lagerort, Beleg
 - Der Vorschlag am Lieferschein gilt über alle Lagerorte, denn den Ort bestimmt erst das Lager. Liegt die gewählte Nummer woanders, wird daraus ein Konflikt, der den Ort nennt.
 - Zwischen Ausstellen und vergebener Nummer liegt ein Takt der Outbox: Zwei Lieferscheine mit derselben Nummer im selben Moment gehen beide hinaus, der zweite steht als Konflikt da.
 - Nennt der neue Lieferschein eines schon abgeschlossenen Auftrags eine andere Nummer als der stornierte, bucht das Lager nichts, und die alte bleibt draußen. Von Hand: die alte einbuchen, die neue ausbuchen.
+- Kommt nach dem Storno von Hand neue Ware derselben Charge herein, gilt sie als die zurückgebuchte: Der neue Lieferschein des Auftrags nimmt sie aus dem Bestand, und sie bleibt vergeben, bis jemand sie ausbucht.
 - Ein Auftrag, der wieder geöffnet und noch einmal gebucht wurde, bucht beim Storno nur die Summe zurück. Ging er in beide Richtungen, bleiben dann die Nummern vertauscht; von Hand einbuchen und ausbuchen.
 - Ein Lieferschein, der ausgestellt wird, während das Modul aus ist, vergibt seine Nummern nicht. Bewegt sich die Ware später, werden sie zugeordnet.
 - Bekommt eine Charge einen anderen Namen, behalten ausgestellte Belege den alten. Eine Bewegung, die danach kommt, steht als Konflikt da.
 - Mehr als drei neue Chargen je Position: speichern und die Position noch einmal öffnen, dann stehen drei weitere Zeilen da.
+- Eine Nummer mit unlesbaren Zeichen (falsch eingestellter Scanner) lehnt das Buchen ab. In einem Entwurf wird sie nicht gespeichert.
 - Gründe eines Konflikts nennen die erste Nummer; alle stehen in `wanted`.
 - Nummern werden genau verglichen, Groß- und Kleinschreibung zählt.
 

@@ -14,6 +14,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Rights;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
 using MatBiz.Items.Business;
@@ -256,6 +257,71 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
     }
 
     [DatabaseFact]
+    public async Task What_no_scanner_should_send_is_refused_and_not_dropped()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var (serial, batch) = (await app.ItemAsync(admin, TrackingMode.Serial), await app.ItemAsync(admin, TrackingMode.Batch));
+        Assert.Equal("Scanne oder tippe die Nummer noch einmal.", await ReasonAsync(() => app.BookAsync(admin, serial, 1m, Serials("SN\u001d4711"))));
+        Assert.NotEmpty(await ReasonAsync(() => app.BookAsync(admin, batch, 1m, JsonSerializer.SerializeToElement(new { batch2 = "A\u001d1" }))));
+        Assert.Equal((0m, 0m), (await OnHandAsync(admin, serial), await OnHandAsync(admin, batch)));
+        var line = new LineContext(TrackingLineExtension.BookingScope, Guid.Empty, Guid.Empty, serial.Id, 1m);
+        Assert.Equal(("serials", "tracking_number"), Where(await ValidateAsync(admin, line, Serials("SN\u001d4711"))));
+        Assert.Equal(("batch2", "tracking_number"), Where(await ValidateAsync(admin, line with { ItemId = batch.Id }, JsonSerializer.SerializeToElement(new { batch2 = "A\u001d1" }))));
+
+        static (string, string?) Where(LineExtensionResult result) => (Assert.Single(result.Errors).Key, Assert.Single(result.Errors.Values).Code);
+    }
+
+    [DatabaseFact]
+    public async Task What_two_lines_name_together_stands_at_the_row_of_the_batch()
+    {
+        var (company, admin) = await app.CompanyAsync();
+        var item = await app.ItemAsync(admin, TrackingMode.Batch);
+        await app.ReceiveAsync(admin, item, 10m, Batches(("A", 3m, null), ("B", 7m, Today.AddDays(-1))));
+        await app.SetAsync(company.Id, TrackingModule.BlockExpiredKey, "false");
+        var draft = await app.NumberedAsync(admin, (await app.PackedAsync(admin, null, (item, 6m), (item, 5m))).Id, Batches(("A", 3m, null), ("B", 3m, null)), Batch("B"));
+        var over = Assert.Single(await RefusedAsync(() => app.IssueAsync(admin, draft)), p => p.Blocking);
+        Assert.Equal((Numbers + "batch1", draft.Lines[1].Id), (over.Field, over.LineId));
+        Assert.Equal((Numbers + "batch2", draft.Lines[0].Id), Assert.Single(draft.Problems.Where(p => p.Code == "tracking_batch_expired").Select(p => (p.Field, p.LineId)).Distinct()));
+
+        draft = await app.NumberedAsync(admin, draft.Id, Batches(("B", 6m, null)), Batches(("A", 3m, null), ("B", 2m, null)));
+        over = Assert.Single(await RefusedAsync(() => app.IssueAsync(admin, draft)), p => p.Blocking);
+        Assert.Equal((Numbers + "batch2", draft.Lines[1].Id), (over.Field, over.LineId));
+    }
+
+    [DatabaseFact]
+    public async Task Every_row_that_was_typed_into_counts_when_the_quantity_is_corrected()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var item = await app.ItemAsync(admin, TrackingMode.Batch);
+        await app.ReceiveAsync(admin, item, 8m, Batches(("A", 2m, null), ("B", 2m, null), ("C", 2m, null), ("D", 2m, null)));
+        using var client = app.ClientAs(admin);
+        var form = new Dictionary<string, string> { ["item"] = item.Id.ToString(), ["Kind"] = "Issue", ["Quantity"] = "5" };
+        foreach (var (row, number, quantity) in new[] { ("1", "", ""), ("2", "", ""), ("3", "C", "2"), ("4", "D", "2") })
+        {
+            form[$"Ext[tracking.numbers.batch{row}]"] = number;
+            form[$"Ext[tracking.numbers.quantity{row}]"] = quantity;
+        }
+
+        using (var refused = await client.PostFormAsync("/stock/Book", form))
+        {
+            var html = await refused.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+            var at = html.IndexOf("name=\"Ext[tracking.numbers.batch4]\"", StringComparison.Ordinal);
+            Assert.True(at > 0, "the fourth row is gone");
+            Assert.Contains("value=\"D\"", html[html.LastIndexOf('<', at)..html.IndexOf('>', at)], StringComparison.Ordinal);
+        }
+
+        form["Quantity"] = "4";
+        using (var booked = await client.PostFormAsync("/stock/Book", form))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, booked.StatusCode);
+        }
+
+        await app.AgreesAsync(admin, item);
+        Assert.Equal((0m, 0m, 4m), ((await app.BatchAsync(admin, item, "C")).OnHand, (await app.BatchAsync(admin, item, "D")).OnHand, await OnHandAsync(admin, item)));
+    }
+
+    [DatabaseFact]
     public async Task A_goods_receipt_has_empty_rows_for_more_batches()
     {
         var (_, admin) = await app.CompanyAsync();
@@ -398,6 +464,29 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
         }
     }
 
+    [DatabaseFact]
+    public async Task What_nobody_named_of_a_delivery_may_be_of_any_batch()
+    {
+        var (company, admin) = await app.CompanyAsync();
+        await app.SetAsync(company.Id, StockModule.IssueOn, StockModule.IssueOnOrder, ModuleIds.Stock);
+        var (main, north) = await app.TwoLocationsAsync(admin);
+        var item = await app.ItemAsync(admin, TrackingMode.Batch);
+        await app.BookAsync(admin, item, 10m, Batch("A"), main.Id);
+        await app.BookAsync(admin, item, 10m, Batch("B"), north.Id);
+        await app.DispatchAsync();
+        var order = await app.OrderAsync(admin, await app.CustomerAsync(admin, "Gamma"), (item, 10m));
+        await app.IssueAsync(admin, await app.NumberedAsync(admin, (await app.PackAsync(admin, order, 4m)).Id, Batch("B")));
+        var now = await app.NowAsync(admin, order.Id);
+        await app.DocsAsync(admin, d => d.TransitionAsync(order.Id, OrderActions.Complete, now.Revision));
+        await app.AgreesAsync(admin, item);
+        Assert.Equal(["B"], Assert.Single(await app.OpenAsync(admin, item)).Wanted);
+        var row = Assert.Single(await RowsAsync(admin, (await app.BatchAsync(admin, item, "A")).Id));
+        Assert.Contains("Gamma", row, StringComparison.Ordinal);
+        Assert.Contains(";6;", row.Replace("\"", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.EndsWith("noch offen", row, StringComparison.Ordinal);
+        Assert.Contains("Gamma", Assert.Single(await RowsAsync(admin, (await app.BatchAsync(admin, item, "B")).Id)), StringComparison.Ordinal);
+    }
+
     // ------------------------------------------------------------------------------------------------------------- clients, rights, pages
 
     [DatabaseFact]
@@ -418,6 +507,7 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
         var news = await ChangesAsync(client, seen.Cursor);
         Assert.Contains(news.Changes, c => c.Type == TrackingNames.BatchRecord && c.Id == batch.Id);
         var setup = Assert.Single(news.Changes, c => c.Type == TrackingModule.SetupType);
+        Assert.Equal(["bestBeforeRequired", "itemId", "mode", "revision"], setup.Record!.Value.EnumerateObject().Where(p => p.Value.ValueKind != JsonValueKind.Null).Select(p => p.Name).Order());
         Assert.Equal((item.Id, true), (setup.Record!.Value.GetProperty("itemId").GetGuid(), setup.Record.Value.GetProperty("bestBeforeRequired").GetBoolean()));
         Assert.DoesNotContain((await ChangesAsync(stranger, his.Cursor)).Changes, c => c.Module == ModuleIds.Tracking);
 
@@ -471,6 +561,27 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
         using var late = await client.PostFormAsync(page, new Dictionary<string, string> { ["Id"] = item.Id.ToString(), ["Revision"] = "0", ["Mode"] = "Serial" });
         Assert.Contains("Inzwischen hat jemand etwas ge\u00e4ndert.", WebUtility.HtmlDecode(await late.Content.ReadAsStringAsync()), StringComparison.Ordinal);
         Assert.Equal(TrackingMode.Batch, (await app.AsAsync(admin, sp => sp.GetRequiredService<TrackingSetupService>().GetAsync(item.Id)))!.Mode);
+    }
+
+    [DatabaseFact]
+    public async Task A_client_that_saw_no_setting_yet_overwrites_none()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var item = await app.ItemAsync(admin, TrackingMode.None);
+        using var client = app.ClientAs(admin);
+        var path = Api + "items/" + item.Id;
+        var seen = (await client.GetJsonAsync<JsonElement>(path)).GetProperty("revision");
+        using (var first = await client.PutAsJsonAsync(path, new { mode = "Batch", revision = seen }))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+
+        using (var second = await client.PutAsJsonAsync(path, new { mode = "Serial", revision = seen }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        }
+
+        Assert.Equal("Batch", (await client.GetJsonAsync<JsonElement>(path)).GetProperty("mode").GetString());
     }
 
     [DatabaseFact]

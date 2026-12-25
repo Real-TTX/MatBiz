@@ -240,6 +240,7 @@ namespace MatBiz.Tracking.Data.Migrations
                     ReversalOfId = table.Column<Guid>(type: "uuid", nullable: true),
                     ReplacedById = table.Column<Guid>(type: "uuid", nullable: true),
                     Wanted = table.Column<string>(type: "text", nullable: true),
+                    Unnamed = table.Column<decimal>(type: "numeric(14,3)", nullable: false),
                     ReasonKey = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     ReasonArgs = table.Column<string>(type: "text", nullable: true),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),

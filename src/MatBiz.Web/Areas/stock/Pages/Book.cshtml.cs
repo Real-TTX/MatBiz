@@ -62,7 +62,7 @@ public sealed class BookModel(StockService stock, LocationService locations) : S
 
         var quantity = Kind == StockMovementKind.Issue ? -typed : typed;
         var cost = SeesCosts && Kind == StockMovementKind.Receipt ? Number(UnitCost, nameof(UnitCost)) : null;
-        Fields = await Stock.FieldsAsync(ItemId, quantity ?? 0m, locationId: LocationId, ct: ct);
+        Fields = await Stock.FieldsAsync(ItemId, quantity ?? 0m, StockView.Typed(Ext), LocationId, ct);
 
         // the item was chosen in this form (or another one than before): its fields are shown first, with everything that was typed. An empty field is posted too
         if (ModelState.IsValid && quantity is not null && Fields.Where(f => f.Field.Type is not (LineFieldType.Bool or LineFieldType.Info)).GroupBy(f => f.ExtensionId, StringComparer.Ordinal)

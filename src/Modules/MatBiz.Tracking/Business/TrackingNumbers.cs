@@ -40,6 +40,12 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
 
     public static TrackingNumbers None { get; } = new(null, [], []);
 
+    /// <summary>The fields whose number has characters nobody can read. It is not kept (the database could not), and whoever books hears of it.</summary>
+    public IReadOnlyList<string> Unreadable { get; private init; } = [];
+
+    /// <summary>The first field of <paramref name="mode"/> with a number nobody can read; null for none.</summary>
+    public string? UnreadableOf(TrackingMode mode) => Unreadable.FirstOrDefault(k => k == SerialsKey == (mode == TrackingMode.Serial));
+
     /// <summary>Whether nothing is named.</summary>
     public bool IsEmpty => Serials.Count == 0 && Batches.Count == 0;
 
@@ -52,11 +58,12 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
         }
 
         var item = values.TryGetProperty(ItemKey, out var of) && of.ValueKind == JsonValueKind.String && of.TryGetGuid(out var id) ? id : (Guid?)null;
+        var unreadable = new List<string>();
         List<string> serials = values.TryGetProperty(SerialsKey, out var listed)
             ? listed.ValueKind switch
             {
-                JsonValueKind.String => [.. TrackingRules.Lines(listed.GetString()).Where(TrackingRules.IsReadable)],
-                JsonValueKind.Array => [.. listed.EnumerateArray().Select(n => Readable(Text(n))).OfType<string>()],
+                JsonValueKind.String => [.. TrackingRules.Lines(listed.GetString()).Select(n => Readable(n, SerialsKey)).OfType<string>()],
+                JsonValueKind.Array => [.. listed.EnumerateArray().Select(n => Readable(Text(n), SerialsKey)).OfType<string>()],
                 _ => [],
             }
             : [];
@@ -72,7 +79,21 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
             rows.Add(Row(values, BatchKey + no, QuantityKey + no, BestBeforeKey + no, row));
         }
 
-        return new TrackingNumbers(item, serials, [.. rows.Where(r => r.Number is not null || r.Quantity is not null || r.BestBefore is not null)]);
+        return new TrackingNumbers(item, serials, [.. rows.Where(r => r.Number is not null || r.Quantity is not null || r.BestBefore is not null)]) { Unreadable = unreadable };
+
+        BatchRow Row(JsonElement from, string number, string quantity, string bestBefore, int row) =>
+            new(Readable(Text(from, number), BatchKey + row.ToString(CultureInfo.InvariantCulture)), Quantity(from, quantity), Day(Text(from, bestBefore))) { Row = row };
+
+        string? Readable(string? text, string field)
+        {
+            if (TrackingRules.Clean(text) is not { } number || TrackingRules.IsReadable(number))
+            {
+                return TrackingRules.Clean(text);
+            }
+
+            unreadable.Add(field);
+            return null;
+        }
     }
 
     /// <summary>The numbers of <paramref name="mode"/> for the line of <paramref name="item"/>, as they are kept; null when there are none.</summary>
@@ -130,12 +151,6 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
     /// <summary>The same numbers with the quantity of every batch written down: which part of them an invoice over less stands for can no longer be guessed.</summary>
     public TrackingNumbers Settled(decimal quantity) =>
         Batches.Count < 2 ? this : this with { Batches = [.. Parts(quantity).Select((p, at) => new BatchRow(p.Number, p.Quantity, p.BestBefore) { Row = Batches[at].Row })] };
-
-    private static BatchRow Row(JsonElement from, string number, string quantity, string bestBefore, int row) =>
-        new(Readable(Text(from, number)), Quantity(from, quantity), Day(Text(from, bestBefore))) { Row = row };
-
-    /// <summary>The number without what surrounds it; none when it has characters nobody can read (and the database not keep).</summary>
-    private static string? Readable(string? text) => TrackingRules.Clean(text) is { } number && TrackingRules.IsReadable(number) ? number : null;
 
     private static string? Text(JsonElement from, string key) => from.TryGetProperty(key, out var value) ? Text(value) : null;
 

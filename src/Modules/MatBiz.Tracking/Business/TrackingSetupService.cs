@@ -142,17 +142,11 @@ public sealed class TrackingSetupService
         .Where(t => t.ItemAppId == item && t.ReplacedById == null && (t.State == TrackingEntryState.Open || t.State == TrackingEntryState.Conflict));
 
     /// <summary>The settings of the ids for whoever reads the changes; one whose item is gone is missing.</summary>
-    internal async Task<IReadOnlyDictionary<Guid, TrackingSetupDto>> ManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    internal async Task<IReadOnlyDictionary<Guid, TrackingSettingDto>> ManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
     {
-        var rows = await Db.ItemTracking.AsNoTracking().Where(t => ids.Contains(t.AppId)).Select(t => new { t.AppId, t.ItemAppId }).ToListAsync(ct);
+        var rows = await Db.ItemTracking.AsNoTracking().Where(t => ids.Contains(t.AppId)).ToListAsync(ct);
         var items = await _scope.ItemsAsync(rows.Select(r => r.ItemAppId), ct);
-        var found = new Dictionary<Guid, TrackingSetupDto>();
-        foreach (var row in rows.Where(r => items.ContainsKey(r.ItemAppId)))
-        {
-            found[row.AppId] = await DtoAsync(items[row.ItemAppId], ct);
-        }
-
-        return found;
+        return rows.Where(r => items.ContainsKey(r.ItemAppId)).ToDictionary(r => r.AppId, r => new TrackingSettingDto(r.ItemAppId, r.Revision, r.Mode, r.BestBeforeRequired, r.WarnDays));
     }
 
     private async Task<TrackingSetupDto> DtoAsync(ItemRef item, CancellationToken ct)
@@ -163,7 +157,7 @@ public sealed class TrackingSetupService
         return new TrackingSetupDto
         {
             ItemId = item.AppId,
-            Revision = setup?.Revision,
+            Revision = setup?.Revision ?? 0,
             ItemNumber = item.Number,
             ItemName = item.Name,
             Unit = item.UnitLabel,
@@ -177,7 +171,7 @@ public sealed class TrackingSetupService
     }
 }
 
-/// <summary>How items are tracked for <c>GET changes</c> (K-16): the answer of <c>GET tracking/items/{itemId}</c>, and only for whoever may read it.</summary>
+/// <summary>How items are tracked for <c>GET changes</c> (K-16): the setting alone, for the stock of the item comes with <c>stock.level</c>. Only for whoever may read it.</summary>
 internal sealed class SetupChangeRecords(TrackingSetupService setups) : Kernel.Client.IChangeRecords
 {
     public string RecordType => TrackingModule.SetupType;

@@ -53,7 +53,7 @@ public sealed class AssignmentService
 
         // the document may be hidden from whoever asks, its claims are not: the entry knows it. What left with an order is gone, never there for a movement
         var document = await Db.TrackingEntry.AsNoTracking().Where(t => t.MovementAppId == movement.MovementId).Select(t => t.DocumentAppId).FirstOrDefaultAsync(ct);
-        var taken = await _claims.ForAsync(movement.ItemId, document, ct) with { WithOrder = Taken.Nothing.WithOrder };
+        var taken = document is null ? await _claims.ForBookingAsync(movement.ItemId, ct) : await _claims.ForAsync(movement.ItemId, document, ct) with { WithOrder = Taken.Nothing.WithOrder };
         return await ProposeAsync(movement.ItemId, movement.LocationId, quantity ?? movement.Quantity, taken, ct);
     }
 
