@@ -564,6 +564,7 @@ internal sealed class DocumentEditor(
 
         var today = await clock.TodayAsync(ct);
         var input = DocumentInputs.From(original);
+        var applying = extensions.For(new LineScope(type.Id, type.MovesGoods));
         return input with
         {
             Id = null,
@@ -576,8 +577,32 @@ internal sealed class DocumentEditor(
             Stated = null,
             ValidUntil = original.ValidUntil is { } until ? today.AddDays(Math.Max(0, until.DayNumber - original.DocumentDate.DayNumber)) : null,
             Fields = ForCopy(input.Fields, type.Fields),
-            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null, StatedAmount = null, Fields = ForCopy(l.Fields, type.LineFields) })],
+            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null, StatedAmount = null, Fields = ForCopy(l.Fields, type.LineFields), Extensions = Kept(l.Extensions) })],
         };
+
+        // what an extension of lines says may belong to the one document (E-02: serial numbers)
+        IReadOnlyDictionary<string, JsonElement>? Kept(IReadOnlyDictionary<string, JsonElement>? data)
+        {
+            if (data is null || data.Count == 0)
+            {
+                return data;
+            }
+
+            var kept = new Dictionary<string, JsonElement>(data, StringComparer.Ordinal);
+            foreach (var extension in applying.Where(e => kept.ContainsKey(e.Id)))
+            {
+                if (extension.ForCopy(kept[extension.Id]) is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } own)
+                {
+                    kept[extension.Id] = own;
+                }
+                else
+                {
+                    kept.Remove(extension.Id);
+                }
+            }
+
+            return kept;
+        }
 
         // a promised day or the number of a confirmation belongs to the one document
         static IReadOnlyDictionary<string, JsonElement>? ForCopy(IReadOnlyDictionary<string, JsonElement>? fields, IReadOnlyList<DocumentFieldDefinition> definitions) =>

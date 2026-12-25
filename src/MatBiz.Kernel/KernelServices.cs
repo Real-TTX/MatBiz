@@ -81,6 +81,8 @@ public static class KernelServices
 
         // W-01: the stock other modules read and book at while the module stock is off
         services.AddContractFallback<Contracts.Stock.IStockReader, NullStockReader>();
+        services.AddContractFallback<Contracts.Stock.IStockJournal, NullStockJournal>();
+        services.AddContractFallback<Contracts.Tracking.ITrackingReader, NullTrackingReader>();
         services.AddContractFallback<Contracts.Stock.IStockBooking, NullStockBooking>();
 
         // W-03: what is on its way and where an item is bought while the module purchasing is off

@@ -98,6 +98,9 @@ internal sealed class GoodsStock(StockContext context)
         await tx.CommitAsync(ct);
     }
 
+    /// <summary>The ids of the bookings of a goods receipt: what brought its goods in, and what took them back.</summary>
+    internal static IReadOnlyList<Guid> StepsOf(Guid receipt) => [StepOf(receipt, InStep), StepOf(receipt, BackStep)];
+
     private static LedgerSource Source(DateOnly day, Guid order, string? number, Guid key) => new(day, PurchasingDocuments.Order, order, number, key) { AllowNegative = true };
 
     private static Guid StepOf(Guid receipt, string step) => StockBookingService.KeyOf(new StockSource(PurchasingDocuments.Receipt, receipt), step);

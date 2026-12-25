@@ -49,6 +49,9 @@ public enum LineFieldType
 
     /// <summary>Only shown, never entered: the extension knows it itself (E-01: the condition of a used piece).</summary>
     Info = 5,
+
+    /// <summary>Text of several lines, one value in each (E-02: the serial numbers a scanner types).</summary>
+    Lines = 6,
 }
 
 /// <summary>A choice of a field of an extension.</summary>
@@ -63,12 +66,23 @@ public sealed record LineFieldOptionDto(string Value, string Label);
 /// <param name="Value">The current value as text; null for none.</param>
 /// <param name="Options">The choices of a <see cref="LineFieldType.Select"/>; empty otherwise.</param>
 /// <param name="Required">Whether it must be filled before the document is finalised.</param>
-public sealed record LineFieldDto(string Key, string Title, LineFieldType Type, string? Value, IReadOnlyList<LineFieldOptionDto> Options, bool Required = false);
+public sealed record LineFieldDto(string Key, string Title, LineFieldType Type, string? Value, IReadOnlyList<LineFieldOptionDto> Options, bool Required = false)
+{
+    /// <summary>What to do, in one short sentence below the field (E-02); null for none.</summary>
+    public string? Hint { get; init; }
+
+    /// <summary>Whether the field takes the whole width of the form (E-02): what follows begins a new row.</summary>
+    public bool Wide { get; init; }
+}
 
 /// <summary>What was wrong with a field: a key of the text catalogue and its values.</summary>
 /// <param name="TextKey">The key of the message.</param>
 /// <param name="Args">The values of its placeholders.</param>
-public sealed record LineFieldError(string TextKey, IReadOnlyList<string> Args);
+public sealed record LineFieldError(string TextKey, IReadOnlyList<string> Args)
+{
+    /// <summary>The fixed code of the problem at a document (<c>tracking_incomplete</c>, E-02); null for the name of the field.</summary>
+    public string? Code { get; init; }
+}
 
 /// <summary>What one extension says about the data of a line: the cleaned data to keep, or errors by the key of its field.</summary>
 /// <param name="Data">The data to keep under the extension's id; null keeps nothing.</param>

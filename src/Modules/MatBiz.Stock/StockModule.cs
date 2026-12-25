@@ -105,6 +105,7 @@ public sealed class StockModule : BizModule
         .Database<StockDbContext>()
         .Provides<IStockReader, StockReader>()
         .Provides<IStockBooking, StockBookingService>()
+        .Provides<IStockJournal, StockJournal>()
         .Right(Read, "stock.Right.Read", RightLevel.Viewer)
         .Right(Book, "stock.Right.Book", RightLevel.Staff)
         .Right(Manage, "stock.Right.Manage", RightLevel.Manager)
@@ -164,6 +165,7 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new OrderStock(sp.GetRequiredService<StockContext>(), sp.GetRequiredService<IDocuments>()));
         services.AddScoped(sp => new StockReader(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockBookingService(sp.GetRequiredService<StockContext>()));
+        services.AddScoped(sp => new StockJournal(sp.GetRequiredService<StockContext>(), sp.GetRequiredService<IDocuments>()));
         services.AddScoped(sp => new StockEventHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new DeliveryHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new GoodsStock(sp.GetRequiredService<StockContext>()));

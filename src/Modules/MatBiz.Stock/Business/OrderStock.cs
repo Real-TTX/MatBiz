@@ -347,9 +347,13 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     private async Task<IReadOnlyList<LedgerLine>> BackAsync(string type, Guid document, StockOrder? order, CancellationToken ct)
     {
         var db = context.Db;
+
+        // a delivery note books once: what went out and what came back with it are undone each on its own, for they are other pieces (E-02). An order may have
+        // booked and undone before, there only the sum counts.
+        var eachWay = type == SalesDocuments.Delivery;
         var booked = await db.StockMovement.AsNoTracking()
             .Where(m => m.ReferenceType == type && m.ReferenceId == document)
-            .GroupBy(m => new { m.ItemId, m.LocationId })
+            .GroupBy(m => new { m.ItemId, m.LocationId, CameIn = eachWay && m.Quantity > 0m })
             .Select(g => new { g.Key.ItemId, g.Key.LocationId, Quantity = g.Sum(m => m.Quantity) })
             .Where(g => g.Quantity != 0m)
             .ToListAsync(ct);
@@ -365,7 +369,7 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         var items = (await context.Items.FindManyAsync([.. booked.Select(b => b.ItemId).Distinct()], ct)).ToDictionary(i => i.AppId);
         return
         [
-            .. booked.Where(b => items.ContainsKey(b.ItemId)).OrderBy(b => b.ItemId).ThenBy(b => b.LocationId).Select(b => new LedgerLine(
+            .. booked.Where(b => items.ContainsKey(b.ItemId)).OrderBy(b => b.ItemId).ThenBy(b => b.LocationId).ThenBy(b => b.Quantity).Select(b => new LedgerLine(
                 items[b.ItemId],
                 sites.TryGetValue(b.LocationId, out var site) ? site : home,
                 b.Quantity < 0m ? StockMovementKind.Receipt : StockMovementKind.Issue,

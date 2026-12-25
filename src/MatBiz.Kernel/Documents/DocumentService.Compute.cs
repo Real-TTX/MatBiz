@@ -400,7 +400,7 @@ internal sealed partial class DocumentService
             line.Extensions = result.Data.Count > 0 ? JsonSerializer.Serialize(result.Data, BizJson.Options) : null;
             foreach (var (field, error) in result.Errors)
             {
-                problems.Add(new DocumentProblemDto(field, field, line.AppId, true, T(error.TextKey, [.. error.Args])));
+                problems.Add(new DocumentProblemDto(error.Code ?? field, field, line.AppId, true, T(error.TextKey, [.. error.Args])));
             }
         }
 

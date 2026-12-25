@@ -45,13 +45,16 @@
                         <mat-field name="@name" kind="switch" label="@field.Title" value="@value" />
                         break;
                     case LineFieldType.Select:
-                        <mat-field name="@name" kind="select" label="@field.Title" value="@value" options="@(field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
+                        <mat-field name="@name" kind="select" label="@field.Title" value="@value" hint="@field.Hint" full="@field.Wide" options="@(field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
                         break;
                     case LineFieldType.Date:
-                        <mat-field name="@name" kind="date-picker" label="@field.Title" value="@value" optional="@(!field.Required)" />
+                        <mat-field name="@name" kind="date-picker" label="@field.Title" value="@value" optional="@(!field.Required)" hint="@field.Hint" full="@field.Wide" />
+                        break;
+                    case LineFieldType.Lines:
+                        <mat-field name="@name" kind="textarea" label="@field.Title" value="@value" rows="6" hint="@field.Hint" full />
                         break;
                     default:
-                        <mat-field name="@name" label="@field.Title" value="@value" maxlength="200" inputmode="@(field.Type == LineFieldType.Number ? "decimal" : null)" />
+                        <mat-field name="@name" label="@field.Title" value="@value" maxlength="200" inputmode="@(field.Type == LineFieldType.Number ? "decimal" : null)" hint="@field.Hint" full="@field.Wide" />
                         break;
                 }
             }

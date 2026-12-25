@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01]
-status: offen
+status: in-arbeit
 ---
 
 # E-02 · Serien & Chargen

@@ -34,6 +34,12 @@ public interface ILineExtension
 
     /// <summary>The line printed below the text of the position; null prints nothing.</summary>
     Task<string?> PrintTextAsync(LineContext line, JsonElement? data, CancellationToken ct);
+
+    /// <summary>
+    /// What a duplicate of the document keeps of <paramref name="data"/> (E-02): everything, unless it belongs to the one document alone (the numbers of pieces
+    /// that left); null for nothing. A document made from another one takes the data along as they are.
+    /// </summary>
+    JsonElement? ForCopy(JsonElement data) => data;
 }
 
 /// <summary>The extensions of lines of the modules that are on in the company of the one who acts (K-13).</summary>
