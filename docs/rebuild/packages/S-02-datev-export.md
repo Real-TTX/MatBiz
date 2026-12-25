@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [S-01, V-10, W-04]
-status: offen
+status: fertig
 ---
 
 # S-02 · DATEV-Export
@@ -107,19 +107,19 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
 
 ## Fertig, wenn
 
-- [ ] Übernommen aus Generation 2 nach `tests/MatBiz.Domain.Tests/Datev/`:
+- [x] Übernommen aus Generation 2 nach `tests/MatBiz.Domain.Tests/Datev/`:
       `Each_rate_of_an_invoice_is_one_booking_from_the_debtor_to_the_revenue_account` (vier Buchungen, Kopfzeile und die vier Zeilen
       Zeichen für Zeichen wie in der Vorlage) und `The_fiscal_year_starts_in_the_month_of_the_settings`.
-- [ ] Reine Tests: `An_incoming_invoice_is_booked_from_the_expense_account_to_the_creditor`,
+- [x] Reine Tests: `An_incoming_invoice_is_booked_from_the_expense_account_to_the_creditor`,
       `A_payment_with_cash_discount_books_the_discount_per_rate`, `A_reversed_payment_is_booked_the_other_way`,
       `An_automatic_account_gets_no_tax_key_and_another_one_the_key_of_the_tax_case`, `Text_is_quoted_and_cut_to_the_field_length`.
-- [ ] Test `The_preview_names_every_gap_and_an_export_with_gaps_is_refused`.
-- [ ] Test `A_record_is_exported_once_unless_asked_again` und `A_debtor_number_is_given_once_and_never_changes`.
-- [ ] Test `The_zip_holds_the_batch_the_parties_and_one_file_per_document` (Datei `windows-1252`, Zeilenende CR LF, Hash am Eintrag).
-- [ ] Test `The_sum_of_the_revenue_bookings_equals_the_issued_invoices_of_the_period` (gegen `IInvoiceReader`).
-- [ ] API-Tests: `preview`, `exports`, `file`; ohne `tax.export` 403; Modul aus ergibt 404 `module_off`; eine Firma sieht die Exporte
+- [x] Test `The_preview_names_every_gap_and_an_export_with_gaps_is_refused`.
+- [x] Test `A_record_is_exported_once_unless_asked_again` und `A_debtor_number_is_given_once_and_never_changes`.
+- [x] Test `The_zip_holds_the_batch_the_parties_and_one_file_per_document` (Datei `windows-1252`, Zeilenende CR LF, Hash am Eintrag).
+- [x] Test `The_sum_of_the_revenue_bookings_equals_the_issued_invoices_of_the_period` (gegen `IInvoiceReader`).
+- [x] API-Tests: `preview`, `exports`, `file`; ohne `tax.export` 403; Modul aus ergibt 404 `module_off`; eine Firma sieht die Exporte
       einer anderen nicht; Vertragstest aktualisiert.
-- [ ] Ende zu Ende (Playwright, Demodaten): Berater- und Mandantennummer eintragen, Vorlage SKR03 anwenden, Vormonat exportieren,
+- [x] Ende zu Ende (Playwright, Demodaten): Berater- und Mandantennummer eintragen, Vorlage SKR03 anwenden, Vormonat exportieren,
       ZIP laden; die Seiten sind bei 390 px bedienbar. Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
@@ -135,6 +135,64 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
   Quelle hat, bleibt leer, und die Vorschau meldet die Lücke. Der Agent erfindet keine Kontonummern.
 - Belegfeld 2 trägt in der Vorlage die stornierte Rechnungsnummer. Prüfen mit der Steuerberatung, ob dort die Fälligkeit erwartet wird.
 - Differenzbesteuerung: Positionen mit dem Steuerfall `margin` gehen auf das Erlöskonto dieser Zuordnung (Vorgabe 8200 wie in der
-  Vorlage); die Steuer aus der Marge liest die Steuerberatung aus `IMarginReader` in der Vorschau, gebucht wird sie hier nicht.
+  Vorlage). Die Steuer aus der Marge steht seit E-01 in der Voranmeldung (`TaxReader.EntriesAsync` nach `TaxDay` liefert genau ihre Einträge);
+  die Vorschau erklärt sie deshalb nicht, und gebucht wird sie hier nicht.
 - S-01 (Modul `tax`) steht in `depends`; K-15 und K-21 sind mit M1 fertig.
 - Mahngebühren und Zinsen stehen nur auf dem Mahnschreiben (V-10); ohne Konto in der Zuordnung werden sie nicht exportiert.
+
+## Umsetzung
+
+### Wie es bucht
+
+- **Eine Regel für jede Buchung:** `DatevRules` (Domain) macht aus einem Beleg oder einer Zahlung Buchungen, Lücken und das, was draußen bleibt; `DatevAccountPlan` sucht das Konto, `ExtfWriter` schreibt.
+  Das Personenkonto steht als Konto, das andere als Gegenkonto. Ein negativer Betrag wird andersherum gebucht, nie mit Vorzeichen.
+- **Lieber keine Buchung als eine falsche:** Fehlt ein Konto oder ein Schlüssel, oder ergeben die Buchungen eines Belegs nicht seinen Betrag auf den Cent, ist das eine Lücke, und es gibt keinen Export.
+  Eine Rundung des Zahlbetrags (Schweiz, 0,05) ist eine eigene Buchung und braucht ihr Konto. Zwei Belege mit gleichem Belegfeld 1 (36 Zeichen, erlaubte Zeichen) sind auch eine Lücke.
+- **Zeitraum nach dem Belegdatum**, bei Zahlungen nach ihrem Tag. Zählt die Steuer in einem anderen Monat (`TaxDay`), sagt es die Vorschau; auf Wunsch stehen Leistungsdatum und Datum der Steuerperiode
+  in den Spalten 115 und 116. Gutschriften und Stornos stehen an ihrem eigenen Tag, mit der Nummer des Originals in Belegfeld 2.
+- **Dateien:** je Monat ein Buchungsstapel, höchstens 99.999 Buchungen (dann `_2`), nie über den Beginn des Wirtschaftsjahres. `Festschreibung` ist 0. Zeichen, die windows-1252 nicht hat, werden ersetzt.
+- **Zahlungen:** Geld auf das Konto der Zahlungsart, Skonto je Steuerfall und Satz aus den Buchungen der Zahlung. Eine Verrechnung bewegt kein Geld und ergibt keine Buchung.
+- **Kleinunternehmer:** ein Erlöskonto; was Lieferanten berechnen, ist brutto Aufwand ohne Schlüssel. Automatikkonten mit Vorsteuer übernimmt die Vorlage dort nicht.
+- **Einmal exportiert:** `DatevExportItem` hat einen eindeutigen Schlüssel je Vorgang; wer gleichzeitig exportiert, wartet an der Sperre und findet nur noch den Rest. Was später dazukam, nennt die Vorschau
+  des nächsten Monats (höchstens drei Monate zurück). `TaxDbContext` lehnt jede Änderung an Exporten und Personenkonten ab.
+- **ZIP:** entsteht in einer temporären Datei, ein Beleg nach dem anderen. `IFiles.SaveMadeAsync` (neu im Kernel) legt eine Datei ab, die MatBiz selbst gemacht hat; die Grenzen für hochgeladene gelten dort nicht.
+- **Rechte:** Eine Quelle exportiert nur, wer ihre Belege lesen darf; dasselbe gilt für das Laden eines Exports.
+
+### Nicht in der Datei
+
+Steht in der Vorschau und als `Nicht-im-Export.csv` im ZIP: Belege und Zahlungen in fremder Währung (nie umgerechnet), ausgebuchte Reste und Mahngebühren ohne Konto, was vor einer Eingangsrechnung schon gezahlt
+war, Belege, deren Datei fehlt. Bis auf das Letzte gilt nichts davon als exportiert, ein ausgebuchter Rest folgt also, sobald sein Konto da ist.
+
+### Abweichungen
+
+- Die Einstellungen stehen in einer eigenen Tabelle `tax.DatevSetting` statt unter `tax.datev.*`: Der Einstellungsdienst verlangt `settings.manage`, die Konten gehören aber zu `tax.manage`.
+- `DatevAccount` hat eine Spalte `Slot` (Zweck, Steuerfall, Satz, Aufwandsart, Zahlungsart als ein Wort) statt fünf Spalten: ein eindeutiger Schlüssel ohne Sonderfälle für leere Werte.
+- Jede Zeile hat ihre eigene Revision, deshalb `SaveAccountsAsync(rows)` ohne eine gemeinsame. Weitere Zwecke: `Rounding`.
+- `IDatevAccounts.ExpenseAsync` und `RevenueAsync` geben Konto und Schlüssel (`DatevTarget`); `ExpenseAsync` nimmt auch Steuerfall und Satz, weil das Konto davon abhängt.
+- Die Seite wählt Monat oder Quartal mit dem Schalter der Steuer; jeder andere Zeitraum bis zu einem Jahr geht über die API.
+
+### Bekannte Grenzen
+
+- Der Export läuft in der Anfrage: Ein Monat mit sehr vielen Belegen dauert entsprechend. Scheitert das Speichern nach dem Ablegen der Datei, bleibt sie ohne Eintrag liegen.
+- Dass die Datei eines Belegs fehlt, sagt erst die Liste im ZIP, nicht die Vorschau.
+- Eine vor der Eingangsrechnung geleistete Zahlung ist nur ein Hinweis; die Rechnung selbst wird ganz gebucht.
+- Die Tabelle der BU-Schlüssel und das Prüfprogramm von DATEV waren nicht zugänglich: Kein Export wurde bisher in DATEV eingelesen.
+
+### Für die Steuerberatung (S-04)
+
+Alles hier ist zu prüfen; die Quelle jedes Kontos steht in `DatevCharts`, die des Formats in `ExtfWriter`.
+
+1. Alle Konten beider Vorlagen und welche davon Automatikkonten sind. Leer geblieben sind: § 13b beim Einkauf, Karte, online und ohne Zahlungsart, Fracht, Ausstattung, steuerpflichtig zu 0 %, Rundung,
+   Ausbuchung, Mahngebühr.
+2. Die BU-Schlüssel der Steuerfälle (V-03) und ihre vierstellige Schreibweise (`0009`), auch für OSS und § 13b.
+3. Personenkonto als Konto und Sachkonto als Gegenkonto: Bezieht sich der Schlüssel auf das richtige?
+4. Leistungsdatum und Datum der Steuerperiode (Spalten 115, 116): Soll der Export sie füllen?
+5. Belegfeld 2 trägt die stornierte Nummer: Wird dort die Fälligkeit erwartet?
+6. Differenzbesteuerung (§ 25a): gebucht wird nur der Erlös auf 8200/4200, nicht die Steuer aus der Marge.
+7. Im Voraus berechnete Abos werden nicht abgegrenzt.
+8. Stornos sind umgekehrte Buchungen, keine Generalumkehr.
+9. Kleinunternehmer: Konten 8192/4184 und 8707/4707 ab 2026.
+10. Skonto auf steuerfreie und differenzbesteuerte Umsätze geht auf das allgemeine Skontokonto, nicht steuerbare Umsätze auf 8338/4338.
+11. Ausgebuchte Reste mit Steuer: Konto und Berichtigung.
+12. Sachkonten mit mehr als vier Stellen bekommen Nullen am Ende; Bereich der Kreditoren ab 70000.
+13. `Festschreibung` 0: Die Steuerberatung schreibt selbst fest.

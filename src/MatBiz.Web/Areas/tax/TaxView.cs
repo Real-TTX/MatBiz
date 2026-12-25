@@ -35,6 +35,18 @@ public static class TaxView
     /// <summary>The form that notes the day a return went to the tax office.</summary>
     public const string SubmittedPage = TaxModule.Pages + "/Submitted";
 
+    /// <summary>The export for DATEV.</summary>
+    public const string DatevPage = TaxModule.Pages + "/Datev";
+
+    /// <summary>The accounts of that export.</summary>
+    public const string DatevAccountsPage = DatevPage + "/Accounts";
+
+    /// <summary>The form of an account.</summary>
+    public const string DatevAccountPage = DatevPage + "/Account";
+
+    /// <summary>The numbers of the tax adviser.</summary>
+    public const string DatevSettingsPage = DatevPage + "/Settings";
+
     private static string Language => BizLanguages.Current;
 
     /// <summary>The page of the return of a period.</summary>
@@ -46,6 +58,9 @@ public static class TaxView
     /// <summary>The documents of a field; <paramref name="current"/> for those of now at a return that was kept.</summary>
     public static string Field(string period, string field, bool current = false, int page = 1) =>
         FieldsPage + "?period=" + period + "&field=" + Uri.EscapeDataString(field) + (current ? "&current=true" : null) + (page > 1 ? "&p=" + page : null);
+
+    /// <summary>The form of the account of a place; <paramref name="period"/> when one comes from the export and goes back there.</summary>
+    public static string DatevAccount(string key, TaxPeriod? period = null) => DatevAccountPage + "?key=" + Uri.EscapeDataString(key) + (period is null ? null : "&period=" + period);
 
     /// <summary>The name of a period: "November 2026", "4. Quartal 2026".</summary>
     public static string Period(TaxPeriod period)
@@ -115,7 +130,7 @@ public static class TaxView
 }
 
 /// <summary>The tabs of the module: the page that is open, and the period the others open with.</summary>
-/// <param name="Active">The active tab (<c>Return</c>, <c>Recapitulative</c>, <c>Oss</c>, <c>Rates</c>, <c>Cases</c>).</param>
+/// <param name="Active">The active tab (<c>Return</c>, <c>Recapitulative</c>, <c>Oss</c>, <c>Rates</c>, <c>Cases</c>, <c>Datev</c>).</param>
 /// <param name="Period">The period; null where a page has none.</param>
 public sealed record TaxTabs(string Active, TaxPeriod? Period = null);
 

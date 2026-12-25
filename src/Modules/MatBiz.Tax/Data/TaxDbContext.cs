@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Tax.Data;
 
-/// <summary>The database of the module <c>tax</c>, schema <c>tax</c>: rates and tax cases of the company, and the finalized VAT returns with what they are made of.</summary>
+/// <summary>The database of the module <c>tax</c>, schema <c>tax</c>: rates and tax cases of the company, the finalized VAT returns with what they are made of, and the exports for DATEV with their accounts.</summary>
 internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
 {
     /// <summary>The schema and the id of the module.</summary>
@@ -26,16 +26,26 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
 
     public DbSet<ReturnEntry> ReturnEntry => Set<ReturnEntry>();
 
-    /// <exception cref="InvalidOperationException">Something would change a finalized return, or a wording a document may name.</exception>
+    public DbSet<DatevSetting> DatevSetting => Set<DatevSetting>();
+
+    public DbSet<DatevAccount> DatevAccount => Set<DatevAccount>();
+
+    public DbSet<DatevParty> DatevParty => Set<DatevParty>();
+
+    public DbSet<DatevExport> DatevExport => Set<DatevExport>();
+
+    public DbSet<DatevExportItem> DatevExportItem => Set<DatevExportItem>();
+
+    /// <exception cref="InvalidOperationException">Something would change a finalized return, a wording a document may name, or what the tax adviser has.</exception>
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted))
         {
-            if (entry.Entity is Models.ReturnEntry or Models.CaseNote
+            if (entry.Entity is Models.ReturnEntry or Models.CaseNote or Models.DatevParty or Models.DatevExport or Models.DatevExportItem
                 || (entry.Entity is Models.Return && (entry.State == EntityState.Deleted || entry.Properties.Any(p => p.IsModified && !Changeable.Contains(p.Metadata.Name, StringComparer.Ordinal)))))
             {
-                throw new InvalidOperationException($"{entry.Metadata.ClrType.Name}: a finalized return and what it is made of never change.");
+                throw new InvalidOperationException($"{entry.Metadata.ClrType.Name}: what was finalized or exported never changes.");
             }
         }
 
@@ -92,6 +102,35 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
             e.Property(x => x.Field).HasMaxLength(Models.ReturnEntry.FieldLength);
             e.Property(x => x.Base).HasColumnType("numeric(18,2)");
             e.Property(x => x.Tax).HasColumnType("numeric(18,2)");
+        });
+        modelBuilder.Entity<DatevSetting>(e => e.HasIndex(x => x.CompanyId).IsUnique().HasFilter("\"UpdateState\" <> 0"));
+        modelBuilder.Entity<DatevAccount>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Slot }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.Property(x => x.Slot).HasMaxLength(Models.DatevAccount.SlotLength);
+            e.Property(x => x.Account).HasMaxLength(Models.DatevAccount.AccountLength);
+            e.Property(x => x.TaxKey).HasMaxLength(4);
+        });
+        modelBuilder.Entity<DatevParty>(e =>
+        {
+            // a number belongs to one contact for good, and a contact has one per side
+            e.HasIndex(x => new { x.CompanyId, x.ContactAppId, x.Role }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Account }).IsUnique();
+        });
+        modelBuilder.Entity<DatevExport>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+            e.Property(x => x.Sources).HasMaxLength(Models.DatevExport.SourcesLength);
+            e.Property(x => x.FileName).HasMaxLength(Models.DatevExport.FileNameLength);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            e.Property(x => x.CreatedByName).HasMaxLength(Models.DatevExport.NameLength);
+        });
+        modelBuilder.Entity<DatevExportItem>(e =>
+        {
+            e.HasOne(x => x.Export).WithMany(x => x.Items).HasForeignKey(x => x.ExportId).OnDelete(DeleteBehavior.Restrict);
+
+            // two who export at once: the lock lets one wait, the index holds whatever happens
+            e.HasIndex(x => new { x.CompanyId, x.Kind, x.RecordAppId }).IsUnique().HasFilter("NOT \"Repeat\"");
         });
     }
 }

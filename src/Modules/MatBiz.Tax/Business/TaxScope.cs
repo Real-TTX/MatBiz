@@ -116,7 +116,8 @@ internal sealed class TaxScope(IServiceProvider services, TaxDbContext db, IBizH
     /// </summary>
     public async Task<bool> NamesAsync(string? type, CancellationToken ct) => Actor.Has(TaxModule.Returns) || await ReadsAsync(type, ct);
 
-    private async Task<bool> ReadsAsync(string? type, CancellationToken ct)
+    /// <summary>Whether the one who acts may read documents of <paramref name="type"/>; false while its module is off.</summary>
+    public async Task<bool> ReadsAsync(string? type, CancellationToken ct)
     {
         _readable ??= [.. (await Documents.TypesAsync(ct)).Select(t => t.Id)];
         return type is not null && _readable.Contains(type);

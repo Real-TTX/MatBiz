@@ -1,0 +1,224 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.Datev.IndexModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Domain.Datev
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Datev.Title"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxView.Return(Model.Period)), (L["tax.Datev.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var manage = Model.Has(TaxModule.Manage);
+    string? FixOf(DatevGapDto gap) => !manage ? null
+        : gap.Code is DatevGapCode.ConsultantMissing or DatevGapCode.ClientMissing or DatevGapCode.RangeFull ? TaxView.Of(TaxView.DatevSettingsPage, Model.Period)
+        : gap.Key is { } key ? TaxView.DatevAccount(key, Model.Period) : null;
+    string Numbers(int count, IReadOnlyList<string> examples) =>
+        examples.Count == 0 ? L["tax.Datev.Records", count].Value : string.Join(", ", examples) + (count > examples.Count ? " " + L["tax.Datev.More", count - examples.Count].Value : null);
+}
+<div class="mat-page__head mat-flex-wrap" id="datev-head">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Datev.Title"]</h1>
+        <p class="mat-page__sub" id="tax-period" data-period="@Model.Period">@TaxView.Period(Model.Period)</p>
+    </div>
+    <partial name="_TaxPeriod" model="new TaxPeriodSwitch(TaxView.DatevPage, Model.Period)" />
+    <a class="mat-btn mat-btn--secondary" href="@TaxView.DatevAccountsPage" id="datev-accounts-open">@UiHtml.Icon("list")<span>@L["tax.Datev.Accounts"]</span></a>
+    @if (manage)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TaxView.Of(TaxView.DatevSettingsPage, Model.Period)" id="datev-settings-open">@UiHtml.Icon("settings")<span>@L["tax.Datev.Settings"]</span></a>
+    }
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Datev", Model.Period)' />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (Model.Preview is not { } preview)
+{
+    <div class="mat-list">
+        <div class="mat-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(TaxModule.TaxIcon)</span>
+            <div class="mat-empty__title">@L["tax.Datev.NoSources"]</div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-8 mat-stack">
+            @if (preview.Gaps.Count > 0)
+            {
+                <section class="mat-card" id="datev-gaps" data-count="@preview.Gaps.Count">
+                    <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Datev.Gaps"]</h2><span class="mat-pill mat-pill--error">@preview.Gaps.Count</span></div>
+                    <ul class="mat-itemlist">
+                        @foreach (var gap in preview.Gaps)
+                        {
+                            <li class="mat-item mat-item--wrap" data-gap="@gap.Code" data-gap-key="@gap.Key">
+                                <div class="mat-item__main">
+                                    <span class="mat-item__body">
+                                        <span class="mat-item__title">@gap.Text</span>
+                                        @if (gap.Count > 0)
+                                        {
+                                            <span class="mat-item__text">@Numbers(gap.Count, gap.Examples)</span>
+                                        }
+                                    </span>
+                                    @if (FixOf(gap) is { } fix)
+                                    {
+                                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@fix" data-gap-fix>@L["tax.Datev.Fix"]</a>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            <section class="mat-card" id="datev-preview" data-bookings="@preview.Bookings" data-exported="@preview.Exported" data-ready="@(preview.CanExport ? "true" : "false")">
+                <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Datev.Preview"]</h2><span class="mat-muted">@L["tax.Period.FromTo", TaxView.Day(preview.From), TaxView.Day(preview.To)]</span></div>
+                @if (preview.Sources.Count == 0)
+                {
+                    <div class="mat-empty">
+                        <span class="mat-empty__icon">@UiHtml.Icon("check")</span>
+                        <div class="mat-empty__title">@L[preview.Exported > 0 ? "tax.Datev.AllExported" : "tax.Datev.Empty"]</div>
+                    </div>
+                }
+                else
+                {
+                    <mat-table caption="@L["tax.Datev.Preview"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["tax.Datev.Column.Source"]</th>
+                                <th scope="col" class="mat-num">@L["tax.Datev.Column.Records"]</th>
+                                <th scope="col" class="mat-num">@L["tax.Datev.Column.Bookings"]</th>
+                                <th scope="col" class="mat-num">@L["tax.Datev.Column.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var source in preview.Sources)
+                            {
+                                <tr data-source="@source.Source" data-records="@source.Records" data-total="@HomeView.Invariant(source.Total)">
+                                    <td class="mat-table__primary" data-label="@L["tax.Datev.Column.Source"]">@L["tax.Datev.Source." + source.Source]</td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["tax.Datev.Column.Records"]">@source.Records</td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["tax.Datev.Column.Bookings"]">@source.Bookings</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Datev.Column.Amount"]">@TaxView.Money(source.Total, preview.Currency)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+                @if (preview.Exported > 0 && preview.Sources.Count > 0)
+                {
+                    <div class="mat-card__foot"><span class="mat-muted" id="datev-exported">@L["tax.Datev.Exported", preview.Exported]</span></div>
+                }
+            </section>
+            @if (preview.LeftOut.Count > 0)
+            {
+                <section class="mat-card" id="datev-left-out">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Datev.LeftOut"]</h2></div>
+                    <ul class="mat-itemlist">
+                        @foreach (var left in preview.LeftOut)
+                        {
+                            <li class="mat-item mat-item--wrap" data-left-out="@left.Code">
+                                <div class="mat-item__main">
+                                    <span class="mat-item__body">
+                                        <span class="mat-item__title">@left.Text</span>
+                                        <span class="mat-item__text">@Numbers(left.Count, left.Examples)</span>
+                                    </span>
+                                    @if (left.Amount is { } amount)
+                                    {
+                                        <span class="mat-item__end mat-nowrap">@TaxView.Money(amount, preview.Currency)</span>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (preview.Notices.Count > 0)
+            {
+                <section class="mat-card" id="datev-notices">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Datev.Notices"]</h2></div>
+                    <ul class="mat-itemlist">
+                        @foreach (var notice in preview.Notices)
+                        {
+                            <li class="mat-item mat-item--wrap" data-notice="@notice.Code" data-count="@notice.Count">
+                                <div class="mat-item__main">
+                                    <span class="mat-item__body">
+                                        <span class="mat-item__title">@notice.Text</span>
+                                        @if (notice.Examples.Count > 0)
+                                        {
+                                            <span class="mat-item__text">@Numbers(notice.Count, notice.Examples)</span>
+                                        }
+                                    </span>
+                                    @if (notice.Code == "accounts_to_check")
+                                    {
+                                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.DatevAccountsPage">@L["tax.Datev.Accounts"]</a>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+        <div class="mat-col-12 mat-col-lg-4 mat-stack">
+            <section class="mat-card" id="datev-scope">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Datev.Scope"]</h2></div>
+                <form class="mat-form" method="get" id="datev-form">
+                    <input type="hidden" name="period" value="@Model.Period" />
+                    <div class="mat-card__body mat-stack">
+                        @foreach (var source in Model.Allowed)
+                        {
+                            <label class="mat-check"><input type="checkbox" name="Sources" value="@source" checked="@Model.Takes(source)" /><span class="mat-check__text">@L["tax.Datev.Source." + source]</span></label>
+                        }
+                        <label class="mat-check"><input type="checkbox" name="Again" value="true" checked="@Model.Again" /><span class="mat-check__text">@L["tax.Datev.Again"]</span></label>
+                    </div>
+                    <div class="mat-card__foot"><button type="submit" class="mat-btn mat-btn--secondary" id="datev-refresh">@UiHtml.Icon("refresh")<span>@L["tax.Datev.Refresh"]</span></button></div>
+                </form>
+            </section>
+            @if (preview.CanExport)
+            {
+                <form method="post" asp-page-handler="Export" asp-route-period="@Model.Period" id="datev-export">
+                    @foreach (var source in Model.Sources)
+                    {
+                        <input type="hidden" name="Sources" value="@source" />
+                    }
+                    <input type="hidden" name="Again" value="@(Model.Again ? "true" : "false")" />
+                    <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("download")<span>@L["tax.Datev.Export"]</span></button>
+                </form>
+            }
+        </div>
+    </div>
+}
+@if (Model.Exports.Items.Count > 0)
+{
+    <section class="mat-section mat-anchor" id="datev-exports">
+        <div class="mat-section__head"><h2>@L["tax.Datev.Exports"]</h2></div>
+        <div class="mat-list">
+            <mat-table caption="@L["tax.Datev.Exports"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tax.Datev.Column.Period"]</th>
+                        <th scope="col">@L["tax.Datev.Column.Created"]</th>
+                        <th scope="col">@L["tax.Datev.Column.By"]</th>
+                        <th scope="col" class="mat-num">@L["tax.Datev.Column.Records"]</th>
+                        <th scope="col" class="mat-num">@L["tax.Datev.Column.Bookings"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["tax.Datev.Download"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var export in Model.Exports.Items)
+                    {
+                        <tr data-export="@export.Id" data-from="@export.From.ToString("yyyy-MM-dd")" data-bookings="@export.Bookings">
+                            <td class="mat-table__primary mat-nowrap" data-label="@L["tax.Datev.Column.Period"]">@L["tax.Period.FromTo", TaxView.Day(export.From), TaxView.Day(export.To)]</td>
+                            <td class="mat-nowrap" data-label="@L["tax.Datev.Column.Created"]">@Model.Moment(export.CreatedAt)</td>
+                            <td data-label="@L["tax.Datev.Column.By"]">@(export.CreatedBy ?? "MatBiz")</td>
+                            <td class="mat-num mat-table__keep-label" data-label="@L["tax.Datev.Column.Records"]">@export.Records</td>
+                            <td class="mat-num mat-table__keep-label" data-label="@L["tax.Datev.Column.Bookings"]">@export.Bookings</td>
+                            <td data-label="@L["tax.Datev.Download"]"><span class="mat-table__actions"><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.DatevPage?handler=File&amp;id=@export.Id" data-export-file>@UiHtml.Icon("download")<span>ZIP</span></a></span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            <partial name="_MatPager" model="Model.Pager" />
+        </div>
+    </section>
+}

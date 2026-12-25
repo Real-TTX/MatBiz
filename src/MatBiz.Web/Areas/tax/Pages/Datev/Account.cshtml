@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.Datev.AccountModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    var place = Model.Place;
+    ViewData["Title"] = place.Name;
+    ViewData["PageSub"] = L["tax.Datev.Group." + MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel.GroupOf(place.Purpose)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Datev.Accounts"].Value, TaxView.DatevAccountsPage), (place.Name, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-key="@place.Key" asp-route-period="@Model.PeriodText" novalidate id="datev-account" data-slot="@place.Key">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    @if (place.Account is not null && !place.Confirmed)
+    {
+        <div class="mat-alert mat-alert--warning" role="status" data-to-check>
+            @UiHtml.Icon("alert")
+            <div class="mat-alert__body">
+                @L["tax.Datev.FromTemplate"]
+                @if (place.Source is { } source && source.StartsWith("https://", StringComparison.Ordinal))
+                {
+                    <a href="@source" target="_blank" rel="noopener noreferrer">@L["tax.Datev.Source"]</a>
+                }
+            </div>
+        </div>
+    }
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Account" label="@L["tax.Datev.Column.Account"]" hint="@L["tax.Datev.Account.Hint", Model.Digits]" value="@Model.Account" inputmode="numeric" maxlength="@Model.Digits" autocomplete="off" autofocus full />
+            @if (Model.IsTaxed)
+            {
+                <mat-field name="Automatic" kind="switch" label="@L["tax.Datev.Account.Automatic"]" hint="@L["tax.Datev.Account.Automatic.Hint"]" value="@(Model.Automatic ? "true" : "false")" full />
+                <mat-field name="TaxKey" label="@L["tax.Datev.Column.TaxKey"]" hint="@(place.UsualTaxKey is { } usual ? L["tax.Datev.Account.TaxKey.Usual", usual] : L["tax.Datev.Account.TaxKey.Hint"])" value="@Model.TaxKey"
+                           inputmode="numeric" maxlength="4" autocomplete="off" full />
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="true" data-save-next>@L["tax.Datev.SaveNext"]</button>
+        <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="false" data-save>@L["tax.Datev.Save"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@Model.BackHref">@UiHtml.Icon("back")<span>@L["tax.Datev.Back"]</span></a>
+    </div>
+</form>

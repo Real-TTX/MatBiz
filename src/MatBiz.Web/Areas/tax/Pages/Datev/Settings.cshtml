@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.Datev.SettingsModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Datev.Settings"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Datev.Title"].Value, Model.Has(TaxModule.Export) ? TaxView.DatevPage : null), (L["tax.Datev.Settings"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-period="@Model.PeriodText" novalidate id="datev-settings">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Consultant" label="@L["tax.Datev.Consultant"]" hint="@L["tax.Datev.Consultant.Hint"]" value="@Model.Consultant" inputmode="numeric" maxlength="7" autocomplete="off" />
+            <mat-field name="Client" label="@L["tax.Datev.Client"]" value="@Model.Client" inputmode="numeric" maxlength="5" autocomplete="off" />
+            <mat-field name="Chart" kind="select" label="@L["tax.Datev.Chart"]" value="@Model.Chart" options="Model.Charts" />
+            <mat-field name="FiscalYearStartMonth" kind="select" label="@L["tax.Datev.FiscalYear"]" value="@Model.FiscalYearStartMonth" options="Model.Months" />
+            @if (Model.HasParties)
+            {
+                <input type="hidden" name="AccountLength" value="@Model.AccountLength" />
+            }
+            else
+            {
+                <mat-field name="AccountLength" kind="select" label="@L["tax.Datev.AccountLength"]" value="@Model.AccountLength" options="Model.Lengths" />
+            }
+            <mat-field name="PartyMode" kind="select" label="@L["tax.Datev.PartyMode"]" value="@Model.PartyMode" options="Model.Modes" />
+            <mat-field name="DebtorFrom" label="@L["tax.Datev.DebtorFrom"]" value="@Model.DebtorFrom" inputmode="numeric" maxlength="9" autocomplete="off" />
+            <mat-field name="CreditorFrom" label="@L["tax.Datev.CreditorFrom"]" value="@Model.CreditorFrom" inputmode="numeric" maxlength="9" autocomplete="off" />
+            <mat-field name="TaxDayColumns" kind="switch" label="@L["tax.Datev.TaxDayColumns"]" hint="@L["tax.Datev.TaxDayColumns.Hint"]" value="@(Model.TaxDayColumns ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["tax.Datev.Save"].Value" back="@Model.BackHref" />
+</form>

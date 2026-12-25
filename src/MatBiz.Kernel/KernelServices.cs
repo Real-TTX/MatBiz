@@ -76,6 +76,9 @@ public static class KernelServices
         services.AddContractFallback<Contracts.Payments.IReceivablesReader, NullReceivablesReader>();
         services.AddContractFallback<Contracts.Tax.IPeriodLocks, NullPeriodLocks>();
 
+        // S-02: the accounts the company assigned for DATEV while the module tax is off
+        services.AddContractFallback<Contracts.Tax.IDatevAccounts, NullDatevAccounts>();
+
         // V-01: what other modules read of the contacts while the module contacts is off
         services.AddContractFallback<Contracts.Contacts.IContactReader, Contacts.NullContactReader>();
 

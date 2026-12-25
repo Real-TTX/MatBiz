@@ -590,10 +590,10 @@ Beträge sind in der Währung der Firma (`currency`); Belege in einer anderen z�
 `measure_unknown` (auch für eine Ansicht, deren Kennzahl es nicht mehr gibt), `group_invalid`, `filter_invalid`, `compare_invalid`, `display_invalid`, `required`,
 `too_long`, `name_invalid`, `only_owner`, `409 name_taken`, `409 read_running`, `409 conflict`.
 
-### `tax` (Steuer, S-01)
+### `tax` (Steuer, S-01, S-02)
 
 Umsatzsteuer-Voranmeldung, Zusammenfassende Meldung, OSS, Kleinunternehmer, Sätze und Steuerfälle. Rechte: `tax.read`, `tax.returns` (prüfen, abschließen, Abgabe
-vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle), `tax.export` (CSV; dazu `tax.read`). `{period}` ist ein Monat (`2026-11`) oder ein Quartal (`2026-Q4`). Gesendet wird nichts.
+vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle, DATEV-Konten), `tax.export` (CSV, DATEV-Export; dazu `tax.read`). `{period}` ist ein Monat (`2026-11`) oder ein Quartal (`2026-Q4`). Gesendet wird nichts.
 
 - `GET tax/vat-returns/{period}` (`VatReturnDto`): die Kennzahlen in der Reihenfolge des Vordrucks (`groups`, `fields`), `outputTax`, `inputTax`, `payable` (unter null: Erstattung),
   `dueDate`. Gutschriften zählen am eigenen Tag, ein Storno am Tag des Belegs, den es zurücknimmt. `state` ist `Draft` mit den Zahlen von jetzt, oder `Final`/`Submitted` mit denen des Abschlusses; was sich seither geändert hat, steht in `difference`. `documents` zählt
@@ -621,6 +621,21 @@ vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle), `tax.export` (CSV; d
 
 Codes: `period_invalid`, `no_form`, `period_not_over`, `period_overlaps` (Monat und Quartal zugleich), `check_open`, `figures_changed`, `date_invalid`, `country_unknown`,
 `rate_class_unknown`, `percent_invalid`, `rates_overlap`, `note_unknown`, `fields_fixed`, `fields_twice`, `fields_missing`, `field_unknown`, `too_long`, `409 conflict`.
+
+DATEV-Export (S-02), alles unter `tax/datev`. Einstellungen und Konten liest, wer `tax.export` oder `tax.manage` hat; ändern braucht `tax.manage`, Vorschau und Export `tax.export`.
+
+- `GET/PUT settings` (`DatevSettingsDto`, `DatevSettingsInput`, `revision`): Berater- und Mandantennummer, Kontenrahmen, Beginn des Wirtschaftsjahres, Stellen der Sachkonten, `partyMode`
+  (`Collective`: ein Sammelkonto, `Individual`: je Kontakt eine Nummer, vergeben beim ersten Export, danach fest). Andere Stellen ziehen die Konten mit; sobald es eigene Nummern gibt, bleiben sie.
+- `GET/PUT accounts` (`DatevAccountDto`, Liste von `DatevAccountInput`): die Zuordnung. `key` nennt die Stelle (`Revenue~taxable~19~~`, `Money~~~~card`; `-` heißt „ohne"), `account: null` nimmt das
+  Konto weg. Was gespeichert wird, ist `confirmed`. `POST accounts/template` ersetzt alle durch `Skr03`, `Skr04` oder `None`; `source` nennt, woher die Nummer stammt.
+- `GET preview?from=&to=&sources=&includeExported=` (`DatevPreviewDto`): höchstens ein Jahr, nach dem Datum der Belege. `gaps` verhindern den Export (`key` nennt das fehlende Konto), `leftOut` steht
+  nicht in der Datei (`currency`, `write_off`, `fee`, `prepaid`), `notices` halten nichts an (`accounts_to_check`, `tax_differs`, `tax_day`, `earlier`). Eine Quelle braucht das Recht, ihre Belege zu
+  lesen; ohne `sources` sind es alle erlaubten.
+- `GET/POST exports` (`DatevRange`, `DatevExportDto`), `GET exports/{id}/file` (ZIP: je Monat ein Buchungsstapel, Debitoren und Kreditoren, `Belege/`, eine Liste dessen, was fehlt). Ein Vorgang wird
+  einmal exportiert, mit `includeExported` noch einmal.
+
+Codes dazu: `gaps`, `nothing_to_export`, `range_invalid`, `sources_missing`, `consultant_invalid`, `client_invalid`, `month_invalid`, `length_invalid`, `length_fixed`, `length_too_short`,
+`number_out_of_range`, `place_unknown`, `account_invalid`, `key_invalid`, `key_and_automatic`, `rate_missing`, `too_many`.
 
 ### `staff` (Personal, E-13)
 

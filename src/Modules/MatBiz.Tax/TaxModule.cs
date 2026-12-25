@@ -17,8 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatBiz.Tax;
 
 /// <summary>
-/// Taxes (id <c>tax</c>, S-01): the rates and tax cases of the company, the VAT return with the documents behind every figure, the recapitulative statement, the one-stop shop and the limits of the
-/// small business. It reads the documents of the other modules through their contracts and changes none of them.
+/// Taxes (id <c>tax</c>, S-01): the rates and tax cases of the company, the VAT return with the documents behind every figure, the recapitulative statement, the one-stop shop, the limits of the
+/// small business and the export for DATEV (S-02). It reads the documents of the other modules through their contracts and changes none of them.
 /// </summary>
 public sealed class TaxModule : BizModule
 {
@@ -28,7 +28,7 @@ public sealed class TaxModule : BizModule
     /// <summary>Checking and finalizing a return, noting that it was handed in.</summary>
     public const string Returns = "tax.returns";
 
-    /// <summary>Changing rates and cases.</summary>
+    /// <summary>Changing rates, cases and the accounts for DATEV.</summary>
     public const string Manage = "tax.manage";
 
     /// <summary>Taking figures away as a file.</summary>
@@ -86,6 +86,8 @@ public sealed class TaxModule : BizModule
         .Setting(new SettingDefinition(OssEnabled, "tax.Setting.Oss", SettingType.Bool) { Default = "false", HintKey = "tax.Setting.Oss.Hint" })
         .Setting(new SettingDefinition(OssThreshold, "tax.Setting.OssThreshold", SettingType.Number) { Default = "10000", Min = 0, Max = 1_000_000, HintKey = "tax.Setting.OssThreshold.Hint" })
         .Event<TaxReturnEvent>(TaxEvents.ReturnFinalized, 1, "tax.Event.ReturnFinalized", Read)
+        .Event<DatevExportedEvent>(TaxEvents.DatevExported, 1, "tax.Event.DatevExported", Export)
+        .Provides<IDatevAccounts, DatevAccounts>()
         .TaxProfileSource<CompanyTaxProfileSource>()
         .DocumentValidator<SmallBusinessValidator>();
 
@@ -98,9 +100,12 @@ public sealed class TaxModule : BizModule
         services.AddScoped(sp => new VatReturnService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>(), sp.GetRequiredService<DueReturns>()));
         services.AddScoped(sp => new TaxReportService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<TaxReader>()));
         services.AddScoped(sp => new TaxSettingsService(sp.GetRequiredService<TaxScope>()));
+        services.AddScoped(sp => new DatevSettingsService(sp.GetRequiredService<TaxScope>()));
+        services.AddScoped(sp => new DatevExportService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<DatevSettingsService>()));
         services.AddEditionStep<TaxEditionStep>();
         services.AddTodoSource<ReturnTodoSource>();
         services.AddTodoSource<SmallBusinessTodoSource>();
         services.AddDemoData<TaxDemo>();
+        services.AddDemoData<DatevDemo>();
     }
 }

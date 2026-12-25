@@ -1,0 +1,81 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel
+@using MatBiz.Domain.Datev
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Datev.Accounts"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Datev.Title"].Value, Model.Has(TaxModule.Export) ? TaxView.DatevPage : null), (L["tax.Datev.Accounts"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var manage = Model.Has(TaxModule.Manage);
+}
+@section TopActions {
+    @if (manage)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TaxView.DatevSettingsPage">@UiHtml.Icon("settings")<span>@L["tax.Datev.Settings"]</span></a>
+    }
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (manage)
+{
+    <section class="mat-card" id="datev-template">
+        <div class="mat-card__body mat-row mat-flex-wrap mat-gap-2">
+            <span class="mat-flex-grow">@L["tax.Datev.Template"]</span>
+            @foreach (var chart in MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel.Templates)
+            {
+                var name = L["tax.Datev.Chart." + chart].Value;
+                <form method="post" asp-page-handler="Template" asp-route-chart="@chart">
+                    @if (Model.Settings.Accounts > 0)
+                    {
+                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-template="@chart" data-confirm="@L["tax.Datev.TemplateConfirm", name]" data-confirm-ok="@L["tax.Datev.TemplateDo"]">@name</button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-template="@chart">@name</button>
+                    }
+                </form>
+            }
+        </div>
+    </section>
+}
+@foreach (var group in Model.Groups)
+{
+    var title = L["tax.Datev.Group." + group.Key].Value;
+    <section class="mat-section" data-purpose="@group.Key">
+        <div class="mat-section__head"><h2>@title</h2></div>
+        <div class="mat-list">
+            <mat-table caption="@title">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tax.Datev.Column.For"]</th>
+                        <th scope="col">@L["tax.Datev.Column.Account"]</th>
+                        <th scope="col">@L["tax.Datev.Column.TaxKey"]</th>
+                        <th scope="col">@L["tax.Datev.Column.State"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in group)
+                    {
+                        var key = a.Automatic ? L["tax.Datev.Automatic"].Value : a.Account is null ? null : a.TaxKey ?? a.UsualTaxKey;
+                        <tr data-slot="@a.Key" data-account="@a.Account" data-confirmed="@(a.Confirmed ? "true" : "false")">
+                            <td class="mat-table__primary" data-label="@L["tax.Datev.Column.For"]">@if (manage) { <a href="@TaxView.DatevAccount(a.Key)">@a.Name</a> } else { @a.Name }</td>
+                            <td class="mat-nowrap mat-table__keep-label" data-label="@L["tax.Datev.Column.Account"]">@(a.Account ?? "\u2013")</td>
+                            <td class="mat-nowrap mat-table__keep-label@(key is null ? " mat-hide-sm" : null)" data-label="@L["tax.Datev.Column.TaxKey"]">@(key ?? "\u2013")</td>
+                            <td class="@(a.Account is null && a.Optional ? "mat-hide-sm" : null)" data-label="@L["tax.Datev.Column.State"]">
+                                @if (a.Account is null)
+                                {
+                                    if (!a.Optional) { <span class="mat-pill mat-pill--plain">@L["tax.Datev.State.None"]</span> } else { <text>&ndash;</text> }
+                                }
+                                else
+                                {
+                                    <span class="mat-pill mat-pill--@(a.Confirmed ? "ok" : "warn")">@L[a.Confirmed ? "tax.Datev.State.Confirmed" : "tax.Datev.State.ToCheck"]</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    </section>
+}

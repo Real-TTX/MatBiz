@@ -39,7 +39,7 @@
 }
 @*
     The VAT return (S-01, mock-up 06): the head with the period and its switch, the table in the order of the form, each count the way to the documents of its field, the amount to pay. Input tax
-    is written with a minus, as it is taken off. The button of the DATEV export (S-02) belongs beside "Voranmeldung prüfen", the row that closes the period (S-03) below the points of the check,
+    is written with a minus, as it is taken off. The row that closes the period (S-03) below the points of the check,
     sending (X-03) beside "Als abgegeben vermerken".
 *@
 <div class="mat-page__head mat-flex-wrap" id="tax-head">
@@ -48,6 +48,10 @@
         <p class="mat-page__sub" id="tax-period" data-period="@period">@name</p>
     </div>
     <partial name="_TaxPeriod" model="new TaxPeriodSwitch(TaxModule.Pages, period)" />
+    @if (Model.Has(TaxModule.Export))
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TaxView.Of(TaxView.DatevPage, period)" id="tax-datev">@UiHtml.Icon("download")<span>@L["tax.Tabs.Datev"]</span></a>
+    }
     @if (Model.Has(TaxModule.Returns) && Model.Points is null)
     {
         <a class="mat-btn mat-btn--primary" href="@TaxView.Return(period, check: true)" id="tax-check-run">@UiHtml.Icon("check")<span>@L["tax.Check.Run"]</span></a>

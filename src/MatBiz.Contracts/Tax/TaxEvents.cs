@@ -1,3 +1,5 @@
+using MatBiz.Domain.Datev;
+
 namespace MatBiz.Contracts.Tax;
 
 /// <summary>The events of the module tax, all of version 1.</summary>
@@ -5,6 +7,9 @@ public static class TaxEvents
 {
     /// <summary>A VAT return was finalized: the first one of a period or a corrected one (<see cref="TaxReturnEvent"/>).</summary>
     public const string ReturnFinalized = "tax.return.finalized";
+
+    /// <summary>An export for DATEV was made (<see cref="DatevExportedEvent"/>).</summary>
+    public const string DatevExported = "tax.datev.exported";
 }
 
 /// <summary>A VAT return that was finalized.</summary>
@@ -39,3 +44,12 @@ public sealed record TaxReturnEvent
     /// <summary>What it pays; negative when it gets money back.</summary>
     public decimal Payable { get; init; }
 }
+
+/// <summary>An export for DATEV that was made: what it holds, never the file.</summary>
+/// <param name="Id">The export.</param>
+/// <param name="From">The first day.</param>
+/// <param name="To">The last day.</param>
+/// <param name="Sources">What it took.</param>
+/// <param name="Records">How many documents and payments.</param>
+/// <param name="Bookings">How many bookings.</param>
+public sealed record DatevExportedEvent(Guid Id, DateOnly From, DateOnly To, IReadOnlyList<DatevSource> Sources, int Records, int Bookings);

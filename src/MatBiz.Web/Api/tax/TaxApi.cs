@@ -3,6 +3,7 @@ using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Tax;
+using MatBiz.Domain.Datev;
 using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Tax;
 using MatBiz.Tax.Business;
@@ -26,6 +27,7 @@ public sealed class TaxApi : IModuleApi
         Cases(module);
         Returns(module);
         Statements(module);
+        Datev(module);
     }
 
     private static void Rates(RouteGroupBuilder module)
@@ -126,6 +128,56 @@ public sealed class TaxApi : IModuleApi
         module.MapGet("/small-business", (TaxReportService reports, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await reports.SmallBusinessAsync(ct))))
             .RequireRight(TaxModule.Read)
             .Produces<SmallBusinessDto>();
+    }
+
+    /// <summary>The export for DATEV. Settings and accounts are read by whoever exports or manages them: the services tell the two apart.</summary>
+    private static void Datev(RouteGroupBuilder module)
+    {
+        module.MapGet("/datev/settings", (DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await settings.GetAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<DatevSettingsDto>();
+
+        module.MapPut("/datev/settings", (DatevSettingsInput input, long? revision, DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await settings.SaveAsync(input, revision, ct))))
+            .RequireRight(TaxModule.Manage)
+            .Produces<DatevSettingsDto>();
+
+        module.MapGet("/datev/accounts", (DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await settings.AccountsAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IReadOnlyList<DatevAccountDto>>();
+
+        module.MapPut("/datev/accounts", (IReadOnlyList<DatevAccountInput> accounts, DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await settings.SaveAccountsAsync(accounts, ct))))
+            .RequireRight(TaxModule.Manage)
+            .Produces<IReadOnlyList<DatevAccountDto>>();
+
+        module.MapPost("/datev/accounts/template", (DatevTemplateInput input, DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await settings.ApplyTemplateAsync(input.Chart, ct))))
+            .RequireRight(TaxModule.Manage)
+            .Produces<IReadOnlyList<DatevAccountDto>>();
+
+        module.MapGet("/datev/preview", (DateOnly from, DateOnly to, DatevSource[]? sources, bool? includeExported, DatevExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await exports.PreviewAsync(new DatevRange(from, to, sources is { Length: > 0 } ? sources : null, includeExported ?? false), ct))))
+            .RequireRight(TaxModule.Export)
+            .Produces<DatevPreviewDto>();
+
+        module.MapGet("/datev/exports", (int? page, int? pageSize, DatevExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await exports.ListAsync(new PageQuery(page ?? 1, pageSize ?? PageQuery.DefaultPageSize), ct))))
+            .RequireRight(TaxModule.Export)
+            .Produces<PageResult<DatevExportDto>>();
+
+        module.MapPost("/datev/exports", (DatevRange range, DatevExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            {
+                var export = await exports.CreateAsync(range, ct);
+                return Results.Created("/api/apps/v1/tax/datev/exports/" + export.Id.ToString("D") + "/file", export);
+            }))
+            .RequireRight(TaxModule.Export)
+            .Produces<DatevExportDto>(StatusCodes.Status201Created);
+
+        module.MapGet("/datev/exports/{id:guid}/file", (Guid id, HttpContext http, DatevExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            FileDownload.Result(http, await exports.FileAsync(id, ct))))
+            .RequireRight(TaxModule.Export)
+            .Produces(StatusCodes.Status200OK, contentType: "application/zip");
     }
 
     private static TaxPeriod PeriodOf(string text) => TaxPeriod.TryParse(text, out var period) ? period : throw Unknown();

@@ -31,6 +31,16 @@ public interface IFiles
     /// <exception cref="BizException"><c>no_company</c>, at the field <c>file</c>: <c>empty</c>, <c>too_large</c>, <c>type_not_allowed</c>, <c>type_mismatch</c>.</exception>
     Task<FileDto> SaveAsync(FileUpload upload, string purpose, CancellationToken ct = default);
 
+    /// <summary>
+    /// Stores a file MatBiz made itself (S-02: the export for the tax adviser): as <see cref="SaveAsync"/>, but the limits of uploads (size, allowed endings) are not its limits. Never for bytes a
+    /// person or another system sent.
+    /// </summary>
+    /// <param name="made">The file.</param>
+    /// <param name="purpose">What it is for.</param>
+    /// <param name="ct">The cancellation.</param>
+    /// <exception cref="BizException"><c>no_company</c>, <c>empty</c>.</exception>
+    Task<FileDto> SaveMadeAsync(FileUpload made, string purpose, CancellationToken ct = default);
+
     /// <summary>A file of the actor's company; null when there is none with this id.</summary>
     Task<FileDto?> FindAsync(Guid id, CancellationToken ct = default);
 
@@ -60,9 +70,13 @@ internal sealed partial class FileService : IFiles
     [GeneratedRegex("^[a-z][a-z0-9-]{0,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex PurposePattern();
 
-    public async Task<FileDto> SaveAsync(FileUpload upload, string purpose, CancellationToken ct = default)
+    public Task<FileDto> SaveAsync(FileUpload upload, string purpose, CancellationToken ct = default) => KeepAsync(upload, purpose, made: false, ct);
+
+    public Task<FileDto> SaveMadeAsync(FileUpload made, string purpose, CancellationToken ct = default) => KeepAsync(made, purpose, made: true, ct);
+
+    private async Task<FileDto> KeepAsync(FileUpload upload, string purpose, bool made, CancellationToken ct)
     {
-        var row = await StoreAsync(upload, purpose, ct);
+        var row = await StoreAsync(upload, purpose, ct, made);
         try
         {
             _db.Add(row);
@@ -103,7 +117,7 @@ internal sealed partial class FileService : IFiles
     /// Checks the upload, writes its bytes to the store and returns the row (not added to the context, not saved): the caller saves it, and
     /// calls <see cref="ForgetAsync"/> when that fails.
     /// </summary>
-    internal async Task<StoredFile> StoreAsync(FileUpload upload, string purpose, CancellationToken ct)
+    internal async Task<StoredFile> StoreAsync(FileUpload upload, string purpose, CancellationToken ct, bool made = false)
     {
         ArgumentNullException.ThrowIfNull(upload);
         if (purpose is null || !PurposePattern().IsMatch(purpose))
@@ -118,14 +132,14 @@ internal sealed partial class FileService : IFiles
             throw Error("empty", "files.Error.Empty");
         }
 
-        if (upload.Length > _options.MaxBytes)
+        if (!made && upload.Length > _options.MaxBytes)
         {
             throw TooLarge();
         }
 
         var name = FileNames.Clean(upload.FileName);
         var extension = FileTypes.ExtensionOf(name);
-        if (!_options.Allowed.Contains(extension))
+        if (!made && !_options.Allowed.Contains(extension))
         {
             throw NotAllowed();
         }
@@ -150,7 +164,7 @@ internal sealed partial class FileService : IFiles
             };
         }
 
-        var saved = await WriteStore.SaveAsync(companyId, new HeadStream(head, length, upload.Content), _options.MaxBytes, ct) ?? throw TooLarge();
+        var saved = await WriteStore.SaveAsync(companyId, new HeadStream(head, length, upload.Content), made ? long.MaxValue : _options.MaxBytes, ct) ?? throw TooLarge();
         if (saved.Size == 0)
         {
             await WriteStore.DeleteAsync(saved.Key, ct);

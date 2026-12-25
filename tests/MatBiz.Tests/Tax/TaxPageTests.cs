@@ -23,9 +23,11 @@ namespace MatBiz.Tests.Tax;
 [Collection(TaxCollection.Name)]
 public sealed class TaxPageTests(TaxFactory app)
 {
-    private static readonly string[] Reads = ["vat-returns?year=2026", "vat-returns/2026-05", "vat-returns/2026-05/fields/81/documents", "recapitulative/2026-05", "oss/2026-Q2", "rates", "cases", "small-business"];
+    private static readonly string[] Reads = ["vat-returns?year=2026", "vat-returns/2026-05", "vat-returns/2026-05/fields/81/documents", "recapitulative/2026-05", "oss/2026-Q2", "rates", "cases", "small-business",
+        "datev/settings", "datev/accounts", "datev/preview?from=2026-05-01&to=2026-05-31", "datev/exports"];
 
-    private static readonly string[] Pages = ["/tax", "/tax/Fields?period=2026-05&field=81", "/tax/Recapitulative?period=2026-05", "/tax/Oss?period=2026-Q2", "/tax/Rates", "/tax/Cases"];
+    private static readonly string[] Pages = ["/tax", "/tax/Fields?period=2026-05&field=81", "/tax/Recapitulative?period=2026-05", "/tax/Oss?period=2026-Q2", "/tax/Rates", "/tax/Cases", "/tax/Datev", "/tax/Datev/Accounts",
+        "/tax/Datev/Account?key=Rounding~~~~", "/tax/Datev/Settings"];
 
     [DatabaseFact]
     public async Task The_api_answers_the_return_and_its_statements()
