@@ -446,6 +446,34 @@ Vorzeichen: Eingang positiv.
 - Codes: `already_matched` und `busy` (beide `409`), `ignored`, `exceeds_movement`, `exceeds_open`, `item_not_found`, `item_twice`, `currency_mismatch`, `id_taken`,
   `nothing_assigned`; beim Einlesen `missing_columns`, `too_large`, `file_gone` (die Vorschau ist zu alt), `several_accounts` (mehrere Konten, dieses ist nicht darunter), `wrong_account` (Datei eines anderen Kontos), `wrong_currency`, als Hinweis zu einer Zeile `bad_date`, `bad_amount`, `no_account`; dazu die Codes von `payments` und `purchasing`.
 
+### `pos` (Kasse, E-10)
+
+Unter `/api/apps/v1/pos` (Modul `pos`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `pos.read`, `.sell` (Schicht öffnen, verkaufen), `.cancel` (stornieren, dazu
+`.sell`), `.close` (Einlage, Entnahme, Abschluss), `.manage` (Kassen und Tasten).
+
+Ein Verkauf ist genau ein ausgestellter Kassenbon mit eigener, lückenloser Nummer. Er wird nie geändert; zurück geht er nur ganz und durch einen Gegenbon. Preise sind brutto,
+der Steuerfall ist immer der des Inlands. `isTraining` sagt, dass der Bon nur zur Übung ist: In Deutschland fehlt dazu noch die technische Sicherheitseinrichtung.
+
+| Weg | Was |
+|---|---|
+| `GET registers`, `GET/PUT registers/{id}` | Kassen; `PUT` mit `?revision=` legt an oder ändert, abgeschaltet wird mit `isActive: false` |
+| `GET/PUT registers/{id}/keys` | die Tasten einer Kasse mit denen für alle Kassen; `PUT` ersetzt sie als Ganzes |
+| `POST registers/{id}/shifts` | Kasse öffnen: `{ "openingCash", "id" }` |
+| `GET shifts`, `GET shifts/{id}` | Schichten (Liste nach K-12) mit Soll, gezähltem Bargeld und Differenz; `entries` zählt Verkäufe und Bewegungen |
+| `GET shifts/{id}/report` | Summen je Zahlungsart und Steuersatz, Bargeld, Einlagen und Entnahmen; nach dem Abschluss unverändert |
+| `POST shifts/{id}/cash-movements` | `{ "kind": "Deposit\|Withdrawal", "amount", "reason", "id" }` |
+| `POST shifts/{id}/close` | `{ "countedCash", "entries" }`: Abschluss mit der nächsten Nummer der Kasse. Mit `entries` lehnt er ab (`shift_moved`), wenn inzwischen etwas dazukam |
+| `POST sales/quote` | was ein Warenkorb kostet, was ihn aufhält, welche Angaben fehlen (`fields`, etwa Seriennummern), und das Rückgeld; speichert nichts |
+| `POST sales` | verkaufen: `{ "registerId", "contactId", "startedAt", "total", "lines": [{ "itemId", "quantity", "unitPrice", "discountPercent", "extensions" }], "payments": [{ "kind": "Cash\|Card\|Voucher\|Other", "amount", "reference" }] }` |
+| `GET sales`, `GET sales/{id}`, `GET sales/{id}/receipt.pdf` | Bons (Liste nach K-12), einer mit Zeilen, Steuern und Zahlungen, als PDF für die 80-mm-Rolle |
+| `POST sales/{id}/cancel` | `{ "reason" }` → der Gegenbon; noch einmal gerufen antwortet er mit demselben |
+
+- `POST sales` braucht `Idempotency-Key`: derselbe Schlüssel mit demselben Warenkorb ist derselbe Verkauf, mit einem anderen `key_reused`. Nach einer Ablehnung nimm einen neuen Schlüssel.
+- Schick `total` mit, den Betrag, den der Kunde gesehen hat: Stimmt er nicht mehr, wird nichts verkauft (`total_changed`).
+- `amount` ist, was gegeben wurde. Rückgeld gibt es nur auf `Cash`; mit Rundung (Schweiz) geht Bargeld nur in Schritten der kleinsten Münze (`coins`).
+- Codes: `no_open_shift`, `shift_open`, `shift_closed`, `shift_moved`, `total_changed`, `key_reused`, `code_taken`, `busy` (alle `409`), `key_required`, `too_little`, `too_much`,
+  `price_missing`, `used_item` (Gebrauchtware nur mit Rechnung), `item_inactive`, `contact_locked`, `not_enough_cash`, `not_cancellable`, `currency_changed`, `register_inactive`.
+
 ### `tracking` (Serien & Chargen, E-02)
 
 Unter `/api/apps/v1/tracking` (Modul `tracking`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `tracking.read`, `.write` (Verfolgung am Artikel, Chargen
