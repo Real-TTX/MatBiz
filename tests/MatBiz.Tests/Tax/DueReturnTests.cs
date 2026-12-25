@@ -102,6 +102,76 @@ public sealed class DueReturnTests(TaxFactory app)
         Assert.Empty(await DueAsync(own, company, admin));
     }
 
+    [DatabaseFact]
+    public async Task What_a_small_business_took_back_is_not_due()
+    {
+        await using var own = new TaxFactory();
+        var company = await own.CompanyAsync("Steuer");
+        var admin = TestActors.Admin(company);
+        await own.MasterAsync(company, m => m with { SmallBusiness = true });
+        await own.VendorsAsync(admin);
+        var wrong = await own.ApprovedAsync(admin, new SupplierPaper { Number = "A-1", SellerVat = "FR40303265045", SellerCountry = "FR", Lines = [new("Montage", 1m, 1000m, Percent: 0m, Category: "AE")], ExemptionReason = "Reverse charge" });
+        own.Clock.Advance(TimeSpan.FromDays(16)); // 1 July
+        Assert.Equal(["2026-06"], await DueAsync(own, company, admin));
+
+        // the invoice and what took it back both count in June: together nothing, and the point goes
+        await own.AsAsync(admin, sp => sp.GetRequiredService<IncomingInvoiceService>().CancelAsync(wrong.Id, "Falsch"));
+        Assert.Empty(await DueAsync(own, company, admin));
+    }
+
+    [DatabaseFact]
+    public async Task Who_becomes_a_small_business_still_hands_in_what_its_sales_owe()
+    {
+        await using var own = new TaxFactory();
+        var company = await own.CompanyAsync("Steuer");
+        var admin = TestActors.Admin(company);
+        var contact = await own.CustomerAsync(admin);
+        await own.InvoiceOnAsync(admin, contact, InMay(4), 1000m);
+        await HandInAsync(own, admin, new TaxPeriod(2026, TaxPeriodKind.Month, 3));
+        await own.CancelAsync(admin, (await own.InvoiceOnAsync(admin, contact, new DateOnly(2026, 4, 4), 100m)).Id); // April is nothing in the end
+        Assert.Equal(["2026-04", "2026-05"], await DueAsync(own, company, admin));
+
+        await own.MasterAsync(company, m => m with { SmallBusiness = true });
+        Assert.Equal(["2026-05"], await DueAsync(own, company, admin));
+        Assert.Equal(May, await own.ReturnsAsync(admin, r => r.DuePeriodAsync()));
+
+        // from now on without tax: June is nobody's duty
+        await own.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 12), 500m);
+        own.Clock.Advance(TimeSpan.FromDays(16)); // 1 July
+        Assert.Equal(["2026-05"], await DueAsync(own, company, admin));
+        await HandInAsync(own, admin, May);
+        Assert.Empty(await DueAsync(own, company, admin));
+    }
+
+    [DatabaseFact]
+    public async Task A_quarter_that_was_over_stays_one_when_the_new_year_brings_months()
+    {
+        await using var own = new TaxFactory();
+        var company = await own.CompanyAsync("Steuer");
+        var admin = TestActors.Admin(company);
+        await own.SetTaxAsync(company, (TaxModule.VatPeriod, "Quarter"));
+        own.Clock.Advance(TimeSpan.FromDays(201)); // 2 January 2027
+        await HandInAsync(own, admin, new TaxPeriod(2026, TaxPeriodKind.Quarter, 3));
+        Assert.Equal(["2026-Q4"], await DueAsync(own, company, admin));
+
+        await own.SetTaxAsync(company, (TaxModule.VatPeriod, "Month"));
+        Assert.Equal(["2026-Q4"], await DueAsync(own, company, admin));
+        Assert.Equal(new TaxPeriod(2026, TaxPeriodKind.Quarter, 4), await own.ReturnsAsync(admin, r => r.DuePeriodAsync()));
+    }
+
+    [DatabaseFact]
+    public async Task From_months_to_quarters_the_month_that_is_over_stays_due()
+    {
+        var (company, admin) = await StartAsync();
+        await HandInAsync(app, admin, new TaxPeriod(2026, TaxPeriodKind.Month, 4));
+        Assert.Equal(["2026-05"], await DueAsync(app, company, admin));
+
+        // 15 June: the second quarter runs, but April has its return, so May is due as a month
+        await app.SetTaxAsync(company, (TaxModule.VatPeriod, "Quarter"));
+        Assert.Equal(["2026-05"], await DueAsync(app, company, admin));
+        Assert.Equal(May, await app.ReturnsAsync(admin, r => r.DuePeriodAsync()));
+    }
+
     private static async Task HandInAsync(TaxFactory app, BizActor admin, TaxPeriod period)
     {
         var kept = await app.ReturnsAsync(admin, r => r.FinalizeAsync(period, new VatFinalizeInput(AcceptOpen: true)));

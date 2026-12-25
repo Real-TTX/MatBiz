@@ -1,41 +1,83 @@
 namespace MatBiz.Domain.Tax.Reporting;
 
-/// <summary>Which periods still need a VAT return, as a pure rule over those that have one.</summary>
+/// <summary>A period that has a VAT return.</summary>
+/// <param name="Period">The month or the quarter.</param>
+/// <param name="HandedIn">Whether its latest return went to the tax office.</param>
+public sealed record KeptPeriod(TaxPeriod Period, bool HandedIn);
+
+/// <summary>Which VAT returns there are to do, as a pure rule.</summary>
 public static class ReturnPeriods
 {
     /// <summary>
-    /// The periods from the one of <paramref name="from"/> to <paramref name="last"/> no return covers, the oldest first. A quarter of which some months have their return cannot get one any more: its
-    /// other months stand for it, as far as they are not before <paramref name="from"/>.
+    /// The periods that are due, the oldest first: every kept return nobody handed in, and every period that is over, has none and is owed.
+    /// <list type="bullet">
+    /// <item>Periods are as long as the company says now. A year that is over keeps the length of its newest return: who changes the length in January still owes the last quarter as a quarter, the last
+    /// months as months.</item>
+    /// <item>A quarter of which a month has its return cannot get one any more: its other months stand for it, each as soon as it is over.</item>
+    /// <item>A period somebody was reminded of stays until a return covers it or one of the periods above does.</item>
+    /// </list>
     /// </summary>
-    /// <param name="from">The first day that counts.</param>
-    /// <param name="last">The last period that is over; its length is the one the company hands in now.</param>
+    /// <param name="today">The day of today.</param>
+    /// <param name="kind">The length of the periods the company hands in now.</param>
+    /// <param name="start">The first day that counts: of the oldest return, or of the first period of a company that has none.</param>
     /// <param name="kept">The periods that have a return, of either length.</param>
-    public static IReadOnlyList<TaxPeriod> Open(DateOnly from, TaxPeriod last, IReadOnlyCollection<TaxPeriod> kept)
+    /// <param name="reminded">The periods that stand in "Zu erledigen" already.</param>
+    /// <param name="owing">Which of these periods the company owes tax for. It is asked once, and only for periods without a return.</param>
+    public static async Task<IReadOnlyList<TaxPeriod>> DueAsync(
+        DateOnly today,
+        TaxPeriodKind kind,
+        DateOnly start,
+        IReadOnlyCollection<KeptPeriod> kept,
+        IReadOnlyCollection<TaxPeriod> reminded,
+        Func<IReadOnlyList<TaxPeriod>, Task<IReadOnlyList<TaxPeriod>>> owing)
     {
-        ArgumentNullException.ThrowIfNull(last);
         ArgumentNullException.ThrowIfNull(kept);
+        ArgumentNullException.ThrowIfNull(reminded);
+        ArgumentNullException.ThrowIfNull(owing);
+        var covered = kept.Select(k => k.Period).ToList();
+        var open = Open(today, kind, start, covered);
+
+        // one of the running period is none: with the length of now it is not over yet
+        var running = TaxPeriod.Of(today, kind).First;
+        open.AddRange(reminded.Where(p => p.Last < running && !covered.Exists(p.Overlaps) && !open.Exists(p.Overlaps)).ToList());
+        var owed = open.Count == 0 ? [] : await owing(open);
+        return [.. kept.Where(k => !k.HandedIn).Select(k => k.Period).Concat(owed).OrderBy(p => p.First).ThenBy(p => p.Last)];
+    }
+
+    private static List<TaxPeriod> Open(DateOnly today, TaxPeriodKind kind, DateOnly start, List<TaxPeriod> covered)
+    {
         var open = new List<TaxPeriod>();
-        for (var period = last; period.Last >= from; period = period.Previous)
+        for (var year = start.Year; year <= today.Year; year++)
         {
-            if (!kept.Any(period.Overlaps))
+            var newest = year < today.Year ? covered.Where(p => p.Year == year).MaxBy(p => p.Last) : null;
+            foreach (var period in PeriodsOf(year, newest?.Kind ?? kind))
             {
-                open.Add(period);
-            }
-            else if (period.Kind == TaxPeriodKind.Quarter && !kept.Contains(period))
-            {
-                for (var month = TaxPeriod.Of(period.Last, TaxPeriodKind.Month); month.First >= period.First; month = month.Previous)
+                if (!covered.Exists(period.Overlaps))
                 {
-                    if (month.Last >= from && !kept.Any(month.Overlaps))
+                    AddWhenOver(period);
+                }
+                else if (period.Kind == TaxPeriodKind.Quarter && !covered.Contains(period))
+                {
+                    foreach (var month in PeriodsOf(year, TaxPeriodKind.Month).Where(m => period.Overlaps(m) && !covered.Exists(m.Overlaps)))
                     {
-                        open.Add(month);
+                        AddWhenOver(month);
                     }
                 }
             }
         }
 
-        open.Reverse();
         return open;
+
+        void AddWhenOver(TaxPeriod period)
+        {
+            if (period.Last >= start && period.Last < today)
+            {
+                open.Add(period);
+            }
+        }
     }
+
+    private static IEnumerable<TaxPeriod> PeriodsOf(int year, TaxPeriodKind kind) => Enumerable.Range(1, kind == TaxPeriodKind.Month ? 12 : 4).Select(number => new TaxPeriod(year, kind, number));
 
     /// <summary>
     /// The first period a company that never kept a return is reminded of: the one before the day the module was switched on, and the ones before that as long as they were not due then. What lies

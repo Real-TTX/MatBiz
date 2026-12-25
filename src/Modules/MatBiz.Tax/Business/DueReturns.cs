@@ -2,6 +2,8 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Contracts.Todos;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
@@ -13,8 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatBiz.Tax.Business;
 
 /// <summary>
-/// Which returns there are to do: every period that is over and has none, and every kept one nobody handed in. The page <c>/tax</c> opens the oldest of them, "Zu erledigen" shows them all
-/// (<see cref="ReturnTodoSource"/>).
+/// Which returns there are to do: the rule is <see cref="ReturnPeriods.DueAsync"/>, here it gets the returns, the documents and the settings of the company. The page <c>/tax</c> opens the oldest of
+/// them, "Zu erledigen" shows them all (<see cref="ReturnTodoSource"/>).
 /// </summary>
 internal sealed class DueReturns(TaxScope scope, TaxReader reader)
 {
@@ -23,7 +25,7 @@ internal sealed class DueReturns(TaxScope scope, TaxReader reader)
 
     /// <summary>
     /// The periods, the oldest first; none where MatBiz has no form for the country. A company that never kept a return is asked for none of its past (<see cref="ReturnPeriods.First"/>) and only from
-    /// its first document on; a small business only for periods in which it owes tax itself.
+    /// its first document on; a small business only for periods in which it owes tax (<see cref="OwingAsync"/>).
     /// </summary>
     public async Task<IReadOnlyList<TaxPeriod>> ListAsync(CancellationToken ct)
     {
@@ -35,32 +37,41 @@ internal sealed class DueReturns(TaxScope scope, TaxReader reader)
 
         var rows = await scope.Db.Return.AsNoTracking().Select(r => new { r.Year, r.Period, r.Sequence, r.State }).ToListAsync(ct);
         var kept = rows.GroupBy(r => (r.Year, r.Period))
-            .Select(g => (Period: TaxPeriod.FromKey(g.Key.Year, g.Key.Period), g.OrderByDescending(r => r.Sequence).First().State)).ToList();
-        var periods = kept.Select(k => k.Period).ToList();
+            .Select(g => new KeptPeriod(TaxPeriod.FromKey(g.Key.Year, g.Key.Period), g.OrderByDescending(r => r.Sequence).First().State == VatReturnState.Submitted)).ToList();
+        var today = await scope.TodayAsync(ct);
+        var smallBusiness = (await scope.CompanyAsync(ct)).SmallBusiness;
 
         // from the oldest return on, so a hole between two of them is seen
-        var from = periods.Count > 0 ? periods.Min(p => p.First) : (await FirstAsync(ct)).First;
-        var open = ReturnPeriods.Open(from, last, periods);
-        var known = (await RemindedAsync(ct)).Where(p => p.Last <= last.Last && !periods.Any(p.Overlaps) && !open.Any(p.Overlaps)).ToList();
-        if ((await scope.CompanyAsync(ct)).SmallBusiness)
-        {
-            open = await OwingAsync([.. known, .. open], ct);
-        }
-        else
-        {
-            open = [.. known, .. periods.Count > 0 ? open : await FromFirstDocumentAsync(open, ct)];
-        }
+        var start = kept.Count > 0 ? kept.Min(k => k.Period.First) : await StartAsync(today, smallBusiness, ct);
 
-        return [.. kept.Where(k => k.State != VatReturnState.Submitted).Select(k => k.Period).Concat(open).OrderBy(p => p.First).ThenBy(p => p.Last)];
+        // who is no small business hands in every period, also one with nothing in it
+        return await ReturnPeriods.DueAsync(today, scope.PeriodKind, start, kept, await RemindedAsync(ct), open => smallBusiness ? OwingAsync(open, ct) : Task.FromResult(open));
     }
 
-    private async Task<TaxPeriod> FirstAsync(CancellationToken ct)
+    /// <summary>
+    /// The first day that counts for a company without a return: of its first period (<see cref="ReturnPeriods.First"/>), for one that is no small business of the first period from there on that has a
+    /// document. Without any there is nothing to hand in: today.
+    /// </summary>
+    private async Task<DateOnly> StartAsync(DateOnly today, bool smallBusiness, CancellationToken ct)
     {
-        var today = await scope.TodayAsync(ct);
         var since = await scope.Services.GetRequiredService<ModuleSwitchService>().OnSinceAsync(ModuleIds.Tax, ct) is { } utc
             ? DateOnly.FromDateTime(HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), (await scope.CompanyAsync(ct)).TimeZone))
             : today;
-        return ReturnPeriods.First(since < today ? since : today, scope.PeriodKind, scope.DueDay, scope.Extension);
+        var first = ReturnPeriods.First(since < today ? since : today, scope.PeriodKind, scope.DueDay, scope.Extension);
+        if (smallBusiness)
+        {
+            return first.First;
+        }
+
+        for (var period = first; period.Last < today; period = period.Next)
+        {
+            if ((await reader.ReadAsync(period.First, period.Last, ct: ct)).Documents > 0)
+            {
+                return period.First;
+            }
+        }
+
+        return today;
     }
 
     /// <summary>The periods that have an open point already: they keep it until they are covered, whatever became of the day the module was switched on.</summary>
@@ -87,30 +98,26 @@ internal sealed class DueReturns(TaxScope scope, TaxReader reader)
         }
     }
 
-    /// <summary><paramref name="periods"/> from the first one on that has a document; a company without any has nothing to hand in.</summary>
-    private async Task<IReadOnlyList<TaxPeriod>> FromFirstDocumentAsync(IReadOnlyList<TaxPeriod> periods, CancellationToken ct)
+    /// <summary>
+    /// Those of <paramref name="periods"/> a small business has to hand in: it bought something whose tax it owes itself, or its sales carry tax (from before it was one). An invoice that was cancelled and
+    /// what took it back are nothing; what is taxed where the goods go belongs to the one-stop shop.
+    /// </summary>
+    private async Task<IReadOnlyList<TaxPeriod>> OwingAsync(IReadOnlyList<TaxPeriod> periods, CancellationToken ct)
     {
-        for (var i = 0; i < periods.Count; i++)
+        var bought = await scope.Services.GetRequiredService<IPurchaseInvoiceReader>().ApprovedAsync(periods.Min(p => p.First), periods.Max(p => p.Last), PurchaseInvoiceDate.TaxDay, ct);
+        var days = bought.Where(b => b.State != PurchaseInvoiceStates.Cancelled && b.Kind != DocumentKind.Cancellation && b.Taxes.Any(t => t.SelfAssessedTax != 0m)).Select(b => b.TaxDay).ToList();
+        var profile = await scope.ProfileAsync(ct);
+        var owing = new List<TaxPeriod>();
+        foreach (var period in periods)
         {
-            if ((await reader.ReadAsync(periods[i].First, periods[i].Last, ct: ct)).Documents > 0)
+            if (days.Exists(d => d >= period.First && d <= period.Last)
+                || (await reader.SalesAsync(period.First, period.Last, ct)).Where(e => profile.Case(e.TaxCase) is not { RateRule: TaxRateRule.Destination })
+                    .GroupBy(e => (e.TaxCase, e.Percent)).Any(g => g.Sum(e => e.Tax) != 0m))
             {
-                return [.. periods.Skip(i)];
+                owing.Add(period);
             }
         }
 
-        return [];
-    }
-
-    /// <summary>Those of <paramref name="periods"/> in which the company bought something whose tax it owes itself.</summary>
-    private async Task<IReadOnlyList<TaxPeriod>> OwingAsync(IReadOnlyList<TaxPeriod> periods, CancellationToken ct)
-    {
-        if (periods.Count == 0)
-        {
-            return [];
-        }
-
-        var bought = await scope.Services.GetRequiredService<IPurchaseInvoiceReader>().ApprovedAsync(periods.Min(p => p.First), periods.Max(p => p.Last), PurchaseInvoiceDate.TaxDay, ct);
-        var days = bought.Where(b => b.Taxes.Any(t => t.SelfAssessedTax != 0m)).Select(b => b.TaxDay).ToList();
-        return [.. periods.Where(p => days.Exists(d => d >= p.First && d <= p.Last))];
+        return owing;
     }
 }
