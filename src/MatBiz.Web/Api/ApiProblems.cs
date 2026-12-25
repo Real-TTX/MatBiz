@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Client;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -21,7 +22,7 @@ public static class ApiProblems
     private static readonly HashSet<string> Conflicts = new(StringComparer.Ordinal)
     {
         ApiCodes.Conflict, ApiCodes.IdempotencyInProgress, "type_fixed", "key_taken", "name_taken", "id_taken", "role_standard", "role_has_members", "module_requires", "module_required_by",
-        "read_running", "already_matched", "busy",
+        "read_running", "already_matched", "busy", AssistantErrors.NotConnected, AssistantErrors.Off, AssistantErrors.Decided,
     };
 
     /// <summary>The status of a code: 400, 401, 403, 404, 409, 413, 429, else 422.</summary>
@@ -32,7 +33,7 @@ public static class ApiProblems
         ApiCodes.Forbidden or ApiCodes.CompanyForbidden => StatusCodes.Status403Forbidden,
         ApiCodes.NotFound or ApiCodes.ModuleOff or "no_company" or "module_unknown" => StatusCodes.Status404NotFound,
         ApiCodes.TooLarge => StatusCodes.Status413PayloadTooLarge,
-        ApiCodes.RateLimited => StatusCodes.Status429TooManyRequests,
+        ApiCodes.RateLimited or AssistantErrors.Limit => StatusCodes.Status429TooManyRequests,
         _ when Conflicts.Contains(code) => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status422UnprocessableEntity,
     };

@@ -1,0 +1,72 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatAiModel
+@using MatBiz.Contracts.Connections
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["connections.MatAi.Title"].Value;
+    ViewData["PageSub"] = L["connections.MatAi.Text"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)>
+    {
+        (L["connections.Settings"].Value, "/Settings"), (L["connections.Title"].Value, "/Settings/Connections"), (L["connections.MatAi.Title"].Value, null),
+    };
+    ViewData["Width"] = "narrow";
+    var s = Model.Status;
+    var problem = s.LastCheck?.MessageKey;
+}
+@section TopActions {
+    @if (s.Connected)
+    {
+        <form method="post" class="mat-actions" id="ai-actions">
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Check" id="ai-check">@UiHtml.Icon("refresh")<span>@L["connections.Check"]</span></button>
+            @if (!s.IsFixed)
+            {
+                <button type="submit" class="mat-btn mat-btn--danger" asp-page-handler="Disconnect" id="ai-disconnect" data-confirm="@L["connections.MatAi.DisconnectConfirm"]">@L["connections.Disconnect"]</button>
+            }
+        </form>
+    }
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (problem is not null)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="ai-message">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[problem]</div></div>
+}
+@if (s.IsFixed)
+{
+    <div class="mat-card" id="ai-fixed">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@L["connections.MatAi.Connection"]</h2>
+            <span class="mat-pill @(problem is null ? "mat-pill--ok" : "mat-pill--warn")">@L[problem is null ? "connections.State.Connected" : "connections.State.CheckFailed"]</span>
+        </div>
+        <div class="mat-card__body mat-stack">
+            <dl class="mat-kv">
+                <dt>@L["connections.MatAi.Address"]</dt>
+                <dd>@s.Address</dd>
+                <dt>@L["connections.MatAi.Model"]</dt>
+                <dd>@s.Model</dd>
+                @if (s.LastCheck is { } check)
+                {
+                    <dt>@L["connections.LastCheck"]</dt>
+                    <dd>@UiDates.Stamp(check.At.UtcDateTime)</dd>
+                }
+            </dl>
+            <p class="mat-hint">@L["connections.Identity.Environment"]</p>
+        </div>
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="" novalidate id="ai-form">
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatAi.Connection"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <mat-field name="Server" kind="url" label="@L["connections.MatAi.Address"]" value="@Model.Server" maxlength="200" placeholder="https://ai.example.com/v1" autocomplete="off" required full />
+                <mat-field name="Key" kind="password" label="@L["connections.MatAi.Key"]" hint="@(s.HasKey ? L["connections.MatAi.KeyKept"].Value : null)" maxlength="500" autocomplete="new-password" />
+                <mat-field name="AiModel" label="@L["connections.MatAi.Model"]" value="@Model.AiModel" maxlength="100" placeholder="default" autocomplete="off" />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--primary" id="ai-save">@UiHtml.Icon(s.Connected ? "save" : "plug")<span>@L[s.Connected ? "connections.MatAi.Save" : "connections.Connect"]</span></button>
+        </div>
+    </form>
+}

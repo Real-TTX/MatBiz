@@ -62,8 +62,12 @@ public sealed class MenuService
         var top = await KernelItemsAsync(kernel, MenuPlace.Top, actor, ct);
         var manage = await KernelItemsAsync(kernel, MenuPlace.Manage, actor, ct);
 
-        var byArea = _modules.On(actor.CompanyId)
+        // only a module with an entry that depends on a feature makes the menu ask for them
+        var on = _modules.On(actor.CompanyId);
+        var features = on.Any(m => m.Of<MenuEntry>().Any(e => e.Feature is not null)) ? await _modules.FeaturesAsync(actor.CompanyId, ct) : [];
+        var byArea = on
             .SelectMany(m => m.Of<MenuEntry>().Select((entry, index) => (Module: m, Entry: entry, Index: index)))
+            .Where(x => x.Entry.Feature is not { } feature || features.Contains(feature))
             .GroupBy(x => x.Module.Module.Area)
             .ToDictionary(g => g.Key, g => g.ToList());
         var groups = new List<MenuGroupDto>();

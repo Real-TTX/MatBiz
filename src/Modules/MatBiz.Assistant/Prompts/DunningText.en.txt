@@ -1,0 +1,1 @@
+Write the text of a dunning letter that reminds of open invoices and asks for payment. The program itself adds amounts, deadlines and the list of invoices: name none. No threat and no legal statement.

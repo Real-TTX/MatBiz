@@ -95,7 +95,7 @@ internal static class InvoiceMeshAnswer
             Note = head.Text("BT-22", 5000),
         };
         read = read with { Allowances = [.. read.Allowances.Where(a => a.Amount != 0m)] };
-        return read is { Number: null, Seller.Name: null, Seller.VatId: null, Totals: null, Lines.Count: 0, Taxes.Count: 0 } ? null : Signed(read);
+        return read is { Number: null, Seller.Name: null, Seller.VatId: null, Totals: null, Lines.Count: 0, Taxes.Count: 0 } ? null : InvoiceTerms.Signed(read);
     }
 
     /// <summary>The report as a text a person reads: how many findings, then each one; null when the answer is no report.</summary>
@@ -157,25 +157,6 @@ internal static class InvoiceMeshAnswer
             Net = net ?? Cents(quantity * (price ?? 0m) / per),
             TaxCategory = row.Compact("BT-151", 3),
             TaxPercent = row.Percent("BT-152"),
-        };
-    }
-
-    /// <summary>The amounts of a credit note are below zero here, whatever sign the paper has.</summary>
-    private static ReadInvoiceDto Signed(ReadInvoiceDto read)
-    {
-        var gross = read.Totals?.Gross ?? read.Totals?.Net ?? read.Totals?.Payable
-            ?? (read.Taxes.Count > 0 ? read.Taxes.Sum(t => t.Net + t.Tax) : read.Lines.Sum(l => l.Net));
-        if (read.Kind == ReadInvoiceKind.Invoice)
-        {
-            return gross < 0m ? read with { Kind = ReadInvoiceKind.CreditNote } : read;
-        }
-
-        return gross <= 0m ? read : read with
-        {
-            Lines = [.. read.Lines.Select(l => l with { Quantity = -l.Quantity, Net = -l.Net })],
-            Allowances = [.. read.Allowances.Select(a => a with { Amount = -a.Amount })],
-            Taxes = [.. read.Taxes.Select(t => t with { Net = -t.Net, Tax = -t.Tax })],
-            Totals = read.Totals is not { } s ? null : new ReadTotalsDto(-s.Lines, -s.Net, -s.Tax, -s.Gross, -s.Prepaid, -s.Rounding, -s.Payable),
         };
     }
 

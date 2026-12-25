@@ -24,30 +24,48 @@ internal static class InvoicePdf
     public static bool IsPdf(byte[] content) => content.AsSpan(0, Math.Min(content.Length, 1024)).IndexOf("%PDF-"u8) >= 0;
 
     /// <summary>What the PDF says; null when it is broken, locked, beyond a limit or has neither an invoice inside nor text.</summary>
-    public static ReadInvoice? Read(byte[] content, EInvoiceReadOptions options, CancellationToken ct)
+    public static ReadInvoice? Read(byte[] content, EInvoiceReadOptions options, CancellationToken ct) => Open(
+        content, options, document => Embedded(document, options, ct) ?? InvoiceGuess.Of(Lines(document, ct).ToList(), options), ct);
+
+    /// <summary>The text of the first pages, cut to <paramref name="maxLength"/>; null when there is none or the PDF cannot be read.</summary>
+    public static string? Text(byte[] content, int maxLength, EInvoiceReadOptions options, CancellationToken ct) => Open(content, options, document =>
+    {
+        var text = new StringBuilder();
+        foreach (var line in Lines(document, ct).Where(l => l.Length > 0))
+        {
+            if (text.Length + line.Length + 1 > maxLength)
+            {
+                break;
+            }
+
+            text.Append(line).Append('\n');
+        }
+
+        return text.Length == 0 ? null : text.ToString();
+    }, ct);
+
+    /// <summary>The lines of the first pages.</summary>
+    private static IEnumerable<string> Lines(PdfDocument document, CancellationToken ct)
+    {
+        for (var page = 1; page <= Math.Min(EInvoiceReader.GuessPages, document.NumberOfPages); page++)
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var line in LinesOf(document.GetPage(page)))
+            {
+                yield return line;
+            }
+        }
+    }
+
+    /// <summary>What <paramref name="read"/> finds in the PDF; null when it is broken, locked or beyond a limit.</summary>
+    private static T? Open<T>(byte[] content, EInvoiceReadOptions options, Func<PdfDocument, T?> read, CancellationToken ct)
+        where T : class
     {
         var filters = new BoundedFilters(options.MaxUnpackedBytes, ct);
         try
         {
             using var document = PdfDocument.Open(content, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, MaxStackDepth = 100, FilterProvider = filters });
-            if (document.NumberOfPages > options.MaxPages)
-            {
-                return null;
-            }
-
-            if (Embedded(document, options, ct) is { } exact)
-            {
-                return exact;
-            }
-
-            var lines = new List<string>();
-            for (var page = 1; page <= Math.Min(EInvoiceReader.GuessPages, document.NumberOfPages); page++)
-            {
-                ct.ThrowIfCancellationRequested();
-                lines.AddRange(LinesOf(document.GetPage(page)));
-            }
-
-            return InvoiceGuess.Of(lines, options);
+            return document.NumberOfPages > options.MaxPages ? null : read(document);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is not OutOfMemoryException)
         {

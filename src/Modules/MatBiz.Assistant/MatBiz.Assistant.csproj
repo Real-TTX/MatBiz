@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Assistent" (id "assistant", C-06): suggestions for texts and for incoming invoices from the language model the installation is connected with. -->
+
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\*.txt" LogicalName="MatBiz.Assistant.Prompts.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+</Project>

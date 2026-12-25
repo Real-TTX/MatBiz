@@ -33,6 +33,9 @@ public sealed record RightDefinition(string Key, string LabelKey, RightLevel Lev
 /// <param name="Children">Entries below it.</param>
 public sealed record MenuEntry(string TitleKey, string Href, string Icon, string? Right = null, int Order = 0, IReadOnlyList<MenuEntry>? Children = null)
 {
+    /// <summary>A feature of the module without which the entry (with everything below it) is hidden; null for none (C-06).</summary>
+    public string? Feature { get; init; }
+
     /// <summary>The entry and every entry below it.</summary>
     public IEnumerable<MenuEntry> Flatten() => (Children ?? []).SelectMany(c => c.Flatten()).Prepend(this);
 }

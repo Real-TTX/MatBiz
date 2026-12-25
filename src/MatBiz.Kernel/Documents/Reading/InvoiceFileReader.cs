@@ -15,6 +15,14 @@ public interface IInvoiceFileReader
     /// <param name="own">VAT ids, accounts and names of the company: a guess never takes them for the supplier's.</param>
     /// <param name="ct">Stops waiting.</param>
     Task<ReadInvoiceDto?> ReadAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct = default);
+
+    /// <summary>
+    /// The text of the first pages of a PDF, line by line, at most 20 000 characters, for whoever reads it another way (C-06); null when there is none (a scan),
+    /// when it cannot be read, and for a file that is no PDF. The text is a stranger's.
+    /// </summary>
+    /// <param name="content">The bytes of the file.</param>
+    /// <param name="ct">Stops waiting.</param>
+    Task<string?> TextAsync(byte[] content, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -35,10 +43,28 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
     /// <summary>The longest time a file is read, waiting for a place included.</summary>
     internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(20);
 
-    public async Task<ReadInvoiceDto?> ReadAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct = default)
+    public Task<ReadInvoiceDto?> ReadAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(own);
+        return LimitedAsync(
+            content,
+            limited => EInvoiceReader.IsPdf(content) ? PdfAsync(content, (p, c) => InvoiceReaderProcess.ReadAsync(p, content, own, c), limited) : XmlAsync(content, own, limited),
+            ct);
+    }
+
+    public Task<string?> TextAsync(byte[] content, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return LimitedAsync(
+            content,
+            limited => EInvoiceReader.IsPdf(content) ? PdfAsync(content, (p, c) => InvoiceReaderProcess.TextAsync(p, content, c), limited) : Task.FromResult<string?>(null),
+            ct);
+    }
+
+    private async Task<T?> LimitedAsync<T>(byte[] content, Func<CancellationToken, Task<T?>> read, CancellationToken ct)
+        where T : class
+    {
         if (content.Length > new EInvoiceReadOptions().MaxBytes)
         {
             return null;
@@ -48,7 +74,7 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
         limit.CancelAfter(Limit);
         try
         {
-            return await (EInvoiceReader.IsPdf(content) ? PdfAsync(content, own, limit.Token) : XmlAsync(content, own, limit.Token));
+            return await read(limit.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -60,7 +86,8 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
     /// <summary>The application ends: what is still read ends with it.</summary>
     public void Dispose() => _ended.Cancel();
 
-    private async Task<ReadInvoiceDto?> PdfAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct)
+    private async Task<T?> PdfAsync<T>(byte[] content, Func<InvoiceReaderProgram, CancellationToken, Task<(T? Read, string? Failure)>> ask, CancellationToken ct)
+        where T : class
     {
         if (program is null)
         {
@@ -71,7 +98,7 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
         await _processes.WaitAsync(ct);
         try
         {
-            var (read, failure) = await InvoiceReaderProcess.ReadAsync(program, content, own, ct);
+            var (read, failure) = await ask(program, ct);
             if (failure is not null)
             {
                 logger.LogWarning("A PDF of {Length} bytes could not be read as an invoice ({Failure}).", content.Length, failure);
