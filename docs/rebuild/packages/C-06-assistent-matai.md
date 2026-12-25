@@ -138,3 +138,46 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
 - Mehrere Firmen einer Installation teilen sich die eine Bindung; Einstellungen und Protokoll sind je Firma.
 - W-04 steht im Kopf; K-14 und K-15 sind über V-05 (M1) fertig. Schritt 5 nimmt die Datei trotzdem als Strom entgegen, nicht als
   abgelegte Datei, und das Audit läuft über `IAuditLog` aus K-14.
+
+## Umsetzung (25.12.2026)
+
+- **Contracts** 0.65.0: Ordner `Assistant` (`ITextSuggester` mit `SuggestAsync`, `AcceptAsync`, `DiscardAsync`, DTOs, Rechte, Features, Fehler), `AiConnectionDto`,
+  `MenuEntry.Feature` (Eintrag nur, solange das Feature da ist).
+- **Kern**, Ordner `Ai`: `IAiGateway` (dazu `ServiceAsync`: Host und Modell für Karte und Einstellungen), `AiConnectionService` mit den Einstellungen `ai.address`,
+  `ai.key` (Geheimnis), `ai.model` je Installation, `NullTextSuggester`. `IInvoiceFileReader.TextAsync` liest den Text der ersten Seiten eines PDF im selben Kindprozess
+  wie W-04. `InvoiceTerms.Signed` ist aus dem Einkauf in den Kern gewandert, weil beide Erkennungen es brauchen.
+- **Host:** `MatAiGateway` mit dem Client `MatBiz.Ai` (keine Umleitung, keine Cookies, höchstens 2 MB Antwort, keine Protokollzeilen des Clients, 60 Sekunden), `MatAiCard`.
+  Lehnt ein Modell `response_format` oder `max_tokens` ab, wird einmal ohne beides gefragt.
+- **Modul** `MatBiz.Assistant`: `AssistantService`, `TextSuggester`, `AiInvoiceRecognizer` (`Order` 20, nach InvoiceMesh), `ProposalCleanup` (täglich), drei bedingte Features.
+- **Web:** Seite `/Settings/Connections/MatAi`, `/assistant`, `/assistant/Settings`, API, Teilansicht `_TextSuggestion` mit `assistant.js` an Einleitung und Schlusstext, an der
+  Position (Beschreibung oder Textzeile), am Artikel und an der Mahnstufe. Ohne Script kommt dieselbe Seite mit dem Vorschlag und allem Getippten wieder.
+- **Was das Haus verlässt:** bei Texten Belegart, Betreff, Bezeichnung, Menge und Einheit der Positionen und der Text im Feld, dazu die eigenen Hinweise der Firma; kein Kontakt,
+  kein Preis (`TextSuggestionInput` hat dafür kein Feld). Bei Rechnungen der Text des PDF (höchstens 20 000 Zeichen) oder das Bild ohne seine Zusatzdaten (Ort, Zeit, Gerät).
+- **Die Antwort ist fremder Text:** Texte ohne HTML, Formatierung, Gedanken und unsichtbare Zeichen, höchstens 2000 Zeichen, abgeschnittene nur in ganzen Sätzen. Bei Rechnungen
+  Grenzen für jeden Wert; USt-IdNr. und IBAN werden geprüft; Eigenes ist nie der Lieferant; bei PDF müssen Nummer, USt-IdNr., Steuernummer, IBAN, BIC, E-Mail und Bezüge im Text
+  der Datei stehen, sonst fallen sie weg.
+
+### Entscheidungen
+
+- **Verbindung von Hand.** `ai.openai` lässt sich in MatPlatform 2.7.0 nur über Variablen binden. MatBiz hat deshalb ein eigenes Formular; Variablen gehen vor und stehen dort nur
+  zum Lesen. Ein Schlüssel ist von Hand freiwillig (Ollama), und ein gespeicherter geht nie an einen anderen Server. „Speichern" prüft gleich einmal.
+- **Modell:** `assistant.model`, sonst `vision` für Bilder, sonst das der Verbindung, sonst `default`.
+- **Nur eine Person fragt.** Ohne handelnde Person (Hintergrund) ist der Erkenner nicht da. Annehmen und verwerfen kann nur, wer gefragt hat.
+- **Verlauf:** mit `assistant.use` die eigenen Vorschläge, mit `assistant.manage` alle, weil darin Rechnungsdaten stehen können.
+- **Tageslimit:** zählt jede beantwortete Anfrage, auch eine unbrauchbare, und die gerade laufenden mit. Unbrauchbares steht als „Verworfen" ohne Inhalt im Verlauf.
+- **Status der API:** `assistant_not_connected`, `assistant_off`, `assistant_decided` 409, `assistant_limit` 429, `assistant_unreachable` und `assistant_failed` 422.
+
+## Abweichungen
+
+- Der Vorschlag einer Eingangsrechnung bleibt „Vorgeschlagen", wenn sie über den Einkauf kam: Übernommen wird dort der Entwurf, und Freigabe samt Audit sind Sache von W-04.
+- Der Fake der Tests ist ein kleiner Server im Prozess statt eines `HttpMessageHandler`: So sind Umleitung, Größe und Zeitlimit des echten Clients mitgeprüft.
+- Der Ablauf 83 trägt die Verbindung auf der Seite ein, statt die App mit `MATAI_URL` zu starten; die Variablen prüft
+  `What_the_environment_sets_wins_and_cannot_be_changed_here`.
+- Die Anweisung für Rechnungen gibt es nur auf Englisch: Sie steht nirgends auf einem Bildschirm und die Antwort ist JSON.
+- Mahntexte entstehen an der Mahnstufe (dort steht der Text), nicht am einzelnen Mahnlauf.
+
+## Für spätere Pakete
+
+- Ein weiteres Textfeld: Teilansicht `_TextSuggestion` plus Handler `Suggest`; davor braucht das Formular einen eigenen Absendeknopf, sonst fragt Enter den Assistenten.
+- C-07 (MatPaper): gescannte PDF ohne Textebene liest der Assistent nicht.
+- Clients fragen `features` nach `assistant.texts` und `assistant.documents`; ohne Verbindung fehlen beide.

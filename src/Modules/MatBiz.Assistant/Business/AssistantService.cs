@@ -6,6 +6,7 @@ using MatBiz.Assistant.Models;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Records;

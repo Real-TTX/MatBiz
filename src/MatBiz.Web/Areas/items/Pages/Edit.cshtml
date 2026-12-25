@@ -10,9 +10,12 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (title, null) };
     ViewData["Width"] = "narrow";
 }
+@{
+    var suggest = new MatBiz.Web.Assistant.TextSuggestionField("Description", "/items/Edit" + (Model.Id is { } itemId ? "?id=" + itemId.ToString("D") : string.Empty));
+}
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate data-item-form>
     @* Enter in a field saves: the first submit button of a form is the one it presses *@
-    <button type="submit" class="mat-sr-only" tabindex="-1" aria-hidden="true">@L["items.Save"]</button>
+    <button type="submit" class="mat-sr-only" formaction="@(suggest.Href)" tabindex="-1" aria-hidden="true">@L["items.Save"]</button>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />
@@ -26,7 +29,7 @@
             <mat-field name="Name" label="@L["items.Field.Name"]" required value="@Model.Name" maxlength="200" msg-required="@L["items.Error.NameRequired"]" full />
             <mat-field name="ShortDescription" label="@L["items.Field.ShortDescription"]" hint="@L["items.Field.ShortDescription.Hint"]" value="@Model.ShortDescription" maxlength="500" full />
             <mat-field name="Description" kind="textarea" label="@L["items.Field.Description"]" hint="@L["items.Field.Description.Hint"]" value="@Model.Description" full />
-            <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="new MatBiz.Web.Assistant.TextSuggestionField("Description", "/items/Edit" + (Model.Id is { } itemId ? "?id=" + itemId.ToString("D") : string.Empty))" />
+            <partial name="/Pages/Shared/_TextSuggestion.cshtml" model="suggest" />
             <mat-field name="CategoryId" kind="select" label="@L["items.Field.Category"]" value="@Model.CategoryId" options="Model.Categories" />
             <mat-field name="Status" kind="select" label="@L["items.Field.Status"]" value="@Model.Status" options="Model.States" />
         </div>
