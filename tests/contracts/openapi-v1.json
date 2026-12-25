@@ -9012,6 +9012,606 @@
         }
       }
     },
+    "/api/apps/v1/bank/accounts": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatementAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/accounts/{id}": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAccountDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.putBankAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAccountDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.deleteBankAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/accounts/{id}/imports/preview": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankAccountsByIdImportsPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/accounts/{id}/imports": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankAccountsByIdImports",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankAccountsByIdImports",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatementImportDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankTransactions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfBankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankTransactionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/candidates": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankTransactionsByIdCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BankMatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/proposal": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.getBankTransactionsByIdProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "discount",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/assign": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankTransactionsByIdAssign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAssignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/unassign": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankTransactionsByIdUnassign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankUnassignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/ignore": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankTransactionsByIdIgnore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankIgnoreInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/{id}/reopen": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankTransactionsByIdReopen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/bank/transactions/auto-match": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "operationId": "bank.postBankTransactionsAutoMatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoMatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoMatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/stock/summary": {
       "get": {
         "tags": [
@@ -16919,6 +17519,48 @@
         ],
         "description": "What a booking did to an item."
       },
+      "AutoMatchDto": {
+        "required": [
+          "checked",
+          "matched"
+        ],
+        "type": "object",
+        "properties": {
+          "checked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The movements it looked at.",
+            "format": "int32"
+          },
+          "matched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The ones it assigned.",
+            "format": "int32"
+          }
+        },
+        "description": "What automatic matching did."
+      },
+      "AutoMatchInput": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only this account; null for all.",
+            "format": "uuid"
+          }
+        },
+        "description": "Starts automatic matching."
+      },
       "BankAccountInput": {
         "required": [
           "id",
@@ -16990,6 +17632,499 @@
           }
         },
         "description": "What a page or a client sends to save a bank account."
+      },
+      "BankAllocationDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankItemKind"
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice; null without the right to see it.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null without the right to see it."
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of the movement went to it.",
+            "format": "double"
+          },
+          "discount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount that settled the rest of the invoice.",
+            "format": "double"
+          },
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of the movement stays as a credit of the customer.",
+            "format": "double"
+          },
+          "paymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The booking at the invoice; null while it is under way.",
+            "format": "uuid"
+          },
+          "takenBack": {
+            "type": "boolean",
+            "description": "It was taken back: it counts no longer."
+          }
+        },
+        "description": "What a movement paid."
+      },
+      "BankAllocationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose, so that a call that comes twice assigns once (\u0060id_taken\u0060 when it was taken back); null for a new one.",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankItemKind"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The open item (Guid BankMatchDto.ItemId).",
+            "format": "uuid"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The money: above zero, at most what is open of the item.",
+            "format": "double"
+          },
+          "discount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount that settles the rest of the item: only within its period and only when nothing stays open.",
+            "format": "double"
+          },
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Money the customer paid too much: it stays as a credit at the payment. Only for invoices to customers.",
+            "format": "double"
+          }
+        },
+        "description": "What of a movement goes to one open item."
+      },
+      "BankAssignInput": {
+        "required": [
+          "allocations"
+        ],
+        "type": "object",
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAllocationInput"
+            },
+            "description": "What of the movement goes where."
+          }
+        },
+        "description": "Bodies of the API of the module."
+      },
+      "BankIgnoreInput": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it belongs to no invoice."
+          }
+        },
+        "description": "Sets a movement aside."
+      },
+      "BankItemKind": {
+        "enum": [
+          "Invoice",
+          "Incoming"
+        ],
+        "description": "What a movement can pay."
+      },
+      "BankMatchDto": {
+        "required": [
+          "itemId",
+          "documentId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "The open item: what an assignment names.",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankItemKind"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the supplier; null for own invoices."
+          },
+          "partnerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer or the supplier; null without the right to see it."
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is open of it (without a sign).",
+            "format": "double"
+          },
+          "discountAllowed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount it allows on the day of the movement; zero for none.",
+            "format": "double"
+          },
+          "score": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The points; zero for an item that is only listed.",
+            "format": "int32"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankMatchReasonDto"
+            }
+          },
+          "amountFits": {
+            "type": "boolean",
+            "description": "The movement settles it and nothing is left over."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "description": "Whether it can be paid with this movement: another currency cannot."
+          },
+          "suggestedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of the movement would go to it.",
+            "format": "double"
+          },
+          "suggestedDiscount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount that would settle the rest of it: to be confirmed by a person.",
+            "format": "double"
+          }
+        },
+        "description": "An open item a movement could pay."
+      },
+      "BankMatchReasonDto": {
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code (\u0060number\u0060, \u0060exact_amount\u0060, \u0060only_item_with_amount\u0060, \u0060cash_discount\u0060, \u0060partner_iban\u0060, \u0060partner_name\u0060, \u0060paid_before_document\u0060, \u0060other_number\u0060)."
+          },
+          "text": {
+            "type": "string",
+            "description": "The words for people."
+          }
+        },
+        "description": "Why a suggestion is one."
+      },
+      "BankProposalDto": {
+        "required": [
+          "items",
+          "rest",
+          "canCredit"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankMatchDto"
+            },
+            "description": "The items, the oldest due first, with decimal BankMatchDto.SuggestedAmount and decimal BankMatchDto.SuggestedDiscount."
+          },
+          "rest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of the movement goes to none of them.",
+            "format": "double"
+          },
+          "canCredit": {
+            "type": "boolean",
+            "description": "Whether the rest may stay as a credit of the customer: only of money that came in for invoices to one customer."
+          }
+        },
+        "description": "What a movement would settle of the items a person chose: a proposal, nothing is booked."
+      },
+      "BankStatementFormat": {
+        "enum": [
+          "Csv",
+          "Camt",
+          "Mt940"
+        ],
+        "description": "The kind of a statement file."
+      },
+      "BankTransactionDto": {
+        "required": [
+          "id",
+          "accountId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "valueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Signed: money that came in is positive.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "counterpartyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "counterpartyIban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endToEndId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/BankTransactionState"
+          },
+          "assigned": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of it is assigned (without a sign).",
+            "format": "double"
+          },
+          "rest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of it is not assigned yet (without a sign).",
+            "format": "double"
+          },
+          "maybeDuplicate": {
+            "type": "boolean",
+            "description": "It is open, and another file brought a movement of the same day and amount, or the same batch in one sum or in its parts: perhaps the same money. It is never assigned without a person."
+          },
+          "matchedAutomatically": {
+            "type": "boolean",
+            "description": "MatBiz assigned it, no person."
+          },
+          "matchScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The points of the match when it was assigned from a suggestion.",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is ignored."
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAllocationDto"
+            },
+            "description": "What it paid, the newest first; also what was taken back."
+          }
+        },
+        "description": "A movement of a bank account. It is never changed or deleted; only what it was assigned to changes."
+      },
+      "BankTransactionState": {
+        "enum": [
+          "Open",
+          "Matched",
+          "Ignored"
+        ],
+        "description": "Where a movement of a bank account stands."
+      },
+      "BankUnassignInput": {
+        "type": "object",
+        "properties": {
+          "allocationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of them; null for all.",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why; null for the usual words."
+          }
+        },
+        "description": "Takes assignments of a movement back."
       },
       "BookingInput": {
         "type": "object",
@@ -17943,6 +19078,146 @@
           }
         },
         "description": "What was counted of an item at a location (\u0060POST stock/counts\u0060): the difference to the books is booked as an adjustment."
+      },
+      "CsvMappingDto": {
+        "type": "object",
+        "properties": {
+          "bookingDate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The day of the booking.",
+            "format": "int32"
+          },
+          "valueDate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "One column with a signed amount \u2026",
+            "format": "int32"
+          },
+          "debit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "\u2026 or two: money out \u2026",
+            "format": "int32"
+          },
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "\u2026 and money in.",
+            "format": "int32"
+          },
+          "debitCreditMark": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "A column that says debit or credit for the amount.",
+            "format": "int32"
+          },
+          "name": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The counterparty; the payer when \u0060payee\u0060 has a column of its own.",
+            "format": "int32"
+          },
+          "payee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who was paid, when the file names both sides in two columns: it is the counterparty of money that goes out.",
+            "format": "int32"
+          },
+          "iban": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The account of the counterparty.",
+            "format": "int32"
+          },
+          "purpose": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "The purpose: several columns are joined."
+          },
+          "currency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reference": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The id the bank gives a booking.",
+            "format": "int32"
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "A column that says whether a booking is final.",
+            "format": "int32"
+          },
+          "invertSign": {
+            "type": "boolean",
+            "description": "Turn every amount around (a credit card statement that writes charges without a sign)."
+          }
+        },
+        "description": "Which column of a CSV file holds what: the place of the column, from 0; null for none."
       },
       "CustomFieldInput": {
         "type": "object",
@@ -25362,6 +26637,71 @@
         },
         "description": "A row of the overview of the one-stop shop."
       },
+      "PageResultOfBankTransactionDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTransactionDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfDunningNoticeDto": {
         "required": [
           "items",
@@ -30326,6 +31666,419 @@
         },
         "description": "The body of a \u0060DELETE\u0060 of the staff module: the revision the client saw."
       },
+      "StatementAccountDto": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IBAN without spaces; null until it is known."
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The last closing balance a file named; null for none.",
+            "format": "double"
+          },
+          "balanceDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the balance.",
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether movements are still read for it."
+          },
+          "openCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of its movements are open.",
+            "format": "int32"
+          },
+          "lastBooking": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of its newest movement; null for none.",
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A bank account whose movements are read (the accounts printed on documents are those of the company)."
+      },
+      "StatementAccountInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new account, so that a call that comes twice creates one; null for a new one.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (at most 200 characters)."
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IBAN; once per company. Empty: the first file that names one sets it."
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency; null for that of the company. Fixed as soon as the account has movements."
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "description": "A bank account to create or change."
+      },
+      "StatementImportDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BankStatementFormat"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The stored file.",
+            "format": "uuid"
+          },
+          "importDate": {
+            "type": "string",
+            "description": "When it was taken over (UTC).",
+            "format": "date-time"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The bookings of the file.",
+            "format": "int32"
+          },
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The new ones.",
+            "format": "int32"
+          },
+          "duplicates": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The ones the account had already.",
+            "format": "int32"
+          },
+          "matched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The ones that were assigned by themselves.",
+            "format": "int32"
+          }
+        },
+        "description": "A file that was taken over."
+      },
+      "StatementLineDto": {
+        "required": [
+          "bookingDate",
+          "valueDate",
+          "amount",
+          "currency",
+          "counterpartyName",
+          "counterpartyIban",
+          "purpose",
+          "isDuplicate"
+        ],
+        "type": "object",
+        "properties": {
+          "bookingDate": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "valueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value date.",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Signed: money that came in is positive.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency."
+          },
+          "counterpartyName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The counterparty."
+          },
+          "counterpartyIban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its account."
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The purpose."
+          },
+          "isDuplicate": {
+            "type": "boolean",
+            "description": "The account has it already."
+          }
+        },
+        "description": "A booking of a file that is not taken over yet."
+      },
+      "StatementPreviewDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the file kept for the second step; null when nothing can be taken over."
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "$ref": "#/components/schemas/BankStatementFormat"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The headers of a CSV file; empty for the other formats."
+          },
+          "mapping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The columns that were used; null for the other formats.",
+                "$ref": "#/components/schemas/CsvMappingDto"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementLineDto"
+            },
+            "description": "The first bookings."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many bookings the file has.",
+            "format": "int32"
+          },
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many the account does not have yet.",
+            "format": "int32"
+          },
+          "duplicates": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many it has already.",
+            "format": "int32"
+          },
+          "similar": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of the new ones may be there already from another file: same day, same amount, written differently, or the same batch in one sum or in its parts.",
+            "format": "int32"
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account the file names; null for none."
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "balanceDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementProblemDto"
+            }
+          },
+          "canImport": {
+            "type": "boolean",
+            "description": "Whether it can be taken over as it is."
+          }
+        },
+        "description": "What a file would bring: nothing is stored yet but the file itself, for an hour."
+      },
+      "StatementProblemDto": {
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code (\u0060missing_columns\u0060, \u0060bad_date\u0060, \u0060bad_amount\u0060, \u0060no_account\u0060, \u0060unreadable\u0060, \u0060too_large\u0060, \u0060too_many_lines\u0060, \u0060no_lines\u0060, \u0060wrong_account\u0060, \u0060several_accounts\u0060, \u0060wrong_currency\u0060)."
+          },
+          "text": {
+            "type": "string",
+            "description": "The sentence in the language of the one who asks."
+          }
+        },
+        "description": "What a file has against it: a code for programs and a sentence for people."
+      },
       "StationeryDto": {
         "required": [
           "design",
@@ -34395,6 +36148,9 @@
     },
     {
       "name": "payments"
+    },
+    {
+      "name": "bank"
     },
     {
       "name": "stock"
