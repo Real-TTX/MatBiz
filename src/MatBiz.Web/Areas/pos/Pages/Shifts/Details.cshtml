@@ -102,7 +102,7 @@
                 <dt>@L["pos.Report.Receipts"]</dt>
                 <dd>@L["pos.Report.Receipts.Value", r.Sales, r.Cancellations]</dd>
                 <dt>@L["pos.Report.Numbers"]</dt>
-                <dd class="mat-mono mat-break">@(r.FirstNumber == r.LastNumber ? r.FirstNumber : r.FirstNumber + " \u2013 " + r.LastNumber)</dd>
+                <dd class="mat-mono mat-text-break">@(r.FirstNumber == r.LastNumber ? r.FirstNumber : r.FirstNumber + " \u2013 " + r.LastNumber)</dd>
             </dl>
         </div>
     }
@@ -155,7 +155,7 @@
                 @foreach (var m in r.Moves)
                 {
                     <tr>
-                        <td class="mat-table__primary mat-break" data-label="@L["pos.Field.Reason"]">@m.Reason</td>
+                        <td class="mat-table__primary mat-text-break" data-label="@L["pos.Field.Reason"]">@m.Reason</td>
                         <td class="mat-nowrap" data-label="@L["pos.Column.Time"]">@Model.Clock(m.At)</td>
                         <td data-label="@L["pos.Report.By"]">@(m.By ?? "\u2013")</td>
                         <td class="mat-num mat-nowrap" data-label="@L["pos.Report.Column.Amount"]">@Money(m.Kind == CashMoveKind.Deposit ? m.Amount : -m.Amount)</td>

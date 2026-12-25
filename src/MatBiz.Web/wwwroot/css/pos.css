@@ -25,7 +25,6 @@
 .biz-till__kind:has(:focus-visible) { box-shadow: var(--mat-focus-ring); }
 .biz-till__suggestions { display: flex; flex-wrap: wrap; gap: var(--mat-space-2); margin-bottom: var(--mat-space-4); }
 .biz-till__fields { display: grid; gap: var(--mat-space-4); margin-top: var(--mat-space-4); }
-.biz-till [hidden], .mat-dialog [hidden] { display: none; }
 @media (min-width: 900px) {
   .biz-till { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
   .biz-till__basket { position: sticky; top: calc(var(--mat-topbar-h) + var(--mat-space-4)); }

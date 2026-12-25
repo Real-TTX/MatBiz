@@ -51,17 +51,17 @@
             @if (s.Reason is { } reason)
             {
                 <dt>@L["pos.Field.Reason"]</dt>
-                <dd class="mat-break">@reason</dd>
+                <dd class="mat-text-break">@reason</dd>
             }
             @if (s.ContactName is { } contact)
             {
                 <dt>@L["pos.Field.Customer"]</dt>
-                <dd class="mat-break">@contact</dd>
+                <dd class="mat-text-break">@contact</dd>
             }
             @foreach (var p in s.Payments)
             {
                 <dt>@p.Label</dt>
-                <dd><span class="mat-nowrap">@Money(p.Given)</span>@if (p.Reference is { } reference) { <span class="mat-muted mat-break"> · @reference</span> }</dd>
+                <dd><span class="mat-nowrap">@Money(p.Given)</span>@if (p.Reference is { } reference) { <span class="mat-muted mat-text-break"> · @reference</span> }</dd>
             }
             @if (s.Change != 0m)
             {
@@ -91,7 +91,7 @@
             @foreach (var line in s.Lines)
             {
                 <tr>
-                    <td class="mat-table__primary mat-break" data-label="@L["pos.Column.Item"]">@line.Name</td>
+                    <td class="mat-table__primary mat-text-break" data-label="@L["pos.Column.Item"]">@line.Name</td>
                     <td class="mat-num mat-nowrap" data-label="@L["pos.Field.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, language)</td>
                     <td class="mat-num mat-nowrap" data-label="@L["pos.Field.Price"]">@Money(line.UnitPrice)@(line.DiscountPercent == 0m ? null : " \u2212 " + DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
                     <td class="mat-num mat-nowrap" data-label="@L["pos.Column.Total"]">@Money(line.Amount)</td>

@@ -60,7 +60,7 @@
                     @foreach (var k in Model.Keys)
                     {
                         <tr data-key="@k.Id">
-                            <td class="mat-table__primary mat-break" data-label="@L["pos.Field.Label"]">
+                            <td class="mat-table__primary mat-text-break" data-label="@L["pos.Field.Label"]">
                                 <a href="@PosModule.RegistersPage/Key?register=@stored.Id&amp;id=@k.Id">@k.Label</a>
                                 @if (!k.IsSellable)
                                 {
