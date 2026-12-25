@@ -110,7 +110,7 @@ internal sealed class PosDbContext(DbContextOptions<PosDbContext> options, BizDb
         {
             var allowed = entry.Entity switch
             {
-                SalePayment or CashMovement => false,
+                Models.SalePayment or Models.CashMovement => false,
                 Models.Sale => entry.State == EntityState.Modified && entry.Properties.All(p => !p.IsModified || p.Metadata.Name == nameof(Models.Sale.Goods)),
                 Models.Shift => entry.State == EntityState.Modified && entry.Property(nameof(Models.Shift.State)).OriginalValue is TillShiftState.Open,
                 _ => true,
