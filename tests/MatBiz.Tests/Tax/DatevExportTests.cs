@@ -71,7 +71,7 @@ public sealed class DatevExportTests(TaxFactory app)
     }
 
     [DatabaseFact]
-    public async Task What_the_file_cannot_hold_is_named_and_a_rounding_needs_its_account()
+    public async Task A_document_in_a_foreign_currency_is_named_and_not_noted_as_exported()
     {
         var (company, admin, contact) = await StartAsync();
         var foreign = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m, change: d => d with { Currency = "USD", EInvoiceFormat = EInvoiceFormat.None });
