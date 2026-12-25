@@ -206,7 +206,7 @@ internal sealed class DocumentEditor(
 
         var group = await PriceGroupAsync(input, ct);
         var taxCase = await ProposedCaseAsync(type, input, itemId, ct);
-        var (line, offer) = await PriceAsync(type.Direction, input, input.PriceMode, itemId, quantity, group, taxCase, ct, strict: true);
+        var (line, offer) = await PriceAsync(type, input, input.PriceMode, itemId, quantity, group, taxCase, ct, strict: true);
         if (line is null)
         {
             throw new BizException("not_found", "doc.Error.ItemNotFound") { Field = nameof(LineRequest.ItemId) };
@@ -271,7 +271,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (found, offer) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
+            var (found, offer) = await PriceAsync(type, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
             if (line.PriceSource is null)
             {
                 // a stored line whose price is what the item gives now counts as the item's (its source is not stored)
@@ -353,7 +353,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, was.TaxCase, ct);
+            var (_, then) = await PriceAsync(type, before, before.PriceMode, item, was.Quantity, groupBefore, was.TaxCase, ct);
             var late = bought && then is null && (was.UnitPrice == 0m || otherCurrency);
             if (!late && (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4)))
             {
@@ -362,7 +362,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, line.TaxCase, ct);
+            var (_, now) = await PriceAsync(type, after, after.PriceMode, item, line.Quantity, groupAfter, line.TaxCase, ct);
             if (late)
             {
                 // the supplier or the currency that has a condition came only now: its price and number
@@ -420,7 +420,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var offer = line.ItemId is { } item ? (await PriceAsync(type.Direction, input, PriceMode.Net, item, line.Quantity, group, line.TaxCase, ct)).Offer : null;
+            var offer = line.ItemId is { } item ? (await PriceAsync(type, input, PriceMode.Net, item, line.Quantity, group, line.TaxCase, ct)).Offer : null;
             result.Add(line with { Fields = Merged(line.Fields, FieldsOf(type, offer), keep: first) });
         }
 
@@ -531,10 +531,10 @@ internal sealed class DocumentEditor(
             if (line.Kind == DocumentLineKind.Item && line.ItemId is { } item && input.PriceMode != priceMode)
             {
                 // the item's price (marked, or equal to what the item gives in the old mode) is taken in the new mode; a missing item keeps the line
-                var (_, before) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
+                var (_, before) = await PriceAsync(type, input, input.PriceMode, item, line.Quantity, group, line.TaxCase, ct);
                 if (line.PriceSource is not null || (before is not null && Rounding.Commercial(before.Price, 4) == Rounding.Commercial(line.UnitPrice, 4)))
                 {
-                    var (_, after) = await PriceAsync(type.Direction, input, priceMode, item, line.Quantity, group, line.TaxCase, ct);
+                    var (_, after) = await PriceAsync(type, input, priceMode, item, line.Quantity, group, line.TaxCase, ct);
                     if (after is not null)
                     {
                         lines.Add(line with { UnitPrice = after.Price, PriceSource = after.Label });
@@ -645,7 +645,7 @@ internal sealed class DocumentEditor(
 
         // the prices of a copy follow the other contact like those of a draft (lines get ids for the comparison and lose them again)
         var from = (await documents.GetAsync(source, ct))!;
-        var numbered = input with { DocumentDate = from.DocumentDate, Lines = [.. input.Lines.Select(l => l with { Id = Guid.CreateVersion7() })] };
+        var numbered = input with { DocumentDate = from.DocumentDate, SupplyDate = from.SupplyDate, SupplyDateTo = from.SupplyDateTo, Lines = [.. input.Lines.Select(l => l with { Id = Guid.CreateVersion7() })] };
         var followed = await FollowPricesAsync(typeId, numbered, applied with { Lines = numbered.Lines }, ct);
         return followed.Input with { Lines = [.. followed.Input.Lines.Select(l => l with { Id = null })] };
     }
@@ -769,15 +769,17 @@ internal sealed class DocumentEditor(
 
     /// <summary>
     /// The item's line (null when the item is gone or the module is off) and the price that wins for it: the item's own (for everybody) and the offers of the price sources of the modules that are
-    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price. What is bought (<paramref name="direction"/>) never has the sales price. Under the margin
+    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price. What is bought (<paramref name="type"/>) never has the sales price. Under the margin
     /// scheme (<paramref name="taxCase"/>) it is the gross price whatever the mode: the tax is in it and is never added.
     /// </summary>
     private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(
-        TaxDirection direction, DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, string? taxCase, CancellationToken ct, bool strict = false)
+        DocumentTypeDefinition type, DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, string? taxCase, CancellationToken ct, bool strict = false)
     {
         mode = IsFinalPrice(taxCase) ? PriceMode.Gross : mode;
         var day = input.DocumentDate ?? await clock.TodayAsync(ct);
-        var supply = SupplyDay.Of(day, input.SupplyDate, input.SupplyDateTo);
+
+        // a type without a date of supply stores none, whoever sends one: its tax is worked out for its own date
+        var supply = type.HasSupplyDate ? SupplyDay.Of(day, input.SupplyDate, input.SupplyDateTo) : day;
         ItemLine? line;
         try
         {
@@ -795,7 +797,7 @@ internal sealed class DocumentEditor(
         }
 
         var offers = new List<PriceOffer>();
-        if (direction == TaxDirection.Output && line.UnitPrice is { } own)
+        if (type.Direction == TaxDirection.Output && line.UnitPrice is { } own)
         {
             // the label is the hint of the line: none for the sales price, "Sonderpreis" for a price of quantity, group or period
             offers.Add(new PriceOffer(own, ItemSource, line.FromTier ? Text.In(Actor.Language, "doc.Price.Tier") : string.Empty, PriceSpecificity.General));
@@ -809,7 +811,7 @@ internal sealed class DocumentEditor(
             foreach (var source in sources)
             {
                 var prices = RecordParts.Make<IPriceSource>(services, source.Implementation);
-                if (prices.Direction == direction && await prices.ResolveAsync(request, ct) is { } offer)
+                if (prices.Direction == type.Direction && await prices.ResolveAsync(request, ct) is { } offer)
                 {
                     offers.Add(offer);
                 }

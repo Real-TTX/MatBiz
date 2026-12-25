@@ -6,11 +6,13 @@ using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Numbers;
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
+using MatBiz.Invoicing.Business;
 using MatBiz.Items.Business;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
@@ -19,6 +21,8 @@ using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Purchasing.Business;
+using MatBiz.Tests.Documents.Editing;
+using MatBiz.Tests.Sales;
 using MatBiz.Tests.Support;
 using MatBiz.Tests.Used;
 using Microsoft.EntityFrameworkCore;
@@ -171,6 +175,94 @@ public sealed class DocumentCoreTests(TaxFactory app)
         var followed = await EditorAsync(admin, e => e.FollowPricesAsync(Type, before, before with { SupplyDateTo = new DateOnly(2026, 12, 31) }));
         Assert.Equal([100.84m, 99m], followed.Input.Lines!.Select(l => l.UnitPrice));
         Assert.Equal([line.Id!.Value], followed.Changed);
+    }
+
+    [DatabaseFact]
+    public async Task A_period_with_an_end_alone_begins_on_the_date_of_the_draft()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.SettingsAsync(admin, s => s.SaveRateAsync(new RateInput("DE", "standard", 20m, new DateOnly(2027, 1, 1))));
+        Task<DocumentDto> DraftAsync(DateOnly? to) => app.DraftOnAsync(admin, contact, First, 1000m, First, d => d with { SupplyDate = null, SupplyDateTo = to });
+        var draft = await DraftAsync(Last);
+        Assert.Equal((null, Last, 200m), (draft.SupplyDate, draft.SupplyDateTo, draft.Totals.Tax));
+        Assert.Single(draft.Problems, p => p.Code == "supply_rate_changes");
+
+        var plain = await DraftAsync(null);
+        Assert.Equal(190m, plain.Totals.Tax);
+        Assert.DoesNotContain(plain.Problems, p => p.Code == "supply_rate_changes");
+
+        // the issue writes the beginning that the draft was judged by
+        var issued = await app.IssueAsync(admin, draft);
+        Assert.Equal((First, Last, 200m), (issued.SupplyDate, issued.SupplyDateTo, issued.Totals.Tax));
+    }
+
+    [DatabaseFact]
+    public async Task Delivery_notes_from_both_sides_of_a_change_of_rate_make_no_common_invoice()
+    {
+        var (_, admin, _) = await StartAsync();
+        await app.SettingsAsync(admin, s => s.SaveRateAsync(new RateInput("DE", "standard", 20m, new DateOnly(2026, 6, 10))));
+        var order = await app.OrderAsync(admin, null, Line("Lautsprecher", 1m, 1000m), Line("Buch", 1m, 100m) with { RateClass = "reduced" });
+        var speaker = await ShipAsync(new DateOnly(2026, 6, 5), 1m, 0m);
+        var book = await ShipAsync(new DateOnly(2026, 6, 12), 0m, 1m);
+
+        // the speaker of 5 June has 19 %, a common invoice would be worked out for 12 June with 20 %
+        foreach (var both in new[] { new[] { speaker, book }, [book, speaker] })
+        {
+            Assert.Equal("sources_differ", await CodeAsync(() => BillAsync(both)));
+        }
+
+        Assert.Equal((190m, 7m), ((await BillAsync(speaker)).Totals.Tax, (await BillAsync(book)).Totals.Tax));
+
+        async Task<Guid> ShipAsync(DateOnly day, params decimal[] quantities)
+        {
+            var packed = await app.PackAsync(admin, order, quantities);
+            packed = await app.DeliveriesAsync(admin, d => d.UpdateAsync(packed.Id, new DeliveryInput { DeliveryDate = day }, packed.Revision));
+            return (await app.DeliveriesAsync(admin, d => d.IssueAsync(packed.Id, packed.Revision))).Id;
+        }
+
+        Task<DocumentDto> BillAsync(params Guid[] deliveries) => app.AsAsync(admin, sp => sp.GetRequiredService<DeliveryInvoicing>().CreateAsync(deliveries));
+    }
+
+    /// <summary>119.00 gross at 19 % of the day of supply is 100.00 on the invoice; its copy of today has 20 % and so 99.17, or the customer pays 120.00.</summary>
+    [DatabaseFact]
+    public async Task The_prices_of_a_copy_follow_from_the_day_of_supply_of_its_original()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.SettingsAsync(admin, s => s.SaveRateAsync(new RateInput("DE", "standard", 20m, new DateOnly(2026, 6, 10))));
+        var item = await ItemAsync(admin, "Kabel", 119m, PriceMode.Gross);
+        var supplied = new DateOnly(2026, 6, 5);
+        using var client = app.ClientAs(admin);
+
+        // dated between the change and today, or today like its copy; a day of supply or the last one of a period
+        foreach (var (dated, from, to) in new (DateOnly, DateOnly, DateOnly?)[] { (new(2026, 6, 12), supplied, null), (Today, supplied, null), (new(2026, 6, 12), new(2026, 6, 1), supplied) })
+        {
+            var input = await app.InputAsync(admin, Type, contact) with { PriceMode = PriceMode.Net, DocumentDate = dated, SupplyDate = from, SupplyDateTo = to };
+            var line = await EditorAsync(admin, e => e.ResolveLineAsync(Type, input, item, 1m));
+            var original = await app.IssueAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(Type, input with { Lines = [line] })));
+            Assert.Equal((100m, 119m), (original.Lines[0].UnitPrice, original.Totals.Gross));
+
+            var url = "/invoicing/Invoices/Edit?copyOf=" + original.Id;
+            var fields = EditorForms.FormOf(await client.GetStringAsync(new Uri(url, UriKind.Relative)));
+            using var saved = await client.PostFormAsync(url, fields, "/invoicing/Invoices/Edit?handler=Save");
+            var copy = await app.GetAsync(admin, EditorForms.IdOf(saved));
+            Assert.Equal((Today, null, 99.17m, 119m), (copy.DocumentDate, copy.SupplyDate, copy.Lines[0].UnitPrice, copy.Totals.Gross));
+
+            var other = await app.CustomerAsync(admin);
+            var prepared = await EditorAsync(admin, e => e.PrepareAsync(Type, new PrepareInput(other, null, original.Id)));
+            Assert.Equal((other, 99.17m), (prepared.ContactId!.Value, Assert.Single(prepared.Lines!).UnitPrice));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_document_without_a_day_of_supply_turns_prices_at_its_own_date()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.SettingsAsync(admin, s => s.SaveRateAsync(new RateInput("DE", "standard", 20m, new DateOnly(2027, 1, 1))));
+        var item = await ItemAsync(admin, "Wartung", 119m, PriceMode.Gross);
+        var input = await app.InputAsync(admin, SalesDocuments.Order, contact) with { PriceMode = PriceMode.Net, DocumentDate = First, SupplyDate = Last };
+        var line = await EditorAsync(admin, e => e.ResolveLineAsync(SalesDocuments.Order, input, item, 1m));
+        Assert.Equal(100m, line.UnitPrice);
+        Assert.Equal(119m, (await app.DocsAsync(admin, d => d.CalculateAsync(SalesDocuments.Order, input with { Lines = [line] }))).Totals.Gross);
     }
 
     [Fact]

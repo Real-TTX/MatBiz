@@ -466,7 +466,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
     /// <summary>
     /// The prices of the lines after a change of contact, date or price mode of the head (<c>FollowPricesAsync</c>): against the stored draft, or for a
-    /// copy that is not stored yet against the copy on the day of its original.
+    /// copy that is not stored yet against the copy on the days of its original.
     /// </summary>
     private async Task<Followed> FollowAsync(DocumentInput input, CancellationToken ct)
     {
@@ -499,7 +499,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var ids = original.Lines.Select(l => CopyLineId(key, l.Id)).ToList();
         var lines = copy.Lines.Select((l, i) => l with { Id = i < ids.Count ? ids[i] : CopyLineId(key, Guid.Empty) }).ToList();
         var input = copy with { Id = key == Guid.Empty ? null : key, Lines = lines };
-        return new Basis(input, input with { DocumentDate = original.DocumentDate });
+        return new Basis(input, input with { DocumentDate = original.DocumentDate, SupplyDate = original.SupplyDate, SupplyDateTo = original.SupplyDateTo });
     }
 
     /// <summary>The id of a line of a copy: the same for the same page (its key) and line of the original, so the posts of one copy agree.</summary>

@@ -235,7 +235,9 @@ internal sealed partial class DocumentService
         (successor.SupplyDate, successor.SupplyDateTo) = input.SupplyDate is { } day && type.HasSupplyDate
             ? (day, null)
             : SupplyOf(used.Select(s => (s.SupplyDate, s.SupplyDateTo)));
-        if (used.Count > 1 && successor.SupplyDate is { } supply && await RatesDifferAsync(items.Values.Where(l => wanted.ContainsKey(l.AppId)), supply, Read<DocumentPartyDto>(first.Contact)?.Country, ct))
+        var supply = SupplyDay.Of(successor.DocumentDate, successor.SupplyDate, successor.SupplyDateTo);
+        if (used.Count > 1 && (successor.SupplyDate ?? successor.SupplyDateTo) is not null
+            && await RatesDifferAsync(items.Values.Where(l => wanted.ContainsKey(l.AppId)), supply, Read<DocumentPartyDto>(first.Contact)?.Country, ct))
         {
             throw new BizException("sources_differ", "doc.Error.SourcesDiffer") { Field = nameof(SuccessorInput.Sources) };
         }
@@ -366,8 +368,8 @@ internal sealed partial class DocumentService
         && (a.ContactAppId is not null || (a.ContactName == b.ContactName && Read<DocumentAddressDto>(a.BillingAddress) == Read<DocumentAddressDto>(b.BillingAddress)));
 
     /// <summary>
-    /// Whether one of <paramref name="lines"/> gets another rate than it has when all of them are supplied on <paramref name="supply"/>: one
-    /// document has one date of supply, so lines from both sides of a change of a rate do not fit into it.
+    /// Whether one of <paramref name="lines"/> gets another rate than it has on <paramref name="supply"/>, the day the document made of them is
+    /// worked out for (<see cref="SupplyDay"/>): one document has one such day, so a line that had another rate on its own does not fit into it.
     /// </summary>
     private async Task<bool> RatesDifferAsync(IEnumerable<DocumentLine> lines, DateOnly supply, string? country, CancellationToken ct)
     {

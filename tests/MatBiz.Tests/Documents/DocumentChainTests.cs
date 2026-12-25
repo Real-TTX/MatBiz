@@ -507,10 +507,29 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         var undated = await NoteAsync(company, Line(TaxRateClasses.RestaurantFood, 200m) with { DocumentDate = new DateOnly(2026, 1, 5) });
         Assert.Equal((19m, 14m, 14m), (december.Totals.Tax, january.Totals.Tax, undated.Totals.Tax));
 
-        // no class is in both, but the food would get the rate of December
-        await DifferAsync(december.Id, january.Id);
-        await DifferAsync(january.Id, december.Id);
+        // the last day of supply says the rate (R-07): food of December would get that of January although no class is in both, and the other way round every line keeps its own
+        var food = await NoteAsync(company, Line(TaxRateClasses.RestaurantFood, 1000m) with { SupplyDate = new DateOnly(2025, 12, 30) });
+        var drinks = await NoteAsync(company, Line(TaxRateClasses.Standard, 100m) with { SupplyDate = new DateOnly(2026, 1, 2) });
+        Assert.Equal((190m, 19m), (food.Totals.Tax, drinks.Totals.Tax));
+        await DifferAsync(food.Id, drinks.Id);
+        await DifferAsync(drinks.Id, food.Id);
+        foreach (var sources in new[] { new[] { december.Id, january.Id }, [january.Id, december.Id] })
+        {
+            Assert.Equal(33m, (await Successor(company, TestDocumentsModule.Bill, sources)).Totals.Tax);
+        }
+
+        // an undated source had the rate of its own date
         await DifferAsync(december.Id, undated.Id);
+
+        // sources whose own period goes over the change have the rate of its last day already
+        DocumentInput Period() => Line(TaxRateClasses.RestaurantFood, 200m) with { SupplyDate = new DateOnly(2025, 12, 16), SupplyDateTo = new DateOnly(2026, 1, 15) };
+        var (one, two) = (await NoteAsync(company, Period()), await NoteAsync(company, Period()));
+        Assert.Equal(28m, (await Successor(company, TestDocumentsModule.Bill, [one.Id, two.Id])).Totals.Tax);
+
+        // and one that names only the end of its period is asked as well
+        var ends = await NoteAsync(company, Line(TaxRateClasses.Standard, 100m) with { DocumentDate = new DateOnly(2026, 1, 2), SupplyDateTo = new DateOnly(2026, 1, 2) });
+        var oldFood = await NoteAsync(company, Line(TaxRateClasses.RestaurantFood, 200m) with { DocumentDate = new DateOnly(2025, 12, 30) });
+        await DifferAsync(ends.Id, oldFood.Id);
 
         // the same rate on both days does not mind the turn of the year; without any date of supply the date of the bill decides
         var standard = await NoteAsync(company, Line(TaxRateClasses.Standard, 200m) with { SupplyDate = new DateOnly(2026, 1, 5) });

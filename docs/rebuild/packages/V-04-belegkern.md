@@ -295,8 +295,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     entstanden ist. Zugleich erzeugte Rechnungen einer Kette bekommen also denselben Rabatt wie nacheinander erzeugte. Ein Cent kann dabei bleiben,
     wenn erst ein Teil des Angebots und dann der Auftrag daraus berechnet wird, denn der Auftrag trägt seinen eigenen, schon gerundeten Betrag.
   - Mehrere Quellen: verschiedene Prozentrabatte lehnt der Kern ebenso ab; ohne Kontakt-Id entscheiden Name und Rechnungsanschrift;
-    Leistungszeit vom frühesten bis zum spätesten Tag; bekäme eine übernommene Position am ersten Leistungstag einen anderen Steuersatz als in
-    ihrer Quelle, ebenfalls `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines
+    Leistungszeit vom frühesten bis zum spätesten Tag; bekäme eine übernommene Position am letzten Leistungstag (R-07) einen anderen Steuersatz
+    als in ihrer Quelle, ebenfalls `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines
     weiter; hat keine Quelle eines, entscheidet das Datum des neuen Belegs.
   - Die Regeln für offene Mengen und Rabattanteile liegen rein in der Domain (`DocumentLedger`, `DiscountShare`); der Kern lädt nur die Positionen
     der Kette. `ChainWalkTests` geht 6000 zufällige Ketten (Teile, Korrekturen, Stornierungen, neue Rechnungen) ohne Datenbank durch: kein Stück

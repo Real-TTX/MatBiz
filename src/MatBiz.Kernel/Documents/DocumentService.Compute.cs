@@ -315,8 +315,9 @@ internal sealed partial class DocumentService
                     cases.Add((caseKey, line.AppId));
                 }
 
-                if (type.ShowPrices && document.Kind == DocumentKind.Regular && document.SupplyDate is { } firstDay
-                    && TaxEngine.RateChanges(profile, caseKey, line.RateClass, firstDay, supplyDate, party?.Country))
+                // a period with an end alone begins on the date of the document, as at the issue
+                if (type.ShowPrices && document.Kind == DocumentKind.Regular
+                    && TaxEngine.RateChanges(profile, caseKey, line.RateClass, document.SupplyDate ?? document.DocumentDate, supplyDate, party?.Country))
                 {
                     Notice(problems, Codes.SupplyRateChanges, nameof(DocumentInput.SupplyDateTo));
                 }
