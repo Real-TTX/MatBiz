@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-04 · Abos und wiederkehrende Rechnungen
@@ -102,20 +102,20 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
 
 ## Fertig, wenn
 
-- [ ] `ContractTermTests` in den Domain-Tests: Kündigung vor und nach der Frist, mit und ohne Verlängerung, am letzten Tag der Frist.
-- [ ] `SubscriptionsTests.A_due_series_makes_an_issued_invoice_and_moves_on_and_its_template_changes_only_what_comes_next`
+- [x] `ContractTermTests` in den Domain-Tests: Kündigung vor und nach der Frist, mit und ohne Verlängerung, am letzten Tag der Frist.
+- [x] `SubscriptionsTests.A_due_series_makes_an_issued_invoice_and_moves_on_and_its_template_changes_only_what_comes_next`
       (Übernahme aus `RecurringTests`, gegen die neuen Dienste).
-- [ ] `SubscriptionsTests.A_series_that_cannot_make_its_invoice_records_the_problem_notifies_and_waits` (Übernahme aus `RecurringTests`).
-- [ ] `SubscriptionsTests.Two_runners_at_once_make_one_invoice_per_date` (zwei gleichzeitige Läufe gegen PostgreSQL).
-- [ ] `SubscriptionsTests.A_paused_series_skips_the_dates_of_the_pause` und `…A_series_ends_on_its_contract_end`.
-- [ ] `SubscriptionsTests.Without_auto_issue_the_run_leaves_a_draft` und `…Auto_send_hands_the_issued_invoice_to_the_mail_service`
+- [x] `SubscriptionsTests.A_series_that_cannot_make_its_invoice_records_the_problem_notifies_and_waits` (Übernahme aus `RecurringTests`).
+- [x] `SubscriptionsTests.Two_runners_at_once_make_one_invoice_per_date` (zwei gleichzeitige Läufe gegen PostgreSQL).
+- [x] `SubscriptionsTests.A_paused_series_skips_the_dates_of_the_pause` und `…A_series_ends_on_its_contract_end`.
+- [x] `SubscriptionsTests.Without_auto_issue_the_run_leaves_a_draft` und `…Auto_send_hands_the_issued_invoice_to_the_mail_service`
       (mit einem Mail-Double aus der Testgrundlage).
-- [ ] Ein Abo, das am 31. Januar beginnt, läuft am 28. Februar und am 31. März (über das Paket; ein Test in `SubscriptionsTests`
+- [x] Ein Abo, das am 31. Januar beginnt, läuft am 28. Februar und am 31. März (über das Paket; ein Test in `SubscriptionsTests`
       sichert, dass der Anker benutzt wird).
-- [ ] Modul aus: kein Lauf, Seiten und API weg (404 `module_off`), Daten bleiben; Einschalten stellt den nächsten Termin ab heute.
-- [ ] Durchlauf von Ende zu Ende im Rahmen aus F-06: Abo anlegen, „Jetzt ausführen", Rechnung mit Leistungszeitraum im PDF, Lauf im
+- [x] Modul aus: kein Lauf, Seiten und API weg (404 `module_off`), Daten bleiben; Einschalten stellt den nächsten Termin ab heute.
+- [x] Durchlauf von Ende zu Ende im Rahmen aus F-06: Abo anlegen, „Jetzt ausführen", Rechnung mit Leistungszeitraum im PDF, Lauf im
       Reiter „Läufe".
-- [ ] Texte deutsch und englisch (`Resources/Texts/subscriptions.de.json`, `subscriptions.en.json`), Vertragstest der API
+- [x] Texte deutsch und englisch (`Resources/Texts/subscriptions.de.json`, `subscriptions.en.json`), Vertragstest der API
       aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
@@ -131,3 +131,36 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
 - Zeit: „Heute" kommt aus der Uhr des `Actor` (`IBizHost`), nicht aus `DateTime.Now`; die Tests stellen die Uhr.
 - Rechtliches: Bei Dauerleistungen zählt für die Pflicht zur E-Rechnung der Zeitpunkt der Leistung, nicht das Rechnungsdatum
   (Bericht 09). Das Abo setzt deshalb den Leistungszeitraum immer am Beleg, auch wenn er nicht gedruckt wird.
+
+## Umsetzung (25.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Subscriptions`, Rechte `subscriptions.read|write|run`, Menü „Abos". Speichern und Ausführen brauchen dazu `invoicing.write`, und `invoicing.issue`, wenn das Abo
+  seine Rechnungen ausstellt: Niemand automatisiert, was er selbst nicht darf. Namen von Kunden brauchen `contacts.read`, Nummern der Rechnungen `invoicing.read`.
+- **Genau eine Rechnung je Abo und Termin:** Rechnung, Nummer, Lauf und der nächste Termin sind **eine** Transaktion auf der gesperrten Zeile des Abos. Dazu gibt es im Belegkern neu
+  `IDocuments.TogetherAsync`: Alles, was der Belegkern darin tut, und die Zeilen des Moduls werden zusammen gespeichert oder gar nicht; auch die Nummer bleibt dann frei. Wird ein Schritt darin
+  abgelehnt und jemand macht trotzdem weiter, wird nichts gespeichert. Als zweites Netz steht der eindeutige Index über Abo und Termin. Der ganze Stand liegt in der Datenbank, der Lauf merkt
+  sich nichts im Speicher.
+- **Fehler** stehen in einer eigenen Transaktion als Lauf `Failed` mit dem Satz, den auch ein Mensch sähe. Von selbst wird nach 15, 30, 60 und 120 Minuten wieder versucht, nach fünf Versuchen wartet
+  das Abo auf „Erneut ausführen". Ein Versuch von Hand wird aufgeschrieben, zählt aber nicht. Eine Wartezeit, die länger ist als jede mögliche, stammt von einer verstellten Uhr und gilt nicht.
+- **Mail:** Der Lauf merkt sich mit der Rechnung, dass sie noch zu senden ist, und übergibt sie danach dem Versanddienst (`automatic: true`). `mail_sent`, `mail_waiting` und `mail_unclear` heißen: erledigt.
+  Eine inzwischen stornierte Rechnung geht an niemanden. Hat der Kunde keine Adresse, scheitert der Lauf, bevor eine Rechnung entsteht.
+- **Modul aus und wieder ein:** Der nächste Termin liegt ab heute, die Termine dazwischen werden nicht nachgeholt; eine Mail von vorher bleibt einem Menschen überlassen.
+- **Abweichung Zeitplaner:** Er ist ein `IModuleJob` (K-05, jede Minute), kein eigener Hintergrunddienst: So läuft er je Firma und nur, wo das Modul an ist.
+- **Abweichung Liste:** `ListAsync(ListRequest)` wie in allen Listen (K-12) statt einer eigenen `SubscriptionQuery`.
+- **Abweichung Start:** Ein Abo aus dem Formular ist erst „Noch nicht gestartet" (`Paused` ohne `Started`), weil es seine Positionen danach bekommt; „Abo starten" setzt es in Gang. Die API startet mit
+  `start: true` sofort. Beendet ist endgültig; löschen geht nur ohne Rechnung.
+- **Leistungszeitraum:** Er steht immer am Beleg und damit auf dem Papier. `StatePeriod` schreibt ihn zusätzlich in den Betreff.
+- **Mehr Spalten** als oben: Steuerfall, Preise netto oder brutto, Währung, Rabatt und Skonto der ganzen Rechnung (sonst verlöre „Als Abo fortführen" sie), die Beträge für Liste und Kachel, der Stand
+  der Mail am Lauf, für welchen Termin schon Bescheid gesagt wurde.
+- **Zwei Ereignisse mehr**, `subscriptions.subscription.upcoming` und `….expiring`: K-17 benachrichtigt nur aus Ereignissen. Je Termin und je Vertragsende einmal.
+- **Seiten:** Positionen stehen auf einer eigenen Seite. `DocumentLinePage` (V-05) hat dafür überschreibbare Stellen für Laden, Speichern und die Wege zurück; an den Seiten der Belege ändert sich nichts.
+- **API:** zusätzlich `POST subscriptions/from-invoice/{documentId}`; `run` nimmt den Termin, den der Aufrufer sah (`date`).
+- **Domäne:** `ContractTerm` (frühestes Ende aus Laufzeit, Verlängerung und Frist) und `RecurringRevenue` (Betrag je Monat) in `MatBiz.Domain`; die Termine rechnet `MatBill.Domain` 1.0.0.
+- **Demodaten:** drei Abos, eines mit Vertrag, eines pausiert; Rechnungen macht daraus erst die laufende App an ihrem Termin.
+
+### Für die nächsten Pakete
+
+- **E-09, E-12:** `IDocuments.TogetherAsync` nimmt jeder, der aus einem Zeitplan Belege macht: im Rückruf den eigenen DbContext mit `JoinAsync(work.Connection, work.Transaction)` beitreten lassen,
+  erst die eigene Zeile sperren, dann prüfen, dann den Beleg erstellen.
+- **B-02:** Die Vorgaben der Branche sind die Einstellungen `subscriptions.autoIssueDefault`, `.autoSendDefault`, `.noticeDays`, `.contractNoticeDays`.
+- **Automatisierung (K-09) und Webhooks:** `subscriptions.run.created` nennt Rechnung und Termin, `subscriptions.run.failed` den Grund und ob es von selbst weitergeht (`Retries`).
