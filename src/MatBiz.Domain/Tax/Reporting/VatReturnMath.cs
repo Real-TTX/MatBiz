@@ -29,7 +29,7 @@ public enum TaxEntrySource
 
 /// <summary>
 /// A tax line of a document (or the part of a cash discount) as the return sees it: at one tax case and rate, with its sign. What takes back is negative; every amount has two
-/// places already, the return only adds up.
+/// places already, the return only adds up. Under the margin scheme it is the margin without its tax, the tax in it and the rate of that tax, not the line of the document, which states no tax.
 /// </summary>
 public sealed record VatEntry
 {
@@ -259,7 +259,7 @@ public static class VatReturnMath
 
         if (taxCase.Reporting.Count == 0)
         {
-            // on purpose in no field: the small business, the margin scheme (E-01), the one-stop shop (a return of its own), a purchase without input tax
+            // on purpose in no field: the small business, the one-stop shop (a return of its own), a purchase without input tax
             return [];
         }
 

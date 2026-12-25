@@ -179,7 +179,7 @@ public sealed class DueReturnTests(TaxFactory app)
     }
 
     /// <summary>The periods in "Zu erledigen", the oldest first.</summary>
-    private static async Task<List<string>> DueAsync(TaxFactory app, long company, BizActor actor)
+    internal static async Task<List<string>> DueAsync(TaxFactory app, long company, BizActor actor)
     {
         const string kind = "tax.return.due:";
         await app.Services.GetRequiredService<TodoRefresher>().RefreshAsync(company);

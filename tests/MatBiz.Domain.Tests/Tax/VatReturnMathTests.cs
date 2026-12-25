@@ -110,7 +110,6 @@ public sealed class VatReturnMathTests
 
     [Theory]
     [InlineData(TaxCaseKeys.SmallBusiness)]
-    [InlineData(TaxCaseKeys.Margin)]
     [InlineData(TaxCaseKeys.Oss)]
     [InlineData(TaxCaseKeys.InputNone)]
     public void A_case_without_report_fields_appears_nowhere(string taxCase)
@@ -121,6 +120,34 @@ public sealed class VatReturnMathTests
         Assert.Empty(result.Postings);
         Assert.Empty(result.Unassigned);
         Assert.Equal(0m, result.Payable);
+    }
+
+    [Theory]
+    [InlineData(19, "81", null)]
+    [InlineData(7, "86", null)]
+    [InlineData(16, "35", "36")]
+    public void A_margin_goes_where_a_sale_of_its_rate_goes(int percent, string field, string? taxField)
+    {
+        // 449.00 bought for 249.00: the margin without its tax and the tax in it, as a sale of that net amount
+        var tax = MatBiz.Domain.Tax.TaxMath.Round(200m * percent / (100m + percent));
+        var result = VatReturnMath.Compute(Form, [Sale(TaxCaseKeys.Margin, percent, 200m - tax) with { Tax = tax }, Sale(TaxCaseKeys.Taxable, percent, 100m)], De);
+
+        Assert.Equal(300m - tax, Of(result, field).Base);
+        Assert.Equal(tax + percent, Of(result, taxField ?? field).Tax);
+        Assert.Equal(tax + percent, result.Payable);
+        Assert.Empty(result.Unassigned);
+    }
+
+    [Theory]
+    [InlineData("AT", 20)]
+    [InlineData("CH", 8.1)]
+    public void Without_a_form_the_margins_have_a_line_of_their_own(string country, double rate)
+    {
+        var percent = (decimal)rate;
+        var result = VatReturnMath.ComputeByCase([Sale(TaxCaseKeys.Margin, percent, 100m) with { Tax = 20m }, Sale(TaxCaseKeys.Taxable, percent, 50m) with { Tax = 10m }], TaxProfiles.Find(country)!);
+
+        var figure = result.Figures.Single(f => f.Field == "margin-" + percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal((100m, 20m, 30m), (figure.Base, figure.Tax, result.OutputTax));
     }
 
     [Fact]

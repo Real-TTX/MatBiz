@@ -23,6 +23,7 @@ using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Reports;
 using MatBiz.Tests.Support;
+using MatBiz.Used.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,6 +54,7 @@ public sealed class TaxFactory : InvoicingFactory
             services.ConfigureDbContext<InvoicingDbContext>(o => o.AddInterceptors(queries));
             services.ConfigureDbContext<PaymentsDbContext>(o => o.AddInterceptors(queries));
             services.ConfigureDbContext<PurchasingDbContext>(o => o.AddInterceptors(queries));
+            services.ConfigureDbContext<UsedDbContext>(o => o.AddInterceptors(queries));
         })
     {
         Queries = queries;

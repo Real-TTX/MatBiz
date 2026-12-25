@@ -107,9 +107,12 @@ public sealed class TaxReportService
         var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
         var profile = await _scope.ProfileAsync(ct);
         var form = await _scope.FormAsync(period.Year, ct);
+
+        // under the margin scheme the rate is that of the margin; a document without a margin in the figures has none
+        var margins = data.Entries.Where(e => e.TaxCase == TaxCaseKeys.Margin).Select(e => e.DocumentId).ToHashSet();
         return
         [
-            .. data.Entries.Concat(data.OtherCurrency).Where(e => e.IsDocument)
+            .. data.Entries.Concat(data.MarginSales.Where(e => !margins.Contains(e.DocumentId))).Concat(data.OtherCurrency).Where(e => e.IsDocument)
                 .GroupBy(e => (e.Direction, e.TaxCase, e.Percent))
                 .Select(g => (g.Key, Case: profile.Case(g.Key.TaxCase), Count: g.Select(e => e.DocumentId).Distinct().Count()))
                 .OrderBy(g => g.Key.Direction).ThenBy(g => g.Case?.Sort ?? int.MaxValue).ThenBy(g => g.Key.TaxCase, StringComparer.Ordinal).ThenByDescending(g => g.Key.Percent)
@@ -118,9 +121,9 @@ public sealed class TaxReportService
                     _scope.CaseName(profile, g.Key.TaxCase),
                     g.Key.Direction,
                     g.Case is { Category: TaxCategory.S } && g.Key.Percent == 0m ? TaxCategory.Z : g.Case?.Category ?? TaxCategory.O,
-                    g.Case is { RateRule: TaxRateRule.None } ? null : g.Key.Percent,
+                    g.Case is { RateRule: TaxRateRule.None } && g.Key.Percent == 0m ? null : g.Key.Percent,
                     g.Count,
-                    NumbersOf(form, g.Case?.ReportFields(g.Key.Percent)))),
+                    NumbersOf(form, g.Key is { TaxCase: TaxCaseKeys.Margin, Percent: 0m } ? null : g.Case?.ReportFields(g.Key.Percent)))),
         ];
     }
 
@@ -147,7 +150,7 @@ public sealed class TaxReportService
         }
 
         var (current, before) = (await YearAsync(year, ct), await YearAsync(year - 1, ct));
-        TaxLimitDto Of(int of, TaxData data, decimal most) => Limit(of, TaxStatements.SmallBusinessTurnover(data.Entries, limit.Gross), most, TaxStatements.ExemptTurnover(data.Entries));
+        TaxLimitDto Of(int of, TaxData data, decimal most) => Limit(of, TaxStatements.SmallBusinessTurnover(data.Sales, limit.Gross), most, TaxStatements.ExemptTurnover(data.Entries));
         return new SmallBusinessDto(true, currency, limit.Gross, Of(year - 1, before, limit.PreviousYear), Of(year, current, limit.CurrentYear))
         {
             OtherCurrency = Count(current.OtherCurrency.Concat(before.OtherCurrency).Where(TaxStatements.CountsForSmallBusiness)),

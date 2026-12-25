@@ -52,16 +52,16 @@
             <tbody>
                 @foreach (var d in Model.Documents.Documents.Items)
                 {
-                    <tr data-document="@d.DocumentId">
+                    <tr data-document="@(d.Summed is null ? d.DocumentId : null)" data-summed="@d.Summed" data-case="@d.TaxCase">
                         <td class="mat-table__primary" data-label="@L["tax.Column.Document"]">
-                            @{ var number = d.DocumentNumber ?? L["tax.Source." + d.Source].Value; } @* without a number for somebody who may not read the document *@
+                            @{ var number = d.Summed is { } several ? TaxView.Documents(several) : d.DocumentNumber ?? L["tax.Source." + d.Source].Value; } @* without a number for somebody who may not read the document *@
                             @if (d.Href is { } href) { <a href="@href">@number</a> } else { @number }
                             @if (d.DocumentNumber is not null)
                             {
                                 <span class="mat-hint mat-d-block">@L["tax.Source." + d.Source]</span>
                             }
                         </td>
-                        <td class="mat-nowrap" data-label="@L["tax.Column.Date"]">@TaxView.Day(d.Date)</td>
+                        <td class="mat-nowrap" data-label="@L["tax.Column.Date"]">@(d.Summed is null ? TaxView.Day(d.Date) : "\u2013")</td>
                         <td data-label="@L["tax.Column.Partner"]">@(d.Partner ?? "\u2013")</td>
                         <td data-label="@L["tax.Column.Case"]">@d.TaxCaseName@(d.Percent > 0m ? " " + TaxView.Percent(d.Percent) : null)</td>
                         @if (hasBase)

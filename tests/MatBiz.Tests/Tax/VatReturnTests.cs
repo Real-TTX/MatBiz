@@ -253,7 +253,7 @@ public sealed class VatReturnTests(TaxFactory app)
         var may = await app.ReturnAsync(admin, May);
         Assert.Equal((1100m, 209m), Of(may, "81"));
         Assert.Equal(
-            [(TaxNoticeCodes.Margin, 1), (TaxNoticeCodes.Currency, 1), (TaxNoticeCodes.WriteOff, 1), (TaxNoticeCodes.OnlyDocuments, 0)],
+            [(TaxNoticeCodes.UsedOff, 1), (TaxNoticeCodes.Currency, 1), (TaxNoticeCodes.WriteOff, 1), (TaxNoticeCodes.OnlyDocuments, 0)],
             may.Notices.Select(n => (n.Code, n.Count)));
         var check = await app.ReturnsAsync(admin, r => r.CheckAsync(May));
         Assert.Equal([(TaxCheckCodes.Complete, 2), (TaxCheckCodes.WriteOff, 1)], check.Points.Where(p => !p.Passed).Select(p => (p.Code, p.Count)));

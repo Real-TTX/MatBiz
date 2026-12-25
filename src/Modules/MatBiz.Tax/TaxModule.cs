@@ -67,7 +67,7 @@ public sealed class TaxModule : BizModule
 
     public override IReadOnlyList<string> Requires => [ModuleIds.Invoicing];
 
-    public override IReadOnlyList<string> Uses => [ModuleIds.Purchasing, ModuleIds.Payments];
+    public override IReadOnlyList<string> Uses => [ModuleIds.Purchasing, ModuleIds.Payments, ModuleIds.Used];
 
     public override void Describe(ModuleBuilder module) => module
         .Database<TaxDbContext>()

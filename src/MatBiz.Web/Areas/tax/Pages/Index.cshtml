@@ -198,7 +198,10 @@
                 <div class="mat-stack" id="tax-notices">
                     @foreach (var notice in r.Notices)
                     {
-                        <p class="mat-muted" data-notice="@notice.Code">@notice.Text</p>
+                        <p class="mat-muted" data-notice="@notice.Code">
+                            @notice.Text
+                            @if (notice.Href is { } open) { <a class="mat-nowrap" href="@open">@L["tax.Notice.Margin.Open"]</a> }
+                        </p>
                     }
                 </div>
                 @if (r.State != VatReturnState.Draft && Model.Has(TaxModule.Returns))

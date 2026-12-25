@@ -104,7 +104,7 @@ public sealed record CaseSettingInput(bool Active = true, string? NoteDe = null,
 /// <param name="Name">Its name.</param>
 /// <param name="Direction">Sales or purchases.</param>
 /// <param name="Category">Its category.</param>
-/// <param name="Percent">The rate; null when it has none.</param>
+/// <param name="Percent">The rate, under the margin scheme that of the tax in the margin; null when it has none.</param>
 /// <param name="Documents">The documents.</param>
 /// <param name="Fields">The fields they go to; empty for none.</param>
 public sealed record TaxCaseCountDto(string Key, string Name, TaxDirection Direction, TaxCategory Category, decimal? Percent, int Documents, IReadOnlyList<string> Fields);

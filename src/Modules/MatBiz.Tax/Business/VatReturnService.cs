@@ -8,6 +8,7 @@ using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
+using MatBiz.Contracts.Used;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
@@ -80,7 +81,8 @@ public sealed class VatReturnService
 
     /// <summary>
     /// The documents <paramref name="field"/> of the return is made of, a page of them, the oldest first; over all pages they add up to its figure. Of a return that was kept these are the ones
-    /// it was kept with; <paramref name="current"/> asks for those of now.
+    /// it was kept with; <paramref name="current"/> asks for those of now. The margins of used goods stand one by one only for who may see them (<see cref="UsedRights.Margin"/>): price and margin
+    /// of a sale tell what the piece had cost. For everybody else they are one row per rate.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c> (the form has no such field).</exception>
     public async Task<VatDocumentsDto> DocumentsAsync(TaxPeriod period, string field, PageQuery? page = null, bool current = false, CancellationToken ct = default)
@@ -95,9 +97,18 @@ public sealed class VatReturnService
             var form = FormOf(kept);
             var figure = Figures(kept).FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
             var rows = _scope.Db.ReturnEntry.AsNoTracking().Where(e => e.ReturnId == kept.Id && e.Field == field);
-            var count = await rows.CountAsync(ct);
-            var entries = await rows.OrderBy(e => e.EntryDate).ThenBy(e => e.DocumentNumber).ThenBy(e => e.Id).Skip(query.Skip).Take(query.PageSize).ToListAsync(ct);
-            var stored = new List<VatEntryDto>();
+            var hidden = SeesMargins ? [] : await rows.Where(e => e.CaseKey == TaxCaseKeys.Margin).GroupBy(e => e.Percent)
+                .Select(g => new { Percent = g.Key, Documents = g.Select(e => e.DocumentAppId).Distinct().Count(), Base = g.Sum(e => e.Base), Tax = g.Sum(e => e.Tax) }).ToListAsync(ct);
+            var summed = hidden.OrderByDescending(h => h.Percent).Select(h => Summed(period, profile, h.Percent, h.Documents, h.Base, h.Tax)).ToList();
+            if (!SeesMargins)
+            {
+                rows = rows.Where(e => e.CaseKey != TaxCaseKeys.Margin);
+            }
+
+            var count = summed.Count + await rows.CountAsync(ct);
+            var stored = summed.Skip(query.Skip).Take(query.PageSize).ToList();
+            var entries = await rows.OrderBy(e => e.EntryDate).ThenBy(e => e.DocumentNumber).ThenBy(e => e.Id)
+                .Skip(Math.Max(0, query.Skip - summed.Count)).Take(query.PageSize - stored.Count).ToListAsync(ct);
             foreach (var e in entries)
             {
                 var names = await _scope.NamesAsync(e.DocumentType, ct);
@@ -114,9 +125,13 @@ public sealed class VatReturnService
 
         var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, ct: ct), kept, ct);
         var shown = now.Figures.FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
-        var postings = now.Postings.Where(p => p.Field == field).OrderBy(p => p.Entry.Date).ThenBy(p => p.Entry.DocumentNumber, StringComparer.Ordinal).ToList();
-        var live = new List<VatEntryDto>();
-        foreach (var (entry, _, net, tax) in postings.Skip(query.Skip).Take(query.PageSize))
+        var ofField = now.Postings.Where(p => p.Field == field).ToLookup(p => !SeesMargins && p.Entry.TaxCase == TaxCaseKeys.Margin);
+        var margins = ofField[true].GroupBy(p => p.Entry.Percent).OrderByDescending(g => g.Key)
+            .Select(g => Summed(period, profile, g.Key, g.Select(p => p.Entry.DocumentId).Distinct().Count(), g.Sum(p => p.Base), g.Sum(p => p.Tax))).ToList();
+        var postings = ofField[false].OrderBy(p => p.Entry.Date).ThenBy(p => p.Entry.DocumentNumber, StringComparer.Ordinal).ToList();
+        var matching = margins.Count + postings.Count;
+        var live = margins.Skip(query.Skip).Take(query.PageSize).ToList();
+        foreach (var (entry, _, net, tax) in postings.Skip(Math.Max(0, query.Skip - margins.Count)).Take(query.PageSize - live.Count))
         {
             var names = await _scope.NamesAsync(entry.DocumentType, ct);
             live.Add(new VatEntryDto
@@ -128,8 +143,18 @@ public sealed class VatReturnService
             });
         }
 
-        return new VatDocumentsDto(period.ToString(), FieldDtos(now.Form, [shown], onlyGiven: true).Single(), new PageResult<VatEntryDto>(live, postings.Count, postings.Count, query.Page, query.PageSize));
+        return new VatDocumentsDto(period.ToString(), FieldDtos(now.Form, [shown], onlyGiven: true).Single(), new PageResult<VatEntryDto>(live, matching, matching, query.Page, query.PageSize));
     }
+
+    /// <summary>Whether the one who acts may see the margin of a single sale.</summary>
+    private bool SeesMargins => _scope.Actor.Has(UsedRights.Margin);
+
+    /// <summary>The margins of a rate in one row: no document, no partner, no day of a sale.</summary>
+    private VatEntryDto Summed(TaxPeriod period, TaxProfile profile, decimal percent, int documents, decimal net, decimal tax) => new()
+    {
+        Summed = documents, DocumentId = Guid.Empty, Source = TaxEntrySource.Invoice, Date = period.Last, TaxCase = TaxCaseKeys.Margin, TaxCaseName = _scope.CaseName(profile, TaxCaseKeys.Margin),
+        Percent = percent, Base = net, Tax = tax,
+    };
 
     /// <summary>
     /// Checks <paramref name="period"/>: numbers without a gap, a field for every document, no drafts, VAT IDs written like one, nothing left out, nothing written off. It changes nothing. The numbers and customers it names need
@@ -141,14 +166,15 @@ public sealed class VatReturnService
         ArgumentNullException.ThrowIfNull(period);
         _scope.Demand(TaxModule.Returns);
         var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
-        var now = await WorkOutAsync(period, data, await LatestAsync(period, ct), ct);
+        var latest = await LatestAsync(period, ct);
+        var now = await WorkOutAsync(period, data, latest, ct);
         var profile = await _scope.ProfileAsync(ct);
         var gaps = await GapsAsync(period, ct);
         var drafts = await DraftsAsync(period, ct);
         var badIds = data.Entries.Concat(data.OtherCurrency)
             .Where(e => e.IsDocument && !data.Withdrawn.Contains(e.DocumentId) && NeedsVatId(profile.Case(e.TaxCase)) && !VatId.IsPlausible(e.PartnerVatId))
             .DistinctBy(e => e.DocumentId).ToList();
-        var missing = Margin(data).Concat(data.OtherCurrency).DistinctBy(e => e.DocumentId).ToList();
+        var missing = MarginMissing(data, await NoInputTaxAsync(latest, ct)).Concat(data.OtherCurrency).DistinctBy(e => e.DocumentId).ToList();
         var writtenOff = data.WrittenOff.DistinctBy(e => e.DocumentId).ToList();
         List<TaxCheckPointDto> points =
         [
@@ -340,8 +366,12 @@ public sealed class VatReturnService
     /// </summary>
     private async Task<bool> NoInputTaxAsync(Return? latest, CancellationToken ct) => latest?.NoInputTax ?? (await _scope.CompanyAsync(ct)).SmallBusiness;
 
-    /// <summary>The documents with the margin scheme: their tax is a rule of its own (E-01) and is not in the figures.</summary>
-    private static IEnumerable<VatEntry> Margin(TaxData data) => data.Entries.Where(e => e.IsDocument && e.TaxCase == TaxCaseKeys.Margin);
+    /// <summary>
+    /// The documents under the margin scheme whose tax is missing: those with a margin nobody knows, all of them while the module used is off. An invoice that was cancelled and what took it back are
+    /// nothing, and a small business has no tax in its margins.
+    /// </summary>
+    private static IEnumerable<VatEntry> MarginMissing(TaxData data, bool smallBusiness) =>
+        data.HasMargins ? data.MarginMissing : smallBusiness ? [] : data.MarginSales.Where(e => e.IsDocument && !data.Withdrawn.Contains(e.DocumentId));
 
     private static bool NeedsVatId(TaxCase? taxCase) => taxCase is { RecapitulativeStatement: true } || taxCase?.Key == TaxCaseKeys.InputIntraEu;
 
@@ -383,13 +413,13 @@ public sealed class VatReturnService
                     .Select(e => e.DocumentAppId).Distinct().CountAsync(ct),
             Difference = difference.Count == 0 ? null : new VatDifferenceDto(
                 FieldDtos(form, difference, onlyGiven: true), now.OutputTax - kept!.OutputTax, now.InputTax - kept.InputTax, now.Payable - kept.Payable),
-            Notices = Notices(form, now, data),
+            Notices = Notices(period, form, now, data, await NoInputTaxAsync(kept, ct)),
             Stamp = StampOf(now),
         };
     }
 
     /// <summary>What the figures leave out, the most important first. The last one always holds: what was never a document is not there.</summary>
-    private List<TaxNoticeDto> Notices(VatReturnForm shown, VatReturnResult now, TaxData data)
+    private List<TaxNoticeDto> Notices(TaxPeriod period, VatReturnForm shown, VatReturnResult now, TaxData data, bool smallBusiness)
     {
         var notices = new List<TaxNoticeDto>();
         if (!shown.IsOfficial)
@@ -398,7 +428,16 @@ public sealed class VatReturnService
         }
 
         Count(TaxNoticeCodes.Unassigned, "tax.Notice.Unassigned", now.Unassigned);
-        Count(TaxNoticeCodes.Margin, "tax.Notice.Margin", Margin(data));
+        if (data.HasMargins)
+        {
+            var page = UsedNames.MarginPage + "?period=" + period.Kind.ToString().ToLowerInvariant() + "&from=" + period.First.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "&by=" + InvoiceDateKind.TaxDay;
+            Count(TaxNoticeCodes.Margin, "tax.Notice.Margin", MarginMissing(data, smallBusiness), SeesMargins ? page : null);
+        }
+        else
+        {
+            Count(TaxNoticeCodes.UsedOff, "tax.Notice.UsedOff", MarginMissing(data, smallBusiness));
+        }
+
         Count(TaxNoticeCodes.Currency, "tax.Notice.Currency", data.OtherCurrency);
         Count(TaxNoticeCodes.WriteOff, "tax.Notice.WriteOff", data.WrittenOff);
         Count(TaxNoticeCodes.WriteOffTakenBack, "tax.Notice.WriteOffTakenBack", data.WriteOffsTakenBack);
@@ -415,12 +454,12 @@ public sealed class VatReturnService
         notices.Add(new TaxNoticeDto(TaxNoticeCodes.OnlyDocuments, _scope.T("tax.Notice.OnlyDocuments"), 0));
         return notices;
 
-        void Count(string code, string key, IEnumerable<VatEntry> entries)
+        void Count(string code, string key, IEnumerable<VatEntry> entries, string? href = null)
         {
             var count = entries.Select(e => e.DocumentId).Distinct().Count();
             if (count > 0)
             {
-                notices.Add(new TaxNoticeDto(code, count == 1 ? _scope.T(key + ".One") : _scope.T(key, count.ToString(HomeCulture)), count));
+                notices.Add(new TaxNoticeDto(code, count == 1 ? _scope.T(key + ".One") : _scope.T(key, count.ToString(HomeCulture)), count) { Href = href });
             }
         }
     }

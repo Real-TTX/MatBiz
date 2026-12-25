@@ -97,9 +97,10 @@ public static partial class TaxProfiles
             new(TaxCaseKeys.OutsideScope, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.O, null, TaxTexts.NoteAtOutsideScope,
                 TaxRequirement.BuyerAbroad, false, [], [], 80) { ToCheck = withRules, Source = cases },
 
-            // Par. 24 (Gebrauchtwaren, U 1a point 1); category and exemption code as in the German profile, to check.
+            // Par. 24 (Gebrauchtwaren, U 1a point 1): the margin without its tax in the Kennzahl of the taxable sales at its rate. Category and
+            // exemption code as in the German profile, to check.
             new(TaxCaseKeys.Margin, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.E, "VATEX-EU-F", TaxTexts.NoteAtMargin,
-                TaxRequirement.LineOnly, false, [], [], 90)
+                TaxRequirement.LineOnly, false, [new(20m, "022", null, null), new(10m, "029", null, null), new(13m, "006", null, null), new(4.9m, "124", null, null)], [], 90)
             {
                 ToCheck = [.. withRules, nameof(TaxCase.Category), nameof(TaxCase.ExemptionCode)],
                 Source = AtBmfU1a,
@@ -188,7 +189,8 @@ public static partial class TaxProfiles
             new(TaxCaseKeys.OutsideScope, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.O, null, TaxTexts.NoteChOutsideScope,
                 TaxRequirement.BuyerAbroad, false, [], [], 80) { ToCheck = withRules, Source = ChMwstg },
 
-            // Art. 24a: margin taxation; the e-invoice codes of the EU do not apply in Switzerland.
+            // Art. 24a: margin taxation; the e-invoice codes of the EU do not apply in Switzerland. Whether the form wants the margin, or the
+            // whole price and the purchase price as a deduction, is to check (S-04, X-04).
             new(TaxCaseKeys.Margin, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.E, null, TaxTexts.NoteChMargin,
                 TaxRequirement.LineOnly, false, [], [], 90) { ToCheck = [.. withRules, nameof(TaxCase.Category)], Source = ChMwstg },
 

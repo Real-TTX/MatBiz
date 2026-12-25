@@ -1,7 +1,9 @@
+using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Contracts.Todos;
+using MatBiz.Contracts.Used;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
@@ -99,20 +101,22 @@ internal sealed class DueReturns(TaxScope scope, TaxReader reader)
     }
 
     /// <summary>
-    /// Those of <paramref name="periods"/> a small business has to hand in: it bought something whose tax it owes itself, or its sales carry tax (from before it was one). An invoice that was cancelled and
-    /// what took it back are nothing; what is taxed where the goods go belongs to the one-stop shop.
+    /// Those of <paramref name="periods"/> a small business has to hand in: it bought something whose tax it owes itself, or its sales carry tax (from before it was one), also in a margin no invoice states
+    /// or nobody knows yet. An invoice that was cancelled and what took it back are nothing; what is taxed where the goods go belongs to the one-stop shop.
     /// </summary>
     private async Task<IReadOnlyList<TaxPeriod>> OwingAsync(IReadOnlyList<TaxPeriod> periods, CancellationToken ct)
     {
         var bought = await scope.Services.GetRequiredService<IPurchaseInvoiceReader>().ApprovedAsync(periods.Min(p => p.First), periods.Max(p => p.Last), PurchaseInvoiceDate.TaxDay, ct);
         var days = bought.Where(b => b.State != PurchaseInvoiceStates.Cancelled && b.Kind != DocumentKind.Cancellation && b.Taxes.Any(t => t.SelfAssessedTax != 0m)).Select(b => b.TaxDay).ToList();
         var profile = await scope.ProfileAsync(ct);
+        var margins = scope.Services.GetRequiredService<IMarginReader>();
         var owing = new List<TaxPeriod>();
         foreach (var period in periods)
         {
             if (days.Exists(d => d >= period.First && d <= period.Last)
                 || (await reader.SalesAsync(period.First, period.Last, ct)).Where(e => profile.Case(e.TaxCase) is not { RateRule: TaxRateRule.Destination })
-                    .GroupBy(e => (e.TaxCase, e.Percent)).Any(g => g.Sum(e => e.Tax) != 0m))
+                    .GroupBy(e => (e.TaxCase, e.Percent)).Any(g => g.Sum(e => e.Tax) != 0m)
+                || (await margins.TotalsAsync(period.First, period.Last, InvoiceDateKind.TaxDay, ct) is var totals && (totals.Rates.Any(r => r.MarginVat != 0m) || totals.Missing.Any(m => m.RatePercent != 0m))))
             {
                 owing.Add(period);
             }

@@ -95,11 +95,11 @@ public static partial class TaxProfiles
             new(TaxCaseKeys.OutsideScope, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.O, null, TaxTexts.NoteOutsideScope,
                 TaxRequirement.BuyerAbroad, false, [new(null, "45", null, null)], [], 80) { ToCheck = withRules },
 
-            // § 25a: the price is the final price, the document shows no tax; the tax on the margin is a rule of its own (E-01) and goes into
-            // the VAT return over the margin (E-01, S-01), so no field here. Category E with VATEX-EU-F is to check, as is the note (the
-            // wording of generation 2, Print.cshtml line 80).
+            // § 25a: the price is the final price, the document shows no tax. The tax in the margin is a rule of its own (E-01); net and tax of
+            // the margin go into the fields of the taxable sales at their rate (S-01), never the price of the document. That and category E
+            // with VATEX-EU-F are to check, as is the note (the wording of generation 2, Print.cshtml line 80).
             new(TaxCaseKeys.Margin, TaxDirection.Output, TaxRateRule.None, false, TaxCategory.E, "VATEX-EU-F", TaxTexts.NoteMargin,
-                TaxRequirement.LineOnly, false, [], [], 90)
+                TaxRequirement.LineOnly, false, [new(19m, "81", null, null), new(7m, "86", null, null), new(null, "35", "36", null)], [], 90)
             {
                 ToCheck = [.. withRules, nameof(TaxCase.Category), nameof(TaxCase.ExemptionCode)],
             },

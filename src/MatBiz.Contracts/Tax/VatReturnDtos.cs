@@ -123,7 +123,11 @@ public sealed record VatDifferenceDto(IReadOnlyList<VatFieldDto> Fields, decimal
 /// <param name="Code">What it is (<see cref="TaxNoticeCodes"/>).</param>
 /// <param name="Text">One sentence in the language of the reader.</param>
 /// <param name="Count">How many documents it is about; 0 when it is about none.</param>
-public sealed record TaxNoticeDto(string Code, string Text, int Count);
+public sealed record TaxNoticeDto(string Code, string Text, int Count)
+{
+    /// <summary>The page where one can do something about it; null for none, or for somebody who may not open it.</summary>
+    public string? Href { get; init; }
+}
 
 /// <summary>The codes of <see cref="TaxNoticeDto"/>.</summary>
 public static class TaxNoticeCodes
@@ -131,8 +135,11 @@ public static class TaxNoticeCodes
     /// <summary>MatBiz has no form for the country: the figures stand per tax case.</summary>
     public const string NoForm = "no_form";
 
-    /// <summary>Documents with the margin scheme (section 25a UStG) are in no field.</summary>
+    /// <summary>The margin of sales under the margin scheme (section 25a UStG) is not known: its tax is missing.</summary>
     public const string Margin = "margin";
+
+    /// <summary>There are sales under the margin scheme and the module used is off: the tax in every margin is missing.</summary>
+    public const string UsedOff = "used_off";
 
     /// <summary>Documents in another currency are in no field.</summary>
     public const string Currency = "currency";
@@ -156,10 +163,16 @@ public static class TaxNoticeCodes
     public const string OnlyDocuments = "only_documents";
 }
 
-/// <summary>What a document adds to a field.</summary>
+/// <summary>
+/// What a document adds to a field. Under the margin scheme it is the margin without its tax and the tax in it. With the price on the invoice that tells what the piece had cost, so for somebody
+/// without <c>used.margin</c> all of them are one row per rate (<c>Summed</c>).
+/// </summary>
 public sealed record VatEntryDto
 {
-    /// <summary>The document; for a cash discount the invoice it was taken of.</summary>
+    /// <summary>How many documents the row stands for when they are not shown one by one; null for the row of one document.</summary>
+    public int? Summed { get; init; }
+
+    /// <summary>The document; for a cash discount the invoice it was taken of; empty for a row that stands for several.</summary>
     public required Guid DocumentId { get; init; }
 
     public string? DocumentType { get; init; }
@@ -197,7 +210,7 @@ public sealed record VatEntryDto
 /// <summary>The documents a field is made of; over all pages they add up to its figure.</summary>
 /// <param name="Period">The period.</param>
 /// <param name="Field">The field with its figure.</param>
-/// <param name="Documents">A page of them, the oldest first.</param>
+/// <param name="Documents">A page of them, the oldest first; what stands for several (<c>Summed</c>) before them.</param>
 public sealed record VatDocumentsDto(string Period, VatFieldDto Field, PageResult<VatEntryDto> Documents);
 
 /// <summary>A VAT return that was kept (<c>GET vat-returns</c>).</summary>
@@ -272,7 +285,7 @@ public static class TaxCheckCodes
     /// <summary>The VAT IDs of trade within the EU are written like one.</summary>
     public const string VatIds = "vat_ids";
 
-    /// <summary>No document is missing because of its currency or the margin scheme.</summary>
+    /// <summary>No document is missing because of its currency or an unknown margin.</summary>
     public const string Complete = "complete";
 
     /// <summary>No invoice was written off: whether that lowers the tax a person decides.</summary>

@@ -80,6 +80,8 @@ public sealed class TaxProfileTests
         var margin = De.Case(TaxCaseKeys.Margin)!;
         Assert.Equal((TaxCategory.E, "VATEX-EU-F"), (margin.Category, margin.ExemptionCode));
         Assert.Contains(nameof(TaxCase.ExemptionCode), margin.ToCheck);
+        Assert.Contains(nameof(TaxCase.Reporting), margin.ToCheck);
+        Assert.Equal(De.Case(TaxCaseKeys.Taxable)!.Reporting.Where(r => r.Percent != 0m).Select(r => (r.Percent, r.BaseField, r.TaxField)), margin.Reporting.Select(r => (r.Percent, r.BaseField, r.TaxField)));
         Assert.True(margin.Requires.HasFlag(TaxRequirement.LineOnly));
 
         Assert.Equal([nameof(TaxRate.ValidFrom)], De.Rates.Single(r => r.RateClass == "restaurant-food" && r.Percent == 19m).ToCheck);
