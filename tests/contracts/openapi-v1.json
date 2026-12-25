@@ -9012,606 +9012,6 @@
         }
       }
     },
-    "/api/apps/v1/bank/accounts": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankAccounts",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StatementAccountDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankAccounts",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StatementAccountInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementAccountDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/accounts/{id}": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankAccountsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementAccountDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.putBankAccountsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "revision",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StatementAccountInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementAccountDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.deleteBankAccountsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "revision",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementAccountDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/accounts/{id}/imports/preview": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankAccountsByIdImportsPreview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementPreviewDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/accounts/{id}/imports": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankAccountsByIdImports",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementImportDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankAccountsByIdImports",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StatementImportDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankTransactions",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfBankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankTransactionsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/candidates": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankTransactionsByIdCandidates",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "all",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BankMatchDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/proposal": {
-      "get": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.getBankTransactionsByIdProposal",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "item",
-            "in": "query",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              }
-            }
-          },
-          {
-            "name": "discount",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/assign": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankTransactionsByIdAssign",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BankAssignInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/unassign": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankTransactionsByIdUnassign",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BankUnassignInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/ignore": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankTransactionsByIdIgnore",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BankIgnoreInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/{id}/reopen": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankTransactionsByIdReopen",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BankTransactionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/bank/transactions/auto-match": {
-      "post": {
-        "tags": [
-          "bank"
-        ],
-        "operationId": "bank.postBankTransactionsAutoMatch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AutoMatchInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AutoMatchDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/apps/v1/stock/summary": {
       "get": {
         "tags": [
@@ -14175,6 +13575,576 @@
         }
       }
     },
+    "/api/apps/v1/tax/rates": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxRates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RateDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxRates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/rates/{id}": {
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxRatesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.deleteTaxRatesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/cases": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxCases",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxCaseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/cases/{key}": {
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxCasesByKey",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseSettingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxCaseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxVatReturns",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VatReturnListDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{period}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxVatReturnsByPeriod",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatReturnDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{period}/fields/{field}/documents": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxVatReturnsByPeriodFieldsByFieldDocuments",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatDocumentsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{period}/check": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxVatReturnsByPeriodCheck",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxCheckDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{period}/finalize": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxVatReturnsByPeriodFinalize",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VatFinalizeInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatReturnDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{id}/submitted": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxVatReturnsByIdSubmitted",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VatSubmittedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VatReturnListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/vat-returns/{period}/csv": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxVatReturnsByPeriodCsv",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/recapitulative/{period}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxRecapitulativeByPeriod",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapitulativeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/oss/{period}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxOssByPeriod",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OssDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/small-business": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxSmallBusiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmallBusinessDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/reports/summary": {
       "get": {
         "tags": [
@@ -16949,48 +16919,6 @@
         ],
         "description": "What a booking did to an item."
       },
-      "AutoMatchDto": {
-        "required": [
-          "checked",
-          "matched"
-        ],
-        "type": "object",
-        "properties": {
-          "checked": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The movements it looked at.",
-            "format": "int32"
-          },
-          "matched": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The ones it assigned.",
-            "format": "int32"
-          }
-        },
-        "description": "What automatic matching did."
-      },
-      "AutoMatchInput": {
-        "type": "object",
-        "properties": {
-          "accountId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Only this account; null for all.",
-            "format": "uuid"
-          }
-        },
-        "description": "Starts automatic matching."
-      },
       "BankAccountInput": {
         "required": [
           "id",
@@ -17062,499 +16990,6 @@
           }
         },
         "description": "What a page or a client sends to save a bank account."
-      },
-      "BankAllocationDto": {
-        "required": [
-          "id"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/BankItemKind"
-          },
-          "documentId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The invoice; null without the right to see it.",
-            "format": "uuid"
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number; null without the right to see it."
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of the movement went to it.",
-            "format": "double"
-          },
-          "discount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount that settled the rest of the invoice.",
-            "format": "double"
-          },
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of the movement stays as a credit of the customer.",
-            "format": "double"
-          },
-          "paymentId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The booking at the invoice; null while it is under way.",
-            "format": "uuid"
-          },
-          "takenBack": {
-            "type": "boolean",
-            "description": "It was taken back: it counts no longer."
-          }
-        },
-        "description": "What a movement paid."
-      },
-      "BankAllocationInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice assigns once (\u0060id_taken\u0060 when it was taken back); null for a new one.",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/BankItemKind"
-          },
-          "itemId": {
-            "type": "string",
-            "description": "The open item (Guid BankMatchDto.ItemId).",
-            "format": "uuid"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The money: above zero, at most what is open of the item.",
-            "format": "double"
-          },
-          "discount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount that settles the rest of the item: only within its period and only when nothing stays open.",
-            "format": "double"
-          },
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Money the customer paid too much: it stays as a credit at the payment. Only for invoices to customers.",
-            "format": "double"
-          }
-        },
-        "description": "What of a movement goes to one open item."
-      },
-      "BankAssignInput": {
-        "required": [
-          "allocations"
-        ],
-        "type": "object",
-        "properties": {
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankAllocationInput"
-            },
-            "description": "What of the movement goes where."
-          }
-        },
-        "description": "Bodies of the API of the module."
-      },
-      "BankIgnoreInput": {
-        "required": [
-          "note"
-        ],
-        "type": "object",
-        "properties": {
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why it belongs to no invoice."
-          }
-        },
-        "description": "Sets a movement aside."
-      },
-      "BankItemKind": {
-        "enum": [
-          "Invoice",
-          "Incoming"
-        ],
-        "description": "What a movement can pay."
-      },
-      "BankMatchDto": {
-        "required": [
-          "itemId",
-          "documentId",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "description": "The open item: what an assignment names.",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/BankItemKind"
-          },
-          "documentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "externalNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the supplier; null for own invoices."
-          },
-          "partnerName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer or the supplier; null without the right to see it."
-          },
-          "documentDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is open of it (without a sign).",
-            "format": "double"
-          },
-          "discountAllowed": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount it allows on the day of the movement; zero for none.",
-            "format": "double"
-          },
-          "score": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The points; zero for an item that is only listed.",
-            "format": "int32"
-          },
-          "reasons": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankMatchReasonDto"
-            }
-          },
-          "amountFits": {
-            "type": "boolean",
-            "description": "The movement settles it and nothing is left over."
-          },
-          "canAssign": {
-            "type": "boolean",
-            "description": "Whether it can be paid with this movement: another currency cannot."
-          },
-          "suggestedAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of the movement would go to it.",
-            "format": "double"
-          },
-          "suggestedDiscount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount that would settle the rest of it: to be confirmed by a person.",
-            "format": "double"
-          }
-        },
-        "description": "An open item a movement could pay."
-      },
-      "BankMatchReasonDto": {
-        "required": [
-          "code",
-          "text"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "The code (\u0060number\u0060, \u0060exact_amount\u0060, \u0060only_item_with_amount\u0060, \u0060cash_discount\u0060, \u0060partner_iban\u0060, \u0060partner_name\u0060, \u0060paid_before_document\u0060, \u0060other_number\u0060)."
-          },
-          "text": {
-            "type": "string",
-            "description": "The words for people."
-          }
-        },
-        "description": "Why a suggestion is one."
-      },
-      "BankProposalDto": {
-        "required": [
-          "items",
-          "rest",
-          "canCredit"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankMatchDto"
-            },
-            "description": "The items, the oldest due first, with decimal BankMatchDto.SuggestedAmount and decimal BankMatchDto.SuggestedDiscount."
-          },
-          "rest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of the movement goes to none of them.",
-            "format": "double"
-          },
-          "canCredit": {
-            "type": "boolean",
-            "description": "Whether the rest may stay as a credit of the customer: only of money that came in for invoices to one customer."
-          }
-        },
-        "description": "What a movement would settle of the items a person chose: a proposal, nothing is booked."
-      },
-      "BankStatementFormat": {
-        "enum": [
-          "Csv",
-          "Camt",
-          "Mt940"
-        ],
-        "description": "The kind of a statement file."
-      },
-      "BankTransactionDto": {
-        "required": [
-          "id",
-          "accountId",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "accountId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "accountName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "bookingDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "valueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Signed: money that came in is positive.",
-            "format": "double"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "counterpartyName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "counterpartyIban": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "purpose": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "endToEndId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/BankTransactionState"
-          },
-          "assigned": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of it is assigned (without a sign).",
-            "format": "double"
-          },
-          "rest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of it is not assigned yet (without a sign).",
-            "format": "double"
-          },
-          "maybeDuplicate": {
-            "type": "boolean",
-            "description": "It is open, and another file brought a movement of the same day and amount, or the same batch in one sum or in its parts: perhaps the same money. It is never assigned without a person."
-          },
-          "matchedAutomatically": {
-            "type": "boolean",
-            "description": "MatBiz assigned it, no person."
-          },
-          "matchScore": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The points of the match when it was assigned from a suggestion.",
-            "format": "int32"
-          },
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why it is ignored."
-          },
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankAllocationDto"
-            },
-            "description": "What it paid, the newest first; also what was taken back."
-          }
-        },
-        "description": "A movement of a bank account. It is never changed or deleted; only what it was assigned to changes."
-      },
-      "BankTransactionState": {
-        "enum": [
-          "Open",
-          "Matched",
-          "Ignored"
-        ],
-        "description": "Where a movement of a bank account stands."
-      },
-      "BankUnassignInput": {
-        "type": "object",
-        "properties": {
-          "allocationId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "One of them; null for all.",
-            "format": "uuid"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why; null for the usual words."
-          }
-        },
-        "description": "Takes assignments of a movement back."
       },
       "BookingInput": {
         "type": "object",
@@ -17632,6 +17067,41 @@
           }
         },
         "description": "The notice for a contract."
+      },
+      "CaseSettingInput": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "Whether it is offered for new documents.",
+            "default": true
+          },
+          "noteDe": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note on German documents; null or empty takes the standard one."
+          },
+          "noteEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note on English documents; null or empty takes the standard one."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaxCaseFieldsDto"
+            },
+            "description": "The fields per rate, one for every rate the standard ones name; null takes the standard ones."
+          }
+        },
+        "description": "What a company changes at a tax case (\u0060PUT cases/{key}\u0060)."
       },
       "CategoryInput": {
         "required": [
@@ -18473,146 +17943,6 @@
           }
         },
         "description": "What was counted of an item at a location (\u0060POST stock/counts\u0060): the difference to the books is booked as an adjustment."
-      },
-      "CsvMappingDto": {
-        "type": "object",
-        "properties": {
-          "bookingDate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The day of the booking.",
-            "format": "int32"
-          },
-          "valueDate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "One column with a signed amount \u2026",
-            "format": "int32"
-          },
-          "debit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "\u2026 or two: money out \u2026",
-            "format": "int32"
-          },
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "\u2026 and money in.",
-            "format": "int32"
-          },
-          "debitCreditMark": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "A column that says debit or credit for the amount.",
-            "format": "int32"
-          },
-          "name": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The counterparty; the payer when \u0060payee\u0060 has a column of its own.",
-            "format": "int32"
-          },
-          "payee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who was paid, when the file names both sides in two columns: it is the counterparty of money that goes out.",
-            "format": "int32"
-          },
-          "iban": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The account of the counterparty.",
-            "format": "int32"
-          },
-          "purpose": {
-            "type": "array",
-            "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            },
-            "description": "The purpose: several columns are joined."
-          },
-          "currency": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "reference": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The id the bank gives a booking.",
-            "format": "int32"
-          },
-          "status": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "A column that says whether a booking is final.",
-            "format": "int32"
-          },
-          "invertSign": {
-            "type": "boolean",
-            "description": "Turn every amount around (a credit card statement that writes charges without a sign)."
-          }
-        },
-        "description": "Which column of a CSV file holds what: the place of the column, from 0; null for none."
       },
       "CustomFieldInput": {
         "type": "object",
@@ -25910,70 +25240,127 @@
         },
         "description": "What \u0060POST orders/{id}/deliveries\u0060 takes: nothing for everything that is open, or lines of the order with their quantities."
       },
-      "PageResultOfBankTransactionDto": {
+      "OssDto": {
         "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
+          "period",
+          "currency",
+          "currentYear",
+          "previousYear"
         ],
         "type": "object",
         "properties": {
-          "items": {
+          "period": {
+            "type": "string",
+            "description": "The quarter, \u00602026-Q4\u0060."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the company takes part (\u0060tax.oss.enabled\u0060)."
+          },
+          "rows": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BankTransactionDto"
+              "$ref": "#/components/schemas/OssRowDto"
             },
-            "description": "The rows of this page."
+            "description": "A row per country and rate."
           },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
-              "integer",
+              "number",
               "string"
             ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
+            "description": "The sum of the bases.",
+            "format": "double"
           },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
-              "integer",
+              "number",
               "string"
             ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
+            "description": "The sum of the tax.",
+            "format": "double"
           },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
+          "currentYear": {
+            "description": "The distance sales of the year of the quarter against the threshold.",
+            "$ref": "#/components/schemas/TaxLimitDto"
           },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
+          "previousYear": {
+            "description": "Those of the year before.",
+            "$ref": "#/components/schemas/TaxLimitDto"
           }
         },
-        "description": "One page of a list."
+        "description": "The overview of the one-stop shop for a quarter."
+      },
+      "OssRowDto": {
+        "required": [
+          "country",
+          "countryName",
+          "percent",
+          "documents",
+          "net",
+          "tax"
+        ],
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "The country the goods went to as ISO code; empty when the documents name none."
+          },
+          "countryName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate there.",
+            "format": "double"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it is made of.",
+            "format": "int32"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The base.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax.",
+            "format": "double"
+          }
+        },
+        "description": "A row of the overview of the one-stop shop."
       },
       "PageResultOfDunningNoticeDto": {
         "required": [
@@ -26899,6 +26286,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SupplierConditionDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfVatEntryDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatEntryDto"
             },
             "description": "The rows of this page."
           },
@@ -28097,6 +27549,115 @@
         },
         "description": "A customer or an item with its part of the revenue (\u0060GET /api/apps/v1/reports/top/contacts\u0060, \u0060\u2026/top/items\u0060)."
       },
+      "RateDto": {
+        "required": [
+          "country",
+          "countryName",
+          "rateClass",
+          "rateClassName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The company\u0027s own rate; null for one of the profile.",
+            "format": "uuid"
+          },
+          "country": {
+            "type": "string",
+            "description": "The country as ISO code."
+          },
+          "countryName": {
+            "type": "string",
+            "description": "The name of the country."
+          },
+          "rateClass": {
+            "type": "string",
+            "description": "The key of the class (\u0060standard\u0060)."
+          },
+          "rateClassName": {
+            "type": "string",
+            "description": "The name of the class."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "The first day of supply it applies to.",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last one; null for until further notice.",
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the company\u0027s own rate; null for one of the profile.",
+            "format": "int64"
+          }
+        },
+        "description": "A tax rate the company works with: of its country\u0027s profile or one of its own."
+      },
+      "RateInput": {
+        "required": [
+          "country",
+          "rateClass",
+          "percent",
+          "validFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "The country as ISO code."
+          },
+          "rateClass": {
+            "type": "string",
+            "description": "The key of the class."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "0 to 100, two places.",
+            "format": "double"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "The first day of supply it applies to.",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last one; null for until further notice.",
+            "format": "date"
+          }
+        },
+        "description": "A rate of the company (\u0060POST rates\u0060, \u0060PUT rates/{id}\u0060). It wins over the profile\u0027s rate in its period."
+      },
       "ReadAllowanceDto": {
         "required": [
           "isCharge",
@@ -28688,6 +28249,114 @@
           }
         },
         "description": "What reading everything anew did."
+      },
+      "RecapitulativeDto": {
+        "required": [
+          "period",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecapitulativeRowDto"
+            },
+            "description": "A row per VAT ID, goods and services apart."
+          },
+          "goods": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The sum of the goods.",
+            "format": "double"
+          },
+          "services": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The sum of the services.",
+            "format": "double"
+          }
+        },
+        "description": "The recapitulative statement of a period."
+      },
+      "RecapitulativeKind": {
+        "enum": [
+          "Goods",
+          "Service"
+        ],
+        "description": "What a line of the recapitulative statement is about. Stored and sent as text."
+      },
+      "RecapitulativeRowDto": {
+        "required": [
+          "vatId",
+          "kind",
+          "partner",
+          "documents",
+          "net",
+          "plausible"
+        ],
+        "type": "object",
+        "properties": {
+          "vatId": {
+            "type": "string",
+            "description": "The VAT ID without blanks; empty when the documents name none."
+          },
+          "kind": {
+            "description": "Goods or service.",
+            "$ref": "#/components/schemas/RecapitulativeKind"
+          },
+          "partner": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer."
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it is made of.",
+            "format": "int32"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The sum of the bases.",
+            "format": "double"
+          },
+          "plausible": {
+            "type": "boolean",
+            "description": "Whether the VAT ID is written like one."
+          }
+        },
+        "description": "A row of the recapitulative statement."
       },
       "ReceiptDto": {
         "required": [
@@ -30557,6 +30226,53 @@
         ],
         "description": "Where a share stands."
       },
+      "SmallBusinessDto": {
+        "required": [
+          "applies",
+          "currency",
+          "gross",
+          "previousYear",
+          "currentYear"
+        ],
+        "type": "object",
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "description": "Whether the company is a small business and its country has limits; the rest is empty otherwise."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the limits."
+          },
+          "gross": {
+            "type": "boolean",
+            "description": "Whether turnover and limits are gross (Austria)."
+          },
+          "previousYear": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The year before.",
+                "$ref": "#/components/schemas/TaxLimitDto"
+              }
+            ]
+          },
+          "currentYear": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "This year.",
+                "$ref": "#/components/schemas/TaxLimitDto"
+              }
+            ]
+          }
+        },
+        "description": "The turnover of a small business against its limits."
+      },
       "StaffMeDto": {
         "required": [
           "employee",
@@ -30609,419 +30325,6 @@
           }
         },
         "description": "The body of a \u0060DELETE\u0060 of the staff module: the revision the client saw."
-      },
-      "StatementAccountDto": {
-        "required": [
-          "id",
-          "name",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "iban": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The IBAN without spaces; null until it is known."
-          },
-          "bic": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "bankName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "currency": {
-            "type": "string"
-          },
-          "balance": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The last closing balance a file named; null for none.",
-            "format": "double"
-          },
-          "balanceDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of the balance.",
-            "format": "date"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether movements are still read for it."
-          },
-          "openCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many of its movements are open.",
-            "format": "int32"
-          },
-          "lastBooking": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of its newest movement; null for none.",
-            "format": "date"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          }
-        },
-        "description": "A bank account whose movements are read (the accounts printed on documents are those of the company)."
-      },
-      "StatementAccountInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose for a new account, so that a call that comes twice creates one; null for a new one.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name (at most 200 characters)."
-          },
-          "iban": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The IBAN; once per company. Empty: the first file that names one sets it."
-          },
-          "bic": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "bankName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "currency": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The currency; null for that of the company. Fixed as soon as the account has movements."
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        },
-        "description": "A bank account to create or change."
-      },
-      "StatementImportDto": {
-        "required": [
-          "id"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "accountId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "source": {
-            "$ref": "#/components/schemas/BankStatementFormat"
-          },
-          "fileName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "fileId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The stored file.",
-            "format": "uuid"
-          },
-          "importDate": {
-            "type": "string",
-            "description": "When it was taken over (UTC).",
-            "format": "date-time"
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The bookings of the file.",
-            "format": "int32"
-          },
-          "added": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The new ones.",
-            "format": "int32"
-          },
-          "duplicates": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The ones the account had already.",
-            "format": "int32"
-          },
-          "matched": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The ones that were assigned by themselves.",
-            "format": "int32"
-          }
-        },
-        "description": "A file that was taken over."
-      },
-      "StatementLineDto": {
-        "required": [
-          "bookingDate",
-          "valueDate",
-          "amount",
-          "currency",
-          "counterpartyName",
-          "counterpartyIban",
-          "purpose",
-          "isDuplicate"
-        ],
-        "type": "object",
-        "properties": {
-          "bookingDate": {
-            "type": "string",
-            "description": "The day.",
-            "format": "date"
-          },
-          "valueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The value date.",
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Signed: money that came in is positive.",
-            "format": "double"
-          },
-          "currency": {
-            "type": "string",
-            "description": "The currency."
-          },
-          "counterpartyName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The counterparty."
-          },
-          "counterpartyIban": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its account."
-          },
-          "purpose": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The purpose."
-          },
-          "isDuplicate": {
-            "type": "boolean",
-            "description": "The account has it already."
-          }
-        },
-        "description": "A booking of a file that is not taken over yet."
-      },
-      "StatementPreviewDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the file kept for the second step; null when nothing can be taken over."
-          },
-          "fileName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "format": {
-            "$ref": "#/components/schemas/BankStatementFormat"
-          },
-          "headers": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The headers of a CSV file; empty for the other formats."
-          },
-          "mapping": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The columns that were used; null for the other formats.",
-                "$ref": "#/components/schemas/CsvMappingDto"
-              }
-            ]
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatementLineDto"
-            },
-            "description": "The first bookings."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many bookings the file has.",
-            "format": "int32"
-          },
-          "added": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many the account does not have yet.",
-            "format": "int32"
-          },
-          "duplicates": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many it has already.",
-            "format": "int32"
-          },
-          "similar": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many of the new ones may be there already from another file: same day, same amount, written differently, or the same batch in one sum or in its parts.",
-            "format": "int32"
-          },
-          "iban": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The account the file names; null for none."
-          },
-          "balance": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "balanceDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "problems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatementProblemDto"
-            }
-          },
-          "canImport": {
-            "type": "boolean",
-            "description": "Whether it can be taken over as it is."
-          }
-        },
-        "description": "What a file would bring: nothing is stored yet but the file itself, for an hour."
-      },
-      "StatementProblemDto": {
-        "required": [
-          "code",
-          "text"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "The code (\u0060missing_columns\u0060, \u0060bad_date\u0060, \u0060bad_amount\u0060, \u0060no_account\u0060, \u0060unreadable\u0060, \u0060too_large\u0060, \u0060too_many_lines\u0060, \u0060no_lines\u0060, \u0060wrong_account\u0060, \u0060several_accounts\u0060, \u0060wrong_currency\u0060)."
-          },
-          "text": {
-            "type": "string",
-            "description": "The sentence in the language of the one who asks."
-          }
-        },
-        "description": "What a file has against it: a code for programs and a sentence for people."
       },
       "StationeryDto": {
         "required": [
@@ -33323,6 +32626,124 @@
         },
         "description": "A supplier profile to save (\u0060PUT suppliers/{id}\u0060)."
       },
+      "TaxCaseDto": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key (\u0060taxable\u0060)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TaxDirection"
+          },
+          "category": {
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether it is offered for new documents."
+          },
+          "hasNote": {
+            "type": "boolean",
+            "description": "Whether its documents have a note that can be written differently."
+          },
+          "noteDe": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note documents get now, in German; null for none."
+          },
+          "noteEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same in English."
+          },
+          "ownNote": {
+            "type": "boolean",
+            "description": "Whether the note is the company\u0027s own."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCaseFieldsDto"
+            },
+            "description": "The fields of the VAT return per rate; empty when it has none."
+          },
+          "ownFields": {
+            "type": "boolean",
+            "description": "Whether the fields are the company\u0027s own."
+          },
+          "canChangeFields": {
+            "type": "boolean",
+            "description": "Whether the fields can be changed: only where there is a form, and only of a case that has some."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the company\u0027s setting; null while it has none.",
+            "format": "int64"
+          }
+        },
+        "description": "A tax case as the company uses it. Key, direction and category are fixed."
+      },
+      "TaxCaseFieldsDto": {
+        "required": [
+          "percent",
+          "base",
+          "tax",
+          "inputTax"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The rate; null for every other one.",
+            "format": "double"
+          },
+          "base": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the base; null for none."
+          },
+          "tax": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the tax; null when it stands at the base."
+          },
+          "inputTax": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the input tax; null for none."
+          }
+        },
+        "description": "The fields of a tax case at one rate."
+      },
       "TaxCategory": {
         "enum": [
           "S",
@@ -33334,6 +32755,191 @@
           "O",
           null
         ]
+      },
+      "TaxCheckDto": {
+        "required": [
+          "period",
+          "passed",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "The period."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether every point is fine."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCheckPointDto"
+            },
+            "description": "The points in the order of the page."
+          }
+        },
+        "description": "What the check of a period found."
+      },
+      "TaxCheckItemDto": {
+        "required": [
+          "text",
+          "href"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What it is: a number, a gap, a customer."
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of the document; null for none, or for somebody who may not read it."
+          }
+        },
+        "description": "Something the check found."
+      },
+      "TaxCheckPointDto": {
+        "required": [
+          "code",
+          "passed",
+          "title",
+          "count",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What was checked (TaxCheckCodes)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether it is fine."
+          },
+          "title": {
+            "type": "string",
+            "description": "The result in one short sentence."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many things were found.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCheckItemDto"
+            },
+            "description": "The first of them (at most 20)."
+          }
+        },
+        "description": "A point of the check."
+      },
+      "TaxDirection": {
+        "enum": [
+          "Output",
+          "Input"
+        ],
+        "description": "Which side of a business a tax case belongs to: sales (output tax) or purchases (input tax). Stored and sent as text."
+      },
+      "TaxEntrySource": {
+        "enum": [
+          "Invoice",
+          "CreditNote",
+          "CashDiscount",
+          "SupplierInvoice",
+          "SupplierCreditNote",
+          "SupplierCashDiscount"
+        ],
+        "description": "What an amount of the return comes from. Stored and sent as text."
+      },
+      "TaxLimitDto": {
+        "required": [
+          "year",
+          "turnover",
+          "limit",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "turnover": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The turnover.",
+            "format": "double"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The limit.",
+            "format": "double"
+          },
+          "level": {
+            "description": "Where it stands.",
+            "$ref": "#/components/schemas/TaxLimitLevel"
+          }
+        },
+        "description": "A turnover against its limit."
+      },
+      "TaxLimitLevel": {
+        "enum": [
+          "Below",
+          "Near",
+          "Exceeded"
+        ],
+        "description": "Where a turnover stands against its limit. Stored and sent as text."
+      },
+      "TaxNoticeDto": {
+        "required": [
+          "code",
+          "text",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What it is (TaxNoticeCodes)."
+          },
+          "text": {
+            "type": "string",
+            "description": "One sentence in the language of the reader."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it is about; 0 when it is about none.",
+            "format": "int32"
+          }
+        },
+        "description": "Something the figures leave out."
       },
       "TaxPart": {
         "required": [
@@ -33618,6 +33224,560 @@
           }
         },
         "description": "The attributes of a main item (at most 3, each with 1 to 20 values)."
+      },
+      "VatDifferenceDto": {
+        "required": [
+          "fields",
+          "outputTax",
+          "inputTax",
+          "payable"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatFieldDto"
+            },
+            "description": "The fields that changed; their amounts are the change."
+          },
+          "outputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The change of the tax owed.",
+            "format": "double"
+          },
+          "inputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The change of the tax taken off.",
+            "format": "double"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The change of the amount to pay.",
+            "format": "double"
+          }
+        },
+        "description": "What the figures of now have more or less than the finalized return."
+      },
+      "VatDocumentsDto": {
+        "required": [
+          "period",
+          "field",
+          "documents"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "The period."
+          },
+          "field": {
+            "description": "The field with its figure.",
+            "$ref": "#/components/schemas/VatFieldDto"
+          },
+          "documents": {
+            "description": "A page of them, the oldest first.",
+            "$ref": "#/components/schemas/PageResultOfVatEntryDto"
+          }
+        },
+        "description": "The documents a field is made of; over all pages they add up to its figure."
+      },
+      "VatEntryDto": {
+        "required": [
+          "documentId",
+          "taxCase",
+          "taxCaseName"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The document; for a cash discount the invoice it was taken of.",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "description": "What the amount comes from.",
+            "$ref": "#/components/schemas/TaxEntrySource"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day that puts it into the period: supply, arrival or payment.",
+            "format": "date"
+          },
+          "partner": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer or the supplier."
+          },
+          "taxCase": {
+            "type": "string",
+            "description": "The key of the tax case."
+          },
+          "taxCaseName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "base": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it adds to the base of the field.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it adds to the tax of the field.",
+            "format": "double"
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of the document; null for somebody who may not read it."
+          }
+        },
+        "description": "What a document adds to a field."
+      },
+      "VatFieldContent": {
+        "enum": [
+          "Base",
+          "BaseAndTax",
+          "Tax"
+        ],
+        "description": "What a field of the return shows. Stored and sent as text."
+      },
+      "VatFieldDto": {
+        "required": [
+          "key",
+          "number",
+          "group",
+          "label",
+          "content",
+          "documents",
+          "base",
+          "tax"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its key: the number, or case and rate without a form."
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number on the form; null without one."
+          },
+          "group": {
+            "type": "string",
+            "description": "The key of its group."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "content": {
+            "description": "What it shows.",
+            "$ref": "#/components/schemas/VatFieldContent"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it is made of.",
+            "format": "int32"
+          },
+          "base": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The base.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax.",
+            "format": "double"
+          }
+        },
+        "description": "A field of the VAT return with its figure."
+      },
+      "VatFieldSide": {
+        "enum": [
+          "Output",
+          "Input"
+        ],
+        "description": "Which sum of the return the tax of a field belongs to. Stored and sent as text."
+      },
+      "VatFinalizeInput": {
+        "type": "object",
+        "properties": {
+          "stamp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "string VatReturnDto.Stamp of the figures one saw; others are refused (\u0060figures_changed\u0060). Null takes those of now."
+          },
+          "acceptOpen": {
+            "type": "boolean",
+            "description": "Finalize although the check found something (\u0060check_open\u0060 otherwise).",
+            "default": false
+          }
+        },
+        "description": "Finalizing a VAT return (\u0060POST vat-returns/{period}/finalize\u0060)."
+      },
+      "VatGroupDto": {
+        "required": [
+          "key",
+          "label",
+          "side"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its key."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its heading."
+          },
+          "side": {
+            "description": "The sum its tax belongs to.",
+            "$ref": "#/components/schemas/VatFieldSide"
+          }
+        },
+        "description": "A group of fields."
+      },
+      "VatReturnDto": {
+        "required": [
+          "period",
+          "country",
+          "currency",
+          "stamp"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "country": {
+            "type": "string",
+            "description": "The country of the company as ISO code."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "isOfficial": {
+            "type": "boolean",
+            "description": "Whether the fields are those of the form of a tax office."
+          },
+          "formYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The year of the form; null without one.",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VatReturnState"
+          },
+          "returnId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The return that was kept; null for a draft.",
+            "format": "uuid"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0 for the first return of the period, then the number of the correction.",
+            "format": "int32"
+          },
+          "finalizedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was finalized (UTC).",
+            "format": "date-time"
+          },
+          "submittedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was given to the tax office, as somebody noted it.",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the tax office, as somebody noted it."
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "The day it is due.",
+            "format": "date"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatGroupDto"
+            },
+            "description": "The groups in the order of the form."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatFieldDto"
+            },
+            "description": "Every field in the order of the form."
+          },
+          "outputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax the company owes.",
+            "format": "double"
+          },
+          "inputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax it takes off.",
+            "format": "double"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it pays (decimal VatReturnDto.OutputTax less decimal VatReturnDto.InputTax); negative when it gets money back.",
+            "format": "double"
+          },
+          "payableNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the amount to pay on the form (\u006083\u0060); null without one."
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents have a date in the period now, whether a field has them or not.",
+            "format": "int32"
+          },
+          "difference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What changed since it was finalized; null for a draft and when the figures are the same.",
+                "$ref": "#/components/schemas/VatDifferenceDto"
+              }
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxNoticeDto"
+            },
+            "description": "What the figures leave out."
+          },
+          "stamp": {
+            "type": "string",
+            "description": "The mark of the figures of now: send it with string? VatFinalizeInput.Stamp, so nobody finalizes others than one saw."
+          }
+        },
+        "description": "The VAT return of a period. A draft has the figures of now; a finalized one those it was finalized with, and VatDifferenceDto? VatReturnDto.Difference when documents changed them since. In a country\r\nMatBiz has no form of it is a list per tax case and rate (bool VatReturnDto.IsOfficial false), which cannot be finalized."
+      },
+      "VatReturnListDto": {
+        "required": [
+          "id",
+          "period",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "type": "string",
+            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0 for the first return of the period, then the number of the correction.",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VatReturnState"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "outputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "inputTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "finalizedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A VAT return that was kept (\u0060GET vat-returns\u0060)."
+      },
+      "VatReturnState": {
+        "enum": [
+          "Draft",
+          "Final",
+          "Submitted"
+        ],
+        "description": "Where a VAT return stands. Stored and sent as text."
+      },
+      "VatSubmittedInput": {
+        "required": [
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day it went there, not after today.",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the tax office (at most 100 characters); null for none."
+          }
+        },
+        "description": "Noting that the tax office has a return (\u0060POST vat-returns/{id}/submitted\u0060)."
       },
       "ViewDefinition": {
         "type": "object",
@@ -34237,9 +34397,6 @@
       "name": "payments"
     },
     {
-      "name": "bank"
-    },
-    {
       "name": "stock"
     },
     {
@@ -34247,6 +34404,9 @@
     },
     {
       "name": "subscriptions"
+    },
+    {
+      "name": "tax"
     },
     {
       "name": "reports"

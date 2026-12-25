@@ -4929,5 +4929,63 @@
         "nullable": true
       }
     ]
+  },
+  {
+    "type": "tax.return.finalized",
+    "version": 1,
+    "moduleId": "tax",
+    "descriptionKey": "tax.Event.ReturnFinalized",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "period",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "from",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sequence",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "formYear",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "outputTax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "inputTax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      }
+    ]
   }
 ]
