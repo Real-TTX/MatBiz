@@ -19,10 +19,11 @@ public sealed class StockDemoTests
         Task<T> StockAsync<T>(Func<MatBiz.Stock.Business.StockService, Task<T>> action) => app.AsAsync(admin, sp => action(sp.GetRequiredService<MatBiz.Stock.Business.StockService>()));
 
         var before = await StatesAsync();
-        Assert.Contains("A-00142 48/24/24", before);
+        // 24 for the orders of customers, 12 for the two production orders (E-08)
+        Assert.Contains("A-00142 48/36/12", before);
         Assert.Contains("A-00063 2/3/-1", before);
         var sum = await StockAsync(s => s.SummaryAsync());
-        Assert.Equal((3, 1, 2), (sum.Locations.Count, sum.Shortages, sum.ReservedOrders));
+        Assert.Equal((3, 1, 4), (sum.Locations.Count, sum.Shortages, sum.ReservedOrders));
         Assert.True(sum.BelowReorderLevel >= 1);
         Assert.True(sum.Value > 0m);
         var journal = await StockAsync(s => s.MovementsAsync(ListRequest.Default with { PageSize = 100 }));
