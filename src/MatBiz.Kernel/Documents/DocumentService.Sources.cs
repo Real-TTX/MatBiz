@@ -115,7 +115,7 @@ internal sealed partial class DocumentService : IDocumentOrigins
         ];
     }
 
-    /// <summary>A type without a date of supply, a validity or a due date stores none, whoever sends one (<see cref="DocumentTypeDefinition.HasDueDate"/>).</summary>
+    /// <summary>A type without a date of supply, a validity, a due date or a payment term stores none, whoever sends one (<see cref="DocumentTypeDefinition.HasDueDate"/>).</summary>
     private static void WithoutForeignDates(Document document, DocumentTypeDefinition type)
     {
         if (!type.HasSupplyDate)
@@ -131,6 +131,11 @@ internal sealed partial class DocumentService : IDocumentOrigins
         if (!type.HasDueDate)
         {
             document.DueDate = null;
+        }
+
+        if (!type.HasPaymentTerm)
+        {
+            (document.PaymentTermDays, document.CashDiscountPercent, document.CashDiscountDays) = (0, 0m, 0);
         }
     }
 }

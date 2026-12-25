@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
@@ -15,6 +16,7 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Kernel.Documents.Editing;
 
@@ -64,8 +66,8 @@ internal sealed class DocumentEditor(
         defaults ??= DocumentDefaults.None;
         var today = await clock.TodayAsync(ct);
 
-        // what our customers have to pay in is not what the paper of a supplier says (W-04)
-        var term = type.IsReceived ? null : (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
+        // what our customers have to pay in is not what the paper of a supplier says (W-04), and a voucher is paid at once (E-01)
+        var term = type.IsReceived || !type.HasPaymentTerm ? null : (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
         return new DocumentInput
         {
             DocumentDate = today,
@@ -172,6 +174,18 @@ internal sealed class DocumentEditor(
             CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
             DueDate = first ? input.DueDate : null,
         };
+        if (!type.HasPaymentTerm)
+        {
+            result = result with { PaymentTermDays = 0, CashDiscountPercent = 0m, CashDiscountDays = 0 };
+        }
+
+        if (type.Fields.Any(f => f.TextKey is not null))
+        {
+            // the language the document will have: that of the contact, else the company's
+            var language = snapshot.Language ?? (await services.GetRequiredService<ICompanyReader>().CurrentAsync(ct)).Language;
+            result = result with { Fields = InLanguage(type, result.Fields, BizLanguages.Normalize(language)) };
+        }
+
         return result with
         {
             BuyerReference = first ? input.BuyerReference : null,
@@ -819,6 +833,20 @@ internal sealed class DocumentEditor(
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>The fields with the standard texts (<see cref="DocumentFieldDefinition.TextKey"/>) in <paramref name="language"/>; what somebody wrote stays.</summary>
+    private static IReadOnlyDictionary<string, JsonElement>? InLanguage(DocumentTypeDefinition type, IReadOnlyDictionary<string, JsonElement>? fields, string language)
+    {
+        foreach (var field in type.Fields)
+        {
+            if (field.TextKey is { } key && fields?.GetValueOrDefault(field.Key) is { ValueKind: JsonValueKind.String } value && BizLanguages.Codes.Any(l => value.GetString() == Text.In(l, key)))
+            {
+                fields = WithField(fields, field.Key, Text.In(language, key));
+            }
+        }
+
+        return fields;
+    }
 
     private static Dictionary<string, JsonElement> WithField(IReadOnlyDictionary<string, JsonElement>? fields, string key, string? value)
     {

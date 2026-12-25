@@ -68,6 +68,10 @@ public sealed class NewModel(UsedItemService pieces, VoucherDrafts drafts, ICont
         {
             AddError(nameof(Price), Text.T("used.Error.PriceRequired"));
         }
+        else if (price is < 0m or > UsedItemService.MaxPrice)
+        {
+            AddError(nameof(Price), Text.T("used.Error.Price"));
+        }
 
         var draft = Guid.Empty;
         if (await TryAsync(async () => draft = (await drafts.CreateAsync(seller!.AppId, Date, [(Item, price)], ct)).Id) is { } refused)

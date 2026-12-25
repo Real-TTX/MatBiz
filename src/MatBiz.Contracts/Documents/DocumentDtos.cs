@@ -778,7 +778,9 @@ public sealed record DocumentStateDto(string Key, DocumentPhase Phase, string La
 /// <param name="Fixed">Whether its value stays what it was when the document was made: no form asks for it.</param>
 /// <param name="Lookup">The value list (K-10) whose keys the field takes; null for a field that is typed.</param>
 /// <param name="Hidden">Whether MatBiz keeps it for itself: it goes along with the document, no page shows it or asks for it.</param>
-public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false, string? Lookup = null, bool Hidden = false);
+/// <param name="Multiline">Whether a text holds whole sentences and line breaks.</param>
+public sealed record DocumentFieldDto(
+    string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false, string? Lookup = null, bool Hidden = false, bool Multiline = false);
 
 /// <summary>A document type of a module that is on, as pages and clients see it.</summary>
 public sealed record DocumentTypeDto
@@ -842,6 +844,9 @@ public sealed record DocumentTypeDto
 
     /// <summary>Whether its documents fall due (an invoice).</summary>
     public bool HasDueDate { get; init; } = true;
+
+    /// <summary>Whether its documents carry a payment term (a purchase voucher does not: it is paid at once).</summary>
+    public bool HasPaymentTerm { get; init; } = true;
 
     /// <summary>Whether its documents are papers somebody else wrote (W-04): they have no PDF of the company, and their amounts are those of the partner.</summary>
     public bool IsReceived { get; init; }

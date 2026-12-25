@@ -517,10 +517,18 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         }
 
         var quantity = DocumentFormat.TryRead(line.Quantity, Language, out var q) && q != 0m ? q : 1m;
+
+        // a tax case somebody chose at the line counts like that of the document: under an export no margin scheme is proposed (E-01)
+        var input = DocumentInputs.From(document);
+        if (line.TaxCase is { Length: > 0 } own && own != TaxCaseKeys.Margin)
+        {
+            input = input with { TaxCase = own };
+        }
+
         DocumentLineInput resolved;
         try
         {
-            resolved = await Editor.ResolveLineAsync(TypeId, DocumentInputs.From(document), item.Value, quantity, null, ct);
+            resolved = await Editor.ResolveLineAsync(TypeId, input, item.Value, quantity, null, ct);
         }
         catch (BizException ex) when (ex.Code == "not_found")
         {

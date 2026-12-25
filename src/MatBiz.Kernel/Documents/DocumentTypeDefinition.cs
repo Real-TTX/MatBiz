@@ -20,8 +20,14 @@ namespace MatBiz.Kernel.Documents;
 /// Whether MatBiz keeps it for itself (W-04: where the days to pay come from): the form carries it, no page shows it. Only for the head of a type that is
 /// received (<see cref="DocumentTypeDefinition.IsReceived"/>).
 /// </param>
+/// <param name="Multiline">Whether a text field holds whole sentences and line breaks (E-01: the declaration on a purchase voucher).</param>
+/// <param name="TextKey">
+/// The text key of its standard text: while a field says that in any language, it is said in the language of the contact as soon as there is one (E-01). Null: no
+/// standard text.
+/// </param>
 public sealed record DocumentFieldDefinition(
-    string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false, bool Fixed = false, string? Lookup = null, bool Hidden = false);
+    string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false, bool Fixed = false, string? Lookup = null, bool Hidden = false,
+    bool Multiline = false, string? TextKey = null);
 
 /// <summary>
 /// A document type (V-04): a module declares it in its manifest with <see cref="DocumentManifest.DocumentType"/> and gets the document core
@@ -184,6 +190,11 @@ public sealed record DocumentTypeDefinition
 
     /// <summary>Whether its documents fall due (an invoice does, a quote and an order do not: they carry the payment term, but no day to pay until).</summary>
     public bool HasDueDate { get; init; } = true;
+
+    /// <summary>
+    /// Whether its documents carry a payment term. A purchase voucher (E-01) does not: it is paid at once. The core stores none then, and the pages show no field.
+    /// </summary>
+    public bool HasPaymentTerm { get; init; } = true;
 
     /// <summary>
     /// The mail template (K-20, <c>DocumentMailTemplate(…)</c> of the module) its documents are sent with (V-11): only documents of a type that names one can be sent

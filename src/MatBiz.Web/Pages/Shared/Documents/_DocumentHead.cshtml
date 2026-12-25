@@ -46,7 +46,10 @@
             <mat-field name="@("Input.Fields[" + field.Key + "]")" kind="date-picker" label="@field.Label" value="@form.Fields.GetValueOrDefault(field.Key)" optional="@(!field.Required)" />
         }
         <mat-field name="Input.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
-        <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
+        @if (Model.Type.HasPaymentTerm)
+        {
+            <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
+        }
         @if (DocumentEditorView.ChoosesCurrency(Model.Type))
         {
             <mat-field name="Input.Currency" kind="picker" label="@L["doc.Head.Currency"]" value="@(form.Currency ?? Model.Calculated.Currency)" options="PlaceChoices.Currencies(form.Currency ?? Model.Calculated.Currency)" />
@@ -63,12 +66,15 @@
         <div class="mat-field--full" data-doc-exemption hidden="@(!Model.NeedsExemptionReason && string.IsNullOrEmpty(form.ExemptionReason))">
             <mat-field name="Input.ExemptionReason" label="@L["doc.Head.ExemptionReason"]" value="@form.ExemptionReason" maxlength="1000" />
         </div>
-        <mat-field name="Input.PaymentTermDays" kind="number" label="@L["doc.Head.PaymentTermDays"]" value="@form.PaymentTermDays" min="0" max="3650"
-                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
-        <mat-field name="Input.CashDiscountPercent" label="@L["doc.Head.CashDiscountPercent"]" value="@form.CashDiscountPercent" inputmode="decimal" maxlength="10"
-                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
-        <mat-field name="Input.CashDiscountDays" kind="number" label="@L["doc.Head.CashDiscountDays"]" value="@form.CashDiscountDays" min="0" max="3650"
-                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+        @if (Model.Type.HasPaymentTerm)
+        {
+            <mat-field name="Input.PaymentTermDays" kind="number" label="@L["doc.Head.PaymentTermDays"]" value="@form.PaymentTermDays" min="0" max="3650"
+                       show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+            <mat-field name="Input.CashDiscountPercent" label="@L["doc.Head.CashDiscountPercent"]" value="@form.CashDiscountPercent" inputmode="decimal" maxlength="10"
+                       show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+            <mat-field name="Input.CashDiscountDays" kind="number" label="@L["doc.Head.CashDiscountDays"]" value="@form.CashDiscountDays" min="0" max="3650"
+                       show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+        }
         <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" full />
         @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date))
         {
@@ -82,7 +88,7 @@
                 case DocumentFieldType.Number:
                     <mat-field name="@name" label="@field.Label" value="@value" inputmode="decimal" maxlength="30" />
                     break;
-                case DocumentFieldType.Text when value is { Length: > 100 }:
+                case DocumentFieldType.Text when field.Multiline:
                     @* whole sentences (the declaration on a purchase voucher, E-01) are read as such *@
                     <mat-field name="@name" kind="textarea" label="@field.Label" value="@value" rows="4" maxlength="1000" full />
                     break;

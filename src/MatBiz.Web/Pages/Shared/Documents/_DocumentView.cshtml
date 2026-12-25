@@ -114,7 +114,7 @@
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
                     }
-                    @if (!Model.Type.HasDueDate && priced)
+                    @if (!Model.Type.HasDueDate && Model.Type.HasPaymentTerm && priced)
                     {
                         <dt>@L["doc.Head.PaymentTerm"]</dt>
                         <dd data-doc-term>@Model.TermText()</dd>

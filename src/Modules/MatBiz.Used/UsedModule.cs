@@ -138,6 +138,9 @@ public sealed class UsedModule : BizModule
         .ExportSource<UsedItemExport>()
         .ExportSource<MarginExport>();
 
+    /// <summary>The text key of the standard declaration of a seller.</summary>
+    internal const string DeclarationText = "used.Paper.Declaration";
+
     /// <summary>
     /// The document type of a purchase voucher: what was bought, from whom and for how much, without input tax. It is numbered and gives the pieces their price when it is
     /// issued; cancelling takes both back. Anybody can sell a piece, most often a customer: the picker offers every contact.
@@ -168,12 +171,13 @@ public sealed class UsedModule : BizModule
         Fields =
         [
             new DocumentFieldDefinition(UsedDocuments.SellerIsPrivate, DocumentFieldType.Bool, false, "used.Field.SellerIsPrivate"),
-            new DocumentFieldDefinition(UsedDocuments.Declaration, DocumentFieldType.Text, false, "used.Field.Declaration"),
+            new DocumentFieldDefinition(UsedDocuments.Declaration, DocumentFieldType.Text, false, "used.Field.Declaration", Multiline: true, TextKey: DeclarationText),
         ],
         Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.FieldPrefix + UsedDocuments.SellerIsPrivate, PrintFacts.Reference],
         HasSupplyDate = false,
         HasValidUntil = false,
         HasDueDate = false,
+        HasPaymentTerm = false,
         RecordType = UsedDocuments.Voucher,
         ReadPermission = UsedRights.Margin,
         AuditPrices = false,

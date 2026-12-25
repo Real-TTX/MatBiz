@@ -21,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Used.Business;
 
 /// <summary>
-/// Condition and serial number at the lines of sales documents (<see cref="UsedNames.PieceExtension"/>), as they stood when the document was written last: nobody types
+/// Condition and serial number at the lines of sales documents and purchase vouchers (<see cref="UsedNames.PieceExtension"/>), as they stood when the document was written last: nobody types
 /// them there. A credit note keeps those of its invoice. Nothing here names a price: the data of a line are part of the document everybody reads.
 /// </summary>
 internal sealed class UsedLineExtension(UsedScope scope, IUsedItemReader pieces) : ILineExtension
@@ -35,7 +35,7 @@ internal sealed class UsedLineExtension(UsedScope scope, IUsedItemReader pieces)
     public bool AppliesTo(LineScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return UsedScope.IsSale(scope.DocumentType) || scope.DocumentType == InvoicingDocuments.CreditNote;
+        return UsedScope.IsSale(scope.DocumentType) || scope.DocumentType is InvoicingDocuments.CreditNote or UsedDocuments.Voucher;
     }
 
     public async Task<IReadOnlyList<LineFieldDto>> FieldsAsync(LineContext line, JsonElement? data, CancellationToken ct)
@@ -98,7 +98,10 @@ internal sealed class UsedLineExtension(UsedScope scope, IUsedItemReader pieces)
         data is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;
 }
 
-/// <summary>An item marked for the margin scheme gets the tax case <c>margin</c> when it is put on a sales document in the currency of the company.</summary>
+/// <summary>
+/// An item marked for the margin scheme gets the tax case <c>margin</c> when it is put on a sales document in the currency of the company. An export stays one: it is free
+/// of tax as any other (§ 25a Abs. 5 UStG excludes only the intra-community supply; to be checked by a tax adviser).
+/// </summary>
 internal sealed class MarginCaseSource(UsedScope scope, IUsedItemReader pieces) : ILineTaxCaseSource
 {
     public async Task<string?> ProposeAsync(DocumentTypeDefinition type, DocumentInput input, Guid itemId, CancellationToken ct)
@@ -107,9 +110,15 @@ internal sealed class MarginCaseSource(UsedScope scope, IUsedItemReader pieces) 
         ArgumentNullException.ThrowIfNull(input);
         return UsedScope.IsSale(type.Id) && await pieces.FindAsync(itemId, ct) is { MarginScheme: true }
             && (string.IsNullOrEmpty(input.Currency) || input.Currency == await scope.CurrencyAsync(ct)) && !await scope.IsSmallBusinessAsync(ct)
+            && await CaseAsync(input, ct) != TaxCaseKeys.Export
             ? TaxCaseKeys.Margin
             : null;
     }
+
+    /// <summary>The tax case of the document: the one it names, else the one it will get.</summary>
+    private async Task<string> CaseAsync(DocumentInput input, CancellationToken ct) => input.TaxCase is { Length: > 0 } named
+        ? named
+        : TaxEngine.Suggest(await scope.Taxes.ForCompanyAsync(ct), await scope.Taxes.SituationAsync(TaxDirection.Output, input.Contact, ct: ct));
 }
 
 /// <summary>
@@ -123,6 +132,8 @@ internal sealed class UsedDocumentValidator(UsedScope scope) : IDocumentValidato
     private const string LineQuantity = "Lines.Quantity";
 
     private const string LineTax = "Lines.TaxCase";
+
+    private const string LinePrice = "Lines.UnitPrice";
 
     public Task ValidateAsync(DocumentValidationContext context, CancellationToken ct)
     {
@@ -166,12 +177,17 @@ internal sealed class UsedDocumentValidator(UsedScope scope) : IDocumentValidato
 
             if (line.TaxCase != TaxCaseKeys.Margin)
             {
-                if (expects && piece is { MarginScheme: true })
+                if (expects && piece is { MarginScheme: true } && line.TaxCase != TaxCaseKeys.Export)
                 {
                     context.Add(UsedError.MarginExpected, "used.Problem.MarginExpected", LineTax, line.Id, blocking: false);
                 }
 
                 continue;
+            }
+
+            if (context.Document.TaxCase == TaxCaseKeys.Export)
+            {
+                context.Add(UsedError.MarginExport, "used.Problem.MarginExport", LineTax, line.Id, blocking: false);
             }
 
             if (foreign)
@@ -230,6 +246,7 @@ internal sealed class UsedDocumentValidator(UsedScope scope) : IDocumentValidato
         var pieces = await PiecesAsync(lines, ct);
         var goods = (await scope.Items.FindManyAsync([.. lines.Where(l => l.ItemId is not null).Select(l => l.ItemId!.Value).Distinct()], ct))
             .Where(i => i.Kind == ItemKind.Goods).Select(i => i.AppId).ToHashSet();
+        PricesOf(context, lines, pieces, goods);
         var seen = new HashSet<Guid>();
         foreach (var line in lines)
         {
@@ -266,6 +283,27 @@ internal sealed class UsedDocumentValidator(UsedScope scope) : IDocumentValidato
         }
     }
 
+    /// <summary>What one piece of each item cost: an amount the item takes, and for several of a kind under the margin scheme the one it has already.</summary>
+    private static void PricesOf(DocumentValidationContext context, List<DocumentLineDto> lines, Dictionary<Guid, UsedItem> pieces, HashSet<Guid> goods)
+    {
+        foreach (var (item, bought) in VoucherHandler.Items(context.Document).Where(p => goods.Contains(p.Key)))
+        {
+            var line = lines.First(l => l.ItemId == item).Id;
+            if (bought.Price is < 0m or > UsedItemService.MaxPrice)
+            {
+                context.Add(UsedError.VoucherPrice, "used.Problem.VoucherPrice", LinePrice, line);
+            }
+            else if (VoucherHandler.IsOtherPrice(pieces.GetValueOrDefault(item), bought))
+            {
+                context.Add(UsedError.OtherPrice, "used.Problem.OtherPrice", LinePrice, line);
+            }
+            else if (bought.Price == 0m)
+            {
+                context.Add(UsedError.VoucherWithoutPrice, "used.Problem.VoucherWithoutPrice", LinePrice, line, blocking: false);
+            }
+        }
+    }
+
     private async Task<Dictionary<Guid, UsedItem>> PiecesAsync(IEnumerable<DocumentLineDto> lines, CancellationToken ct)
     {
         var ids = lines.Where(l => l.ItemId is not null).Select(l => l.ItemId!.Value).Distinct().ToList();
@@ -273,7 +311,10 @@ internal sealed class UsedDocumentValidator(UsedScope scope) : IDocumentValidato
     }
 }
 
-/// <summary>What a new purchase voucher starts with: a private seller and the declaration of the settings.</summary>
+/// <summary>
+/// What a new purchase voucher starts with: a private seller and the declaration of the settings. The standard text follows the language of the seller
+/// (<see cref="DocumentFieldDefinition.TextKey"/>).
+/// </summary>
 public sealed class VoucherDefaults(IModuleSettings<UsedModule> settings, IBizHost host)
 {
     /// <summary>The defaults, in the prices a private person names.</summary>
@@ -282,7 +323,7 @@ public sealed class VoucherDefaults(IModuleSettings<UsedModule> settings, IBizHo
         Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
         {
             [UsedDocuments.SellerIsPrivate] = JsonSerializer.SerializeToElement(true),
-            [UsedDocuments.Declaration] = JsonSerializer.SerializeToElement(settings.Get(UsedModule.VoucherTextKey) is { Length: > 0 } text ? text : Text.In(host.Actor.Language, "used.Paper.Declaration")),
+            [UsedDocuments.Declaration] = JsonSerializer.SerializeToElement(settings.Get(UsedModule.VoucherTextKey) is { Length: > 0 } text ? text : Text.In(host.Actor.Language, UsedModule.DeclarationText)),
         },
     };
 }
@@ -308,7 +349,10 @@ public sealed class VoucherDrafts(IDocuments documents, IDocumentEditor editor, 
     }
 }
 
-/// <summary>The paper of a purchase voucher: the numbers of the items, what the seller declares, and the place to sign.</summary>
+/// <summary>
+/// The paper of a purchase voucher: the numbers of the items, what was paid, what the seller declares, and the place to sign. The seller states no tax, so nothing is net or
+/// gross, and input tax is a matter of the books.
+/// </summary>
 internal sealed class VoucherPaper : IPrintCustomizer
 {
     public string TypeId => UsedDocuments.Voucher;
@@ -322,6 +366,8 @@ internal sealed class VoucherPaper : IPrintCustomizer
         return print with
         {
             ShowItemNumbers = true,
+            PricesGross = false,
+            Totals = print.Totals with { TaxLines = [], HasUnstatedTax = true },
             ClosingText = string.Join("\n\n", new[] { print.ClosingText, declaration }.Where(t => !string.IsNullOrWhiteSpace(t))),
             SignatureTitle = Text.In(language, "used.Paper.Paid"),
             SignatureFields = [Text.In(language, "used.Paper.Date"), Text.In(language, "used.Paper.Seller")],
