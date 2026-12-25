@@ -3,6 +3,7 @@ using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Stock;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
@@ -93,7 +94,7 @@ public static class TrackingView
             return null;
         }
 
-        valid = DocumentFormat.TryRead(text, Language, out var value);
+        valid = DocumentFormat.TryRead(text, Language, out var value) && Math.Abs(value) <= StockRules.MaxQuantity;
         return valid ? value : null;
     }
 

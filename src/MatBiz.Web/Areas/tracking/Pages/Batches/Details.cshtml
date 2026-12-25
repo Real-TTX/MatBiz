@@ -1,6 +1,5 @@
 @page
 @model MatBiz.Web.Areas.Tracking.Pages.Batches.DetailsModel
-@using MatBiz.Contracts.Rights
 @using MatBiz.Tracking
 @using MatBiz.Web.Areas.Tracking
 @{
@@ -12,7 +11,7 @@
     ViewData["PageSub"] = b.ItemName;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Batches.Title"].Value, TrackingModule.BatchPage), (b.Number, null) };
     ViewData["ActiveHref"] = TrackingModule.BatchPage;
-    var file = trace.Issued.Any(s => s.DocumentId is not null && !s.IsReturn) && Model.Has(KernelRights.TransferExport) ? TrackingModule.BatchDetailsPage + "?handler=Recipients&id=" + b.Id.ToString("D") : null;
+    var file = Model.MayExport ? TrackingModule.BatchDetailsPage + "?handler=Recipients&id=" + b.Id.ToString("D") : null;
 }
 @section TopActions {
     @if (Model.CanWrite)
@@ -26,7 +25,7 @@
 }
 @if (b.IsBlocked)
 {
-    <div class="mat-alert mat-alert--error" role="status" data-batch-blocked>
+    <div class="mat-alert mat-alert--danger" role="status" data-batch-blocked>
         @UiHtml.Icon("lock")
         <div class="mat-alert__body">@L["tracking.Batch.Blocked", b.BlockReason ?? string.Empty]</div>
         @if (Model.CanBlock)

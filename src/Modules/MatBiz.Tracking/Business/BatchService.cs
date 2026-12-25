@@ -13,7 +13,7 @@ namespace MatBiz.Tracking.Business;
 /// <summary>What of the batches needs a look.</summary>
 /// <param name="Expired">Batches in stock whose best before date is over.</param>
 /// <param name="Expiring">Batches in stock whose date comes within the days of warning.</param>
-/// <param name="Blocked">Blocked batches in stock.</param>
+/// <param name="Blocked">Blocked batches, also those that are gone: as many as the list shows.</param>
 /// <param name="Tracked">The items that are tracked by batch.</param>
 public sealed record BatchSummary(int Expired, int Expiring, int Blocked, int Tracked);
 
@@ -63,8 +63,7 @@ public sealed class BatchService
     public async Task<BatchDto?> FindAsync(Guid itemAppId, string number, CancellationToken ct = default)
     {
         _scope.Demand(TrackingRights.Read);
-        var clean = TrackingRules.Clean(number);
-        return await Db.Batch.AsNoTracking().FirstOrDefaultAsync(b => b.ItemAppId == itemAppId && b.Number == clean, ct) is { } batch ? (await DtosAsync([batch], ct))[0] : null;
+        return TrackingRules.Clean(number) is { } clean && TrackingRules.IsReadable(clean) && await Db.Batch.AsNoTracking().FirstOrDefaultAsync(b => b.ItemAppId == itemAppId && b.Number == clean, ct) is { } batch ? (await DtosAsync([batch], ct))[0] : null;
     }
 
     /// <summary>The batches in stock that are over or come within <paramref name="days"/> days (null: the days of each item), the first to expire first.</summary>
@@ -87,7 +86,7 @@ public sealed class BatchService
         return new BatchSummary(
             expired,
             await TrackingLists.Expiring(there, today, _scope.WarnDays, null).CountAsync(ct) - expired,
-            await there.CountAsync(r => r.Batch.IsBlocked, ct),
+            await Db.Batch.AsNoTracking().CountAsync(b => b.IsBlocked, ct),
             await Db.ItemTracking.AsNoTracking().CountAsync(t => t.Mode == TrackingMode.Batch, ct));
     }
 
@@ -125,6 +124,11 @@ public sealed class BatchService
             ? await Db.Batch.AsNoTracking().Where(b => b.AppId == id).Select(b => (Guid?)b.ItemAppId).FirstOrDefaultAsync(ct) ?? throw TrackingError.NotFound()
             : input.ItemId ?? throw TrackingError.Of("required", "tracking.Error.ItemRequired", nameof(input.ItemId));
         var number = TrackingRules.Clean(input.Number) ?? throw TrackingError.Of("required", "tracking.Error.NumberMissing", nameof(input.Number));
+        if (!TrackingRules.IsReadable(number))
+        {
+            throw TrackingError.Of("tracking_number", "tracking.Error.Unreadable", nameof(input.Number));
+        }
+
         if (number.Length > TrackingRules.BatchLength)
         {
             throw TrackingError.Of("too_long", "tracking.Error.TooLong", nameof(input.Number), TrackingRules.BatchLength);
@@ -173,6 +177,15 @@ public sealed class BatchService
         if (batch.BestBefore != input.BestBefore)
         {
             batch.WarnedDate = null;
+        }
+
+        // what a delivery note claims is the batch, not its name
+        if (appId is not null && batch.Number != number)
+        {
+            foreach (var claim in await Db.TrackingClaim.Where(c => c.ItemAppId == item && c.Number == batch.Number).ToListAsync(ct))
+            {
+                claim.Number = number;
+            }
         }
 
         batch.Number = number;

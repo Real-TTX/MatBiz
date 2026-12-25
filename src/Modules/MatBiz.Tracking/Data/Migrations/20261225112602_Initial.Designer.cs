@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Tracking.Data.Migrations
 {
     [DbContext(typeof(TrackingDbContext))]
-    [Migration("20261225092244_Initial")]
+    [Migration("20261225112602_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -351,6 +351,78 @@ namespace MatBiz.Tracking.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Serial", "tracking");
+                });
+
+            modelBuilder.Entity("MatBiz.Tracking.Models.TrackingClaim", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("DocumentAppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("ItemAppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LineAppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("OrderAppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(14,3)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "DocumentAppId");
+
+                    b.HasIndex("CompanyId", "ItemAppId", "Number");
+
+                    b.ToTable("TrackingClaim", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrackingClaim_Positive", "\"Quantity\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("MatBiz.Tracking.Models.TrackingEntry", b =>

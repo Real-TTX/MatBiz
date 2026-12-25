@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Areas.Tracking.Pages;
 
-/// <summary>The tab "Serien &amp; Chargen" of an item (<c>/tracking/Item?id=</c>, K-13): how it is tracked and its newest numbers.</summary>
+/// <summary>The tab "Serien &amp; Chargen" of an item (<c>/tracking/Item?id=</c>, K-13): how it is tracked, its newest serial numbers, or its batches with what is in stock first.</summary>
 [RequireRight(TrackingRights.Read)]
 public sealed class ItemModel(
     TrackingSetupService setups, BatchService batches, SerialService serials, IRecordLinks links, IRecordContributions contributions, IModuleSettings<TrackingModule> settings, IBizHost host) : TrackingPage(host)
@@ -62,7 +62,8 @@ public sealed class ItemModel(
             return NotFound();
         }
 
-        (Revision, Mode, BestBeforeRequired, WarnDays) = (Setup.Revision, Setup.Mode, Setup.BestBeforeRequired, Setup.WarnDays?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        // 0 says "nobody set it yet": whoever was faster is not overwritten
+        (Revision, Mode, BestBeforeRequired, WarnDays) = (Setup.Revision ?? 0, Setup.Mode, Setup.BestBeforeRequired, Setup.WarnDays?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return Page();
     }
 

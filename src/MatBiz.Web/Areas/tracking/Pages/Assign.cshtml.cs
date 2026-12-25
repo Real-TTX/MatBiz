@@ -1,3 +1,4 @@
+using System.Globalization;
 using MatBiz.Contracts.Tracking;
 using MatBiz.Domain.Tracking;
 using MatBiz.Kernel.Hosting;
@@ -53,7 +54,7 @@ public sealed class AssignModel(AssignmentService assignments, BatchService batc
         // a row without a quantity takes what the others leave
         var rest = Math.Abs(movement.Quantity);
         var parts = new List<AssignmentPart>();
-        var typed = Batches.Select((b, i) => (Row: b, Field: $"{nameof(Batches)}[{i}].Quantity", Quantity: Read(b.Quantity, i))).Where(b => !string.IsNullOrWhiteSpace(b.Row.Number) || b.Quantity is not null).ToList();
+        var typed = Batches.Select((b, i) => (Row: b, Index: i, Quantity: Read(b.Quantity, i))).Where(b => !string.IsNullOrWhiteSpace(b.Row.Number) || b.Quantity is not null).ToList();
         rest -= typed.Sum(t => t.Quantity ?? 0m);
         foreach (var (row, _, quantity) in typed)
         {
@@ -74,7 +75,21 @@ public sealed class AssignModel(AssignmentService assignments, BatchService batc
                 return Redirect(left is null ? TrackingModule.OpenPage : TrackingView.Assign(Id));
             },
             () => ShowAsync(first: false, ct),
-            field => field == nameof(Batches) ? $"{nameof(Batches)}[0].Number" : field);
+            FieldOf);
+
+        // the service counts the rows that say something, the form all of them
+        string? FieldOf(string? field)
+        {
+            if (field is null || !field.StartsWith(nameof(Batches), StringComparison.Ordinal))
+            {
+                return field;
+            }
+
+            var end = field.IndexOf("].", StringComparison.Ordinal);
+            var part = end > 0 ? field[(end + 2)..] : nameof(BatchRowForm.Number);
+            var at = end > 0 && int.TryParse(field[(nameof(Batches).Length + 1)..end], NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < typed.Count ? typed[index].Index : 0;
+            return $"{nameof(Batches)}[{at}].{part}";
+        }
     }
 
     private decimal? Read(string? text, int row)
@@ -100,7 +115,7 @@ public sealed class AssignModel(AssignmentService assignments, BatchService batc
         SerialHint = Text.T("tracking.Line.Serials.Hint");
         if (movement.Mode == TrackingMode.Serial)
         {
-            var there = goes ? (await assignments.SuggestAsync(movement.ItemId, movement.LocationId, Named + 1, ct)).Serials : [];
+            var there = goes ? (await assignments.SuggestForAsync(movement, Named + 1, ct)).Serials : [];
             SerialHint = !goes ? SerialHint
                 : there.Count == 0 ? Text.T("tracking.Line.Serials.None")
                 : Text.T("tracking.Line.Serials.There", string.Join(", ", there.Take(Named)) + (there.Count > Named ? " \u2026" : string.Empty));
@@ -121,7 +136,7 @@ public sealed class AssignModel(AssignmentService assignments, BatchService batc
 
         if (first && goes)
         {
-            var proposed = (await assignments.SuggestAsync(movement.ItemId, movement.LocationId, movement.Quantity, ct)).Batches;
+            var proposed = (await assignments.SuggestForAsync(movement, ct: ct)).Batches;
             Batches = [.. proposed.Select(p => new BatchRowForm { Number = p.Number, Quantity = TrackingView.Field(p.Quantity) })];
         }
         else if (first)

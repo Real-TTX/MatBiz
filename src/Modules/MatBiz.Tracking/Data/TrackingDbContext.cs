@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Tracking.Data;
 
-/// <summary>The database of the module, schema <c>tracking</c>: how items are tracked, batches, serial numbers, their stock and the entries of every movement.</summary>
+/// <summary>The database of the module, schema <c>tracking</c>: how items are tracked, batches, serial numbers, their stock, the entries of every movement and what delivery notes claim.</summary>
 internal sealed class TrackingDbContext(DbContextOptions<TrackingDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
 {
     /// <summary>The schema and the id of the module.</summary>
@@ -28,6 +28,8 @@ internal sealed class TrackingDbContext(DbContextOptions<TrackingDbContext> opti
     public DbSet<BatchLevel> BatchLevel => Set<BatchLevel>();
 
     public DbSet<TrackingEntry> TrackingEntry => Set<TrackingEntry>();
+
+    public DbSet<TrackingClaim> TrackingClaim => Set<TrackingClaim>();
 
     /// <summary>
     /// Lets the running transaction alone change what is known of an item: who follows the journal, assigns numbers, changes a batch or how the item is tracked takes
@@ -95,6 +97,15 @@ internal sealed class TrackingDbContext(DbContextOptions<TrackingDbContext> opti
             e.Property(x => x.DocumentNumber).HasMaxLength(Models.TrackingEntry.LabelLength);
             e.Property(x => x.ContactName).HasMaxLength(Models.TrackingEntry.NameLength);
             e.Property(x => x.ReasonKey).HasMaxLength(Models.TrackingEntry.KeyLength);
+        });
+        modelBuilder.Entity<TrackingClaim>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.ItemAppId, x.Number });
+            e.HasIndex(x => new { x.CompanyId, x.DocumentAppId });
+            e.Property(x => x.DocumentNumber).HasMaxLength(Models.TrackingEntry.LabelLength);
+            e.Property(x => x.Number).HasMaxLength(TrackingRules.SerialLength);
+            e.Property(x => x.Quantity).HasColumnType(QuantityType);
+            e.ToTable(t => t.HasCheckConstraint("CK_TrackingClaim_Positive", "\"Quantity\" > 0"));
         });
     }
 }

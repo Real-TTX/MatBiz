@@ -1,3 +1,4 @@
+using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Stock;
@@ -23,23 +24,41 @@ public sealed class AssignmentService
 
     private readonly TrackingLedger _ledger;
 
-    internal AssignmentService(TrackingScope scope, JournalFollower follower) => (_scope, _follower, _ledger) = (scope, follower, new TrackingLedger(scope));
+    private readonly LineClaims _claims;
+
+    internal AssignmentService(TrackingScope scope, JournalFollower follower, LineClaims claims) => (_scope, _follower, _claims, _ledger) = (scope, follower, claims, new TrackingLedger(scope));
 
     private TrackingDbContext Db => _scope.Db;
 
     /// <summary>
     /// What to take for a quantity, at a location or over all: the batch that expires first (setting), never one that is blocked or empty, one whose date is over only
-    /// when the setting lets it go. Serial numbers: the longest in stock first.
+    /// when the setting lets it go. Serial numbers: the longest in stock first. What an issued delivery note names is taken.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public Task<AssignmentSuggestionDto> SuggestAsync(Guid itemAppId, Guid? locationAppId, decimal quantity, CancellationToken ct = default)
+    public async Task<AssignmentSuggestionDto> SuggestAsync(Guid itemAppId, Guid? locationAppId, decimal quantity, CancellationToken ct = default)
     {
         _scope.Demand(TrackingRights.Read);
-        return ProposeAsync(itemAppId, locationAppId, quantity, ct);
+        return await ProposeAsync(itemAppId, locationAppId, quantity, await _claims.ForAsync(itemAppId, null, ct), ct);
+    }
+
+    /// <summary>What to take for a movement that waits: as <see cref="SuggestAsync"/> at its location, but what its own delivery note names is there for it.</summary>
+    /// <param name="movement">The movement.</param>
+    /// <param name="quantity">How much to propose; null for what waits.</param>
+    /// <param name="ct">The cancellation.</param>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<AssignmentSuggestionDto> SuggestForAsync(OpenAssignmentDto movement, decimal? quantity = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(movement);
+        _scope.Demand(TrackingRights.Read);
+
+        // the document may be hidden from whoever asks, its claims are not: the entry knows it. What left with an order is gone, never there for a movement
+        var document = await Db.TrackingEntry.AsNoTracking().Where(t => t.MovementAppId == movement.MovementId).Select(t => t.DocumentAppId).FirstOrDefaultAsync(ct);
+        var taken = await _claims.ForAsync(movement.ItemId, document, ct) with { WithOrder = Taken.Nothing.WithOrder };
+        return await ProposeAsync(movement.ItemId, movement.LocationId, quantity ?? movement.Quantity, taken, ct);
     }
 
     /// <summary>The proposal for the line of a document: whoever writes the document chooses its numbers, with or without the right to look at the module.</summary>
-    internal async Task<AssignmentSuggestionDto> ProposeAsync(Guid itemAppId, Guid? locationAppId, decimal quantity, CancellationToken ct)
+    internal async Task<AssignmentSuggestionDto> ProposeAsync(Guid itemAppId, Guid? locationAppId, decimal quantity, Taken taken, CancellationToken ct)
     {
         var mode = (await _scope.SetupAsync(itemAppId, ct))?.Mode ?? TrackingMode.None;
         var wanted = StockRules.Round(Math.Abs(quantity));
@@ -48,26 +67,38 @@ public sealed class AssignmentService
         {
             case TrackingMode.Serial:
                 var pieces = (int)Math.Min(decimal.Truncate(wanted), TrackingRules.MaxSerials);
-                var numbers = await Db.Serial.AsNoTracking()
-                    .Where(s => s.ItemAppId == itemAppId && s.Status == SerialStatus.InStock && (locationAppId == null || s.LocationAppId == locationAppId))
-                    .OrderBy(s => s.Id).Select(s => s.Number).Take(pieces).ToListAsync(ct);
+                var claimed = taken.Claims.Select(c => c.Number).ToList();
+                var numbers = taken.WithOrder.Keys.Order(StringComparer.Ordinal).Take(pieces).ToList();
+                numbers.AddRange(await Db.Serial.AsNoTracking()
+                    .Where(s => s.ItemAppId == itemAppId && s.Status == SerialStatus.InStock && (locationAppId == null || s.LocationAppId == locationAppId) && !claimed.Contains(s.Number))
+                    .OrderBy(s => s.Id).Select(s => s.Number).Take(pieces - numbers.Count).ToListAsync(ct));
                 return suggestion with { Serials = numbers, Missing = wanted - numbers.Count };
             case TrackingMode.Batch:
-                var stock = await StockAsync(itemAppId, locationAppId, ct);
-                var taken = TrackingRules.Suggest(stock, wanted, await _scope.TodayAsync(ct), !_scope.BlockExpired, _scope.SuggestEarliest);
-                return suggestion with { Batches = [.. taken.Parts.Select(p => new AssignmentPart(p.Number, p.Quantity, p.BestBefore))], Missing = taken.Missing };
+                var stock = await StockAsync(itemAppId, locationAppId, taken, ct);
+                var proposed = TrackingRules.Suggest(stock, wanted, await _scope.TodayAsync(ct), !_scope.BlockExpired, _scope.SuggestEarliest);
+                return suggestion with { Batches = [.. proposed.Parts.Select(p => new AssignmentPart(p.Number, p.Quantity, p.BestBefore))], Missing = proposed.Missing };
             default:
                 return suggestion;
         }
     }
 
-    /// <summary>The batches of an item with what is there, the oldest first.</summary>
-    internal async Task<IReadOnlyList<BatchStock>> StockAsync(Guid item, Guid? location, CancellationToken ct)
+    /// <summary>The batches of an item with what is free of them, the oldest first. A claim names no location: at one there is at most what is free over all.</summary>
+    internal async Task<IReadOnlyList<BatchStock>> StockAsync(Guid item, Guid? location, Taken taken, CancellationToken ct)
     {
-        var levels = await Db.BatchLevel.AsNoTracking().Where(l => l.Batch.ItemAppId == item && l.Quantity > 0m && (location == null || l.LocationAppId == location))
-            .GroupBy(l => new { l.BatchId, l.Batch.Number, l.Batch.BestBefore, l.Batch.IsBlocked })
-            .Select(g => new { g.Key.BatchId, g.Key.Number, g.Key.BestBefore, g.Key.IsBlocked, Quantity = g.Sum(l => l.Quantity) }).ToListAsync(ct);
-        return [.. levels.OrderBy(l => l.BatchId).Select(l => new BatchStock(l.Number, l.Quantity, l.BestBefore, l.IsBlocked))];
+        var withOrder = taken.WithOrder.Keys.ToList();
+        var batches = await Db.Batch.AsNoTracking().Where(b => b.ItemAppId == item && (withOrder.Contains(b.Number) || Db.BatchLevel.Any(l => l.BatchId == b.Id && l.Quantity > 0m)))
+            .Select(b => new
+            {
+                b.Id, b.Number, b.BestBefore, b.IsBlocked,
+                All = Db.BatchLevel.Where(l => l.BatchId == b.Id).Sum(l => l.Quantity),
+                Here = Db.BatchLevel.Where(l => l.BatchId == b.Id && (location == null || l.LocationAppId == location)).Sum(l => l.Quantity),
+            }).ToListAsync(ct);
+        return
+        [
+            .. batches.OrderBy(b => b.Id)
+                .Select(b => new BatchStock(b.Number, Math.Max(0m, Math.Min(b.Here, b.All - taken.Of(b.Number))) + taken.WithOrder.GetValueOrDefault(b.Number), b.BestBefore, b.IsBlocked))
+                .Where(b => b.OnHand > 0m),
+        ];
     }
 
     /// <summary>The movements that wait for numbers, the oldest first. A transfer stands there once.</summary>
@@ -127,6 +158,7 @@ public sealed class AssignmentService
 
             var moved = await MoveAsync(waiting, input, setup, ct);
             await SettleAsync(waiting, moved.Entries, ct);
+            await _claims.ReleaseAsync(item, moved.Entries, ct);
             if (waiting.PairMovementAppId is { } other)
             {
                 var arrives = await Waiting(track: true).FirstAsync(t => t.MovementAppId == other, ct);
@@ -137,55 +169,80 @@ public sealed class AssignmentService
             await transaction.CommitAsync(ct);
         }
 
+        // it is saved: whoever may not read the module gets the rest all the same, not an error
         Db.ChangeTracker.Clear();
-        return await FindOpenAsync(movementAppId, ct);
+        return await EntryAsync(movementAppId, ct) is { } entry ? (await DtosAsync([entry], ct))[0] : null;
     }
 
     private async Task<Moved> MoveAsync(TrackingEntry waiting, AssignmentInput input, ItemTracking setup, CancellationToken ct)
     {
         Moved moved;
         decimal named;
-        if (setup.Mode == TrackingMode.Serial)
+        var bySerial = setup.Mode == TrackingMode.Serial;
+        if (bySerial)
         {
             var numbers = (input.Serials ?? []).Select(TrackingRules.Clean).OfType<string>().ToList();
             named = numbers.Count;
-            Check(TrackingRules.CheckSerials(waiting.Quantity, numbers), nameof(input.Serials), named);
+            Check(TrackingRules.CheckSerials(waiting.Quantity, numbers));
             moved = await _ledger.SerialsAsync(waiting, waiting.Quantity, numbers, ct);
         }
         else
         {
-            var parts = (input.Batches ?? []).Select(b => new BatchPart(TrackingRules.Clean(b.Number) ?? string.Empty, StockRules.Round(b.Quantity), b.BestBefore)).ToList();
+            var parts = (input.Batches ?? []).Select(b => b is null ? new BatchPart(string.Empty, 0m) : new BatchPart(TrackingRules.Clean(b.Number) ?? string.Empty, b.Quantity, b.BestBefore)).ToList();
+            if (parts.FindIndex(p => Math.Abs(p.Quantity) > StockRules.MaxQuantity) is var huge and >= 0)
+            {
+                throw ProblemOf(new TrackingProblem(TrackingProblemKind.TooMany), Field(huge, nameof(AssignmentPart.Quantity)));
+            }
+
+            parts = [.. parts.Select(p => p with { Quantity = StockRules.Round(p.Quantity) })];
             named = parts.Sum(p => p.Quantity);
-            Check(TrackingRules.CheckBatches(waiting.Quantity, parts), nameof(input.Batches), named);
+            Check(TrackingRules.CheckBatches(waiting.Quantity, parts));
+            var dates = new Dictionary<string, DateOnly>(StringComparer.Ordinal);
+            for (var row = 0; row < parts.Count; row++)
+            {
+                if (parts[row] is { BestBefore: { } day, Number: var number } && !dates.TryAdd(number, day) && dates[number] != day)
+                {
+                    throw TrackingError.Of(
+                        "tracking_best_before_other", "tracking.Error.BestBeforeOther", Field(row, nameof(AssignmentPart.BestBefore)), number, TrackingScope.Day(dates[number], _scope.Actor.Language));
+                }
+            }
+
             moved = await _ledger.BatchesAsync(waiting, waiting.Quantity, parts, setup, ct);
         }
 
-        if (moved.Refusals.Count > 0)
+        if (moved.Refusals is [var refusal, ..])
         {
-            throw moved.Refusals[0].Error(setup.Mode == TrackingMode.Serial ? nameof(input.Serials) : nameof(input.Batches));
+            var row = bySerial ? -1 : (input.Batches ?? []).ToList().FindIndex(b => TrackingRules.Clean(b?.Number) == refusal.Number);
+            throw refusal.Error(row < 0 ? All() : Field(row, refusal.Code is "tracking_best_before" or "tracking_best_before_other" ? nameof(AssignmentPart.BestBefore) : nameof(AssignmentPart.Number)));
         }
 
         return moved;
 
-        static void Check(IReadOnlyList<TrackingProblem> problems, string field, decimal named)
+        string All() => bySerial ? nameof(input.Serials) : nameof(input.Batches);
+
+        string Field(int row, string part) => string.Create(CultureInfo.InvariantCulture, $"{nameof(input.Batches)}[{row}].{part}");
+
+        void Check(IReadOnlyList<TrackingProblem> problems)
         {
             if (named <= 0m && problems.All(p => p.Kind is TrackingProblemKind.Missing))
             {
-                throw TrackingError.Of("tracking_empty", "tracking.Error.Empty", field);
+                throw TrackingError.Of("tracking_empty", "tracking.Error.Empty", All());
             }
 
             if (problems.FirstOrDefault(p => p.Kind != TrackingProblemKind.Missing) is { } problem)
             {
-                throw ProblemOf(problem, field);
+                throw ProblemOf(problem, bySerial || problem.Row is not { } row ? All() : Field(row, problem.Kind is TrackingProblemKind.NoQuantity ? nameof(AssignmentPart.Quantity) : nameof(AssignmentPart.Number)), setup.Mode);
             }
         }
     }
 
-    private static BizException ProblemOf(TrackingProblem problem, string field) => problem.Kind switch
+    private static BizException ProblemOf(TrackingProblem problem, string field, TrackingMode mode = TrackingMode.Batch) => problem.Kind switch
     {
         TrackingProblemKind.Twice => TrackingError.Of("tracking_duplicate", "tracking.Error.Twice", field, problem.Number ?? string.Empty),
         TrackingProblemKind.NotWhole => TrackingError.Of("tracking_quantity", "tracking.Error.NotWhole", field),
         TrackingProblemKind.NoQuantity => TrackingError.Of("tracking_quantity", "tracking.Error.NoQuantity", field, problem.Number ?? string.Empty),
+        TrackingProblemKind.TooLong => TrackingError.Of("tracking_number", "tracking.Error.NumberLength", field, TrackingScope.LengthOf(mode)),
+        TrackingProblemKind.NoNumber when mode == TrackingMode.Serial => TrackingError.Of("tracking_number", "tracking.Error.Unreadable", field),
         TrackingProblemKind.NoNumber => TrackingError.Of("tracking_number", "tracking.Error.NumberMissing", field),
         _ => TrackingError.Of("tracking_too_many", "tracking.Error.TooMany", field),
     };

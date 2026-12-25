@@ -31,15 +31,19 @@ public enum TrackingProblemKind
     /// <summary>A part of nothing or less.</summary>
     NoQuantity = 4,
 
-    /// <summary>A part without a batch, or a number that is too long.</summary>
+    /// <summary>A part without a batch, or a number with characters nobody can read.</summary>
     NoNumber = 5,
+
+    /// <summary>A number that is too long.</summary>
+    TooLong = 6,
 }
 
 /// <summary>A problem and what it is about.</summary>
 /// <param name="Kind">What is wrong.</param>
 /// <param name="Number">The number it is about; null for the quantity as a whole.</param>
 /// <param name="Quantity">How much is missing or too much.</param>
-public sealed record TrackingProblem(TrackingProblemKind Kind, string? Number = null, decimal Quantity = 0m);
+/// <param name="Row">Which of the numbers or parts it is about, from 0; null for the quantity as a whole.</param>
+public sealed record TrackingProblem(TrackingProblemKind Kind, string? Number = null, decimal Quantity = 0m, int? Row = null);
 
 /// <summary>What to take for a quantity.</summary>
 /// <param name="Parts">The batches, in the order they are taken.</param>
@@ -65,6 +69,13 @@ public static class TrackingRules
     public static string? Clean(string? number) =>
         string.IsNullOrWhiteSpace(number) ? null : string.Join(' ', number.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Whether a number has nothing but characters that can be read and kept: a scanner that is set up wrongly sends control characters.</summary>
+    public static bool IsReadable(string number)
+    {
+        ArgumentNullException.ThrowIfNull(number);
+        return !number.Any(char.IsControl);
+    }
+
     /// <summary>The numbers of a text with one in each line, as a scanner writes them; empty lines count for nothing, and what comes twice stays twice.</summary>
     public static IReadOnlyList<string> Lines(string? text) =>
         text is null ? [] : [.. text.Split('\n').Select(Clean).OfType<string>()];
@@ -80,11 +91,11 @@ public static class TrackingRules
         }
 
         var problems = new List<TrackingProblem>();
-        foreach (var number in numbers)
+        for (var row = 0; row < numbers.Count; row++)
         {
-            if (Clean(number) is not { Length: <= SerialLength })
+            if (NumberProblem(numbers[row], SerialLength) is { } kind)
             {
-                problems.Add(new TrackingProblem(TrackingProblemKind.NoNumber, number));
+                problems.Add(new TrackingProblem(kind, numbers[row], Row: row));
             }
         }
 
@@ -103,15 +114,16 @@ public static class TrackingRules
     {
         ArgumentNullException.ThrowIfNull(parts);
         var problems = new List<TrackingProblem>();
-        foreach (var part in parts)
+        for (var row = 0; row < parts.Count; row++)
         {
-            if (Clean(part.Number) is not { Length: <= BatchLength })
+            var part = parts[row];
+            if (NumberProblem(part.Number, BatchLength) is { } kind)
             {
-                problems.Add(new TrackingProblem(TrackingProblemKind.NoNumber, part.Number, part.Quantity));
+                problems.Add(new TrackingProblem(kind, part.Number, part.Quantity, row));
             }
             else if (part.Quantity <= 0m)
             {
-                problems.Add(new TrackingProblem(TrackingProblemKind.NoQuantity, part.Number, part.Quantity));
+                problems.Add(new TrackingProblem(TrackingProblemKind.NoQuantity, part.Number, part.Quantity, row));
             }
         }
 
@@ -123,6 +135,9 @@ public static class TrackingRules
 
         return problems;
     }
+
+    private static TrackingProblemKind? NumberProblem(string number, int length) =>
+        Clean(number) is not { } clean || !IsReadable(clean) ? TrackingProblemKind.NoNumber : clean.Length > length ? TrackingProblemKind.TooLong : null;
 
     /// <summary>The parts with each batch once, in the order they came.</summary>
     public static IReadOnlyList<BatchPart> Merge(IEnumerable<BatchPart> parts)

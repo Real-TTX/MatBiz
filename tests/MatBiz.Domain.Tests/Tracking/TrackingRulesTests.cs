@@ -31,7 +31,7 @@ public sealed class TrackingRulesTests
     public void A_serial_number_has_at_most_a_hundred_characters()
     {
         Assert.Empty(TrackingRules.CheckSerials(1m, [new string('9', TrackingRules.SerialLength)]));
-        Assert.Equal(TrackingProblemKind.NoNumber, Assert.Single(TrackingRules.CheckSerials(1m, [new string('9', TrackingRules.SerialLength + 1)])).Kind);
+        Assert.Equal(TrackingProblemKind.TooLong, Assert.Single(TrackingRules.CheckSerials(1m, [new string('9', TrackingRules.SerialLength + 1)])).Kind);
     }
 
     [Theory]
@@ -45,6 +45,17 @@ public sealed class TrackingRulesTests
     [InlineData(4, ":4", "NoNumber::4")]
     public void The_parts_of_batches_give_the_quantity(double quantity, string parts, string expected) =>
         Assert.Equal(expected, Text(TrackingRules.CheckBatches((decimal)quantity, [.. parts.Split(' ').Select(Part)])));
+
+    [Fact]
+    public void A_problem_names_its_row_and_too_long_is_not_missing()
+    {
+        BatchPart[] parts = [new("A", 5m), new(string.Empty, 3m), new(new string('9', TrackingRules.BatchLength + 1), 1m), new("B", 0m), new("C\0", 1m)];
+        Assert.Equal(
+            [(TrackingProblemKind.NoNumber, 1), (TrackingProblemKind.TooLong, 2), (TrackingProblemKind.NoQuantity, 3), (TrackingProblemKind.NoNumber, 4)],
+            TrackingRules.CheckBatches(10m, parts).Select(p => (p.Kind, p.Row ?? -1)));
+        Assert.Equal((TrackingProblemKind.TooMany, (int?)null), Assert.Single(TrackingRules.CheckBatches(4m, [new BatchPart("A", 5m)])) is var whole ? (whole.Kind, whole.Row) : default);
+        Assert.Equal((TrackingProblemKind.NoNumber, 1), Assert.Single(TrackingRules.CheckSerials(2m, ["A", "B\u0007"])) is var beep ? (beep.Kind, beep.Row ?? -1) : default);
+    }
 
     [Fact]
     public void A_batch_named_twice_is_one()

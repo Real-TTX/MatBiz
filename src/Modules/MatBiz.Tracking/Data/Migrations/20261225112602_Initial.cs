@@ -96,6 +96,34 @@ namespace MatBiz.Tracking.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "TrackingClaim",
+                schema: "tracking",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    DocumentAppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentNumber = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    OrderAppId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LineAppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ItemAppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Number = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(14,3)", nullable: false),
+                    AppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Revision = table.Column<long>(type: "bigint", nullable: false),
+                    CreateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreateUserId = table.Column<long>(type: "bigint", nullable: true),
+                    UpdateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateUserId = table.Column<long>(type: "bigint", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TrackingClaim", x => x.Id);
+                    table.CheckConstraint("CK_TrackingClaim_Positive", "\"Quantity\" > 0");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "TrackingPosition",
                 schema: "tracking",
                 columns: table => new
@@ -353,6 +381,31 @@ namespace MatBiz.Tracking.Data.Migrations
                 columns: new[] { "CompanyId", "Number" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_TrackingClaim_AppId",
+                schema: "tracking",
+                table: "TrackingClaim",
+                column: "AppId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TrackingClaim_CompanyId",
+                schema: "tracking",
+                table: "TrackingClaim",
+                column: "CompanyId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TrackingClaim_CompanyId_DocumentAppId",
+                schema: "tracking",
+                table: "TrackingClaim",
+                columns: new[] { "CompanyId", "DocumentAppId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TrackingClaim_CompanyId_ItemAppId_Number",
+                schema: "tracking",
+                table: "TrackingClaim",
+                columns: new[] { "CompanyId", "ItemAppId", "Number" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_TrackingEntry_AppId",
                 schema: "tracking",
                 table: "TrackingEntry",
@@ -447,6 +500,10 @@ namespace MatBiz.Tracking.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "OutboxMessage",
+                schema: "tracking");
+
+            migrationBuilder.DropTable(
+                name: "TrackingClaim",
                 schema: "tracking");
 
             migrationBuilder.DropTable(

@@ -36,7 +36,7 @@
                         <td class="mat-table__primary" data-label="@L["tracking.Column.Batch"]"><a class="mat-break" href="@TrackingView.Batch(b.Id)">@b.Number</a></td>
                         <td data-label="@L["tracking.Column.Item"]">@(b.ItemName ?? "\u2013")</td>
                         <td class="mat-nowrap" data-label="@L["tracking.Column.BestBefore"]">@TrackingView.Day(b.BestBefore)</td>
-                        <td data-label="@L["tracking.Column.State"]"><span class="mat-pill @(b.IsExpired ? "mat-pill--error" : "mat-pill--warn")">@TrackingView.Left(b)</span></td>
+                        <td data-label="@L["tracking.Column.State"]"><span class="mat-pill @(b.IsExpired ? "mat-pill--error" : "mat-pill--warn")">@TrackingView.Left(b)</span>@if (b.IsBlocked) { <text> </text><span class="@TrackingView.State(b).Css" data-expiring-blocked>@TrackingView.State(b).Label</span> }</td>
                         <td class="mat-num mat-nowrap" data-label="@L["tracking.Column.OnHand"]">@TrackingView.Quantity(b.OnHand, b.Unit)</td>
                     </tr>
                 }

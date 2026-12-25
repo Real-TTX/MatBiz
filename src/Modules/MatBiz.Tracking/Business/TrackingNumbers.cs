@@ -8,7 +8,11 @@ using MatBiz.Domain.Tracking;
 namespace MatBiz.Tracking.Business;
 
 /// <summary>A row of batches as it was typed: any part of it may be missing.</summary>
-internal sealed record BatchRow(string? Number, decimal? Quantity, DateOnly? BestBefore);
+internal sealed record BatchRow(string? Number, decimal? Quantity, DateOnly? BestBefore)
+{
+    /// <summary>The place of the row in the form, from 1: empty rows before it are left out, and what is wrong with it has to stand at it.</summary>
+    public int Row { get; init; }
+}
 
 /// <summary>
 /// The numbers of a line under <see cref="TrackingNames.Numbers"/>. They are kept the way the form of a line has them, so that a page can show and change them:
@@ -48,24 +52,24 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
         }
 
         var item = values.TryGetProperty(ItemKey, out var of) && of.ValueKind == JsonValueKind.String && of.TryGetGuid(out var id) ? id : (Guid?)null;
-        var serials = values.TryGetProperty(SerialsKey, out var listed)
+        List<string> serials = values.TryGetProperty(SerialsKey, out var listed)
             ? listed.ValueKind switch
             {
-                JsonValueKind.String => TrackingRules.Lines(listed.GetString()),
-                JsonValueKind.Array => [.. listed.EnumerateArray().Select(n => TrackingRules.Clean(Text(n))).OfType<string>()],
+                JsonValueKind.String => [.. TrackingRules.Lines(listed.GetString()).Where(TrackingRules.IsReadable)],
+                JsonValueKind.Array => [.. listed.EnumerateArray().Select(n => Readable(Text(n))).OfType<string>()],
                 _ => [],
             }
             : [];
         var rows = new List<BatchRow>();
         if (values.TryGetProperty(BatchesKey, out var parts) && parts.ValueKind == JsonValueKind.Array)
         {
-            rows.AddRange(parts.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Take(MaxRows).Select(p => Row(p, "number", QuantityKey, BestBeforeKey)));
+            rows.AddRange(parts.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Take(MaxRows).Select((p, at) => Row(p, "number", QuantityKey, BestBeforeKey, at + 1)));
         }
 
         for (var row = 1; row <= MaxRows; row++)
         {
             var no = row.ToString(CultureInfo.InvariantCulture);
-            rows.Add(Row(values, BatchKey + no, QuantityKey + no, BestBeforeKey + no));
+            rows.Add(Row(values, BatchKey + no, QuantityKey + no, BestBeforeKey + no, row));
         }
 
         return new TrackingNumbers(item, serials, [.. rows.Where(r => r.Number is not null || r.Quantity is not null || r.BestBefore is not null)]);
@@ -123,8 +127,15 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
         return parts;
     }
 
-    private static BatchRow Row(JsonElement from, string number, string quantity, string bestBefore) =>
-        new(TrackingRules.Clean(Text(from, number)), Quantity(from, quantity), Day(Text(from, bestBefore)));
+    /// <summary>The same numbers with the quantity of every batch written down: which part of them an invoice over less stands for can no longer be guessed.</summary>
+    public TrackingNumbers Settled(decimal quantity) =>
+        Batches.Count < 2 ? this : this with { Batches = [.. Parts(quantity).Select((p, at) => new BatchRow(p.Number, p.Quantity, p.BestBefore) { Row = Batches[at].Row })] };
+
+    private static BatchRow Row(JsonElement from, string number, string quantity, string bestBefore, int row) =>
+        new(Readable(Text(from, number)), Quantity(from, quantity), Day(Text(from, bestBefore))) { Row = row };
+
+    /// <summary>The number without what surrounds it; none when it has characters nobody can read (and the database not keep).</summary>
+    private static string? Readable(string? text) => TrackingRules.Clean(text) is { } number && TrackingRules.IsReadable(number) ? number : null;
 
     private static string? Text(JsonElement from, string key) => from.TryGetProperty(key, out var value) ? Text(value) : null;
 
@@ -144,12 +155,17 @@ internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials
 
         if (value.ValueKind == JsonValueKind.Number)
         {
-            return value.TryGetDecimal(out var number) ? number : null;
+            return value.TryGetDecimal(out var number) ? Bounded(number) : value.GetDouble() < 0d ? -TooMuch : TooMuch;
         }
 
         var text = Text(value)?.Trim();
-        return text is { Length: > 0 } && decimal.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var typed) ? typed : null;
+        return text is { Length: > 0 } && decimal.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var typed) ? Bounded(typed) : null;
     }
+
+    /// <summary>More than anything can be is too much still, and the sum of all rows stays a number.</summary>
+    private const decimal TooMuch = StockRules.MaxQuantity + 1m;
+
+    private static decimal Bounded(decimal quantity) => Math.Clamp(quantity, -TooMuch, TooMuch);
 
     private static DateOnly? Day(string? text) => DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 }

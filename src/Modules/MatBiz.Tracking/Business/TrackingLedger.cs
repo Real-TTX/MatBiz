@@ -11,11 +11,11 @@ namespace MatBiz.Tracking.Business;
 /// <summary>A number that cannot be, and why.</summary>
 /// <param name="Code">The fixed code.</param>
 /// <param name="Key">The key of the text.</param>
-/// <param name="Number">The number: also the first value of the text.</param>
-/// <param name="More">The other values of the text.</param>
-internal sealed record Refusal(string Code, string Key, string Number, params string[] More)
+/// <param name="Number">The number.</param>
+/// <param name="Args">The values of the text.</param>
+internal sealed record Refusal(string Code, string Key, string Number, params string[] Args)
 {
-    public BizException Error(string? field) => TrackingError.Of(Code, Key, field, [Number, .. More]);
+    public BizException Error(string? field) => TrackingError.Of(Code, Key, field, [.. Args]);
 }
 
 /// <summary>What the numbers of a movement did: the entries that name them, and what could not be.</summary>
@@ -103,19 +103,19 @@ internal sealed class TrackingLedger(TrackingScope scope)
             {
                 if (part.Number.Length is 0 or > TrackingRules.BatchLength)
                 {
-                    moved.Refusals.Add(new Refusal("tracking_number", "tracking.Error.NumberLength", part.Number));
+                    moved.Refusals.Add(TooLong(part.Number, TrackingMode.Batch));
                     continue;
                 }
 
                 if (setup is { BestBeforeRequired: true } && (batch?.BestBefore ?? part.BestBefore) is null)
                 {
-                    moved.Refusals.Add(new Refusal("tracking_best_before", "tracking.Error.BestBefore", part.Number));
+                    moved.Refusals.Add(new Refusal("tracking_best_before", "tracking.Error.BestBefore", part.Number, part.Number));
                     continue;
                 }
 
                 if (setup is not null && batch?.BestBefore is { } known && part.BestBefore is { } typed && known != typed)
                 {
-                    moved.Refusals.Add(new Refusal("tracking_best_before_other", "tracking.Error.BestBeforeOther", part.Number, TrackingScope.Day(known, scope.Actor.Language)));
+                    moved.Refusals.Add(new Refusal("tracking_best_before_other", "tracking.Error.BestBeforeOther", part.Number, part.Number, TrackingScope.Day(known, scope.Actor.Language)));
                     continue;
                 }
 
@@ -125,7 +125,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
 
             if (batch is null)
             {
-                moved.Refusals.Add(new Refusal("tracking_not_in_stock", "tracking.Error.BatchUnknown", part.Number));
+                moved.Refusals.Add(new Refusal("tracking_not_in_stock", "tracking.Error.BatchUnknown", part.Number, part.Number));
                 continue;
             }
 
@@ -145,7 +145,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
         if (goes != quantity)
         {
             moved.Refusals.Add(new Refusal(
-                "tracking_not_in_stock", "tracking.Error.BatchNotEnough", batch.Number, TrackingScope.Number(there, scope.Actor.Language), facts.LocationName ?? "\u2013"));
+                "tracking_not_in_stock", "tracking.Error.BatchNotEnough", batch.Number, batch.Number, TrackingScope.Number(there, scope.Actor.Language), facts.LocationName ?? "\u2013"));
         }
 
         if (goes != 0m)
@@ -157,6 +157,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
             }
 
             level.Quantity += goes;
+            Db.ShowAnew(batch);
             Add(moved, facts, goes).Batch = batch;
         }
 
@@ -168,7 +169,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
     {
         if (number.Length is 0 or > TrackingRules.SerialLength)
         {
-            moved.Refusals.Add(new Refusal("tracking_number", "tracking.Error.NumberLength", number));
+            moved.Refusals.Add(TooLong(number, TrackingMode.Serial));
             return null;
         }
 
@@ -178,7 +179,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
         {
             if (serial is { Status: SerialStatus.InStock })
             {
-                moved.Refusals.Add(new Refusal("tracking_already_in_stock", "tracking.Error.AlreadyInStock", number));
+                moved.Refusals.Add(new Refusal("tracking_already_in_stock", "tracking.Error.AlreadyInStock", number, number));
                 return null;
             }
 
@@ -195,7 +196,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
 
         if (serial is not { Status: SerialStatus.InStock })
         {
-            moved.Refusals.Add(new Refusal("tracking_not_in_stock", "tracking.Error.SerialNotInStock", number));
+            moved.Refusals.Add(new Refusal("tracking_not_in_stock", "tracking.Error.SerialNotInStock", number, number));
             return null;
         }
 
@@ -203,7 +204,7 @@ internal sealed class TrackingLedger(TrackingScope scope)
         {
             var places = await scope.PlacesAsync(ct);
             moved.Refusals.Add(new Refusal(
-                "tracking_not_in_stock", "tracking.Error.SerialElsewhere", number, serial.LocationAppId is { } at && places.TryGetValue(at, out var name) ? name : "\u2013"));
+                "tracking_not_in_stock", "tracking.Error.SerialElsewhere", number, number, serial.LocationAppId is { } at && places.TryGetValue(at, out var name) ? name : "\u2013"));
             return null;
         }
 
@@ -245,6 +246,8 @@ internal sealed class TrackingLedger(TrackingScope scope)
             Reason = reason,
         };
     }
+
+    private static Refusal TooLong(string number, TrackingMode mode) => new("tracking_number", "tracking.Error.NumberLength", number, TrackingScope.LengthOf(mode));
 
     private async Task<BatchLevel?> LevelAsync(Batch batch, Guid location, CancellationToken ct) =>
         Db.BatchLevel.Local.FirstOrDefault(l => l.LocationAppId == location && (l.Batch == batch || (batch.Id != 0 && l.BatchId == batch.Id)))

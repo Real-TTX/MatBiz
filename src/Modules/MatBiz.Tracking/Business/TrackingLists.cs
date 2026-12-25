@@ -97,10 +97,10 @@ public static class TrackingLists
         ],
         Sorts =
         [
-            // what has no date comes last, whichever way
+            // what is gone comes last and what has no date before it, whichever way: nobody looks for a date of what is not there
             new SortSpec<BatchListRow>("bestBefore", "tracking.Sort.BestBefore", (all, descending) => descending
-                ? all.OrderBy(r => r.Batch.BestBefore == null).ThenByDescending(r => r.Batch.BestBefore)
-                : all.OrderBy(r => r.Batch.BestBefore == null).ThenBy(r => r.Batch.BestBefore)),
+                ? all.OrderBy(r => r.OnHand == 0m).ThenBy(r => r.Batch.BestBefore == null).ThenByDescending(r => r.Batch.BestBefore)
+                : all.OrderBy(r => r.OnHand == 0m).ThenBy(r => r.Batch.BestBefore == null).ThenBy(r => r.Batch.BestBefore)),
             SortSpec<BatchListRow>.By("number", "tracking.Sort.Number", r => r.Batch.Number),
             SortSpec<BatchListRow>.By("quantity", "tracking.Sort.Quantity", r => r.OnHand),
             SortSpec<BatchListRow>.By("created", "tracking.Sort.Created", r => r.Batch.Id),

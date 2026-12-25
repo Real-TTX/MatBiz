@@ -52,7 +52,9 @@ internal sealed class SerialSource(IBizHost host, SerialService serials) : IReco
         TrackingModule.SerialIcon);
 }
 
-/// <summary>The tab "Serien &amp; Chargen" at an item the stock counts, with the movements that wait.</summary>
+/// <summary>
+/// The tab "Serien &amp; Chargen" at an item the stock counts, with the movements that wait; also at one that is counted no more, as long as it is still set to numbers.
+/// </summary>
 internal sealed class ItemTrackingTab(IBizHost host, TrackingScope scope, TrackingSetupService setups) : IRecordTabs
 {
     /// <summary>The key of the tab.</summary>
@@ -63,7 +65,8 @@ internal sealed class ItemTrackingTab(IBizHost host, TrackingScope scope, Tracki
     public async Task<IReadOnlyList<RecordTabDto>> ForAsync(RecordRef record, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        if (!host.Actor.Has(TrackingRights.Read) || await scope.Items.FindAsync(record.Id, ct) is not { TracksStock: true } || await setups.GetAsync(record.Id, ct) is not { } setup)
+        if (!host.Actor.Has(TrackingRights.Read) || await scope.Items.FindAsync(record.Id, ct) is not { } item || await setups.GetAsync(record.Id, ct) is not { } setup
+            || (!item.TracksStock && setup.Mode == TrackingMode.None))
         {
             return [];
         }
@@ -100,7 +103,8 @@ internal sealed class ExpiringTile(BatchService batches) : ITile
         {
             Icon = TrackingModule.BatchIcon,
             Href = TrackingModule.ExpiringPage,
-            Kpi = new KpiTile(context.Number(count), Note: summary.Expired == 0 ? context.Text("tracking.Tile.Expiring.None") : context.Text("tracking.Tile.Expiring.Over", context.Number(summary.Expired))) { RawValue = count },
+            Kpi = new KpiTile(context.Number(count), Note: count == 0 ? context.Text("tracking.Tile.Expiring.None")
+                : summary.Expired > 0 ? context.Text("tracking.Tile.Expiring.Over", context.Number(summary.Expired)) : null) { RawValue = count },
         };
     }
 }

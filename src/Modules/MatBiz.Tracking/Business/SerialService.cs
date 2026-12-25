@@ -49,7 +49,7 @@ public sealed class SerialService
     public async Task<IReadOnlyList<SerialDto>> FindAsync(string number, Guid? itemAppId = null, CancellationToken ct = default)
     {
         _scope.Demand(TrackingRights.Read);
-        return TrackingRules.Clean(number) is { } clean
+        return TrackingRules.Clean(number) is { } clean && TrackingRules.IsReadable(clean)
             ? await DtosAsync(await Db.Serial.AsNoTracking().Where(s => s.Number == clean && (itemAppId == null || s.ItemAppId == itemAppId)).OrderBy(s => s.Id).Take(TrackingLists.PageSize).ToListAsync(ct), ct)
             : [];
     }

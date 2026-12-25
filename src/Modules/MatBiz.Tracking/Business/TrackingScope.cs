@@ -6,6 +6,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
+using MatBiz.Domain.Tracking;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
@@ -15,6 +16,7 @@ using MatBiz.Kernel.Texts;
 using MatBiz.Tracking.Data;
 using MatBiz.Tracking.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tracking.Business;
@@ -22,6 +24,11 @@ namespace MatBiz.Tracking.Business;
 /// <summary>What the services of the module share in one call: who acts, today in the company, the settings, the contracts of other modules and how an item is tracked.</summary>
 internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext db, IBizHost host, ICompanyClock clock, IModuleSettings<TrackingModule> settings)
 {
+    /// <summary>How often it asks for an item another one holds before it waits in line.</summary>
+    private const int Attempts = 200;
+
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(50);
+
     public TrackingDbContext Db => db;
 
     public IBizHost Host => host;
@@ -75,6 +82,43 @@ internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext
     /// <summary>How an item is tracked; null for one nobody set.</summary>
     public Task<ItemTracking?> SetupAsync(Guid item, CancellationToken ct) => db.ItemTracking.AsNoTracking().FirstOrDefaultAsync(t => t.ItemAppId == item, ct);
 
+    /// <summary>How an item is tracked while the stock counts it; null for one without numbers, and for one nobody counts any more: it asks for none, whatever is set.</summary>
+    public async Task<ItemTracking?> TrackedAsync(Guid item, CancellationToken ct) =>
+        await SetupAsync(item, ct) is { Mode: not TrackingMode.None } setup && await Items.FindAsync(item, ct) is not { TracksStock: false } ? setup : null;
+
+    /// <summary>
+    /// A transaction that holds the item. Whoever has to wait gives its connection back meanwhile: the one that holds the item reads the stock and the documents on
+    /// others, and many bookings of one item at once would leave it none.
+    /// </summary>
+    public async Task<IDbContextTransaction> HoldAsync(Guid item, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var transaction = await db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                if (attempt == Attempts)
+                {
+                    await db.HoldItemAsync(item, ct);
+                    return transaction;
+                }
+
+                if (await db.TryHoldItemAsync(item, ct))
+                {
+                    return transaction;
+                }
+            }
+            catch
+            {
+                await transaction.DisposeAsync();
+                throw;
+            }
+
+            await transaction.DisposeAsync();
+            await Task.Delay(Pause, ct);
+        }
+    }
+
     /// <summary>
     /// Follows the journal of an item before a number is refused or accepted for good: the event of the booking just before may still be on its way. On a connection
     /// of its own, for the caller may be inside a booking that is taken back.
@@ -110,6 +154,9 @@ internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext
 
     /// <summary>A quantity in <paramref name="language"/>, without zeros at its end.</summary>
     public static string Number(decimal quantity, string? language) => quantity.ToString("#,##0.###", CultureOf(language));
+
+    /// <summary>The most characters of a number, as an error names them.</summary>
+    public static string LengthOf(TrackingMode mode) => (mode == TrackingMode.Serial ? TrackingRules.SerialLength : TrackingRules.BatchLength).ToString(CultureInfo.InvariantCulture);
 
     private static CultureInfo CultureOf(string? language) => CultureInfo.GetCultureInfo(BizLanguages.Normalize(language) == "de" ? "de-DE" : "en-GB");
 }

@@ -1,8 +1,12 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Rights;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
+using MatBiz.Domain.Tax;
 using MatBiz.Domain.Transfer;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Tracking.Data;
 using MatBiz.Tracking.Models;
@@ -40,43 +44,99 @@ public sealed class TraceService
     }
 
     /// <summary>
-    /// Everybody a batch went to, as a CSV file for a recall: contact, city, document, day, quantity. What came back with a cancelled delivery note is not in it. It needs the
-    /// right to export and the right to read every kind of document in it, so that no list is short without saying so.
+    /// Everybody a batch went to, as a CSV file for a recall: contact, city, document, day, quantity. What came back with a cancelled delivery note is not in it, nor what a
+    /// supplier or a stocktake took. Deliveries that may be of the batch but whose numbers nobody confirmed yet are in it too and say so. It needs the right to export and
+    /// the right to read every kind of document in it, so that no list is short without saying so.
     /// </summary>
     /// <returns>The name of the file and its content; null when there is no such batch.</returns>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<(string Name, byte[] Content)?> RecipientsCsvAsync(Guid batchAppId, CancellationToken ct = default)
     {
         _scope.Demand(TrackingRights.Read, KernelRights.TransferExport);
-        if (await TraceBatchAsync(batchAppId, ct) is not { } trace)
+        if (await Db.Batch.AsNoTracking().FirstOrDefaultAsync(b => b.AppId == batchAppId, ct) is not { } batch)
         {
             return null;
         }
 
-        var kinds = await Db.TrackingEntry.AsNoTracking().Where(t => t.Batch!.AppId == batchAppId && t.Quantity < 0m && t.DocumentType != null).Select(t => t.DocumentType!).Distinct().ToListAsync(ct);
-        if (!kinds.TrueForAll(_scope.Sees))
+        var went = await RecipientsAsync(batch, ct);
+        if (!went.TrueForAll(r => _scope.Sees(r.DocumentType)))
         {
             throw new BizException("forbidden", "kernel.Error.Forbidden");
         }
 
-        var went = trace.Issued.Where(s => s is { IsReturn: false, DocumentId: not null } && s.Quantity > s.Returned && s.DocumentType?.StartsWith("purchasing.", StringComparison.Ordinal) != true).ToList();
-        var contacts = went.Select(s => s.ContactId).OfType<Guid>().Distinct().ToList() is { Count: > 0 } ids
+        var item = (await _scope.ItemsAsync([batch.ItemAppId], ct)).GetValueOrDefault(batch.ItemAppId);
+        var contacts = went.Select(r => r.ContactId).OfType<Guid>().Distinct().ToList() is { Count: > 0 } ids
             ? (await _scope.Contacts.FindManyAsync(ids, ct)).ToDictionary(c => c.AppId)
             : [];
         var language = _scope.Actor.Language;
         string T(string key) => Text.In(language, "tracking.Recipients." + key);
-        var rows = went.Select(IReadOnlyList<string?> (s) =>
+        var rows = went.Select(IReadOnlyList<string?> (r) =>
         {
-            var contact = s.ContactId is { } id ? contacts.GetValueOrDefault(id) : null;
+            var contact = r.ContactId is { } id ? contacts.GetValueOrDefault(id) : null;
             return
             [
-                contact?.Number, s.ContactName ?? contact?.Name, contact?.City, s.DocumentNumber, TrackingScope.Day(s.Date, language), TrackingScope.Number(s.Quantity - s.Returned, language), trace.Unit,
-                trace.Number, trace.ItemNumber, trace.ItemName,
+                contact?.Number, r.ContactName ?? contact?.Name, contact?.City, r.DocumentNumber, r.Date is { } day ? TrackingScope.Day(day, language) : null, TrackingScope.Number(r.Quantity, language),
+                item?.UnitLabel, batch.Number, item?.Number, item?.Name, T(r.IsConfirmed ? "Confirmed" : "Unconfirmed"),
             ];
         }).ToList();
-        var content = Csv.Write([T("ContactNumber"), T("Contact"), T("City"), T("Document"), T("Date"), T("Quantity"), T("Unit"), T("Batch"), T("ItemNumber"), T("Item")], rows);
-        var name = string.Concat(trace.Number.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '-'));
+        var content = Csv.Write([T("ContactNumber"), T("Contact"), T("City"), T("Document"), T("Date"), T("Quantity"), T("Unit"), T("Batch"), T("ItemNumber"), T("Item"), T("Assignment")], rows);
+        var name = string.Concat(batch.Number.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '-'));
         return (T("File") + "-" + name + ".csv", content);
+    }
+
+    /// <summary>Whether <see cref="RecipientsCsvAsync"/> has anybody to name and answers who asks.</summary>
+    public async Task<bool> MayExportAsync(Guid batchAppId, CancellationToken ct = default) =>
+        _scope.Actor.Has(TrackingRights.Read) && _scope.Actor.Has(KernelRights.TransferExport)
+        && await Db.Batch.AsNoTracking().FirstOrDefaultAsync(b => b.AppId == batchAppId, ct) is { } batch
+        && await RecipientsAsync(batch, ct) is { Count: > 0 } went && went.TrueForAll(r => _scope.Sees(r.DocumentType));
+
+    /// <summary>Who has something of a batch, or may have.</summary>
+    /// <param name="IsConfirmed">Whether the numbers of the movement are known; else it waits for them, or the goods were not booked out yet.</param>
+    private sealed record Recipient(string DocumentType, string? DocumentNumber, Guid? ContactId, string? ContactName, DateOnly? Date, decimal Quantity, bool IsConfirmed);
+
+    private async Task<List<Recipient>> RecipientsAsync(Batch batch, CancellationToken ct)
+    {
+        // a customer is who gets goods with a document of ours: neither the supplier who took back his own nor a stocktake
+        bool Goes(TrackingEntry entry) => entry is { Quantity: < 0m, ReversalOfId: null } && _scope.Types.Find(entry.DocumentType) is { } type && type.Definition.Direction != TaxDirection.Input;
+
+        var entries = await EntriesAsync(e => e.Where(t => t.BatchId == batch.Id), ct);
+        var back = entries.Where(e => e.ReversalOfId is not null).GroupBy(e => e.ReversalOfId!.Value).ToDictionary(g => g.Key, g => Math.Abs(g.Sum(e => e.Quantity)));
+        var found = entries.Where(Goes).GroupBy(e => e.MovementAppId).Select(g => Of(g.First(), g.Sum(e => -e.Quantity - back.GetValueOrDefault(e.AppId)), true)).Where(r => r.Quantity > 0m).ToList();
+
+        // what waits may be of this batch, unless other numbers were named and could not be
+        var waiting = (await Db.TrackingEntry.AsNoTracking()
+                .Where(t => t.ItemAppId == batch.ItemAppId && t.ReplacedById == null && t.Quantity < 0m && (t.State == TrackingEntryState.Open || t.State == TrackingEntryState.Conflict))
+                .OrderBy(t => t.Sequence).ToListAsync(ct))
+            .Where(t => Goes(t) && (t.Wanted is null || t.Wanted.Split('\n').Contains(batch.Number, StringComparer.Ordinal))).ToList();
+        found.AddRange(waiting.Select(t => Of(t, -t.Quantity, false)));
+
+        // the customer has the goods, the stock not yet: they leave with the order, or with nothing at all
+        var documents = waiting.Select(t => t.DocumentAppId).OfType<Guid>().ToHashSet();
+        var claims = await Db.TrackingClaim.AsNoTracking().Where(c => c.ItemAppId == batch.ItemAppId && c.Number == batch.Number).OrderBy(c => c.Id).ToListAsync(ct);
+        foreach (var note in claims.Where(c => !documents.Contains(c.DocumentAppId) && !(c.OrderAppId is { } order && documents.Contains(order))).GroupBy(c => c.DocumentAppId))
+        {
+            var document = await NoteAsync(note.Key, ct);
+            found.Add(new Recipient(SalesDocuments.Delivery, note.First().DocumentNumber, document?.ContactId, document?.Contact?.Name, document?.DocumentDate, note.Sum(c => c.Quantity), false));
+        }
+
+        return found;
+
+        static Recipient Of(TrackingEntry entry, decimal quantity, bool isConfirmed) =>
+            new(entry.DocumentType!, entry.DocumentNumber, entry.ContactAppId, entry.ContactName, entry.MovementDate, quantity, isConfirmed);
+    }
+
+    /// <summary>The delivery note, whoever asks: whether it may be seen is decided for the file as a whole.</summary>
+    private async Task<DocumentDto?> NoteAsync(Guid id, CancellationToken ct)
+    {
+        using var system = _scope.Host.RunAs(BizActor.System(_scope.Actor.CompanyId!.Value));
+        try
+        {
+            return await _scope.Documents.GetAsync(id, ct);
+        }
+        catch (BizException)
+        {
+            return null;
+        }
     }
 
     private Task<List<TrackingEntry>> EntriesAsync(Func<IQueryable<TrackingEntry>, IQueryable<TrackingEntry>> of, CancellationToken ct) =>

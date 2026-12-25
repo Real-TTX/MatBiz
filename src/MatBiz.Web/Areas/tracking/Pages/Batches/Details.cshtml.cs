@@ -27,6 +27,9 @@ public sealed class DetailsModel(BatchService batches, TraceService traces, IRec
 
     public IRecordLinks Links => links;
 
+    /// <summary>Whether the file of recipients is offered: somebody is in it and who asks may see all of it.</summary>
+    public bool MayExport { get; private set; }
+
     /// <summary>The item; null for whoever may not read items.</summary>
     public string? ItemHref => links.HrefOf(new RecordRef(TrackingModule.ItemType, Batch.ItemId));
 
@@ -62,7 +65,7 @@ public sealed class DetailsModel(BatchService batches, TraceService traces, IRec
             return NotFound();
         }
 
-        (Batch, Trace) = (batch, trace);
+        (Batch, Trace, MayExport) = (batch, trace, await traces.MayExportAsync(Id, ct));
         return Page();
     }
 }

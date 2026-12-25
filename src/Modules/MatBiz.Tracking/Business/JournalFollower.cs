@@ -14,7 +14,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Tracking.Data;
 using MatBiz.Tracking.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Tracking.Business;
 
@@ -23,15 +23,10 @@ namespace MatBiz.Tracking.Business;
 /// it: what came twice, late or while the module was off changes nothing, for the place it read to is kept in the transaction of the entries. The stock booked already, so
 /// nothing is refused here: what no number is known for, or a number that cannot be, waits as an entry of its own, and the entries of a movement always give its quantity.
 /// </summary>
-internal sealed class JournalFollower(TrackingScope scope)
+internal sealed partial class JournalFollower(TrackingScope scope, LineClaims claims, ILogger<JournalFollower> logger)
 {
     /// <summary>The movements of one transaction.</summary>
     private const int Batchful = 200;
-
-    /// <summary>How often it asks for an item another one holds before it waits in line.</summary>
-    private const int Attempts = 200;
-
-    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(50);
 
     private readonly TrackingLedger _ledger = new(scope);
 
@@ -41,14 +36,27 @@ internal sealed class JournalFollower(TrackingScope scope)
 
     private TrackingDbContext Db => scope.Db;
 
-    /// <summary>Follows every tracked item: after the module was off, and now and then in case an event got lost.</summary>
+    /// <summary>
+    /// Follows every tracked item: after the module was off, and now and then in case an event got lost. An item that cannot be read stops none of the others: it is
+    /// tried again the next time.
+    /// </summary>
     public async Task CatchUpAllAsync(CancellationToken ct)
     {
         foreach (var item in await Db.ItemTracking.AsNoTracking().Where(t => t.Mode != TrackingMode.None).OrderBy(t => t.Id).Select(t => t.ItemAppId).ToListAsync(ct))
         {
-            await CatchUpAsync(item, ct);
+            try
+            {
+                await CatchUpAsync(item, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                NotFollowed(ex, item);
+            }
         }
     }
+
+    [LoggerMessage(LogLevel.Error, "The journal of the item {Item} could not be followed.")]
+    private partial void NotFollowed(Exception ex, Guid item);
 
     /// <summary>Follows the journal of an item to its end. As the system: which numbers a movement moved does not depend on who asks.</summary>
     /// <returns>The movements it wrote down.</returns>
@@ -66,7 +74,7 @@ internal sealed class JournalFollower(TrackingScope scope)
         while (true)
         {
             Db.ChangeTracker.Clear();
-            await using var transaction = await HoldAsync(item, ct);
+            await using var transaction = await scope.HoldAsync(item, ct);
             var setup = await scope.SetupAsync(item, ct);
             if (setup is null || setup.Mode == TrackingMode.None || await Db.TrackingPosition.FirstOrDefaultAsync(p => p.ItemAppId == item, ct) is not { } position)
             {
@@ -89,6 +97,7 @@ internal sealed class JournalFollower(TrackingScope scope)
 
             for (var at = 0; at < entries.Count; at++)
             {
+                var movement = entries[at].MovementId;
                 if (at + 1 < entries.Count && AreHalves(entries[at], entries[at + 1]))
                 {
                     await TransferAsync(entries[at], entries[at + 1], setup, ct);
@@ -99,7 +108,13 @@ internal sealed class JournalFollower(TrackingScope scope)
                     await FollowAsync(entries[at], setup, ct);
                 }
 
+                await claims.ReleaseAsync(item, Db.TrackingEntry.Local.Where(t => t.MovementAppId == movement), ct);
                 await Db.SaveChangesAsync(ct);
+            }
+
+            if (setup.Mode == TrackingMode.Serial)
+            {
+                await SettlePartsAsync(item, ct);
             }
 
             position.Sequence = entries[^1].Sequence;
@@ -114,36 +129,30 @@ internal sealed class JournalFollower(TrackingScope scope)
     }
 
     /// <summary>
-    /// A transaction that holds the item. Whoever has to wait gives its connection back meanwhile: the one that holds the item reads the stock and the documents on
-    /// others, and many bookings of one item at once would leave it none.
+    /// A part of a piece has no serial number (a count of 1.5, a transfer of a half) and would wait for ever. Once such movements cancel each other out where they were
+    /// booked, nothing is left to name and they are settled; when only all that waits together does, all of it.
     /// </summary>
-    private async Task<IDbContextTransaction> HoldAsync(Guid item, CancellationToken ct)
+    private async Task SettlePartsAsync(Guid item, CancellationToken ct)
     {
-        for (var attempt = 1; ; attempt++)
+        var waiting = await Db.TrackingEntry.Where(t => t.ItemAppId == item && t.ReplacedById == null && (t.State == TrackingEntryState.Open || t.State == TrackingEntryState.Conflict))
+            .OrderBy(t => t.Id).ToListAsync(ct);
+        var parts = waiting.Where(t => decimal.Truncate(t.Quantity) != t.Quantity).ToList();
+        if (parts.Count == 0)
         {
-            var transaction = await Db.Database.BeginTransactionAsync(ct);
-            try
-            {
-                if (attempt == Attempts)
-                {
-                    await Db.HoldItemAsync(item, ct);
-                    return transaction;
-                }
-
-                if (await Db.TryHoldItemAsync(item, ct))
-                {
-                    return transaction;
-                }
-            }
-            catch
-            {
-                await transaction.DisposeAsync();
-                throw;
-            }
-
-            await transaction.DisposeAsync();
-            await Task.Delay(Pause, ct);
+            return;
         }
+
+        var settled = Balanced(parts) ? parts : Balanced(waiting) ? waiting : [];
+        foreach (var entry in settled)
+        {
+            var offset = TrackingLedger.Like(entry, entry.Quantity, TrackingEntryState.Offset);
+            entry.ReplacedById = offset.AppId;
+            Db.TrackingEntry.Add(offset);
+        }
+
+        await Db.SaveChangesAsync(ct);
+
+        static bool Balanced(IReadOnlyList<TrackingEntry> entries) => entries.GroupBy(e => e.LocationAppId).All(g => g.Sum(e => e.Quantity) == 0m);
     }
 
     private static bool AreHalves(StockJournalEntry one, StockJournalEntry other) =>
@@ -156,7 +165,7 @@ internal sealed class JournalFollower(TrackingScope scope)
     {
         var facts = await FactsAsync(movement, ct);
         var refusals = new List<Refusal>();
-        var (left, waits) = await TakeBackAsync(movement, facts, refusals, ct);
+        var (left, waits) = await TakeBackAsync(movement, facts, setup.Mode, refusals, ct);
         if (left != 0m)
         {
             var numbers = await NumbersAsync(movement, facts, setup.Mode, ct);
@@ -183,7 +192,7 @@ internal sealed class JournalFollower(TrackingScope scope)
         {
             entry.Wanted = string.Join('\n', refusals.Select(r => r.Number).Distinct(StringComparer.Ordinal));
             entry.ReasonKey = refusals[0].Key;
-            entry.ReasonArgs = string.Join('\n', [refusals[0].Number, .. refusals[0].More]);
+            entry.ReasonArgs = string.Join('\n', refusals[0].Args);
         }
 
         Db.TrackingEntry.Add(entry);
@@ -245,10 +254,10 @@ internal sealed class JournalFollower(TrackingScope scope)
 
     /// <summary>
     /// A document whose goods move once more the other way (a cancelled delivery note, a goods receipt taken back) takes back what its first booking moved: the same
-    /// numbers. What still waited then is settled with it.
+    /// numbers. What still waited then is settled with it. Numbers of the other kind (the item was tracked in another way then) are nobody's any more: what comes back waits.
     /// </summary>
     /// <returns>What is left for the numbers of the document, and what waits because a number is not there any more.</returns>
-    private async Task<(decimal Left, decimal Waits)> TakeBackAsync(StockJournalEntry movement, TrackingEntry facts, List<Refusal> refusals, CancellationToken ct)
+    private async Task<(decimal Left, decimal Waits)> TakeBackAsync(StockJournalEntry movement, TrackingEntry facts, TrackingMode mode, List<Refusal> refusals, CancellationToken ct)
     {
         if (movement is not { Booking: not null, DocumentId: not null, Kind: StockMovementKind.Receipt or StockMovementKind.Issue })
         {
@@ -257,7 +266,8 @@ internal sealed class JournalFollower(TrackingScope scope)
 
         var before = await Db.TrackingEntry.Include(t => t.Batch).Include(t => t.Serial)
             .Where(t => t.ItemAppId == movement.ItemId && t.DocumentAppId == movement.DocumentId && t.DocumentType == movement.DocumentType && t.Booking != movement.Booking
-                        && t.ReplacedById == null && t.ReversalOfId == null && t.State != TrackingEntryState.Offset)
+                        && t.ReplacedById == null && t.ReversalOfId == null && t.State != TrackingEntryState.Offset
+                        && (t.State != TrackingEntryState.Assigned || (mode == TrackingMode.Serial ? t.SerialId != null : t.BatchId != null)))
             .OrderBy(t => t.Sequence).ThenBy(t => t.Id).ToListAsync(ct);
         if (before.Count == 0)
         {
@@ -385,7 +395,7 @@ internal sealed class JournalFollower(TrackingScope scope)
         var lines = LinesOf(document, movement).Where(l => !taken.Contains(l.Id)).ToList();
         var line = lines.FirstOrDefault(l => StockRules.Round(Math.Abs(l.Quantity)) == Math.Abs(movement.Quantity)) ?? lines.FirstOrDefault();
         facts.LineAppId = line?.Id;
-        return Of(line, movement.ItemId);
+        return TrackingLineExtension.Of(line, movement.ItemId);
     }
 
     /// <summary>The goods of an order went out with the order itself: its delivery notes name the numbers. What earlier movements of the order took is not taken again.</summary>
@@ -396,7 +406,7 @@ internal sealed class JournalFollower(TrackingScope scope)
         {
             if (await DocumentAsync(successor.TypeId, successor.Id, ct) is { } delivery)
             {
-                numbers.AddRange(LinesOf(delivery, movement).Select(l => Of(l, movement.ItemId) is var line ? line with { Batches = [.. line.Parts(l.Quantity).Select(p => new BatchRow(p.Number, p.Quantity, p.BestBefore))] } : line));
+                numbers.AddRange(LinesOf(delivery, movement).Select(l => TrackingLineExtension.Of(l, movement.ItemId) is var line ? line with { Batches = [.. line.Parts(l.Quantity).Select(p => new BatchRow(p.Number, p.Quantity, p.BestBefore))] } : line));
             }
         }
 
@@ -428,11 +438,6 @@ internal sealed class JournalFollower(TrackingScope scope)
         var direction = scope.Types.Find(document.TypeId)?.Definition.Direction == TaxDirection.Input ? 1 : -1;
         return document.Lines.Where(l => l.ItemId == movement.ItemId && Math.Sign(l.Quantity) * direction == Math.Sign(movement.Quantity));
     }
-
-    private static TrackingNumbers Of(DocumentLineDto? line, Guid item) =>
-        line is not null && line.Extensions.TryGetValue(TrackingNames.Numbers, out var data) && TrackingNumbers.Read(data) is var numbers && (numbers.Item is null || numbers.Item == item)
-            ? numbers
-            : TrackingNumbers.None;
 
     // ------------------------------------------------------------------------------------------------------------- transfers
 

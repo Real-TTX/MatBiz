@@ -7,7 +7,7 @@ using MatBiz.Kernel.Data;
 namespace MatBiz.Tracking.Models;
 
 /// <summary>How an item is tracked (table <c>tracking.ItemTracking</c>): one row for each item somebody set.</summary>
-[RecordType("tracking.setup")]
+[RecordType(TrackingModule.SetupType)]
 internal sealed class ItemTracking : CompanyEntity, IAuditChild
 {
     /// <summary>The item (its <c>AppId</c> in the module items).</summary>
@@ -97,6 +97,33 @@ internal sealed class BatchLevel : BizEntity, ICompanyOwned, INotAudited, INotIn
 
     public Guid LocationAppId { get; set; }
 
+    public decimal Quantity { get; set; }
+}
+
+/// <summary>
+/// A number an issued delivery note names whose goods did not move yet (table <c>tracking.TrackingClaim</c>): no other document may take it. It is deleted once the
+/// goods left or the note is cancelled.
+/// </summary>
+internal sealed class TrackingClaim : BizEntity, ICompanyOwned, INotAudited, INotInChangeLog
+{
+    public long CompanyId { get; set; }
+
+    /// <summary>The delivery note.</summary>
+    public Guid DocumentAppId { get; set; }
+
+    public string? DocumentNumber { get; set; }
+
+    /// <summary>The order it was made from.</summary>
+    public Guid? OrderAppId { get; set; }
+
+    public Guid LineAppId { get; set; }
+
+    public Guid ItemAppId { get; set; }
+
+    /// <summary>The serial number or the batch.</summary>
+    public string Number { get; set; } = string.Empty;
+
+    /// <summary>How much of it still lies there for the note.</summary>
     public decimal Quantity { get; set; }
 }
 

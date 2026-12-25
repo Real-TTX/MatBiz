@@ -15,9 +15,14 @@ public sealed class TrackingSetupService
 
     private readonly TrackingScope _scope;
 
+    /// <summary>How often a change of the kind starts again because the item was booked in between.</summary>
+    private const int Attempts = 5;
+
     private readonly JournalFollower _follower;
 
-    internal TrackingSetupService(TrackingScope scope, JournalFollower follower) => (_scope, _follower) = (scope, follower);
+    private readonly LineClaims _claims;
+
+    internal TrackingSetupService(TrackingScope scope, JournalFollower follower, LineClaims claims) => (_scope, _follower, _claims) = (scope, follower, claims);
 
     private TrackingDbContext Db => _scope.Db;
 
@@ -56,7 +61,24 @@ public sealed class TrackingSetupService
             throw TrackingError.Of("not_tracked", "tracking.Error.NotCounted", nameof(input.Mode), item.Name);
         }
 
-        // what is booked already counts before anybody decides
+        // what is booked already counts before anybody decides; what is booked between the two is read first
+        for (var attempt = 1; !await TryAsync(itemAppId, item, input, revision ?? input.Revision, ct); attempt++)
+        {
+            if (attempt == Attempts)
+            {
+                throw TrackingError.Of("tracking_open", "tracking.Error.Open", nameof(input.Mode));
+            }
+        }
+
+        // a booking between the look at the stock and the commit found no tracked item: its movement is read now
+        await _follower.CatchUpAsync(itemAppId, ct);
+        Db.ChangeTracker.Clear();
+        return await DtoAsync(item, ct);
+    }
+
+    /// <returns>False when a movement nobody read yet stands in the way of the change.</returns>
+    private async Task<bool> TryAsync(Guid itemAppId, ItemRef item, TrackingSetupInput input, long? revision, CancellationToken ct)
+    {
         await _follower.CatchUpAsync(itemAppId, ct);
         Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
@@ -69,10 +91,10 @@ public sealed class TrackingSetupService
                 Db.ItemTracking.Add(setup);
             }
 
-            Db.ExpectRevision(setup, revision ?? input.Revision);
-            if (setup.Mode != input.Mode)
+            Db.ExpectRevision(setup, revision);
+            if (setup.Mode != input.Mode && !await StartAsync(itemAppId, item, setup.Mode, ct))
             {
-                await StartAsync(itemAppId, item, setup.Mode, ct);
+                return false;
             }
 
             setup.Mode = input.Mode;
@@ -82,14 +104,12 @@ public sealed class TrackingSetupService
             await transaction.CommitAsync(ct);
         }
 
-        // a booking between the look at the stock and the commit found no tracked item: its movement is read now
-        await _follower.CatchUpAsync(itemAppId, ct);
-        Db.ChangeTracker.Clear();
-        return await DtoAsync(item, ct);
+        return true;
     }
 
     /// <summary>The kind changes: the journal counts from where the stock is nothing.</summary>
-    private async Task StartAsync(Guid itemAppId, ItemRef item, TrackingMode before, CancellationToken ct)
+    /// <returns>False when a movement of the old kind was not read yet: its number would stay where it is for ever.</returns>
+    private async Task<bool> StartAsync(Guid itemAppId, ItemRef item, TrackingMode before, CancellationToken ct)
     {
         if (before != TrackingMode.None && await Waiting(itemAppId).AnyAsync(ct))
         {
@@ -108,12 +128,32 @@ public sealed class TrackingSetupService
             position = new TrackingPosition { ItemAppId = itemAppId };
             Db.TrackingPosition.Add(position);
         }
+        else if (before != TrackingMode.None && position.Sequence < now.Sequence)
+        {
+            return false;
+        }
 
         position.Sequence = now.Sequence;
+        await _claims.DropAsync(itemAppId, ct);
+        return true;
     }
 
     private IQueryable<TrackingEntry> Waiting(Guid item) => Db.TrackingEntry.AsNoTracking()
         .Where(t => t.ItemAppId == item && t.ReplacedById == null && (t.State == TrackingEntryState.Open || t.State == TrackingEntryState.Conflict));
+
+    /// <summary>The settings of the ids for whoever reads the changes; one whose item is gone is missing.</summary>
+    internal async Task<IReadOnlyDictionary<Guid, TrackingSetupDto>> ManyAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var rows = await Db.ItemTracking.AsNoTracking().Where(t => ids.Contains(t.AppId)).Select(t => new { t.AppId, t.ItemAppId }).ToListAsync(ct);
+        var items = await _scope.ItemsAsync(rows.Select(r => r.ItemAppId), ct);
+        var found = new Dictionary<Guid, TrackingSetupDto>();
+        foreach (var row in rows.Where(r => items.ContainsKey(r.ItemAppId)))
+        {
+            found[row.AppId] = await DtoAsync(items[row.ItemAppId], ct);
+        }
+
+        return found;
+    }
 
     private async Task<TrackingSetupDto> DtoAsync(ItemRef item, CancellationToken ct)
     {
@@ -130,11 +170,22 @@ public sealed class TrackingSetupService
             Mode = setup?.Mode ?? TrackingMode.None,
             BestBeforeRequired = setup?.BestBeforeRequired ?? false,
             WarnDays = setup?.WarnDays,
-            CanChangeMode = item.TracksStock && open == 0 && levels.All(l => l == 0m),
+            CanChangeMode = (item.TracksStock || setup is { Mode: not TrackingMode.None }) && open == 0 && levels.All(l => l == 0m),
             OnHand = levels.Sum(),
             Open = open,
         };
     }
+}
+
+/// <summary>How items are tracked for <c>GET changes</c> (K-16): the answer of <c>GET tracking/items/{itemId}</c>, and only for whoever may read it.</summary>
+internal sealed class SetupChangeRecords(TrackingSetupService setups) : Kernel.Client.IChangeRecords
+{
+    public string RecordType => TrackingModule.SetupType;
+
+    public string? ReadPermission => TrackingRights.Read;
+
+    public async Task<IReadOnlyDictionary<Guid, object>> ReadAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        (await setups.ManyAsync(ids, ct)).ToDictionary(s => s.Key, s => (object)s.Value);
 }
 
 /// <summary><see cref="ITrackingReader"/> while the module is on.</summary>
@@ -143,7 +194,7 @@ internal sealed class TrackingReader(TrackingScope scope) : ITrackingReader
     public bool Available => true;
 
     public async Task<TrackingMode> ModeAsync(Guid itemId, CancellationToken ct = default) =>
-        scope.Actor.CompanyId is null ? TrackingMode.None : (await scope.SetupAsync(itemId, ct))?.Mode ?? TrackingMode.None;
+        scope.Actor.CompanyId is null ? TrackingMode.None : (await scope.TrackedAsync(itemId, ct))?.Mode ?? TrackingMode.None;
 
     public async Task<IReadOnlyList<TrackedNumberDto>> NumbersOfLineAsync(Guid documentId, Guid lineId, CancellationToken ct = default)
     {

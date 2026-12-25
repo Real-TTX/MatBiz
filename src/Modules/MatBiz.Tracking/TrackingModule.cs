@@ -1,7 +1,9 @@
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
+using MatBiz.Kernel.Client;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
@@ -16,6 +18,7 @@ using MatBiz.Kernel.Todos;
 using MatBiz.Tracking.Business;
 using MatBiz.Tracking.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Tracking;
 
@@ -42,6 +45,9 @@ public sealed class TrackingModule : BizModule
 
     /// <summary>The kind of record of an item in the module items.</summary>
     public const string ItemType = "items.item";
+
+    /// <summary>The kind of record of how an item is tracked.</summary>
+    public const string SetupType = "tracking.setup";
 
     /// <summary>The icon of the module and of a serial number.</summary>
     public const string SerialIcon = "list-ordered";
@@ -103,6 +109,8 @@ public sealed class TrackingModule : BizModule
         .Event<TrackingNumberEvent>(TrackingEvents.BatchExpiring, 1, "tracking.Event.BatchExpiring", TrackingRights.Read)
         .Event<TrackingNumberEvent>(TrackingEvents.SerialRegistered, 1, "tracking.Event.SerialRegistered", TrackingRights.Read)
         .On<MovementHandler>(StockEvents.MovementBooked)
+        .On<DeliveryClaimHandler>(SalesEvents.DeliveryIssued)
+        .On<DeliveryClaimHandler>(SalesEvents.DeliveryCancelled)
         .RecordType(TrackingNames.BatchRecord, "tracking.Record.Batch", BatchIcon, BatchDetailsPage + "?id={id}", TrackingRights.Read)
         .RecordSource<BatchSource>()
         .RecordType(TrackingNames.SerialRecord, "tracking.Record.Serial", SerialIcon, SerialDetailsPage + "?id={id}", TrackingRights.Read)
@@ -117,12 +125,14 @@ public sealed class TrackingModule : BizModule
     {
         services.AddScoped(sp => new TrackingScope(
             sp, sp.GetRequiredService<TrackingDbContext>(), sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ICompanyClock>(), sp.GetRequiredService<IModuleSettings<TrackingModule>>()));
-        services.AddScoped(sp => new JournalFollower(sp.GetRequiredService<TrackingScope>()));
+        services.AddScoped(sp => new LineClaims(sp.GetRequiredService<TrackingScope>()));
+        services.AddScoped(sp => new JournalFollower(sp.GetRequiredService<TrackingScope>(), sp.GetRequiredService<LineClaims>(), sp.GetRequiredService<ILogger<JournalFollower>>()));
         services.AddScoped(sp => new TrackingReader(sp.GetRequiredService<TrackingScope>()));
-        services.AddScoped(sp => new TrackingSetupService(sp.GetRequiredService<TrackingScope>(), sp.GetRequiredService<JournalFollower>()));
+        services.AddScoped(sp => new TrackingSetupService(sp.GetRequiredService<TrackingScope>(), sp.GetRequiredService<JournalFollower>(), sp.GetRequiredService<LineClaims>()));
+        services.AddChangeRecords<SetupChangeRecords>();
         services.AddScoped(sp => new BatchService(sp.GetRequiredService<TrackingScope>()));
         services.AddScoped(sp => new SerialService(sp.GetRequiredService<TrackingScope>()));
-        services.AddScoped(sp => new AssignmentService(sp.GetRequiredService<TrackingScope>(), sp.GetRequiredService<JournalFollower>()));
+        services.AddScoped(sp => new AssignmentService(sp.GetRequiredService<TrackingScope>(), sp.GetRequiredService<JournalFollower>(), sp.GetRequiredService<LineClaims>()));
         services.AddScoped(sp => new TraceService(sp.GetRequiredService<TrackingScope>()));
         services.AddTodoSource<OpenTodoSource>();
         services.AddSingleton(new ListSource(TrackingLists.BatchList, BatchPage, async (sp, ct) =>
@@ -133,10 +143,11 @@ public sealed class TrackingModule : BizModule
         services.AddDemoData<TrackingDemo>();
     }
 
-    /// <summary>The stock went on while the module was off: its journal is read from where the module stopped.</summary>
-    public override Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
+    /// <summary>The stock went on while the module was off: its journal is read from where the module stopped, and what delivery notes claim is looked through.</summary>
+    public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.Services.GetRequiredService<JournalFollower>().CatchUpAllAsync(ct);
+        await context.Services.GetRequiredService<JournalFollower>().CatchUpAllAsync(ct);
+        await context.Services.GetRequiredService<LineClaims>().FollowAllAsync(ct);
     }
 }
