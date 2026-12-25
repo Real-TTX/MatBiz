@@ -20,7 +20,7 @@ public interface IChangeFeed
 {
     /// <summary>
     /// The changes after <paramref name="since"/> (a cursor of an earlier answer). Without a cursor, or with one that is no good for this
-    /// company any more (another company, modules switched or rights changed, a backup restored since), the answer starts from the beginning
+    /// company any more (another company, modules, rights or a setting of what is shown changed, a backup restored since), the answer starts from the beginning
     /// with <see cref="ChangesDto.Full"/>: the client drops its cache of the company.
     /// </summary>
     /// <exception cref="BizException"><c>no_company</c>.</exception>
@@ -32,7 +32,7 @@ public interface IChangeFeed
 /// commits late is never skipped. Of every record only the newest line of a page counts; a module that is off, and a kind the actor may not
 /// read (<see cref="IChangeRecords.ReadPermission"/>, else the right of the kind's <see cref="RecordTypeDefinition"/>), are left out. The cursor
 /// holds the company, the position in the log, the stamp of the line there (<see cref="IChangeLog.StampAsync"/>) and a fingerprint of what the
-/// actor sees (modules on, rights): when one of them changes, the next answer is full again. So nothing that came back with a module is missed,
+/// actor sees (modules on, rights, <see cref="IChangeRecords.View"/>): when one of them changes, the next answer is full again. So nothing that came back with a module is missed,
 /// and after a restore no client keeps records that are gone or are older again.
 /// </summary>
 internal sealed class ChangeFeed(
@@ -50,7 +50,8 @@ internal sealed class ChangeFeed(
         var companyId = actor.CompanyId ?? throw CompanyService.NoCompany();
         var companyAppId = await db.Set<Company>().AsNoTracking().Where(c => c.Id == companyId).Select(c => c.AppId).FirstOrDefaultAsync(ct);
         var on = modules.On(companyId).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
-        var fingerprint = Fingerprint(actor, on);
+        var byType = readers.GroupBy(r => r.RecordType, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+        var fingerprint = Fingerprint(actor, on, byType.Values.Where(r => on.Contains(ModuleOf(r.RecordType))));
 
         var kept = Parse(since, companyAppId, fingerprint);
         if (kept is { } k && k.Position > 0 && await log.StampAsync(companyId, k.Position, ct) != k.Stamp)
@@ -62,7 +63,6 @@ internal sealed class ChangeFeed(
         var page = await log.ReadAsync(companyId, kept?.Position ?? 0, IChangeLog.MaxLimit, ct);
         var stamp = page.Next == kept?.Position ? kept.Value.Stamp : await log.StampAsync(companyId, page.Next, ct) ?? string.Empty;
 
-        var byType = readers.GroupBy(r => r.RecordType, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var types = modules.Contributions<RecordTypeDefinition>(companyId).GroupBy(t => t.Type, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
 
         // of every record only its newest line of this page, in the order of those lines
@@ -158,10 +158,11 @@ internal sealed class ChangeFeed(
             : null;
     }
 
-    /// <summary>What the actor sees: the modules that are on and its rights (an administrator: all).</summary>
-    private static string Fingerprint(BizActor actor, IEnumerable<string> on)
+    /// <summary>What the actor sees: the modules that are on, its rights (an administrator: all) and what a setting takes out of the records (nothing: no word of it).</summary>
+    private static string Fingerprint(BizActor actor, IEnumerable<string> on, IEnumerable<IChangeRecords> shown)
     {
-        var text = string.Join(',', on.Order(StringComparer.Ordinal)) + "|" + (actor.IsAdmin ? "*" : string.Join(',', actor.Rights.Order(StringComparer.Ordinal)));
+        var text = string.Join(',', on.Order(StringComparer.Ordinal)) + "|" + (actor.IsAdmin ? "*" : string.Join(',', actor.Rights.Order(StringComparer.Ordinal)))
+                   + string.Concat(shown.Where(r => r.View is not null).OrderBy(r => r.RecordType, StringComparer.Ordinal).Select(r => $"|{r.RecordType}:{r.View}"));
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
     }
 

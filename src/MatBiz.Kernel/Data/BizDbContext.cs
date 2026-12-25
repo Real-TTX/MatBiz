@@ -354,6 +354,18 @@ public abstract class BizDbContext : DbContext
 
     // ------------------------------------------------------------------------------------------------------------- saving
 
+    private readonly HashSet<BizEntity> _shownAnew = [];
+
+    /// <summary>
+    /// Names <paramref name="record"/> in the change log with the next save that changes something, although nothing of its own changes: what clients see of it
+    /// comes from another record (the main contact person of a company from its link). Its revision stays, so whoever is changing it meets no conflict.
+    /// </summary>
+    public void ShowAnew(BizEntity record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        _shownAnew.Add(record);
+    }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
         SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
 
@@ -412,6 +424,7 @@ public abstract class BizDbContext : DbContext
             var lines = pending
                 .Where(p => p.InChangeLog)
                 .Select(p => new ChangeLine(ChangeCompany(p.Entity), p.RecordType, p.Entity.AppId, p.Entity.Revision, p.Kind))
+                .Concat(_shownAnew.Where(r => pending.TrueForAll(p => p.Entity != r)).Select(r => new ChangeLine(ChangeCompany(r), RecordType(r.GetType()), r.AppId, r.Revision, ChangeKind.Updated)))
                 .ToList();
             await WriteChangeLogAsync(connection, transaction, lines, actor, now, cancellationToken);
 
@@ -431,6 +444,7 @@ public abstract class BizDbContext : DbContext
                 ChangeTracker.AcceptAllChanges();
             }
 
+            _shownAnew.Clear();
             return result;
         }
         catch when (own is not null)

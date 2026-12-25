@@ -94,6 +94,15 @@ public sealed record ContactDto
     /// <summary>The parent company (a group of companies).</summary>
     public Guid? ParentId { get; init; }
 
+    /// <summary>
+    /// The contact on the other side of the first link (<c>contacts/{id}/persons</c>, <c>contacts/{id}/companies</c>): of a company its main contact
+    /// person, of a person the company it mainly works for; null without a link.
+    /// </summary>
+    public Guid? MainContactId { get; init; }
+
+    /// <summary>The name of <see cref="MainContactId"/>.</summary>
+    public string? MainContactName { get; init; }
+
     public IReadOnlyList<string> Tags { get; init; } = [];
 
     public string? Remarks { get; init; }
@@ -243,6 +252,10 @@ public sealed record ContactInput
     public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
+/// <summary>What a new contact starts with (<c>GET contacts/defaults</c>).</summary>
+/// <param name="Country">The ISO code of its country: the setting <c>contacts.defaultCountry</c>, else the country of the company.</param>
+public sealed record ContactDefaultsDto(string Country);
+
 /// <summary>What the list of contacts is asked for (the API's <c>q</c>, <c>role</c>, <c>kind</c>, <c>status</c>, <c>group</c>, <c>page</c>).</summary>
 /// <param name="Search">A part of name, number, e-mail, city or VAT id.</param>
 /// <param name="Role"><c>customer</c>, <c>supplier</c> or <c>lead</c> (neither).</param>
@@ -298,7 +311,9 @@ public sealed record AddressDto(
 /// <summary>What a page or a client sends to save a further address.</summary>
 public sealed record AddressInput
 {
-    /// <summary>The address to change; null for a new one.</summary>
+    /// <summary>
+    /// The address to change; null for a new one. With <c>POST</c> the id a client chose for the new one: sent again, it answers the address that is there.
+    /// </summary>
     public Guid? Id { get; init; }
 
     /// <summary>The revision the client saw (<c>PUT</c>).</summary>
@@ -382,6 +397,9 @@ public sealed record NoteDto(Guid Id, Guid ContactId, NoteKind Kind, DateTime Oc
 /// <summary>What a page or a client sends to add an entry to the history.</summary>
 public sealed record NoteInput
 {
+    /// <summary>The id a client chose for the entry: sent again, it answers the entry that is there. Null lets the server choose.</summary>
+    public Guid? Id { get; init; }
+
     public NoteKind Kind { get; init; } = NoteKind.Note;
 
     /// <summary>When it happened; null for now.</summary>

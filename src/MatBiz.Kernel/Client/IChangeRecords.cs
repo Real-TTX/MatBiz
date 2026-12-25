@@ -16,6 +16,12 @@ public interface IChangeRecords
     string? ReadPermission { get; }
 
     /// <summary>
+    /// What a setting of the company takes out of these records (<c>items.usePurchasePrices</c>), as a short text; null when it takes out nothing. It is
+    /// part of what a cursor stands for: when it changes, the next answer starts from the beginning, for no revision tells of it.
+    /// </summary>
+    string? View => null;
+
+    /// <summary>
     /// The records of <paramref name="ids"/> in the company of the actor as the module's <c>GET</c> answers them, by id. A record that is
     /// gone (or that the actor may not see) is left out: the stream then names it deleted.
     /// </summary>

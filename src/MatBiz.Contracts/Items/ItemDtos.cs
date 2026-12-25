@@ -258,6 +258,14 @@ public sealed record ItemInput
     public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
+/// <summary>What a new item starts with, and whether the company keeps purchase prices (<c>GET items/defaults</c>).</summary>
+/// <param name="RateClass">The rate class: the setting <c>items.defaultRateClass</c> when the country of the company knows it, else <c>standard</c>.</param>
+/// <param name="PriceMode">Net or gross: the setting <c>items.priceMode</c>.</param>
+/// <param name="GoodsUnit">The key of the unit of goods; null when the company has no unit.</param>
+/// <param name="ServiceUnit">The key of the unit of a service; null when the company has no unit.</param>
+/// <param name="UsesPurchasePrices">The setting <c>items.usePurchasePrices</c>: without it nobody sees or changes a purchase price, whatever their rights.</param>
+public sealed record ItemDefaultsDto(string RateClass, PriceMode PriceMode, string? GoodsUnit, string? ServiceUnit, bool UsesPurchasePrices);
+
 /// <summary>A narrower list of items (<see cref="ToRequest"/>): the query of the API and of other callers.</summary>
 /// <param name="Search">A text in number, name, GTIN or manufacturer's number.</param>
 /// <param name="Kind">Only goods or services.</param>
@@ -333,7 +341,11 @@ public sealed record ItemPriceDto(Guid Id, decimal MinQuantity, decimal Price, s
 /// <param name="PriceGroup">A key of <c>contacts.group</c> (only while the module contacts is on); null for everybody.</param>
 /// <param name="ValidFrom">The first day.</param>
 /// <param name="ValidTo">The last day (not before the first).</param>
-public sealed record ItemPriceInput(decimal? MinQuantity, decimal? Price, string? PriceGroup = null, DateOnly? ValidFrom = null, DateOnly? ValidTo = null);
+public sealed record ItemPriceInput(decimal? MinQuantity, decimal? Price, string? PriceGroup = null, DateOnly? ValidFrom = null, DateOnly? ValidTo = null)
+{
+    /// <summary>The id a client chose for the price: sent again, it answers the price that is there. Null lets the server choose.</summary>
+    public Guid? Id { get; init; }
+}
 
 /// <summary>A picture of an item; the first in the order is the main picture.</summary>
 /// <param name="Id">The id of the picture.</param>
