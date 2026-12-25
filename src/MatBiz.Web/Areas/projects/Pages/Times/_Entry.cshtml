@@ -1,0 +1,14 @@
+@model MatBiz.Contracts.Projects.TimeEntryDto
+@using MatBiz.Web.Areas.Projects
+@* An entry in the week: the project, what was done, and the hours. *@
+@{
+    var state = ProjectView.State(Model.State);
+}
+<span class="mat-item__body">
+    <span class="mat-item__title">@Model.ProjectName</span>
+    @if (!string.IsNullOrEmpty(Model.Description))
+    {
+        <span class="mat-item__text">@Model.Description</span>
+    }
+</span>
+<span class="mat-item__end mat-nowrap"><span class="@state.Css">@state.Label</span> @ProjectView.Hours(Model.Hours)</span>

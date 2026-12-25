@@ -1,0 +1,62 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.Times.EditModel
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var isFixed = stored is { CanChange: false };
+    var title = stored is null ? L["projects.Time.Book"].Value : isFixed ? L["projects.Time.One"].Value : L["projects.Time.Edit"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = stored?.ProjectName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (Model.Origin == ProjectView.FromAll ? L["projects.Times.All"].Value : L["projects.MyTimes.Title"].Value, Model.Origin == ProjectView.FromAll ? ProjectsModule.AllTimesPage : ProjectsModule.TimesPage), (title, null) };
+    ViewData["ActiveHref"] = ProjectsModule.TimesPage;
+    ViewData["Width"] = "narrow";
+}
+@if (stored is not null && isFixed)
+{
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card" data-time-fixed>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["projects.Column.Date"]</dt>
+                <dd>@ProjectView.DayLong(stored.WorkDate)</dd>
+                <dt>@L["projects.Column.Person"]</dt>
+                <dd>@stored.PersonName</dd>
+                <dt>@L["projects.Column.Hours"]</dt>
+                <dd>@ProjectView.Hours(stored.Hours)</dd>
+                <dt>@L["projects.Field.What"]</dt>
+                <dd>@(stored.Description ?? "\u2013")</dd>
+                <dt>@L["projects.Column.State"]</dt>
+                <dd><span class="@ProjectView.State(stored.State).Css">@ProjectView.State(stored.State).Label</span></dd>
+            </dl>
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--plain"><a class="mat-btn mat-btn--secondary" href="@Model.Back">@L["projects.Back"]</a></div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-project="@Model.Project" asp-route-origin="@Model.Origin" novalidate id="time-form">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        @if (stored is not null)
+        {
+            <input type="hidden" name="Id" value="@stored.Id" />
+        }
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="ProjectId" kind="picker" label="@L["projects.Column.Project"]" value="@Model.ProjectId" options="Model.Projects" required full />
+                @if (Model.Persons.Count > 0)
+                {
+                    <mat-field name="Person" kind="select" label="@L["projects.Column.Person"]" value="@Model.Person" options="Model.Persons" full />
+                }
+                <mat-field name="WorkDate" kind="date" label="@L["projects.Column.Date"]" value="@DocumentFormat.Iso(Model.WorkDate)" required />
+                <mat-field name="Hours" kind="number" label="@L["projects.Column.Hours"]" value="@ProjectView.Number(Model.Hours)" min="0.25" max="24" step="0.25" required />
+                <mat-field name="Description" kind="textarea" label="@L["projects.Field.What"]" value="@Model.Description" maxlength="500" full />
+                <mat-field name="Billable" kind="switch" label="@L["projects.Field.Billable"]" value="@(Model.Billable ? "true" : "false")" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["projects.Save"].Value" back="@Model.Back" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["projects.Time.Delete.Confirm"]" />
+    </form>
+}

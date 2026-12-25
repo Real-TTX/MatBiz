@@ -640,6 +640,34 @@ DATEV-Export (S-02), alles unter `tax/datev`. Einstellungen und Konten liest, we
 Codes dazu: `gaps`, `nothing_to_export`, `range_invalid`, `sources_missing`, `consultant_invalid`, `client_invalid`, `month_invalid`, `length_invalid`, `length_fixed`, `length_too_short`,
 `number_out_of_range`, `place_unknown`, `account_invalid`, `account_taken`, `key_invalid`, `key_and_automatic`, `rate_missing`, `too_many`.
 
+### `projects` (Projekte & Zeiten, E-05)
+
+Unter `/api/apps/v1/projects` (Modul `projects`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `projects.read`, `.write`, `.book`, `.bill` (nur solange Rechnungen
+eingeschaltet sind), `.export`. Die Summen der Stunden sieht, wer Projekte liest; Geld (Stundensatz, Budget in Geld, Wert) nur, wer `projects.write` oder `projects.bill` hat, sonst
+`null`; Einträge anderer nur, wer `projects.write` hat, sonst `404`.
+
+| Weg | Was |
+|---|---|
+| `GET projects` | Liste (K-12): `status` (`open` oder ein Status), `budget` (`over`, `unbilled`), `contact`, `q`, `sort` |
+| `POST projects`, `GET/PUT/DELETE projects/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur ohne Stunden: `project_has_hours`) |
+| `POST projects/{id}/milestones`, `…/{milestoneId}/toggle`, `DELETE …/{milestoneId}` | Meilenstein anlegen, erreicht oder wieder offen, entfernen |
+| `GET times` | Liste (K-12): `project`, `person`, `period`, `from`, `to`, `state` (`open`, `billed`, `notBillable`), `q` |
+| `POST times`, `GET/PUT/DELETE times/{id}` | Stunden buchen (`personId` leer: die eigene Person), lesen, ändern, löschen |
+| `GET times/week?day=&person=` | eine Woche ab Montag mit der Summe je Tag |
+| `GET timer`, `POST timer/start`, `…/stop`, `…/discard` | die Stoppuhr der Person (`204`: keine läuft); `stop` antwortet mit den gebuchten Einträgen |
+| `GET projects/{id}/billing/preview?from=&to=&grouping=` | was berechnet würde; ohne `to` bis heute |
+| `POST projects/{id}/bill` | den Rechnungsentwurf anlegen (`from`, `to`, `grouping`: `Total`, `PerPerson`, `PerEntry`); braucht auch `invoicing.read` und `.write` |
+| `GET projects/{id}/billing/runs` | die Abrechnungen mit ihren Rechnungen, die neueste zuerst |
+
+- Ein Projekt hat höchstens einen Entwurf. `bill` antwortet, solange er da ist, mit ihm und `existing: true`. Wird er gelöscht oder die ausgestellte Rechnung ganz zurückgenommen
+  (auch in mehreren Gutschriften), sind die Stunden wieder offen; eine Teilgutschrift gibt nichts frei.
+- Stunden sind Viertelstunden von 0,25 bis 24 (`invalid_hours`), je Person und Tag höchstens 24 (`day_full`), höchstens 7 Tage im Voraus (`too_far_ahead`). Was auf einer Rechnung
+  oder ihrem Entwurf steht, ist fest (`time_billed`). Pausierte und beendete Projekte nehmen keine Stunden an (`project_closed`), lassen sich aber noch abrechnen.
+- Die Stoppuhr zählt die wirklich vergangene Zeit, rundet das Ganze auf die nächste Viertelstunde und verteilt sie auf die Tage der Firma. Nach 16 Stunden gilt sie als vergessen
+  (`timer_forgotten`): dann hilft nur `discard`. Ein abgelehntes `stop` lässt sie weiterlaufen.
+- Ein Schlüssel eines Programms ist keine Person: Er nennt `personId` und braucht `projects.write`, sonst `422 no_person`.
+- Weitere Codes: `end_before_start`, `not_member`, `too_long_ago`, `timer_running`, `timer_not_running`, `nothing_to_bill`, `no_customer`, `no_rate`, `contact_locked`.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit

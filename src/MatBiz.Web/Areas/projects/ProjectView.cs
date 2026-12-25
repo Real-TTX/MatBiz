@@ -2,6 +2,7 @@ using System.Globalization;
 using MatBiz.Contracts.Projects;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Projects;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Texts;
 using MatBiz.Projects;
 using MatBiz.Web.Documents;
@@ -24,6 +25,13 @@ public static class ProjectView
 
     /// <summary>A day with its weekday (<c>Mo, 02.11.2026</c>).</summary>
     public static string DayLong(DateOnly day) => day.ToString("ddd", DocumentFormat.Culture(Language)) + ", " + Day(day);
+
+    /// <summary>A moment on the clock of the person (<c>Mo, 02.11.2026, 09:15</c>).</summary>
+    public static string Moment(DateTime utc, string timeZone)
+    {
+        var local = HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), timeZone);
+        return DayLong(DateOnly.FromDateTime(local)) + ", " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>A span of days; one day alone.</summary>
     public static string Span(DateOnly from, DateOnly to) => from == to ? Day(from) : Day(from) + " \u2013 " + Day(to);

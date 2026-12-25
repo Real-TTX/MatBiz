@@ -1,0 +1,122 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.Times.IndexModel
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["projects.MyTimes.Title"].Value;
+    var week = Model.Shown;
+    var booked = week?.Days.Where(d => d.Entries.Count > 0).ToList() ?? [];
+    ViewData["PageSub"] = week is null ? null : L["projects.MyTimes.Sub", ProjectView.Hours(week.Hours)].Value;
+}
+@section TopActions {
+    @if (Model.SeesEverybody)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ProjectsModule.AllTimesPage" data-times-all>@UiHtml.Icon("users")<span>@L["projects.Times.All"]</span></a>
+    }
+}
+@if (week is null)
+{
+    <div class="mat-card"><div class="mat-card__body"><partial name="_MatEmpty" model="@(new MatUi.Razor.EmptyStateModel(ProjectsModule.TimeIcon, L["projects.MyTimes.Title"].Value, L["projects.Error.NoPerson"].Value, true, null, null))" /></div></div>
+}
+else
+{
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-5 mat-stack">
+            @if (Model.Timer is { } timer)
+            {
+                <div class="mat-card" data-timer="@(timer.IsForgotten ? "forgotten" : "running")">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Timer.Title"]</h2></div>
+                    <div class="mat-card__body mat-stack">
+                        <div>
+                            <p><span class="mat-pill @(timer.IsForgotten ? "mat-pill--warn" : "mat-pill--ok")">@L[timer.IsForgotten ? "projects.Timer.Forgotten" : "projects.Timer.Running"]</span> <strong>@timer.ProjectName</strong></p>
+                            @if (timer.Description is { } what)
+                            {
+                                <p>@what</p>
+                            }
+                            <p class="mat-muted">@(timer.IsForgotten ? L["projects.Error.TimerForgotten"] : L["projects.Timer.Since", ProjectView.Moment(timer.Started, Model.TimeZone), ProjectView.Hours(timer.Hours)])</p>
+                        </div>
+                        <div class="mat-btn-row mat-btn-row--plain">
+                            @if (!timer.IsForgotten)
+                            {
+                                <form method="post" asp-page-handler="Stop">
+                                    <button type="submit" class="mat-btn mat-btn--primary" data-timer-stop>@UiHtml.Icon("check")<span>@L["projects.Timer.Stop"]</span></button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="Discard">
+                                <button type="submit" class="mat-btn mat-btn--secondary" data-timer-discard data-confirm="@L["projects.Timer.Discard.Confirm"]" data-confirm-ok="@L["projects.Timer.Discard"]" data-confirm-danger>@UiHtml.Icon("trash")<span>@L["projects.Timer.Discard"]</span></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+            <form class="mat-form" method="post" asp-page-handler="Book" asp-route-week="@DocumentFormat.Iso(Model.Week)" novalidate id="time-form">
+                <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Time.Book"]</h2></div>
+                    <div class="mat-card__body mat-form__grid">
+                        @if (Model.Projects.Count == 0)
+                        {
+                            <p class="mat-muted mat-field--full">@L["projects.MyTimes.NoProject"]</p>
+                        }
+                        else
+                        {
+                            <mat-field name="ProjectId" kind="picker" label="@L["projects.Column.Project"]" value="@Model.ProjectId" options="Model.Projects" required full />
+                            <mat-field name="WorkDate" kind="date" label="@L["projects.Column.Date"]" value="@DocumentFormat.Iso(Model.WorkDate)" required />
+                            <mat-field name="Hours" kind="number" label="@L["projects.Column.Hours"]" value="@ProjectView.Number(Model.Hours)" min="0.25" max="24" step="0.25" required />
+                            <mat-field name="Description" label="@L["projects.Field.What"]" value="@Model.Description" maxlength="500" autocomplete="off" full />
+                            <mat-field name="Billable" kind="switch" label="@L["projects.Field.Billable"]" value="@(Model.Billable ? "true" : "false")" full />
+                            <div class="mat-field mat-field--full mat-btn-row mat-btn-row--plain">
+                                <button type="submit" class="mat-btn mat-btn--primary" data-time-book>@UiHtml.Icon("check")<span>@L["projects.Time.Save"]</span></button>
+                                @if (Model.Timer is null)
+                                {
+                                    <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Start" asp-route-week="@DocumentFormat.Iso(Model.Week)" data-timer-start>@UiHtml.Icon(ProjectsModule.TimeIcon)<span>@L["projects.Timer.Start"]</span></button>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="mat-col-12 mat-col-lg-7 mat-stack">
+            <div class="mat-card @(booked.Count == 0 ? null : "mat-card--flush")" data-week="@DocumentFormat.Iso(week.Monday)">
+                <div class="mat-card__head">
+                    <h2 class="mat-card__title mat-flex-grow">@ProjectView.Span(week.Monday, week.Monday.AddDays(6))</h2>
+                    <div class="mat-btn-row mat-btn-row--plain">
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@ProjectView.Week(week.Monday.AddDays(-7))" aria-label="@L["projects.Week.Previous"]" title="@L["projects.Week.Previous"]" data-week-prev>@UiHtml.Icon("chevron-left")</a>
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@ProjectView.Week(week.Monday.AddDays(7))" aria-label="@L["projects.Week.Next"]" title="@L["projects.Week.Next"]" data-week-next>@UiHtml.Icon("chevron-right")</a>
+                    </div>
+                </div>
+                <div class="mat-card__body">
+                    @if (booked.Count == 0)
+                    {
+                        <p class="mat-muted">@L["projects.Week.Empty"]</p>
+                    }
+                    else
+                    {
+                        <ul class="mat-itemlist">
+                            @foreach (var day in booked)
+                            {
+                                <li class="mat-itemlist__divider" data-day="@DocumentFormat.Iso(day.Date)"><span class="mat-d-flex mat-justify-between"><span>@ProjectView.DayLong(day.Date)</span><span class="mat-nowrap" data-day-hours>@ProjectView.Hours(day.Hours)</span></span></li>
+                                @foreach (var t in day.Entries)
+                                {
+                                    <li class="mat-item mat-item--wrap" data-time="@t.State">
+                                        @if (t.CanChange)
+                                        {
+                                            <a class="mat-item__main" href="@ProjectView.EditTime(t.Id)"><partial name="_Entry" model="t" /></a>
+                                        }
+                                        else
+                                        {
+                                            <div class="mat-item__main"><partial name="_Entry" model="t" /></div>
+                                        }
+                                    </li>
+                                }
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

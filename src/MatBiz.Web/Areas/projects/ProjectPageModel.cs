@@ -12,6 +12,9 @@ public abstract class ProjectPageModel(IBizHost host) : UiPageModel
     /// <summary>Whether the one who acts has <paramref name="right"/>.</summary>
     public bool Has(string right) => host.Actor.Has(right);
 
+    /// <summary>The zone moments are shown in to the one who acts.</summary>
+    public string TimeZone => host.Actor.TimeZone;
+
     /// <summary>The person who acts; null for none.</summary>
     protected long? PersonId => host.Actor.PersonId;
 

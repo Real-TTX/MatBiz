@@ -1,0 +1,275 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Projects;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Projects;
+using MatBiz.Projects;
+using MatBiz.Tests.Support;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
+
+namespace MatBiz.Tests.Projects;
+
+/// <summary>Every hour is billed exactly once (E-05): drafts, two people at once, a draft that goes, invoices taken back in one or several parts, and news that come late or never.</summary>
+[Collection(ProjectsCollection.Name)]
+public sealed class ProjectBillingTests(ProjectsFactory app)
+{
+    [DatabaseFact]
+    public async Task Unbilled_billable_hours_become_one_invoice_draft()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var anna = await app.PersonAsync(company, "staff");
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 6m, day: Today.AddDays(-3));
+        await app.BookAsync(admin, project.Id, 2m, billable: false, day: Today.AddDays(-3));
+        await app.BookAsync(anna, project.Id, 1.25m, day: Today.AddDays(-1));
+        await app.BookAsync(anna, project.Id, 0.5m);
+        await app.BookAsync(anna, project.Id, 3m, day: Today.AddDays(2)); // ahead: it waits
+
+        var preview = await app.BillingAsync(admin, b => b.PreviewAsync(project.Id, new BillingInput()));
+        Assert.Equal((7.75m, 697.50m, 2, Today.AddDays(-3), Today, null), (preview.Hours, preview.Amount, preview.Lines.Count, preview.From, preview.To, preview.DraftId));
+        Assert.Equal(0, await app.InvoiceCountAsync(admin));
+
+        var made = await app.BillAsync(admin, project.Id);
+        Assert.Equal((false, BillingRunStatus.Drafted, 7.75m, 697.50m), (made.Existing, made.Run.Status, made.Run.Hours, made.Run.Amount));
+        var invoice = await app.GetAsync(admin, made.Run.DocumentId);
+        Assert.Equal((DocumentPhase.Draft, 697.50m, project.Number, "Umbau"), (invoice.Phase, invoice.Totals.Net, invoice.Reference, invoice.Subject));
+        Assert.Equal((Today.AddDays(-3), Today, project.ContactId), (invoice.SupplyDate, invoice.SupplyDateTo, invoice.ContactId));
+        Assert.Equal([1.75m, 6m], invoice.Lines.Select(l => l.Quantity).Order());
+        Assert.All(invoice.Lines, l => Assert.Equal((90m, "Arbeitszeit", "Std."), (l.UnitPrice, l.Name, l.Unit)));
+
+        var stored = await app.StoredAsync(admin, project.Id);
+        Assert.Equal((12.75m, 10.75m, 3m, 270m), (stored.BookedHours, stored.BillableHours, stored.UnbilledHours, stored.UnbilledValue));
+        Assert.Equal(3, (await app.EntriesAsync(admin, project.Id)).Count(t => t.State == TimeEntryState.Drafted && !t.CanChange));
+        Assert.Equal(7.75m, Assert.Single(await app.ToldAsync<ProjectBilledEvent>(company, ProjectsEvents.Billed)).Hours);
+    }
+
+    [DatabaseFact]
+    public async Task Two_clicks_and_two_people_make_one_draft()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var other = await app.PersonAsync(company, "manager");
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 4m);
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => app.BillAsync(i % 2 == 0 ? admin : other, project.Id)));
+        Assert.Single(results.Select(r => r.Run.DocumentId).Distinct());
+        Assert.Single(results, r => !r.Existing);
+        Assert.Equal(1, await app.InvoiceCountAsync(admin));
+
+        // hours booked meanwhile wait for the next one
+        await app.BookAsync(admin, project.Id, 1m);
+        var draft = (await app.BillAsync(admin, project.Id)).Run;
+        Assert.Equal((true, 4m), ((await app.BillAsync(admin, project.Id)).Existing, draft.Hours));
+        await app.IssueAsync(admin, await app.GetAsync(admin, draft.DocumentId));
+        var next = await app.BillAsync(admin, project.Id); // the news of the issue is still on its way
+        Assert.Equal((false, 1m), (next.Existing, next.Run.Hours));
+        Assert.Equal([BillingRunStatus.Drafted, BillingRunStatus.Issued], (await app.RunsAsync(admin, project.Id)).Select(r => r.Status));
+        await app.DispatchAsync();
+        Assert.Equal([BillingRunStatus.Drafted, BillingRunStatus.Issued], (await app.RunsAsync(admin, project.Id)).Select(r => r.Status));
+    }
+
+    [DatabaseFact]
+    public async Task Booking_changing_and_billing_at_once_lose_nothing()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin);
+        var entry = await app.BookAsync(admin, project.Id, 1m);
+        var others = Enumerable.Range(0, 4).Select(_ => CodeAsync(() => app.BookAsync(admin, project.Id, 1m)));
+        var change = CodeAsync(() => app.UpdateAsync(admin, entry, t => t with { Hours = 2m }));
+        var billed = app.BillAsync(admin, project.Id);
+        await Task.WhenAll([.. others, change, billed]);
+
+        var run = (await billed).Run;
+        var entries = await app.EntriesAsync(admin, project.Id);
+        Assert.Equal(run.Hours, entries.Where(t => t.State == TimeEntryState.Drafted).Sum(t => t.Hours));
+        Assert.Equal(run.Hours, (await app.GetAsync(admin, run.DocumentId)).Lines.Sum(l => l.Quantity));
+        Assert.Equal(await change is null ? 6m : 5m, entries.Sum(t => t.Hours));
+        Assert.Contains(await change, new[] { null, "time_billed" });
+    }
+
+    [DatabaseFact]
+    public async Task A_deleted_draft_frees_the_hours()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin);
+        var entry = await app.BookAsync(admin, project.Id, 4m);
+        var first = (await app.BillAsync(admin, project.Id)).Run;
+        Assert.Equal("time_billed", await CodeAsync(() => app.UpdateAsync(admin, entry, t => t with { Hours = 5m })));
+        await app.DeleteDraftAsync(admin, first.DocumentId);
+        await app.DispatchAsync();
+        Assert.Equal((4m, TimeEntryState.Open), ((await app.StoredAsync(admin, project.Id)).UnbilledHours, (await app.EntriesAsync(admin, project.Id)).Single().State));
+        Assert.Equal(BillingRunStatus.Discarded, Assert.Single(await app.RunsAsync(admin, project.Id)).Status);
+
+        // deleted, and billed again before the news of it arrives: the late news does nothing to the new draft
+        var second = (await app.BillAsync(admin, project.Id)).Run;
+        await app.DeleteDraftAsync(admin, second.DocumentId);
+        var third = await app.BillAsync(admin, project.Id);
+        Assert.Equal((false, 4m), (third.Existing, third.Run.Hours));
+        await app.DispatchAsync();
+        Assert.Equal([BillingRunStatus.Drafted, BillingRunStatus.Discarded, BillingRunStatus.Discarded], (await app.RunsAsync(admin, project.Id)).Select(r => r.Status));
+        Assert.Equal(TimeEntryState.Drafted, (await app.EntriesAsync(admin, project.Id)).Single().State);
+    }
+
+    [DatabaseFact]
+    public async Task An_issued_invoice_locks_its_hours()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin);
+        var entry = await app.BookAsync(admin, project.Id, 4m);
+        var run = (await app.BillAsync(admin, project.Id)).Run;
+        var invoice = await app.IssueAsync(admin, await app.GetAsync(admin, run.DocumentId));
+        await app.DispatchAsync();
+        var billed = Assert.Single(await app.RunsAsync(admin, project.Id));
+        Assert.Equal((BillingRunStatus.Issued, invoice.Number, 360m), (billed.Status, billed.DocumentNumber, billed.InvoicedAmount));
+        Assert.Equal((TimeEntryState.Billed, false), ((await app.EntriesAsync(admin, project.Id)).Single().State, (await app.EntriesAsync(admin, project.Id)).Single().CanChange));
+        Assert.Equal("time_billed", await CodeAsync(() => app.UpdateAsync(admin, entry, t => t with { Hours = 5m })));
+        Assert.Equal("time_billed", await CodeAsync(() => app.TimesAsync(admin, async t =>
+        {
+            await t.DeleteAsync(entry.Id);
+            return true;
+        })));
+        Assert.Equal("nothing_to_bill", await CodeAsync(() => app.BillAsync(admin, project.Id)));
+        Assert.Equal("project_has_hours", await CodeAsync(() => app.ProjectsAsync(admin, async p =>
+        {
+            await p.DeleteAsync(project.Id);
+            return true;
+        })));
+    }
+
+    [DatabaseFact]
+    public async Task A_cancelled_invoice_frees_the_hours_and_a_partial_credit_note_does_not()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 4m);
+        var invoice = await IssuedAsync();
+        await app.CancelAsync(admin, invoice.Id);
+        await app.DispatchAsync();
+        Assert.Equal(4m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
+
+        // billed again; one hour is credited: a matter of the price, the hours stay billed
+        invoice = await IssuedAsync();
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+        await app.DispatchAsync();
+        Assert.Equal((0m, TimeEntryState.Billed), ((await app.StoredAsync(admin, project.Id)).UnbilledHours, (await app.EntriesAsync(admin, project.Id)).Single().State));
+        Assert.Equal("nothing_to_bill", await CodeAsync(() => app.BillAsync(admin, project.Id)));
+
+        // the rest follows: now the whole invoice is taken back
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 3m));
+        await app.DispatchAsync();
+        Assert.Equal(4m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
+        Assert.Equal((false, 4m), ((await app.BillAsync(admin, project.Id)).Existing, (await app.BillAsync(admin, project.Id)).Run.Hours));
+
+        async Task<DocumentDto> IssuedAsync()
+        {
+            var run = (await app.BillAsync(admin, project.Id)).Run;
+            var issued = await app.IssueAsync(admin, await app.GetAsync(admin, run.DocumentId));
+            await app.DispatchAsync();
+            return issued;
+        }
+    }
+
+    [DatabaseFact]
+    public async Task What_happened_while_a_module_was_off_is_made_up_for()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 4m);
+        var run = (await app.BillAsync(admin, project.Id)).Run;
+
+        // the draft goes while nobody here listens
+        await app.WhileOffAsync(company, ModuleIds.Projects, async () =>
+        {
+            await app.DeleteDraftAsync(admin, run.DocumentId);
+            await app.DispatchAsync();
+        });
+        await app.DispatchAsync();
+        Assert.Equal(4m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
+
+        // while the invoices are off, nothing is free, and hours go on
+        await app.BillAsync(admin, project.Id);
+        await app.WhileOffAsync(company, ModuleIds.Invoicing, async () =>
+        {
+            await app.DispatchAsync();
+            Assert.Equal("module_off", await CodeAsync(() => app.BillAsync(admin, project.Id)));
+            Assert.Equal(TimeEntryState.Drafted, (await app.EntriesAsync(admin, project.Id)).Single().State);
+            await app.BookAsync(admin, project.Id, 1m);
+        });
+        await app.DispatchAsync();
+        Assert.Equal((5m, 1m), ((await app.StoredAsync(admin, project.Id)).BookedHours, (await app.StoredAsync(admin, project.Id)).UnbilledHours));
+        Assert.True((await app.BillAsync(admin, project.Id)).Existing);
+    }
+
+    [DatabaseFact]
+    public async Task What_is_missing_is_said_before_anything_is_made()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var own = await app.ProjectAsync(admin, p => p with { ContactId = null });
+        Assert.Equal("nothing_to_bill", await CodeAsync(() => app.BillAsync(admin, own.Id)));
+        await app.BookAsync(admin, own.Id, 1m);
+        Assert.Equal("no_customer", await CodeAsync(() => app.BillAsync(admin, own.Id)));
+
+        var free = await app.ProjectAsync(admin, p => p with { HourlyRate = 0m });
+        await app.BookAsync(admin, free.Id, 1m);
+        Assert.Equal("no_rate", await CodeAsync(() => app.BillAsync(admin, free.Id)));
+        Assert.Null((await app.BillingAsync(admin, b => b.PreviewAsync(free.Id, new BillingInput()))).Rate);
+        Assert.Equal("end_before_start", await CodeAsync(() => app.BillAsync(admin, free.Id, new BillingInput(Today, Today.AddDays(-1)))));
+        Assert.Equal(0, await app.InvoiceCountAsync(admin));
+
+        // the hours were not touched
+        await app.ConfigureAsync(company, (ProjectsModule.HourlyRateKey, "75.5"));
+        Assert.Equal(75.5m, (await app.BillAsync(admin, free.Id)).Run.Amount);
+        Assert.Equal("forbidden", await CodeAsync(() => app.BillAsync(TestActors.Person(company, [.. ProjectsFactory.Booking, ProjectsModule.Bill]), free.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task Days_and_lines_are_what_was_chosen()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var project = await app.ProjectAsync(admin, p => p with { HourlyRate = 33.33m });
+        for (var i = 1; i <= 4; i++)
+        {
+            await app.BookAsync(admin, project.Id, 0.25m, day: Today.AddDays(-i), text: "Tag " + i);
+        }
+
+        var input = new BillingInput(Today.AddDays(-3), Today.AddDays(-1), TimeGrouping.PerEntry);
+        var preview = await app.BillingAsync(admin, b => b.PreviewAsync(project.Id, input));
+        var run = (await app.BillAsync(admin, project.Id, input)).Run;
+        var invoice = await app.GetAsync(admin, run.DocumentId);
+        Assert.Equal((24.99m, 24.99m, 24.99m), (preview.Amount, run.Amount, invoice.Totals.Net)); // 3 x 8.33
+        Assert.Equal(["12.06.2026: Tag 3", "13.06.2026: Tag 2", "14.06.2026: Tag 1"], invoice.Lines.Select(l => l.Description));
+        Assert.Equal(0.25m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
+
+        // the closed project bills the rest, in one line: one day is no span
+        await app.DeleteDraftAsync(admin, run.DocumentId);
+        await app.ChangeAsync(admin, project.Id, p => p with { Status = ProjectStatus.Completed });
+        run = (await app.BillAsync(admin, project.Id, new BillingInput(To: Today.AddDays(-4), Grouping: TimeGrouping.Total))).Run;
+        invoice = await app.GetAsync(admin, run.DocumentId);
+        Assert.Equal((Today.AddDays(-4), null, 8.33m), (invoice.SupplyDate, invoice.SupplyDateTo, invoice.Totals.Net));
+        Assert.Null(Assert.Single(invoice.Lines).Description);
+    }
+
+    [DatabaseFact]
+    public async Task A_customer_abroad_gets_the_tax_case_of_a_service()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var contact = await app.CustomerAsync(admin, c => c with { Name = "Radio Wien", Country = "AT", PostalCode = "1010", City = "Wien", VatId = "ATU12345675", Kind = ContactKind.Company });
+        var project = await app.ProjectAsync(admin, p => p with { ContactId = contact });
+        await app.BookAsync(admin, project.Id, 2m);
+        var invoice = await app.GetAsync(admin, (await app.BillAsync(admin, project.Id)).Run.DocumentId);
+        Assert.Equal((180m, 0m), (invoice.Totals.Net, invoice.Totals.Tax));
+        Assert.Equal(InvoicingDocuments.Invoice, invoice.TypeId);
+    }
+}

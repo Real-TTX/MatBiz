@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.Times.AllModel
+@using MatBiz.Contracts.Projects
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L[Model.SeesEverybody ? "projects.Times.All" : "projects.Times.Mine"].Value;
+    ViewData["PageSub"] = L["projects.Times.Sum", ProjectView.Hours(Model.Sum)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["projects.Title"].Value, ProjectsModule.Pages), (L["projects.Times.Title"].Value, null) };
+    ViewData["ActiveHref"] = Model.Has(ProjectsModule.Book) ? ProjectsModule.TimesPage : ProjectsModule.Pages;
+    var list = Model.List;
+    var books = Model.Has(ProjectsModule.Book);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<TimeEntryDto>("project", @<span><a href="@ProjectView.Details(item.ProjectId, "times")">@item.ProjectName</a> <span class="mat-small mat-text-muted mat-nowrap">@item.ProjectNumber</span></span>),
+            BizTable.Column<TimeEntryDto>("date", @<span class="mat-nowrap">@ProjectView.DayLong(item.WorkDate)</span>),
+            BizTable.Column<TimeEntryDto>("person", @<text>@item.PersonName</text>),
+            BizTable.Column<TimeEntryDto>("description", @<text>@(item.Description ?? "\u2013")</text>),
+            BizTable.Column<TimeEntryDto>("state", @<span class="@ProjectView.State(item.State).Css" data-state="@item.State">@ProjectView.State(item.State).Label</span>),
+            BizTable.Column<TimeEntryDto>("hours", @<span class="mat-nowrap">@ProjectView.Hours(item.Hours)</span>),
+        ],
+        t => t.CanChange ? [new RowAction("edit", L["projects.Time.Edit"].Value, ProjectView.EditTime(t.Id, ProjectView.FromAll))] : []);
+}
+@section TopActions {
+    @if (books && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProjectView.NewTime(null, ProjectView.FromAll)" data-time-new>@UiHtml.Icon("plus")<span>@L["projects.Time.Book"]</span></a>
+    }
+}
+<div class="mat-list" data-times>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ProjectsModule.TimeIcon, L["projects.Times.Empty"].Value, L["projects.Times.Empty.Text"].Value, books ? ProjectView.NewTime(null, ProjectView.FromAll) : null, books ? L["projects.Time.Book"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>
