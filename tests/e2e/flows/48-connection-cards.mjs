@@ -1,5 +1,5 @@
 // The cards of what the core connects itself (C-10) on the page "Verbindungen": MatIdentity (not set up here), mail against a small SMTP stand-in inside this
-// process (127.0.0.1, a free port, takes every sign-in and counts mails), a NAS nobody answers at (nas.invalid) with a week of backups, and three devices.
+// process (127.0.0.1, a free port, takes every sign-in and counts those without a mail), a NAS nobody answers at (nas.invalid) with a week of backups, and three devices.
 // "Prüfen" on a card, "Alle prüfen", a device disconnected from the card and from the list. Everything it makes is gone afterwards. Looked at in 1440 px
 // light and 390 px dark; what the checks say in every case is tested by the server tests (Connections/ConnectionCardTests).
 import net from 'node:net';
@@ -13,10 +13,14 @@ const overview = '/Settings/Connections';
 const devicesPage = '/Settings/Connections/Devices';
 const api = '/api/apps/v1/';
 
-/** An SMTP server that takes every sign-in and every mail. */
+/**
+ * An SMTP server that takes every sign-in. A sign-in counts as a check until a mail follows in it: MatBiz tries mails that failed in an earlier flow again after ten
+ * minutes, and one of them may come here meanwhile.
+ */
 function startMail() {
-  const mail = { signIns: 0, mails: 0 };
+  const mail = { checks: 0 };
   const server = net.createServer(socket => {
+    let checks = false;
     socket.setEncoding('utf8');
     socket.on('error', () => {});
     socket.write('220 mail.test ESMTP\r\n');
@@ -26,12 +30,17 @@ function startMail() {
         if (word === 'EHLO') {
           socket.write('250-mail.test\r\n250 AUTH PLAIN\r\n');
         } else if (word === 'AUTH') {
-          mail.signIns++;
+          mail.checks++;
+          checks = true;
           socket.write('235 ok\r\n');
         } else if (word === 'QUIT') {
           socket.end('221 bye\r\n');
         } else {
-          mail.mails += word === 'DATA' ? 1 : 0;
+          if (word === 'MAIL' && checks) {
+            mail.checks--;
+            checks = false;
+          }
+
           socket.write('250 ok\r\n');
         }
       }
@@ -165,13 +174,13 @@ export default async function connectionCards({ page, base, view, check, shot, n
     // "Prüfen" on the card: signs in, sends nothing
     await submit(page, '[data-connection="mail"] form[action*="handler=CheckOne"] button');
     check(new URL(page.url()).pathname === overview, `the check leads back (${page.url()})`);
-    check(mail.signIns === 1 && mail.mails === 0, `one sign-in, no mail (${mail.signIns}, ${mail.mails})`);
+    check(mail.checks === 1, `one sign-in, no mail (${mail.checks})`);
     await says('mail', 'Connected', /Geprüft/);
     await whole('cards-connected');
 
     // "Alle prüfen": the NAS does not answer, the mail server does
     await submit(page, '#connections-check');
-    check(mail.signIns === 2, '"Alle prüfen" checks the mail server once more');
+    check(mail.checks === 2, '"Alle prüfen" checks the mail server once more');
     await says('mail', 'Connected');
     await says('nas', 'Problem', 'Prüfung fehlgeschlagen', 'Das NAS antwortet nicht richtig.');
     await fits('the page after a failed check');
