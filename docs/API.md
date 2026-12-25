@@ -107,11 +107,12 @@ zeigt, was hier steht.
 - Höchstens 2000 Einträge je Antwort, von jedem Datensatz nur der neueste; `hasMore` sagt, ob gleich mehr bereitliegt.
 - `record` ist der Datensatz, wie ihn das `GET` seines Moduls liefert (über `IChangeRecords` des Moduls). Er fehlt bei `deleted: true` und
   bei einer Art ohne `IChangeRecords`; dann holt der Client den Datensatz über das Modul.
-- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet, Rechte geändert oder eine Sicherung zurückgespielt)
+- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet, Rechte oder `items.usePurchasePrices` geändert oder eine Sicherung zurückgespielt)
   beginnt die Antwort von vorn mit `full: true`: Der Client verwirft seinen Cache dieser Firma. Der Cursor ist undurchsichtig und gilt für
   eine Firma.
 - Der Strom liest nur abgeschlossene Vorgänge in ihrer Reihenfolge (`kernel.ChangeLog`, K-01): Ein spät bestätigter Vorgang wird nie
-  übersprungen. Ein Datensatz kann zweimal kommen; die `revision` entscheidet.
+  übersprungen. Ein Datensatz kann zweimal kommen; die `revision` entscheidet. Mit derselben `revision` gilt der spätere: Was ein Datensatz von einem
+  anderen zeigt (`mainContactId` eines Kontakts), ändert sich ohne neue `revision`.
 - Was die Person nicht lesen darf und was zu einem ausgeschalteten Modul gehört, kommt nicht vor.
 
 ## Regeln der Modul-Endpunkte
@@ -250,8 +251,10 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
   `reduced`, `zero` …), nie einen Prozentsatz; `priceMode` sagt, ob `salesPrice` und die weiteren Preise netto oder brutto sind.
   `purchasePrice` und `margin` stehen nur mit dem Recht `items.purchase_prices` in den Antworten, sonst `null`; ohne das Recht bleibt ein
   gespeicherter Einkaufspreis beim `PUT` unverändert. Eine Leistung hat nie `gtin`, Gewicht, Maße oder `tracksStock`.
+- `GET items/defaults` (`items.read`): womit ein neuer Artikel beginnt (`rateClass`, `priceMode`, `goodsUnit`, `serviceUnit`), und `usesPurchasePrices`, ob die Firma
+  Einkaufspreise führt.
 - `GET/POST items/{id}/prices`, `DELETE items/{id}/prices/{priceId}`: Staffel ab `minQuantity`, `priceGroup` (ein Wert von `contacts.group`,
-  nur wenn das Modul Kontakte an ist), `validFrom`/`validTo`.
+  nur wenn das Modul Kontakte an ist), `validFrom`/`validTo`. Auch hier darf der Körper die `id` tragen: noch einmal gesendet, kommt der vorhandene Preis (`200`).
 - `GET/POST items/{id}/images` (`multipart/form-data`, Feld `file`, dazu `altText`; PNG, JPEG, WebP, GIF bis 5 MB, höchstens 20),
   `PUT items/{id}/images/order` (`{ "order": [ids] }`, das erste ist das Hauptbild), `GET items/{id}/images/{imageId}/content`,
   `DELETE items/{id}/images/{imageId}`.
@@ -277,11 +280,13 @@ Firmen und Personen in einem Stamm; ein Kontakt ist Kunde, Lieferant, beides ode
   Werteliste `contacts.group`, sonst `422 not_in_list`.
 - `DELETE contacts/{id}` mit `revision`: `204`, oder `200` mit dem gesperrten Kontakt (`status: Locked`), wenn ein Beleg in der
   Aufbewahrungsfrist ihn nennt (`IContactUsage`); ein gesperrter Kontakt antwortet auf Änderungen mit `422 locked`.
+- `GET contacts/defaults` (`contacts.read`): womit ein neuer Kontakt beginnt (`country`).
+- `mainContactId` und `mainContactName` im `ContactDto`: bei einer Firma ihre Hauptansprechperson, bei einer Person ihre Hauptfirma (die erste ihrer Verknüpfungen).
 - `GET/POST contacts/{id}/addresses`, `PUT/DELETE contacts/{id}/addresses/{addressId}` (Art `Billing`, `Shipping`, `Other`; die erste einer
-  Art ist Vorgabe, eine neue Vorgabe löst die alte ab, `city` ist Pflicht).
+  Art ist Vorgabe, eine neue Vorgabe löst die alte ab, `city` ist Pflicht). Der Körper des `POST` darf die `id` tragen, auch bei `notes`.
 - `GET/POST contacts/{id}/persons` (`LinkInput` mit `personId`; höchstens ein `isPrimary` je Firma), `DELETE contacts/{id}/persons/{personId}`
   (die Person bleibt), `GET contacts/{id}/companies` (die Firmen einer Person).
-- `GET/POST contacts/{id}/notes` (`Note`, `Call`, `Meeting`, `Mail`; Text höchstens 4000 Zeichen), `DELETE contacts/{id}/notes/{noteId}`.
+- `GET/POST contacts/{id}/notes` (`Note`, `Call`, `Meeting`, `Mail`; Text höchstens 4000 Zeichen; `author` ist, wer den Eintrag schrieb, `null` MatBiz selbst), `DELETE contacts/{id}/notes/{noteId}`.
 
 Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_in_list`, `parent_self`, `parent_descendant`,
 `parent_unknown`, `number_taken`, `kind_linked`, `not_person`, `not_company`, `locked`.

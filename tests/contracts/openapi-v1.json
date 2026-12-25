@@ -2929,6 +2929,19 @@
         }
       }
     },
+    "/api/apps/v1/contacts/defaults": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsDefaults",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/contacts/{appId}": {
       "get": {
         "tags": [
@@ -3438,6 +3451,19 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/defaults": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsDefaults",
         "responses": {
           "200": {
             "description": "OK"
@@ -15604,7 +15630,7 @@
               "null",
               "string"
             ],
-            "description": "The address to change; null for a new one.",
+            "description": "The address to change; null for a new one. With \u0060POST\u0060 the id a client chose for the new one: sent again, it answers the address that is there.",
             "format": "uuid"
           },
           "revision": {
@@ -22655,6 +22681,14 @@
             ],
             "description": "The last day (not before the first).",
             "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for the price: sent again, it answers the price that is there. Null lets the server choose.",
+            "format": "uuid"
           }
         },
         "description": "What a page or a client sends to add a further price."
@@ -23426,6 +23460,14 @@
       "NoteInput": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for the entry: sent again, it answers the entry that is there. Null lets the server choose.",
+            "format": "uuid"
+          },
           "kind": {
             "$ref": "#/components/schemas/NoteKind"
           },
