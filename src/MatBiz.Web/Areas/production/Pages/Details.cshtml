@@ -33,7 +33,7 @@
             <form method="post" asp-page-handler="Close" asp-route-id="@o.Id">
                 <input type="hidden" name="Id" value="@o.Id" />
                 <input type="hidden" name="Revision" value="@o.Revision" />
-                <button type="submit" class="mat-btn mat-btn--secondary" data-production-close data-confirm="@L["production.Close.Confirm"]" data-confirm-ok="@L["production.Action.Close"]">@UiHtml.Icon("flag")<span>@L["production.Action.Close"]</span></button>
+                <button type="submit" class="mat-btn mat-btn--secondary" data-production-close data-confirm="@L["production.Close.Confirm"]" data-confirm-ok="@L["production.Action.Close"]">@UiHtml.Icon("stop")<span>@L["production.Action.Close"]</span></button>
             </form>
         }
     }

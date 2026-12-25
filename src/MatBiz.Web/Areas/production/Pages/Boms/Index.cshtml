@@ -33,7 +33,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@list.Empty("list-checks", L["production.Boms.Empty.Title"].Value, L["production.Boms.Empty.Text"].Value, writes ? ProductionModule.BomEditPage : null, writes ? L["production.Bom.New"].Value : null)" />
+        <partial name="_MatEmpty" model="@list.Empty(ProductionModule.BomIcon, L["production.Boms.Empty.Title"].Value, L["production.Boms.Empty.Text"].Value, writes ? ProductionModule.BomEditPage : null, writes ? L["production.Bom.New"].Value : null)" />
     }
     else
     {

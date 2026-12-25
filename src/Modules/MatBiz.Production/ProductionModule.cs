@@ -46,7 +46,10 @@ public sealed class ProductionModule : BizModule
     public const string RequireComponents = "production.requireComponents";
 
     /// <summary>The icon of the module.</summary>
-    public const string ProductionIcon = "layers";
+    public const string ProductionIcon = "wrench";
+
+    /// <summary>The icon of bills of materials.</summary>
+    public const string BomIcon = "network";
 
     /// <summary>The list of orders.</summary>
     public const string Pages = "/production";
@@ -91,7 +94,7 @@ public sealed class ProductionModule : BizModule
         .Right(Boms, "production.Right.Boms", RightLevel.Manager)
         .Menu(
             new MenuEntry("production.Menu.Orders", Pages, ProductionIcon, Read, Order: 34),
-            new MenuEntry("production.Menu.Boms", BomsPage, "list-checks", Read, Order: 35))
+            new MenuEntry("production.Menu.Boms", BomsPage, BomIcon, Read, Order: 35))
         .Create("production.New", EditPage, ProductionIcon, Write, order: 230)
         .Feature(OrdersFeature)
         .NumberRange(OrderRange, "production.Range.Order", "FA-{NNNNN}")

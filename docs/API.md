@@ -479,6 +479,34 @@ Lager. Ein Entwurf darf unvollständig sein; Ausstellen und Buchen lehnen ab mit
 Ereignisse: `tracking.batch.created`, `.blocked`, `.expiring` (einmal je Charge), `tracking.serial.registered`. Weitere Codes: `tracking_mode_stock`, `tracking_open`, `tracking_batch_exists`,
 `tracking_empty`, `tracking_too_many`, `tracking_quantity`, `tracking_number`, `not_open`.
 
+### `production` (Produktion, E-08)
+
+Unter `/api/apps/v1/production` (Modul `production`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `production.read`, `.write` (Aufträge), `.boms` (Stücklisten).
+Kosten (`unitCost`) stehen nur mit `items.purchase_prices` in den Antworten, sonst `null`; `null` heißt auch, dass die Kosten einer Komponente fehlen. Änderungen nehmen
+`?revision=`; eine alte ist `409 conflict` mit `current`.
+
+| Weg | Was |
+|---|---|
+| `GET boms`, `GET/PUT/DELETE boms/{itemId}` | Stückliste eines Artikels: `{ "notes", "lines": [{ "componentId", "quantity" }] }`, Mengen je Einheit. `PUT` ersetzt sie ganz |
+| `GET boms/where-used/{componentId}` | in welche Artikel eine Komponente geht (eine Stufe) |
+| `GET/POST orders`, `GET/PUT orders/{id}` | Aufträge (Liste K-12): `status` (`open`, `planned`, `started`, `overdue`, `completed`, `cancelled`), `item`, `q`. Die Liste kommt ohne `components` und `outputs`. `POST` mit `id` ist wiederholbar; `PUT` nur, solange er geplant ist |
+| `POST orders/{id}/bom` | übernimmt die heutige Stückliste in einen geplanten Auftrag (`bomChanged` sagt, dass sie anders ist) |
+| `POST orders/{id}/start`, `…/close` | beginnen; den Rest nicht mehr fertigen (nur, wenn schon etwas fertig ist) |
+| `PUT orders/{id}/components/{componentId}` | `{ "quantity" }`: was der ganze Auftrag wirklich davon verbraucht; nie weniger als schon verbraucht |
+| `POST orders/{id}/complete` | meldet Stücke fertig: `{ "requestId", "quantity", "isFinal", "extensions", "components": [{ "componentId", "extensions" }] }`. Ohne `quantity` der Rest; `isFinal` (Vorgabe `true`) schließt den Auftrag ab und nimmt alles, was von den Komponenten übrig ist. Dieselbe `requestId` zweimal ist eine Meldung |
+| `POST orders/{id}/outputs/{outputId}/reverse` | `{ "reason" }`: nimmt eine Meldung zurück, der Auftrag ist wieder in Arbeit |
+| `POST orders/{id}/cancel` | `{ "reason" }`: nur, solange nichts Gemeldetes steht |
+
+Das Lager folgt sofort und genau einmal: `outputs[].isBooked`. Komponenten gehen zum Durchschnittspreis ab, der Artikel geht mit ihren Kosten zu. Offene Aufträge reservieren,
+was sie noch brauchen (`GET stock/reservations`, `referenceType` `production.order`). Seriennummern und Chargen stehen unter `extensions["tracking.numbers"]` wie an einer
+Buchung im Lager; ein Fehler nennt die Stelle: `ext.…` beim Artikel, `components[<id>].ext.…` bei einer Komponente.
+
+Ereignisse: `production.order.created`, `.updated`, `.started`, `.produced` (ein Teil ist fertig), `.completed`, `.reversed`, `.cancelled`, immer mit dem Auftrag, bei einer Meldung
+mit `outputId`, `outputQuantity` und `consumed`; ohne Kosten. `GET changes` nennt `production.order` und `production.bom`.
+
+Codes: `bom_missing`, `bom_empty`, `bom_twice`, `bom_circle`, `not_goods`, `unknown_item`, `quantity`, `due_before_start`, `item_fixed`, `not_planned`, `not_started`, `not_open`,
+`already_consumed`, `component_missing`, `nothing_made`, `has_outputs`, `reason_required`, `request_used`, `too_long`.
+
 ### `stock` (Lager & Bestand, W-01)
 
 Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`
@@ -494,7 +522,7 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
 - `PUT stock/levels/{itemId}/reorder` (`{ reorderLevel, targetLevel, revision }`; leer löscht ihn, `targetLevel` nie darunter:
   `422 target_below`). `revision` ist die des Meldebestands: eine Buchung macht sie nicht alt.
 - `GET stock/movements?item=&q=&kind=&location=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
-  `GET stock/reservations?item=`. Zu welchem Beleg eine Zeile gehört, steht nur mit dem Leserecht seiner Art da: ohne `sales.orders.read` sind
+  `GET stock/reservations?item=` (`referenceType`: `sales.order` oder `production.order`). Zu welchem Beleg eine Zeile gehört, steht nur mit dem Leserecht seiner Art da: ohne `sales.orders.read` sind
   `orderId`, `orderNumber` und `orderLineId` sowie `referenceType`, `referenceId` und `referenceLabel` eines Auftrags `null`, und weder Suche noch
   Sortierung kennt die Nummer; dasselbe gilt für Lieferscheine und `sales.deliveries.read`. Lagerorte und Inventuren als Bezug sieht jeder mit
   `stock.read`. Aufträge buchen nach der Einstellung `stock.issueOn` ab: `delivery` (Vorgabe) mit dem ausgestellten Lieferschein, `order` mit dem

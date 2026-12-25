@@ -66,17 +66,17 @@ internal sealed class ItemProductionTabs(IBizHost host, IItemReader items, BomSe
 
         var (hasBom, uses) = await boms.OfItemAsync(record.Id, ct);
         var open = (await orders.SummaryAsync(record.Id, ct)).Open;
-        RecordTabDto Tab(string key, string text, string page, int? count = null) =>
-            new(key, Text.In(host.Actor.Language, text), ProductionModule.ProductionIcon, page + "?id=" + record.Id.ToString("D"), count);
+        RecordTabDto Tab(string key, string text, string icon, string page, int? count = null) =>
+            new(key, Text.In(host.Actor.Language, text), icon, page + "?id=" + record.Id.ToString("D"), count);
         var tabs = new List<RecordTabDto>();
         if (hasBom || uses > 0 || boms.CanWrite)
         {
-            tabs.Add(Tab(ProductionTabs.Bom, "production.Tab.Bom", ProductionModule.ItemBomPage));
+            tabs.Add(Tab(ProductionTabs.Bom, "production.Tab.Bom", ProductionModule.BomIcon, ProductionModule.ItemBomPage));
         }
 
         if (hasBom || open > 0)
         {
-            tabs.Add(Tab(ProductionTabs.Orders, "production.Tab.Orders", ProductionModule.ItemOrdersPage, open == 0 ? null : open));
+            tabs.Add(Tab(ProductionTabs.Orders, "production.Tab.Orders", ProductionModule.ProductionIcon, ProductionModule.ItemOrdersPage, open == 0 ? null : open));
         }
 
         return tabs;
