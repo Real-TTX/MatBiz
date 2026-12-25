@@ -108,6 +108,226 @@ public sealed class SupplierInvoiceReviewTests(PurchasingFactory app)
     }
 
     [DatabaseFact]
+    public async Task Days_proposed_from_a_supplier_go_with_it()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var (wrong, right, none) = (await AgreedAsync(admin, "Falsch GmbH", 60), await AgreedAsync(admin, "Richtig GmbH", 10), await app.VendorAsync(admin, "Ohne GmbH", vatId: null, iban: null));
+        var date = new DateOnly(2026, 6, 10);
+
+        // by hand, never saved in between: directly, over a cleared picker, and to one with whom nothing is agreed
+        using var client = app.ClientAs(admin);
+        foreach (var (choices, days) in new[] { (new Guid?[] { wrong, right }, 10), (new Guid?[] { wrong, null, right }, 10), (new Guid?[] { wrong, none.Id }, 0), (new Guid?[] { wrong, null }, 0) })
+        {
+            var fields = EditorForms.FormOf(await client.GetStringAsync(new Uri(Invoices + "/Edit", UriKind.Relative)));
+            fields["Input.DocumentDate"] = "2026-06-10";
+            foreach (var contact in choices)
+            {
+                fields = await ChosenAsync(client, fields, contact);
+            }
+
+            Assert.Equal((days.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Empty), (fields["Input.PaymentTermDays"], fields.GetValueOrDefault("Input.DueDate") ?? string.Empty));
+        }
+
+        // read from a paper that names no due date, and corrected after it was stored; its cash discount stays
+        await app.VendorAsync(admin, "Papier GmbH");
+        var profile = (await app.InvoicesAsync(admin, i => i.ImportAsync(Upload(new SupplierPaper { Number = "A", Seller = "Papier GmbH", Due = null })))).Document;
+        await app.ConditionsAsync(admin, c => c.SaveProfileAsync(profile.ContactId!.Value, new SupplierProfileInput { PaymentTermDays = 60 }));
+        var draft = await app.ImportAsync(admin, new SupplierPaper { Number = "B", Seller = "Papier GmbH", Due = null, Terms = "#SKONTO#TAGE=5#PROZENT=2.00#" });
+        Assert.Equal((date.AddDays(60), 2m), (draft.DueDate, draft.CashDiscountPercent));
+        var stored = await CorrectedAsync(client, admin, draft.Id, right);
+        Assert.Equal((date.AddDays(10), 2m, 5), (stored.DueDate, stored.CashDiscountPercent, stored.CashDiscountDays));
+        await client.AssertPageAsync(Invoices + "/Details?id=" + draft.Id);
+        Assert.DoesNotContain("Herkunft des Zahlungsziels", await client.GetStringAsync(new Uri(Invoices + "/Details?id=" + draft.Id, UriKind.Relative)), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Terms_somebody_stated_stay_whatever_is_agreed_with_a_supplier()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var (sixty, thirty) = (await AgreedAsync(admin, "Sechzig GmbH", 60), await AgreedAsync(admin, "Dreissig GmbH", 30));
+        var known = await app.VendorAsync(admin);
+        await app.ConditionsAsync(admin, c => c.SaveProfileAsync(known.Id, new SupplierProfileInput { PaymentTermDays = 60 }));
+        var date = new DateOnly(2026, 6, 10);
+        using var client = app.ClientAs(admin);
+
+        // payable at once, from somebody nobody knows; due on the very day the wrong supplier's days would give; a day of its own
+        foreach (var (number, paper) in new[]
+        {
+            ("1", new SupplierPaper { Seller = "Fremd GmbH", SellerVat = "DE811569869", Iban = null, Due = date }),
+            ("2", new SupplierPaper { Due = date.AddDays(60) }),
+            ("3", new SupplierPaper { Due = date }),
+        })
+        {
+            var draft = await app.ImportAsync(admin, paper with { Number = number });
+            Assert.Equal((number, paper.Due), (number, (await CorrectedAsync(client, admin, draft.Id, thirty)).DueDate));
+        }
+
+        // typed over the proposal, stored and corrected afterwards: the date of the days themselves, none at all, another number of days
+        foreach (var (field, value, due) in new[] { ("Input.DueDate", "2026-08-09", date.AddDays(60)), ("Input.DueDate", "2026-06-10", date), ("Input.PaymentTermDays", "0", date), ("Input.PaymentTermDays", "14", date.AddDays(14)) })
+        {
+            var fields = await ChosenAsync(client, Dated(EditorForms.FormOf(await client.GetStringAsync(new Uri(Invoices + "/Edit", UriKind.Relative)))), sixty);
+            fields[field] = value;
+            if (field == "Input.PaymentTermDays")
+            {
+                fields["Input.PaymentTerm"] = "custom";
+            }
+
+            using var saved = await client.PostFormAsync(Invoices + "/Edit", fields, Invoices + "/Edit?handler=Save");
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+            Assert.Equal((field, value, due), (field, value, (await CorrectedAsync(client, admin, Guid.Parse(fields["Input.Id"]), thirty)).DueDate!.Value));
+        }
+
+        static Dictionary<string, string> Dated(Dictionary<string, string> fields) => new(fields) { ["Input.DocumentDate"] = "2026-06-10" };
+    }
+
+    [DatabaseFact]
+    public Task A_second_item_on_a_new_line_brings_everything_of_its_own_with_the_script() => ReplaceAsync(script: true);
+
+    [DatabaseFact]
+    public Task A_second_item_on_a_new_line_brings_everything_of_its_own_without_the_script() => ReplaceAsync(script: false);
+
+    private async Task ReplaceAsync(bool script)
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var supplier = await app.VendorAsync(admin);
+        var book = await RatedAsync(admin, "Fachbuch", "reduced", "Gebunden, zweite Auflage");
+        var cable = await RatedAsync(admin, "Kabel", "standard", null);
+        await app.ConditionAsync(admin, supplier, book, 100m, sku: "B-1");
+        await app.ConditionAsync(admin, supplier, cable, 5m, sku: "K-1");
+        var draft = await app.DocsAsync(admin, async d => await d.CreateAsync(PurchasingDocuments.Invoice, await app.PreparedAsync(admin, PurchasingDocuments.Invoice, supplier.Id)));
+        using var client = app.ClientAs(admin);
+        var page = Invoices + "/Line?id=" + draft.Id + "&new=item";
+
+        // one item: its own rate, for nobody stated the one the empty line begins with
+        await SaveAsync(await TakenAsync(await NewAsync(), book));
+
+        // another one first, by mistake, also over a cleared picker; a rate, a name and a unit typed in between stay
+        await SaveAsync(await TakenAsync(await TakenAsync(await NewAsync(), cable), book));
+        await SaveAsync(await TakenAsync(await TakenAsync(await NewAsync(), book), cable));
+        await SaveAsync(await TakenAsync(Cleared(await TakenAsync(await NewAsync(), cable)), book));
+        var typed = await TakenAsync(await NewAsync(), cable);
+        (typed["Line.Name"], typed["Line.Unit"]) = ("Buch wie besprochen", "Satz");
+        await SaveAsync(await TakenAsync(typed, book));
+
+        var lines = (await StoredAsync(admin, draft.Id)).Lines;
+        const string Text = "Gebunden, zweite Auflage";
+        Assert.Equal(
+            [
+                (book.Id, "Fachbuch", Text, "reduced", 100m, "B-1"), (book.Id, "Fachbuch", Text, "reduced", 100m, "B-1"), (cable.Id, "Kabel", null, "standard", 5m, "K-1"),
+                (book.Id, "Fachbuch", Text, "reduced", 100m, "B-1"), (book.Id, "Buch wie besprochen", Text, "reduced", 100m, "B-1"),
+            ],
+            lines.Select(l => (l.ItemId!.Value, l.Name, l.Description, l.RateClass, l.UnitPrice, l.Fields[PurchasingDocuments.SupplierSku].GetString())));
+        Assert.Equal("Satz", lines[4].Unit);
+
+        // a stored line of a paper keeps its rate, also when it is the one an empty line begins with
+        var read = await app.ImportAsync(admin, new SupplierPaper { Lines = [new("Fachbuch", 1m, 100m, "X-9")] });
+        var at = Invoices + "/Line?id=" + read.Id + "&line=" + read.Lines[0].Id;
+        var form = EditorForms.FormOf(await client.GetStringAsync(new Uri(at, UriKind.Relative)), "line-form");
+        form["Line.ItemId"] = book.Id.ToString("D");
+        using (var saved = await client.PostFormAsync(at, form, at + "&handler=Save"))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        }
+
+        var kept = (await StoredAsync(admin, read.Id)).Lines[0];
+        Assert.Equal((book.Id, "standard", "X-9"), (kept.ItemId!.Value, kept.RateClass, kept.Fields[PurchasingDocuments.SupplierSku].GetString()));
+
+        async Task<Dictionary<string, string>> NewAsync() => EditorForms.FormOf(await client.GetStringAsync(new Uri(page, UriKind.Relative)), "line-form");
+
+        // as the script empties the form when the picker is cleared
+        static Dictionary<string, string> Cleared(Dictionary<string, string> form) =>
+            new(form) { ["Line.ItemId"] = string.Empty, ["Line.ItemOf"] = "-", ["Line.ItemNumber"] = string.Empty, ["Line.AutoPrice"] = string.Empty, ["Line.PriceSource"] = string.Empty, ["Line.UnitPrice"] = "0" };
+
+        async Task<Dictionary<string, string>> TakenAsync(Dictionary<string, string> form, Contracts.Items.ItemDto item)
+        {
+            form = new(form) { ["Line.ItemId"] = item.Id.ToString("D") };
+            if (!script)
+            {
+                using var drawn = await client.PostFormAsync(page, form, page + "&handler=Item");
+                Assert.Equal(HttpStatusCode.OK, drawn.StatusCode);
+                return EditorForms.FormOf(await drawn.Content.ReadAsStringAsync(), "line-form");
+            }
+
+            var (status, answer) = await client.PostForJsonAsync(page, form, page + "&handler=Item");
+            Assert.Equal(HttpStatusCode.OK, status);
+            var line = answer.GetProperty("line");
+            foreach (var name in new[] { "ItemOf", "FilledBy", "ItemNumber", "AutoPrice", "PriceSource", "Name", "Description", "Quantity", "Unit", "UnitPrice", "RateClass" })
+            {
+                form["Line." + name] = line.TryGetProperty(char.ToLowerInvariant(name[0]) + name[1..], out var value) ? value.GetString() ?? string.Empty : string.Empty;
+            }
+
+            form["Line.Fields[" + PurchasingDocuments.SupplierSku + "]"] = line.GetProperty("fields").GetProperty(PurchasingDocuments.SupplierSku).GetString() ?? string.Empty;
+            return form;
+        }
+
+        async Task SaveAsync(Dictionary<string, string> form)
+        {
+            using var saved = await client.PostFormAsync(page, form, page + "&handler=Save");
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task One_company_can_write_its_vat_id_in_two_ways()
+    {
+        const string Bank = "DE02120300000000202051";
+        var (_, admin) = await app.CompanyAsync();
+        var swiss = await app.VendorAsync(admin, "Alpen AG", "CHE-123.456.789 MWST", Bank);
+        var greek = await app.VendorAsync(admin, "Attika AE", "GR123456789", null);
+
+        // found by the number itself, however it is written; also when a PDF guess names only the bare UID
+        foreach (var (number, seller, vat, id) in new[]
+        {
+            ("1", "Alpen AG", "CHE-123.456.789", swiss.Id), ("2", "Anders geschrieben", "CHE123456789TVA", swiss.Id), ("3", "Attika", "EL123456789", greek.Id),
+        })
+        {
+            var import = await app.ImportAsync(admin, new SupplierPaper { Number = number, Seller = seller, SellerVat = vat, Iban = null }.Xml());
+            Assert.Equal((number, id, ContactMatch.ByVatId), (number, import.Document.ContactId!.Value, import.SupplierBy));
+        }
+
+        // another UID stays another company, also with the same account
+        var other = await app.ImportAsync(admin, new SupplierPaper { Number = "4", Seller = "Alpen AG", SellerVat = "CHE-987.654.321", Iban = Bank }.Xml());
+        Assert.Null(other.Document.ContactId);
+    }
+
+    /// <summary>The form after the page took <paramref name="contact"/> (null: the picker was cleared), as the script posts it.</summary>
+    private static async Task<Dictionary<string, string>> ChosenAsync(HttpClient client, Dictionary<string, string> fields, Guid? contact)
+    {
+        fields["Input.ContactId"] = contact?.ToString("D") ?? string.Empty;
+        using var drawn = await client.PostFormAsync(Invoices + "/Edit", fields, Invoices + "/Edit?handler=Contact&again=true");
+        Assert.Equal(HttpStatusCode.OK, drawn.StatusCode);
+        return EditorForms.FormOf(await drawn.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>The stored draft with another supplier, chosen and saved on its page.</summary>
+    private async Task<DocumentDto> CorrectedAsync(HttpClient client, BizActor admin, Guid id, Guid supplier)
+    {
+        var page = Invoices + "/Edit?id=" + id;
+        var fields = await ChosenAsync(client, EditorForms.FormOf(await client.GetStringAsync(new Uri(page, UriKind.Relative))), supplier);
+        using var saved = await client.PostFormAsync(page, fields, Invoices + "/Edit?handler=Save");
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        var stored = await StoredAsync(admin, id);
+        Assert.Equal(supplier, stored.ContactId);
+        return stored;
+    }
+
+    private async Task<Guid> AgreedAsync(BizActor admin, string name, int days)
+    {
+        var supplier = await app.VendorAsync(admin, name, vatId: null, iban: null);
+        await app.ConditionsAsync(admin, c => c.SaveProfileAsync(supplier.Id, new SupplierProfileInput { PaymentTermDays = days }));
+        return supplier.Id;
+    }
+
+    private Task<Contracts.Items.ItemDto> RatedAsync(BizActor admin, string name, string rate, string? description) =>
+        app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Items.Business.ItemService>().CreateAsync(new Contracts.Items.ItemInput { Name = name, SalesPrice = 999m, RateClass = rate, ShortDescription = description }));
+
+    private static Contracts.Files.FileUpload Upload(SupplierPaper paper)
+    {
+        var bytes = paper.Xml();
+        return new("rechnung.xml", bytes.Length, new MemoryStream(bytes));
+    }
+
+    [DatabaseFact]
     public async Task A_cost_on_a_credit_note_keeps_its_sign_when_the_line_is_saved()
     {
         // 100 come back less 20 for the handling

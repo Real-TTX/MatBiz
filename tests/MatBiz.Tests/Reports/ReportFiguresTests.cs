@@ -336,12 +336,21 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         cancelled.Step = MatBiz.Reports.Models.Fact.TakenBack;
         var paid = Revenue(new(2026, 6, 14), 20m, payer, "Nur Zahler");
         paid.Kind = FactKind.Payment;
-        await app.AddAsync(company, Named(new(2026, 5, 1), 100m, "Alt"), Named(new(2026, 6, 1), 200m, "Neu"), credit, payment, cancelled, paid);
+
+        // what a supplier calls it on its paper is no name of what was sold; only of something nobody ever sold (W-04)
+        var bought = Named(new(2026, 6, 15), 50m, "Lieferant", FactKind.Expense);
+        bought.ContactName = "Neu GmbH";
+        var office = Guid.CreateVersion7();
+        var never = Revenue(new(2026, 6, 13), 30m, Guid.CreateVersion7(), "Papier AG", office, "Druckerpapier");
+        (never.Kind, never.ItemNumber) = (FactKind.Expense, "P-1");
+        await app.AddAsync(company, Named(new(2026, 5, 1), 100m, "Alt"), Named(new(2026, 6, 1), 200m, "Neu"), credit, payment, cancelled, paid, bought, never);
 
         Assert.Equal("Neu GmbH", (await app.ReportAsync(admin, r => r.TopContactsAsync(Year))).Single().Name);
         Assert.Equal(("Neubox", "Neu"), (await app.ReportAsync(admin, r => r.TopItemsAsync(Year))).Single() is var top ? (top.Name, top.Number) : default);
         var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { GroupBy = ReportGroups.Item, Period = "thisYear" }));
         Assert.Equal("Neu \u00b7 Neubox", view.Rows.Single().Name);
+        var expense = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { Measure = ReportMeasures.Expense, GroupBy = ReportGroups.Item, Period = "thisYear" }));
+        Assert.Equal(["Neu \u00b7 Neubox", "P-1 \u00b7 Druckerpapier"], expense.Rows.Select(r => r.Name).Order(StringComparer.Ordinal));
 
         // who has nothing but a payment is called as it says
         Assert.Equal("Nur Zahler", await app.ReportAsync(admin, r => r.ContactNameAsync(payer)));

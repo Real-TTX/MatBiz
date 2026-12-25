@@ -103,6 +103,21 @@ public sealed class VatIdTests
         Assert.Equal(expected, VatId.Format(input, registered));
     }
 
+    [Theory]
+    [InlineData("CHE-123.456.789 MWST", "CHE123456789", true)]
+    [InlineData("che-123.456.789", "CHE-123.456.789 IVA", true)]
+    [InlineData("CHE-123.456.789 TVA", "CHE-123.456.789 MWST", true)]
+    [InlineData("CHE-123.456.789 MWST", "CHE-123.456.780 MWST", false)]
+    [InlineData("EL123456789", "GR 123456789", true)]
+    [InlineData("EL123456789", "DE123456789", false)]
+    [InlineData("DE 318204667", "de318204667", true)]
+    [InlineData("DE318204667", "DE318204668", false)]
+    [InlineData("", null, false)]
+    public void One_number_can_be_written_in_two_ways(string? a, string? b, bool same)
+    {
+        Assert.Equal((same, same), (VatId.Same(a, b), VatId.Same(b, a)));
+    }
+
     [Fact]
     public void Greece_is_in_the_eu_with_both_codes()
     {

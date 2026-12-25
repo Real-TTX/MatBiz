@@ -271,6 +271,28 @@ public sealed class EInvoiceReaderTests
         }
     }
 
+    /// <summary>An attribute takes as much memory as an element: many on many elements, and all of them in one start tag, which is taken in whole.</summary>
+    [Fact]
+    public void The_number_of_attributes_has_an_end()
+    {
+        Assert.NotNull(EInvoiceReader.Read(Encoding.UTF8.GetBytes(Ubl)));
+        var at = Ubl.LastIndexOf("</", StringComparison.Ordinal);
+        byte[] With(string more) => Encoding.UTF8.GetBytes(Ubl[..at] + more + Ubl[at..]);
+        var few = "<e " + string.Join(' ', Enumerable.Range(0, 50).Select(i => $"a{i}=\"x\"")) + "/>";
+        var many = With(string.Concat(Enumerable.Repeat(few, 100)));
+        Assert.NotNull(EInvoiceReader.Read(many));
+        Assert.Null(EInvoiceReader.Read(many, new EInvoiceReadOptions { MaxElements = 3000 }));
+
+        // 700,000 attributes in one tag, with either quotation mark: nothing of it is taken in
+        foreach (var quote in new[] { '"', '\'' })
+        {
+            var one = With("<e " + string.Join(' ', Enumerable.Range(0, 700_000).Select(i => $"a{i}={quote}x{quote}")) + "/>");
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Null(EInvoiceReader.Read(one));
+            Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 1024 * 1024);
+        }
+    }
+
     [Fact]
     public void Depth_size_and_number_of_elements_have_an_end()
     {
