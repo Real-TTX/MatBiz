@@ -93,8 +93,8 @@
                                     @c.ComponentName
                                     <div class="mat-small mat-text-muted mat-mono">@c.ComponentNumber</div>
                                 </td>
-                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Planned"]" data-planned>@ProductionView.Quantity(c.Quantity, c.Unit)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Actual"]" data-actual>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Planned"]" data-planned>@ProductionView.Quantity(c.Quantity, c.Unit)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Actual"]" data-actual>
                                     @if (writes && o.Status == ProductionStatus.Started)
                                     {
                                         <a href="@ProductionView.Component(o.Id, c.ComponentId)" aria-label="@L["production.Actual.Change", c.ComponentName]">@ProductionView.Quantity(c.ActualQuantity, c.Unit)</a>
@@ -104,10 +104,10 @@
                                         @ProductionView.Quantity(c.ActualQuantity, c.Unit)
                                     }
                                 </td>
-                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Consumed"]" data-consumed>@ProductionView.Quantity(c.ConsumedQuantity, c.Unit)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Consumed"]" data-consumed>@ProductionView.Quantity(c.ConsumedQuantity, c.Unit)</td>
                                 @if (open)
                                 {
-                                    <td class="mat-num mat-nowrap" data-label="@L["production.Column.Available"]" data-available>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.Available"]" data-available>
                                         @if (c.IsShort)
                                         {
                                             <span class="mat-pill mat-pill--danger">@L["production.Short"]</span>
@@ -161,7 +161,7 @@
                                     <td class="mat-num mat-nowrap" data-label="@L["production.Column.Quantity"]">@ProductionView.Quantity(x.Quantity, o.Unit)</td>
                                     @if (Model.SeesCosts)
                                     {
-                                        <td class="mat-num mat-nowrap" data-label="@L["production.Column.UnitCost"]" data-unit-cost>@(x.UnitCost is { } cost ? ProductionView.Money(cost, Model.Currency) : "\u2013")</td>
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.UnitCost"]" data-unit-cost>@(x.UnitCost is { } cost ? ProductionView.Money(cost, Model.Currency) : "\u2013")</td>
                                     }
                                     <td data-label="@L["production.Column.State"]">
                                         <span class="@where.Css">@where.Label</span>

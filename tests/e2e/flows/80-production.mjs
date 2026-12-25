@@ -153,8 +153,8 @@ export default async function production({ page, base, view, check, shot, noOver
   check(await page.locator('[data-available] .mat-pill--danger').count() === 2, 'the order says which components are missing');
   await picture('order-short');
   await go('[data-production-cancel]');
-  await go('#production-cancel button[type="submit"]');
-  check(at() === '/production/Cancel', 'giving an order up needs a reason');
+  await page.click('#production-cancel button[type="submit"]');
+  check(at() === '/production/Cancel' && await page.locator('#production-cancel [name$="Reason"]:invalid').count() === 1, 'giving an order up needs a reason');
   await page.fill('#production-cancel [name="Reason"]', 'Kunde hat storniert');
   await go('#production-cancel button[type="submit"]');
   check((await text('[data-production-reason]')).includes('Kunde hat storniert'), 'the order says why');

@@ -15,9 +15,9 @@
         [
             BizTable.Column<ProductionOrderDto>("number", @<a class="mat-mono" href="@ProductionView.Order(item.Id)">@item.Number</a>),
             BizTable.Column<ProductionOrderDto>("item", @<text>@item.ItemName</text>),
-            BizTable.Column<ProductionOrderDto>("quantity", @<span class="mat-nowrap">@ProductionView.Quantity(item.Quantity, item.Unit)</span>),
-            BizTable.Column<ProductionOrderDto>("made", @<span class="mat-nowrap">@ProductionView.Quantity(item.CompletedQuantity, item.Unit)</span>),
-            BizTable.Column<ProductionOrderDto>("due", @<span class="mat-nowrap">@ProductionView.Day(item.DueDate)</span>),
+            BizTable.Column<ProductionOrderDto>("quantity", @<span class="mat-nowrap">@ProductionView.Quantity(item.Quantity, item.Unit)</span>, keepLabel: true),
+            BizTable.Column<ProductionOrderDto>("made", @<span class="mat-nowrap">@ProductionView.Quantity(item.CompletedQuantity, item.Unit)</span>, keepLabel: true),
+            BizTable.Column<ProductionOrderDto>("due", @<span class="mat-nowrap">@ProductionView.Day(item.DueDate)</span>, keepLabel: true),
             BizTable.Column<ProductionOrderDto>("state", @<span class="@ProductionView.State(item).Css" data-state="@ProductionView.State(item).Key">@ProductionView.State(item).Label</span>),
             BizTable.Column<ProductionOrderDto>("start", @<span class="mat-nowrap">@ProductionView.Day(item.PlannedStart)</span>, hideOnPhone: true),
             BizTable.Column<ProductionOrderDto>("completed", @<span class="mat-nowrap">@ProductionView.Day(item.CompletedDate)</span>, hideOnPhone: true),

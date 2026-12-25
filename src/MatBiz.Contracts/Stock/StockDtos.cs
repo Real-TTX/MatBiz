@@ -267,7 +267,7 @@ public sealed record ReservationDto
     /// <summary>What holds the goods (E-08): an order (<c>sales.order</c>), an order of the production (<c>production.order</c>); null for whoever may not read it.</summary>
     public string? ReferenceType { get; init; }
 
-    /// <summary>The record of <see cref="ReferenceType"/>; null for whoever may not read it.</summary>
+    /// <summary>The record that holds the goods; null for whoever may not read it.</summary>
     public Guid? OrderId { get; init; }
 
     /// <summary>Null for whoever may not read orders.</summary>

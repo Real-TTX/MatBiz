@@ -41,7 +41,7 @@
                 <td class="mat-num mat-nowrap" data-label="@L["production.Column.PerUnit"]">@ProductionView.Quantity(line.Quantity, line.Unit)</td>
                 @if (costs)
                 {
-                    <td class="mat-num mat-nowrap" data-label="@L["production.Column.UnitCost"]">@(line.UnitCost is { } cost ? ProductionView.Money(cost, currency) : "\u2013")</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.UnitCost"]">@(line.UnitCost is { } cost ? ProductionView.Money(cost, currency) : "\u2013")</td>
                 }
             </tr>
         }
@@ -50,8 +50,8 @@
     {
         <tfoot>
             <tr>
-                <th scope="row" colspan="2">@L["production.Bom.Cost"]</th>
-                <td class="mat-num mat-nowrap" data-bom-cost data-label="@L["production.Bom.Cost"]"><strong>@ProductionView.Money(unit, currency)</strong></td>
+                <td class="mat-table__primary" colspan="2">@L["production.Bom.Cost"]</td>
+                <td class="mat-num mat-nowrap" data-bom-cost data-label=""><strong>@ProductionView.Money(unit, currency)</strong></td>
             </tr>
         </tfoot>
     }
