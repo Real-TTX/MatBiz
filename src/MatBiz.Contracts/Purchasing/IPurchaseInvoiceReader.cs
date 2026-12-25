@@ -20,7 +20,7 @@ public interface IPurchaseInvoiceReader
     /// </summary>
     /// <param name="from">The first day.</param>
     /// <param name="to">The last day.</param>
-    /// <param name="by">The date that counts: of the invoice, of its arrival (S-01) or of the supply.</param>
+    /// <param name="by">The date that counts: of the invoice, of its arrival, of the supply or of the tax (S-01).</param>
     /// <param name="ct">The cancellation.</param>
     Task<IReadOnlyList<ApprovedPurchaseInvoiceDto>> ApprovedAsync(DateOnly from, DateOnly to, PurchaseInvoiceDate by = PurchaseInvoiceDate.Invoice, CancellationToken ct = default);
 }
@@ -37,6 +37,11 @@ public enum PurchaseInvoiceDate
 
     /// <summary>The last day of supply; the date on the invoice when it names none.</summary>
     Supply,
+
+    /// <summary>
+    /// The day the tax counts (S-01, <see cref="ApprovedPurchaseInvoiceDto.TaxDay"/>): the day a paper of the supplier came in, and for a document of ours that cancels one the day of that paper.
+    /// </summary>
+    TaxDay,
 }
 
 /// <summary>An approved invoice or credit note of a supplier.</summary>
@@ -75,6 +80,9 @@ public sealed record ApprovedPurchaseInvoiceDto
 
     /// <summary>The day it came in.</summary>
     public DateOnly? ReceivedDate { get; init; }
+
+    /// <summary>The day that puts it into a period of the VAT return (<see cref="PurchaseInvoiceDate.TaxDay"/>).</summary>
+    public DateOnly TaxDay { get; init; }
 
     public DateOnly? SupplyDate { get; init; }
 

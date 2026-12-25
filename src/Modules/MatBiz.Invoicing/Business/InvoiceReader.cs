@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Invoicing.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
@@ -25,7 +26,18 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
         appIds.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery(Both, Ids: appIds), ct);
 
     public Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default) =>
-        ReadAsync(new IssuedDocumentQuery(Both, from, to, by == InvoiceDateKind.SupplyDate), ct);
+        ReadAsync(Period(from, to, by), ct);
+
+    public async Task<IReadOnlyList<InvoiceTaxSumDto>> TaxesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default)
+    {
+        if (host.Actor.CompanyId is not { } company)
+        {
+            return [];
+        }
+
+        using var system = host.RunAs(BizActor.System(company));
+        return [.. (await documents.IssuedTaxesAsync(Period(from, to, by), ct)).Select(t => new InvoiceTaxSumDto(t.Currency, t.TaxCase, t.Percent, t.Net, t.Tax))];
+    }
 
     public async Task<IReadOnlyList<IssuedInvoiceDto>> CreditNotesAsync(Guid invoiceId, CancellationToken ct = default)
     {
@@ -56,6 +68,9 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
         return open.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], To: asOf, Ids: open), ct);
     }
 
+    private static IssuedDocumentQuery Period(DateOnly from, DateOnly to, InvoiceDateKind by) =>
+        new(Both, from, to, BySupply: by == InvoiceDateKind.SupplyDate, ByTaxDay: by == InvoiceDateKind.TaxDay);
+
     private async Task<IReadOnlyList<IssuedInvoiceDto>> ReadAsync(IssuedDocumentQuery query, CancellationToken ct)
     {
         if (host.Actor.CompanyId is not { } company)
@@ -80,6 +95,7 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
                 d.Phase,
                 balances.GetValueOrDefault(d.Id) is { } balance ? InvoiceEvents.Dto(balance) : null)
             {
+                TaxDay = TaxDay.OfSale(d.Kind, d.DocumentDate, d.SupplyDate, d.SupplyDateTo, origins[d.Id].FirstOrDefault(o => o.IsCountered)?.SupplyDay),
                 CustomerVatId = d.Contact?.VatId,
                 CustomerCountry = d.Contact?.Country,
                 CustomerIsBusiness = d.Contact?.IsBusiness ?? false,

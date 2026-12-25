@@ -4,6 +4,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Purchasing;
+using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Documents;
 using MatBiz.Purchasing.Models;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,18 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
         var period = by switch
         {
             PurchaseInvoiceDate.Received => all.Where(i => (i.ReceivedDate ?? i.InvoiceDate) >= from && (i.ReceivedDate ?? i.InvoiceDate) <= to),
+
+            // the rule of TaxDay.OfPurchase in SQL
+            PurchaseInvoiceDate.TaxDay => all
+                .Select(i => new
+                {
+                    Invoice = i,
+                    Day = (i.Kind == DocumentKind.Cancellation
+                        ? all.Where(o => o.DocumentAppId == i.CounterOfAppId).Select(o => (DateOnly?)(o.ReceivedDate ?? o.InvoiceDate)).FirstOrDefault()
+                        : null) ?? i.ReceivedDate ?? i.InvoiceDate,
+                })
+                .Where(i => i.Day >= from && i.Day <= to)
+                .Select(i => i.Invoice),
             PurchaseInvoiceDate.Supply => all.Where(i => i.SupplyDay >= from && i.SupplyDay <= to),
             _ => all.Where(i => i.InvoiceDate >= from && i.InvoiceDate <= to),
         };
@@ -84,6 +97,7 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
     private static ApprovedPurchaseInvoiceDto Of(DocumentDto document, IReadOnlyDictionary<string, string> categories, CorrectedInvoice? corrected)
     {
         var totals = document.Totals;
+        var received = PurchaseReader.Day(document.Fields, PurchasingDocuments.ReceivedDate);
         return new ApprovedPurchaseInvoiceDto
         {
             Id = document.Id,
@@ -98,7 +112,8 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
             SupplierVatId = document.Contact?.VatId,
             SupplierCountry = document.Contact?.Country ?? document.BillingAddress?.Country,
             InvoiceDate = document.DocumentDate,
-            ReceivedDate = PurchaseReader.Day(document.Fields, PurchasingDocuments.ReceivedDate),
+            ReceivedDate = received,
+            TaxDay = TaxDay.OfPurchase(document.Kind, document.DocumentDate, received, document.CounterOfId is null ? null : corrected?.Received),
             SupplyDate = document.SupplyDate,
             SupplyDateTo = document.SupplyDateTo,
             DueDate = document.DueDate,
@@ -137,27 +152,27 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
         var rows = await context.Db.SupplierInvoice.AsNoTracking()
             .Where(i => ids.Contains(i.DocumentAppId) || (i.TypeId == PurchasingDocuments.Invoice && suppliers.Contains(i.SupplierId) && keys.Contains(i.NumberKey)))
             .OrderBy(i => i.Cancelled).ThenBy(i => i.Id)
-            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number, i.InvoiceDate })
+            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number, i.InvoiceDate, Received = i.ReceivedDate ?? i.InvoiceDate })
             .ToListAsync(ct);
         var found = new Dictionary<Guid, CorrectedInvoice>();
         foreach (var (id, original) in taken)
         {
             var row = rows.FirstOrDefault(r => r.DocumentAppId == original);
-            found[id] = new CorrectedInvoice(original, row?.Number, row?.InvoiceDate);
+            found[id] = new CorrectedInvoice(original, row?.Number, row?.InvoiceDate, row?.Received);
         }
 
         foreach (var (id, supplier, key) in named)
         {
             if (rows.FirstOrDefault(r => r.SupplierId == supplier && r.NumberKey == key) is { } row)
             {
-                found[id] = new CorrectedInvoice(row.DocumentAppId, row.Number, row.InvoiceDate);
+                found[id] = new CorrectedInvoice(row.DocumentAppId, row.Number, row.InvoiceDate, row.Received);
             }
         }
 
         return found;
     }
 
-    private sealed record CorrectedInvoice(Guid Id, string? Number, DateOnly? Date);
+    private sealed record CorrectedInvoice(Guid Id, string? Number, DateOnly? Date, DateOnly? Received);
 }
 
 /// <summary><see cref="IPayablesReader"/> while the module is on.</summary>

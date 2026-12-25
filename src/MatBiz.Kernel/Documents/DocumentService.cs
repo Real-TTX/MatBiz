@@ -220,11 +220,52 @@ internal sealed partial class DocumentService(
         var readable = types.On(RequireCompany()).Select(t => t.Definition)
             .Where(t => query.TypeIds.Contains(t.Id, StringComparer.Ordinal) && Actor.Has(t.ReadPermission))
             .ToDictionary(t => t.Id, StringComparer.Ordinal);
-        var typeIds = readable.Keys.ToList();
+        var documents = await IssuedOf(query, [.. readable.Keys])
+            .OrderBy(d => d.IssuedAt).ThenBy(d => d.Id).Include(d => d.Lines.OrderBy(l => l.Position)).AsSplitQuery().ToListAsync(ct);
+        await UseOwnNotesAsync(documents, ct);
+        return [.. documents.Select(d => ToDto(d, readable[d.TypeId], []))];
+    }
+
+    public async Task<IReadOnlyList<IssuedTax>> IssuedTaxesAsync(IssuedDocumentQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var readable = types.On(RequireCompany()).Select(t => t.Definition)
+            .Where(t => query.TypeIds.Contains(t.Id, StringComparer.Ordinal) && Actor.Has(t.ReadPermission)).Select(t => t.Id).ToList();
+        var rows = await IssuedOf(query, readable).Select(d => new { d.Currency, d.TaxLines }).ToListAsync(ct);
+        return
+        [
+            .. rows.SelectMany(r => (Read<List<TaxLine>>(r.TaxLines) ?? []).Select(t => (r.Currency, Line: t)))
+                .GroupBy(t => (t.Currency, t.Line.CaseKey, t.Line.Percent))
+                .Select(g => new IssuedTax(g.Key.Currency, g.Key.CaseKey, g.Key.Percent, g.Sum(t => t.Line.Net), g.Sum(t => t.Line.Tax))),
+        ];
+    }
+
+    /// <summary>The issued documents of <paramref name="typeIds"/> that <paramref name="query"/> names, whatever its own types are.</summary>
+    private IQueryable<Document> IssuedOf(IssuedDocumentQuery query, List<string> typeIds)
+    {
         var matching = db.Set<Document>().AsNoTracking().Where(d => typeIds.Contains(d.TypeId) && d.IssuedAt != null);
         if (query.Ids is { } ids)
         {
             matching = matching.Where(d => ids.Contains(d.AppId));
+        }
+
+        if (query.ByTaxDay)
+        {
+            // the rule of TaxDay.OfSale in SQL
+            var originals = db.Set<Document>().AsNoTracking();
+            var (first, last) = (query.From ?? DateOnly.MinValue, query.To ?? DateOnly.MaxValue);
+            return matching
+                .Select(d => new
+                {
+                    Document = d,
+                    Day = d.Kind == DocumentKind.Correction
+                        ? d.DocumentDate
+                        : (d.Kind == DocumentKind.Cancellation
+                            ? originals.Where(o => o.AppId == d.CounterOfAppId).Select(o => (DateOnly?)(o.SupplyDateTo ?? o.SupplyDate ?? o.DocumentDate)).FirstOrDefault()
+                            : null) ?? d.SupplyDateTo ?? d.SupplyDate ?? d.DocumentDate,
+                })
+                .Where(d => d.Day >= first && d.Day <= last)
+                .Select(d => d.Document);
         }
 
         if (query.From is { } from)
@@ -241,20 +282,21 @@ internal sealed partial class DocumentService(
                 : matching.Where(d => d.DocumentDate <= to);
         }
 
-        var documents = await matching.OrderBy(d => d.IssuedAt).ThenBy(d => d.Id).Include(d => d.Lines.OrderBy(l => l.Position)).AsSplitQuery().ToListAsync(ct);
-        await UseOwnNotesAsync(documents, ct);
-        return [.. documents.Select(d => ToDto(d, readable[d.TypeId], []))];
+        return matching;
     }
 
     public async Task<IReadOnlyList<IssuedNumber>> IssuedNumbersAsync(IReadOnlyList<string> typeIds, DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(typeIds);
         var readable = types.On(RequireCompany()).Select(t => t.Definition).Where(t => typeIds.Contains(t.Id, StringComparer.Ordinal) && Actor.Has(t.ReadPermission)).Select(t => t.Id).ToList();
-        return await db.Set<Document>().AsNoTracking()
+        var rows = await db.Set<Document>().AsNoTracking()
             .Where(d => readable.Contains(d.TypeId) && d.IssuedAt != null && d.Number != null && d.DocumentDate >= from && d.DocumentDate <= to)
             .OrderBy(d => d.Id)
-            .Select(d => new IssuedNumber(d.TypeId, d.Number!, d.DocumentDate))
+            .Select(d => new { d.TypeId, Number = d.Number!, d.DocumentDate, d.NumberRange })
             .ToListAsync(ct);
+        var own = await db.Set<NumberRange>().AsNoTracking().ToDictionaryAsync(r => r.RangeKey, r => r.Pattern, StringComparer.Ordinal, ct);
+        var patterns = modules.Contributions<NumberRangeDefinition>(RequireCompany()).ToDictionary(r => r.Key, r => own.GetValueOrDefault(r.Key) ?? r.DefaultPattern, StringComparer.Ordinal);
+        return [.. rows.Select(r => new IssuedNumber(r.TypeId, r.Number, r.DocumentDate, r.NumberRange, r.NumberRange is null ? null : patterns.GetValueOrDefault(r.NumberRange)))];
     }
 
     public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)

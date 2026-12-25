@@ -13,6 +13,12 @@ public enum InvoiceDateKind
 
     /// <summary>The last day of supply (the tax on agreed fees); the date of the invoice when there is none.</summary>
     SupplyDate,
+
+    /// <summary>
+    /// The day the tax counts (S-01, <see cref="IssuedInvoiceDto.TaxDay"/>): the last day of supply of an invoice (its date when there is none), the date of a credit note that takes back a part, and
+    /// for a credit note that cancels an invoice the day of that invoice.
+    /// </summary>
+    TaxDay,
 }
 
 /// <summary>An issued invoice or credit note for another module.</summary>
@@ -21,6 +27,9 @@ public enum InvoiceDateKind
 /// <param name="Balance">What is open of an invoice; null for a credit note.</param>
 public sealed record IssuedInvoiceDto(InvoiceEvent Invoice, DocumentPhase Phase, InvoiceBalanceDto? Balance)
 {
+    /// <summary>The day that puts it into a period of the VAT return (<see cref="InvoiceDateKind.TaxDay"/>).</summary>
+    public DateOnly TaxDay { get; init; }
+
     /// <summary>The VAT ID of the customer as the document names it; null for none.</summary>
     public string? CustomerVatId { get; init; }
 
@@ -33,6 +42,14 @@ public sealed record IssuedInvoiceDto(InvoiceEvent Invoice, DocumentPhase Phase,
     /// <summary>The format of the e-invoice it was issued as.</summary>
     public EInvoiceFormat EInvoiceFormat { get; init; }
 }
+
+/// <summary>What the invoices and credit notes of a period have of one tax case and rate.</summary>
+/// <param name="Currency">The currency of the documents.</param>
+/// <param name="TaxCase">The key of the tax case.</param>
+/// <param name="Percent">The rate.</param>
+/// <param name="Net">The sum of the net amounts.</param>
+/// <param name="Tax">The sum of the tax.</param>
+public sealed record InvoiceTaxSumDto(string Currency, string TaxCase, decimal Percent, decimal Net, decimal Tax);
 
 /// <summary>
 /// The read contract of the module <c>invoicing</c> (ARCHITECTURE 4.3) for payments, tax, exports and reports: what was issued, with the amounts as they
@@ -55,6 +72,12 @@ public interface IInvoiceReader
     /// amounts, and so is the credit note that took it back with negative ones: adding everything up gives the turnover of the period.
     /// </summary>
     Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default);
+
+    /// <summary>
+    /// What the invoices and credit notes of a period have of each tax case and rate, per currency: the same documents as <see cref="IssuedAsync"/> and the same sums, without reading the
+    /// documents themselves.
+    /// </summary>
+    Task<IReadOnlyList<InvoiceTaxSumDto>> TaxesAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default);
 
     /// <summary>The issued credit notes of an invoice in the order they were issued, also the one that cancelled it; empty for none.</summary>
     Task<IReadOnlyList<IssuedInvoiceDto>> CreditNotesAsync(Guid invoiceId, CancellationToken ct = default);

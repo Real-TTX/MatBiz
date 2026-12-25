@@ -20,6 +20,11 @@ public interface IDocuments
     /// <summary>How many documents match <paramref name="query"/> and what they add up to (its page and order do not matter): tiles and badges, one query.</summary>
     Task<DocumentSummaryDto> SummaryAsync(DocumentQuery query, CancellationToken ct = default);
 
+    /// <summary>
+    /// The tax lines of the issued documents <paramref name="query"/> finds, added up per currency, case and rate: a turnover without reading the documents themselves (S-01).
+    /// </summary>
+    Task<IReadOnlyList<IssuedTax>> IssuedTaxesAsync(IssuedDocumentQuery query, CancellationToken ct = default);
+
     /// <summary>The numbers of the issued documents of <paramref name="typeIds"/> dated in a period, both days included, and nothing else of them: for a check of a range (S-01).</summary>
     Task<IReadOnlyList<IssuedNumber>> IssuedNumbersAsync(IReadOnlyList<string> typeIds, DateOnly from, DateOnly to, CancellationToken ct = default);
 
@@ -175,7 +180,11 @@ public sealed record DocumentWorkContext(System.Data.Common.DbConnection Connect
 /// <param name="Number">The number of that one.</param>
 /// <param name="DocumentDate">The date of that one.</param>
 /// <param name="IsCountered">Whether <paramref name="DocumentId"/> takes it back; else it was made from it.</param>
-public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, string? Number, DateOnly DocumentDate, bool IsCountered);
+public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, string? Number, DateOnly DocumentDate, bool IsCountered)
+{
+    /// <summary>The last day of supply of a document that is taken back (its date when it names none); null for one something was made from.</summary>
+    public DateOnly? SupplyDay { get; init; }
+}
 
 /// <summary>Which lines <see cref="IDocuments.OpenLinesAsync"/> reads.</summary>
 /// <param name="TypeId">The type of the documents.</param>
@@ -258,7 +267,17 @@ public sealed record DocumentOpenLine
 /// <param name="TypeId">Its type.</param>
 /// <param name="Number">The number.</param>
 /// <param name="DocumentDate">Its date.</param>
-public sealed record IssuedNumber(string TypeId, string Number, DateOnly DocumentDate);
+/// <param name="NumberRange">The number range it was taken from; null when nobody knows.</param>
+/// <param name="Pattern">The pattern that range has now; null while the range is off.</param>
+public sealed record IssuedNumber(string TypeId, string Number, DateOnly DocumentDate, string? NumberRange, string? Pattern);
+
+/// <summary>What issued documents have of one tax case and rate in one currency.</summary>
+/// <param name="Currency">The currency.</param>
+/// <param name="TaxCase">The key of the tax case.</param>
+/// <param name="Percent">The rate.</param>
+/// <param name="Net">The sum of the net amounts.</param>
+/// <param name="Tax">The sum of the tax.</param>
+public sealed record IssuedTax(string Currency, string TaxCase, decimal Percent, decimal Net, decimal Tax);
 
 /// <summary>Which issued documents <see cref="IDocuments.IssuedAsync"/> reads.</summary>
 /// <param name="TypeIds">The document types.</param>
@@ -266,4 +285,6 @@ public sealed record IssuedNumber(string TypeId, string Number, DateOnly Documen
 /// <param name="To">Only documents dated on or before.</param>
 /// <param name="BySupply">The date is the last day of supply (the date of the document when it has none), not the date of the document.</param>
 /// <param name="Ids">Only these documents; null for all.</param>
-public sealed record IssuedDocumentQuery(IReadOnlyList<string> TypeIds, DateOnly? From = null, DateOnly? To = null, bool BySupply = false, IReadOnlyCollection<Guid>? Ids = null);
+/// <param name="ByTaxDay">The date is the day the tax of a sale counts (<see cref="MatBiz.Domain.Tax.Reporting.TaxDay.OfSale"/>); it goes before <paramref name="BySupply"/>.</param>
+public sealed record IssuedDocumentQuery(
+    IReadOnlyList<string> TypeIds, DateOnly? From = null, DateOnly? To = null, bool BySupply = false, IReadOnlyCollection<Guid>? Ids = null, bool ByTaxDay = false);

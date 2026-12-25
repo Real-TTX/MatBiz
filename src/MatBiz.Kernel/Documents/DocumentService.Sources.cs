@@ -106,11 +106,12 @@ internal sealed partial class DocumentService : IDocumentOrigins
             from document in documents
             join original in documents on document.CounterOfAppId equals original.AppId
             where ids.Contains(document.AppId)
-            select new { Document = document.AppId, original.AppId, original.TypeId, original.Number, original.DocumentDate }).ToListAsync(ct);
+            select new { Document = document.AppId, original.AppId, original.TypeId, original.Number, original.DocumentDate, Supply = original.SupplyDateTo ?? original.SupplyDate ?? original.DocumentDate })
+            .ToListAsync(ct);
         return
         [
             .. found,
-            .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, c.DocumentDate, true)),
+            .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, c.DocumentDate, true) { SupplyDay = c.Supply }),
         ];
     }
 
