@@ -108,7 +108,11 @@ public sealed class ProjectBillingTests(ProjectsFactory app)
 
         // deleted, and billed again before the news of it arrives: the late news does nothing to the new draft
         var second = (await app.BillAsync(admin, project.Id)).Run;
+        var held = await app.BillingAsync(admin, b => b.PreviewAsync(project.Id, new BillingInput()));
+        Assert.Equal((0m, second.DocumentId), (held.Hours, held.DraftId));
         await app.DeleteDraftAsync(admin, second.DocumentId);
+        var free = await app.BillingAsync(admin, b => b.PreviewAsync(project.Id, new BillingInput()));
+        Assert.Equal((4m, null), (free.Hours, free.DraftId));
         var third = await app.BillAsync(admin, project.Id);
         Assert.Equal((false, 4m), (third.Existing, third.Run.Hours));
         await app.DispatchAsync();

@@ -74,21 +74,20 @@ export default async function projects({ page, base, view, check, shot, noOverfl
   check(await noOverflow(page), `the milestones fit ${view.width} px`);
   await picture('projects-milestones');
 
-  // hours by hand: a tenth is refused at its field, then 1.5
+  // hours by hand: the page refuses a tenth at its field and posts nothing (what the server says to it is in ProjectPagesTests), then 1.5
   await open(`${list}/Times`);
   await pick('ProjectId', id);
   await page.fill('#time-form [name="Hours"]', '1.3');
   await page.fill('#time-form [name="Description"]', 'Lautsprecher ausgerichtet');
-  await page.evaluate(() => document.querySelector('#time-form').setAttribute('novalidate', ''));
-  await go('[data-time-book]');
-  check((await text('#Hours-error')).includes('Viertelstunden'), 'a tenth of an hour is refused at its field');
+  await page.click('[data-time-book]');
+  check((await text('#Hours-error')) !== '', 'a tenth of an hour is refused at its field');
   await page.fill('#time-form [name="Hours"]', '1.5');
   await go('[data-time-book]');
   check((await text('[data-week]')).includes(name), 'the week shows the hours');
   check(await noOverflow(page), `the week fits ${view.width} px`);
   await picture('projects-times');
 
-  // the stopwatch: a click is a quarter of an hour
+  // the stopwatch starts without hours; a click is a quarter of an hour
   let hours = 1.5;
   if (view.width > 700) {
     await pick('ProjectId', id);

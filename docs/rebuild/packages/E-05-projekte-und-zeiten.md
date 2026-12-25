@@ -114,19 +114,19 @@ Schema `projects`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und Bel
 
 ## Fertig, wenn
 
-- [ ] `ProjectsTests.Hours_are_booked_by_people_against_the_budget` ist aus `parked/tests/ProjectsTests.cs` übernommen und auf
+- [x] `ProjectsTests.Hours_are_booked_by_people_against_the_budget` ist aus `parked/tests/ProjectsTests.cs` übernommen und auf
       `/api/apps/v1/projects` umgestellt: Nummer `P-00001`, Ende vor Beginn wird abgelehnt, ein Schlüssel ohne Person bucht nicht,
       8,5 Stunden gebucht, 85 % des Budgets, Wert 540,00, ein abgeschlossenes Projekt nimmt keine Stunden.
-- [ ] `ProjectRulesTests` und `TimeBillingTests` (Domain): Viertelstunden, 24 Stunden je Tag, sieben Tage im Voraus, die drei
+- [x] `ProjectRulesTests` und `TimeBillingTests` (Domain): Viertelstunden, 24 Stunden je Tag, sieben Tage im Voraus, die drei
       Gruppierungen mit Rundung, Budgetschwelle; `ProjectBudgetTests.Crossing_the_threshold_is_one_event` (einmal in der Outbox).
-- [ ] `ProjectBillingTests.Unbilled_billable_hours_become_one_invoice_draft`: Positionen, Leistungszeitraum und `Reference`
+- [x] `ProjectBillingTests.Unbilled_billable_hours_become_one_invoice_draft`: Positionen, Leistungszeitraum und `Reference`
       stimmen; ein zweiter Aufruf liefert denselben Entwurf; nicht abrechenbare Stunden fehlen.
-- [ ] `ProjectBillingTests.A_deleted_draft_frees_the_hours` und `…An_issued_invoice_locks_its_hours`.
-- [ ] `ProjectsApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; fremde Zeiten nur mit `projects.write`.
-- [ ] `ProjectsModuleTests`: Modul aus, alles weg und die Daten bleiben; `invoicing` aus, die Abrechnung ist weg und Zeiten gehen weiter.
+- [x] `ProjectBillingTests.A_deleted_draft_frees_the_hours` und `…An_issued_invoice_locks_its_hours`.
+- [x] `ProjectsApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; fremde Zeiten nur mit `projects.write`.
+- [x] `ProjectsModuleTests`: Modul aus, alles weg und die Daten bleiben; `invoicing` aus, die Abrechnung ist weg und Zeiten gehen weiter.
 - [ ] Ende zu Ende mit Playwright (eigene Headless-Shell, Rahmen aus F-06): Projekt anlegen, Meilenstein abhaken, unter „Meine
       Zeiten“ zwei Einträge buchen, abrechnen, der Rechnungsentwurf öffnet sich; „Meine Zeiten“ ist bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, OpenAPI und Ereigniskatalog in `tests/contracts` erweitert, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, OpenAPI und Ereigniskatalog in `tests/contracts` erweitert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -149,6 +149,7 @@ Reihenfolge ändert nichts. War das Modul oder `invoicing` aus, wird beim Einsch
 
 - Frei werden Stunden, wenn der Entwurf gelöscht oder die Rechnung ganz zurückgenommen ist, auch durch mehrere Gutschriften. Eine Teilgutschrift ist eine Frage des
   Preises und gibt nichts frei.
+- Die Vorschau sieht genauso nach: Ist der Entwurf gelöscht, zählen seine Stunden sofort wieder mit, auch bevor die Nachricht davon ankommt.
 - Ohne „Bis“ gilt der heutige Tag; im Voraus gebuchte Stunden warten. Auch ein abgeschlossenes Projekt lässt sich abrechnen.
 - Der Preis steht im Projekt, sonst gilt `projects.hourlyRate`. Jede Position wird für sich gerundet, wie auf jeder Rechnung; die Vorschau rechnet genauso.
 - Steuerfall wie bei E-04: der des Kunden, sonst der Vorschlag für eine Dienstleistung. Als Leistung geht nur ein Artikel der Art Dienstleistung (Ware würde das Lager bewegen).

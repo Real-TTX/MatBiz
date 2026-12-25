@@ -71,7 +71,8 @@ else
                                 <button type="submit" class="mat-btn mat-btn--primary" data-time-book>@UiHtml.Icon("check")<span>@L["projects.Time.Save"]</span></button>
                                 @if (Model.Timer is null)
                                 {
-                                    <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Start" asp-route-week="@DocumentFormat.Iso(Model.Week)" data-timer-start>@UiHtml.Icon(ProjectsModule.TimeIcon)<span>@L["projects.Timer.Start"]</span></button>
+                                    @* the stopwatch counts the hours itself: the required field above must not hold it back *@
+                                    <button type="submit" formnovalidate class="mat-btn mat-btn--secondary" asp-page-handler="Start" asp-route-week="@DocumentFormat.Iso(Model.Week)" data-timer-start>@UiHtml.Icon(ProjectsModule.TimeIcon)<span>@L["projects.Timer.Start"]</span></button>
                                 }
                             </div>
                         }

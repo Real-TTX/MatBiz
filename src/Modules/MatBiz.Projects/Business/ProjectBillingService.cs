@@ -60,12 +60,12 @@ public sealed class ProjectBillingService
         Check(input);
         var project = await Db.Project.AsNoTracking().FirstOrDefaultAsync(p => p.AppId == projectId, ct) ?? throw ProjectScope.NotFound();
         var grouping = input.Grouping ?? _scope.Grouping;
-        var times = await BillableAsync(await OpenAsync(Db.TimeEntry.AsNoTracking(), project, input, ct), ct);
+        var (draft, freed) = await StandingAsync(project, ct);
+        var times = await BillableAsync(await OpenAsync(Db.TimeEntry.AsNoTracking(), project, input, freed, ct), ct);
         var rate = _scope.RateOf(project);
         var item = await ItemAsync(project, ct);
         var lines = Lines(times, grouping, rate ?? 0m, item, await LanguageAsync(project, ct));
         var period = TimeBilling.Period(times);
-        var draft = await Db.BillingRun.AsNoTracking().FirstOrDefaultAsync(r => r.ProjectId == project.Id && r.Status == BillingRunStatus.Drafted, ct);
         return new BillingPreviewDto
         {
             ProjectId = project.AppId,
@@ -77,8 +77,35 @@ public sealed class ProjectBillingService
             Amount = lines.Sum(l => l.Amount),
             Currency = (await _scope.CompanyAsync(ct)).Currency,
             Lines = lines,
-            DraftId = draft is not null && await _scope.Documents.GetAsync(draft.DocumentAppId, ct) is { Phase: DocumentPhase.Draft } ? draft.DocumentAppId : null,
+            DraftId = draft,
         };
+    }
+
+    /// <summary>
+    /// How the invoices of a project really stand: the draft that is there, and the runs whose invoice is gone or taken back while the news of it is still on its way. Billing would
+    /// free their hours first, so the look at it counts them too.
+    /// </summary>
+    private async Task<(Guid? Draft, List<long> Freed)> StandingAsync(Project project, CancellationToken ct)
+    {
+        Guid? draft = null;
+        var freed = new List<long>();
+        var runs = await Db.BillingRun.AsNoTracking().Where(r => r.ProjectId == project.Id && r.Status != BillingRunStatus.Discarded).Select(r => new { r.Id, r.DocumentAppId }).ToListAsync(ct);
+        foreach (var run in runs)
+        {
+            switch ((await _scope.Documents.GetAsync(run.DocumentAppId, ct))?.Phase)
+            {
+                case DocumentPhase.Draft:
+                    draft = run.DocumentAppId;
+                    break;
+                case DocumentPhase.Issued:
+                    break;
+                default:
+                    freed.Add(run.Id);
+                    break;
+            }
+        }
+
+        return (draft, freed);
     }
 
     /// <summary>The runs of a project, the newest first; numbers and amounts of the invoices only for who may read them.</summary>
@@ -161,7 +188,7 @@ public sealed class ProjectBillingService
         // saved first: the database takes a second draft only when the one before is settled
         await db.SaveChangesAsync(ct);
 
-        var entries = await OpenAsync(db.TimeEntry, project, input, ct);
+        var entries = await OpenAsync(db.TimeEntry, project, input, [], ct);
         if (entries.Count == 0)
         {
             throw new BizException("nothing_to_bill", "projects.Error.NothingToBill");
@@ -270,11 +297,12 @@ public sealed class ProjectBillingService
     private async Task<string> LanguageAsync(Project project, CancellationToken ct) => BizLanguages.Normalize(
         (project.ContactAppId is { } customer ? (await _scope.Contacts.SnapshotAsync(customer, ct: ct))?.Language : null) ?? (await _scope.CompanyAsync(ct)).Language);
 
-    /// <summary>The billable hours on no invoice from the days of <paramref name="input"/>; without an end until today, what is booked ahead waits.</summary>
-    private async Task<List<TimeEntry>> OpenAsync(IQueryable<TimeEntry> entries, Project project, BillingInput input, CancellationToken ct)
+    /// <summary>The billable hours on no invoice, or in one of the runs <paramref name="freed"/>, from the days of <paramref name="input"/>; without an end until today, what is booked ahead waits.</summary>
+    private async Task<List<TimeEntry>> OpenAsync(IQueryable<TimeEntry> entries, Project project, BillingInput input, List<long> freed, CancellationToken ct)
     {
         var (from, to) = (input.From ?? DateOnly.MinValue, input.To ?? await _scope.TodayAsync(ct));
-        return await entries.Where(t => t.ProjectId == project.Id && t.Billable && t.BillingRunId == null && t.WorkDate >= from && t.WorkDate <= to).OrderBy(t => t.WorkDate).ThenBy(t => t.Id).ToListAsync(ct);
+        return await entries.Where(t => t.ProjectId == project.Id && t.Billable && (t.BillingRunId == null || freed.Contains(t.BillingRunId.Value)) && t.WorkDate >= from && t.WorkDate <= to)
+            .OrderBy(t => t.WorkDate).ThenBy(t => t.Id).ToListAsync(ct);
     }
 
     private async Task<List<BillableTime>> BillableAsync(List<TimeEntry> entries, CancellationToken ct)
