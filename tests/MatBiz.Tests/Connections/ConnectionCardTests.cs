@@ -47,7 +47,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         {
             var html = await plain.ClientAs(TestActors.Administrator()).AssertPageAsync(Overview, "Verbindungen");
 
-            Assert.Contains("0 von 5 verbunden", html, StringComparison.Ordinal);
+            Assert.Contains("0 von 6 verbunden", html, StringComparison.Ordinal);
             Assert.DoesNotContain("Alle prüfen", html, StringComparison.Ordinal);
             Assert.DoesNotContain("handler=CheckOne", html, StringComparison.Ordinal);
             Says(html, "identity", "NotConnected", "Nicht verbunden", "Eine Anmeldung für alle Apps, Rechte je Person.", "href=\"/Settings/Connections#connections-more\"");
@@ -68,7 +68,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
 
         var page = await client.AssertPageAsync(Overview, "Verbindungen");
 
-        Assert.Contains("4 von 5 verbunden", page, StringComparison.Ordinal);
+        Assert.Contains("4 von 6 verbunden", page, StringComparison.Ordinal);
         Says(page, "identity", "Connected", "Verbunden", "Anmeldung über identity.test", "Endet die Sitzung in MatIdentity, endet sie auch hier", "Über die Umgebung eingestellt",
             "href=\"http://identity.test/\" target=\"_blank\"", ">Prüfen<");
         Assert.Matches("[0-9]+ Person(en)?<", Card(page, "identity"));
@@ -379,7 +379,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         Assert.Single(sink.SignedIn);
         Assert.Equal(checks + 1, app.Nas.Checks);
         var page = await client.AssertPageAsync(Overview);
-        Assert.Contains("4 von 5 verbunden", page, StringComparison.Ordinal);
+        Assert.Contains("4 von 6 verbunden", page, StringComparison.Ordinal);
         Assert.Contains("Alle Verbindungen sind geprüft.", page, StringComparison.Ordinal);
         Assert.All(new[] { "identity", "mail", "nas" }, id => Assert.Contains("Geprüft ", Card(page, id), StringComparison.Ordinal));
 
@@ -392,7 +392,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
 
         app.Identity.Answer = FakeIdentity.Discovery;
         page = await client.AssertPageAsync(Overview);
-        Assert.Contains("3 von 5 verbunden", page, StringComparison.Ordinal);
+        Assert.Contains("3 von 6 verbunden", page, StringComparison.Ordinal);
         Assert.Contains("Problem bei MatIdentity.", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Alle Verbindungen sind geprüft.", page, StringComparison.Ordinal);
 

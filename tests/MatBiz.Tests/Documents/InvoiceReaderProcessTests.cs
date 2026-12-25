@@ -129,6 +129,24 @@ public sealed class InvoiceReaderProcessTests
         }
     }
 
+    /// <summary>The text for the assistant (C-06) comes out of the same process: only of a PDF, never more than a question may have.</summary>
+    [Fact]
+    public async Task The_text_of_a_pdf_comes_out_of_the_process()
+    {
+        using var reader = Reader(Program);
+        var text = await reader.TextAsync(StrangerPdf.Invoice(null, "Rechnung RE-9001", "Gesamtbetrag 119,00 EUR"));
+        Assert.Contains("RE-9001", text, StringComparison.Ordinal);
+        Assert.Contains("119,00", text, StringComparison.Ordinal);
+        Assert.InRange((await reader.TextAsync(StrangerPdf.Invoice(null, [.. Enumerable.Repeat("Eine Zeile mit etwas Text", 3000)])))!.Length, 10_000, InvoiceReaderProcess.MostText);
+
+        // a scan has none, and what is no PDF never gets there
+        Assert.True(string.IsNullOrWhiteSpace(await reader.TextAsync(StrangerPdf.Invoice(null))));
+        Assert.Null(await reader.TextAsync("%PDF-1.7\nnothing"u8.ToArray()));
+        Assert.Null(await reader.TextAsync([]));
+        Assert.Empty(_log.Lines);
+        Assert.Null(await Reader(null).TextAsync(StrangerPdf.Invoice(null, "Rechnung")));
+    }
+
     /// <summary>The verb given by hand: no server starts, nothing is written, it ends at once.</summary>
     [Fact]
     public async Task The_verb_by_hand_does_nothing()

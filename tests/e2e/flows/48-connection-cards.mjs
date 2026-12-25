@@ -115,9 +115,9 @@ export default async function connectionCards({ page, base, view, check, shot, n
     await server({ Host: '' });
     await open(overview);
     check((await look(page)) === 'airy', 'the page has data-look="airy"');
-    check(await page.locator('#connections > [data-connection]').count() === 5, 'five cards');
+    check(await page.locator('#connections > [data-connection]').count() === 6, 'six cards');
     const order = await page.locator('#connections > [data-connection]').evaluateAll(cards => cards.map(c => c.dataset.connection));
-    check(order.join() === 'matcloud,identity,mail,nas,devices', `in their order (${order.join()})`);
+    check(order.join() === 'matcloud,identity,mail,nas,matai,devices', `in their order (${order.join()})`);
     await says('identity', 'NotConnected', 'Eine Anmeldung für alle Apps, Rechte je Person.', 'Nicht verbunden');
     await says('mail', 'NotSetUp', 'Nicht eingerichtet', 'Verbinde einen Mailserver', 'Verbinden');
     await fits('the page with nothing connected');
