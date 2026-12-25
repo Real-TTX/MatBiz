@@ -409,7 +409,8 @@ Abo speichert oder ausführt, braucht dazu `invoicing.write`, und `invoicing.iss
 - Codes: `subscription_ended`, `subscription_not_active`, `subscription_no_dates`, `subscription_moved` (ein anderer Termin ist dran), `subscription_used`,
   `subscription_source`, `no_lines`, `exemption_reason` (Feld `ExemptionReason`), `contact_locked` (Feld `ContactId`).
 - `invoicedTo` ist der letzte Tag, der schon berechnet ist. Kein Termin liegt davor; nach einem neuen `interval` geht es am Tag danach weiter, ein neues `startDate` ändert dann
-  keinen Termin mehr.
+  keinen Termin mehr. Sind Termine übersprungen (später Start, Pause, Modul aus), gilt der frühere von beiden: der bisherige nächste Termin oder der erste des neuen Intervalls ab heute.
+- Ein laufendes Abo, das selbst ausstellt, lässt sich ohne nötigen `exemptionReason` nicht speichern (`exemption_reason`).
 - Endet der Vertrag mitten in einem Zeitraum, endet auch der Zeitraum der Rechnung dort, und sie bleibt ein Entwurf: `note` (bei `run`) und `message` (in `runs`) sagen, was zu tun ist.
 - `exemptionReason` steht unabhängig von `taxCase` im Abo und kommt nur auf eine Rechnung, deren Steuerfall (oder der einer Position) einen Grund braucht. Ohne eigenen Steuerfall gilt der
   des Kunden, und hat auch der keinen, der Vorschlag für eine Dienstleistung.

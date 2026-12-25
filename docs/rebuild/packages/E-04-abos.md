@@ -148,11 +148,15 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
   gespeicherten Stand: `ModuleSwitchService.OnSinceAsync` sagt, seit wann das Modul (und was es voraussetzt) ohne Pause an ist, und jeder Lauf sieht davor nach. Ein abgebrochenes
   Einschalten, ein Absturz mittendrin oder ein schnellerer Zeitplaner stellt deshalb keine Rechnung der Aus-Zeit aus. Der Kern führt ein Einschalten, das begonnen hat, jetzt immer zu Ende.
 - **Termine:** `AnchorDate` ist der Tag, von dem gezählt wird, `InvoicedTo` der letzte berechnete Tag. Kein Termin liegt in schon berechneter Zeit. Ein neues Intervall beginnt am ersten Tag ohne
-  Rechnung (`SeriesAnchor`: ein Abo vom 31. bleibt am Monatsende), ein neuer erster Termin zählt nur, solange es keine Rechnung gibt. Aus einer Rechnung zählt das Abo ab deren Datum.
+  Rechnung (`SeriesAnchor`), ein neuer erster Termin zählt nur, solange es keine Rechnung gibt. Aus einer Rechnung zählt das Abo ab deren Datum (`SourceDate`).
+  Wurden Termine übersprungen (später Start, Pause, Modul aus), gilt der frühere: der bisherige nächste Termin oder der erste des neuen Intervalls ab heute. Ein fälliger Termin bleibt.
+  `AnchorDay` ist der Tag im Monat: Ein Abo vom 31. bleibt am Monatsende, auch wenn das Intervall einmal wöchentlich oder jährlich war; mit einer Wochenrechnung beginnt der Tag neu.
+  `SeriesChangeTests` prüft jedes Paar von Intervallen: kein Tag doppelt, keiner ausgelassen, der noch nicht vorbei ist.
+  Nach übersprungenen Terminen führt „hin und zurück" deshalb nicht immer zum alten Termin zurück, sondern zum früheren.
 - **Ende im Zeitraum:** Der Zeitraum endet mit dem Vertrag. Die verkürzte letzte Rechnung stellt niemand von selbst aus: Sie bleibt ein Entwurf, der Lauf sagt es, und unter „Zu erledigen" steht
   ein Punkt, bis sie ausgestellt oder gelöscht ist. „Vertrag kündigen" sagt es vorher.
 - **Steuer:** Steuerfall und Grund der Befreiung stehen im Formular. Der Grund gilt unabhängig vom Steuerfall des Kopfes, kommt aber nur auf Rechnungen, die ihn brauchen. Fehlt er, startet ein Abo
-  nicht, das selbst ausstellt. Ohne Steuerfall am Kunden wird der einer Dienstleistung vorgeschlagen, nicht der einer Lieferung.
+  nicht, das selbst ausstellt, und ein laufendes wird so nicht gespeichert. Braucht ihn nur eine Position, bleibt der Weg zu ihr offen. Ohne Steuerfall am Kunden wird der einer Dienstleistung vorgeschlagen, nicht der einer Lieferung.
 - **Preise:** Ein neues Abo aus dem Formular hat netto oder brutto wie neue Rechnungen (`InvoicingDefaults`); die Seiten nennen es am Einzelpreis.
 - **Kunde weg oder gesperrt:** Ohne Kunden öffnet sich das Formular trotzdem, damit jemand einen anderen wählt. Ein gesperrter Kunde bekommt keine Rechnung mehr: Der Lauf scheitert mit eigenem Satz.
 - **Abweichung Zeitplaner:** Er ist ein `IModuleJob` (K-05, jede Minute), kein eigener Hintergrunddienst: So läuft er je Firma und nur, wo das Modul an ist.
