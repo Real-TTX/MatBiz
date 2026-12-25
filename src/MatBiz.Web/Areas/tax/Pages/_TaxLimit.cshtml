@@ -4,16 +4,18 @@
     var share = TaxView.Share(Model.Limit.Turnover, Model.Limit.Limit);
     var text = L["tax.Limit.Of", TaxView.Money(Model.Limit.Turnover, Model.Currency), TaxView.Money(Model.Limit.Limit, Model.Currency)].Value;
 }
-<li class="mat-item" data-limit="@Model.Limit.Year" data-level="@Model.Limit.Level">
-    <span class="mat-item__body">
-        <span class="mat-item__title">@Model.Label</span>
-        <span class="mat-item__text">@text</span>
-        <span class="mat-meter mat-d-block" role="meter" aria-label="@Model.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share" aria-valuetext="@text">
-            <span class="mat-meter__fill mat-d-block" data-value="@share" data-tone="@TaxView.Tone(Model.Limit.Level)"></span>
+<li class="mat-item mat-item--wrap" data-limit="@Model.Limit.Year" data-level="@Model.Limit.Level">
+    <div class="mat-item__main">
+        <span class="mat-item__body">
+            <span class="mat-item__title">@Model.Label</span>
+            <span class="mat-item__text">@text</span>
+            <span class="mat-meter mat-d-block" role="meter" aria-label="@Model.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share" aria-valuetext="@text">
+                <span class="mat-meter__fill mat-d-block" data-value="@share" data-tone="@TaxView.Tone(Model.Limit.Level)"></span>
+            </span>
         </span>
-    </span>
-    @if (Model.Limit.Level != MatBiz.Domain.Tax.Reporting.TaxLimitLevel.Below)
-    {
-        <span class="mat-item__end"><span class="mat-pill mat-pill--@(Model.Limit.Level == MatBiz.Domain.Tax.Reporting.TaxLimitLevel.Exceeded ? "error" : "warn")">@L["tax.Limit." + Model.Limit.Level]</span></span>
-    }
+        @if (Model.Limit.Level != MatBiz.Domain.Tax.Reporting.TaxLimitLevel.Below)
+        {
+            <span class="mat-item__end"><span class="mat-pill mat-pill--@(Model.Limit.Level == MatBiz.Domain.Tax.Reporting.TaxLimitLevel.Exceeded ? "error" : "warn")">@L["tax.Limit." + Model.Limit.Level]</span></span>
+        }
+    </div>
 </li>

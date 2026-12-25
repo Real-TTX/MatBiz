@@ -175,19 +175,21 @@
                 <ul class="mat-itemlist">
                     @foreach (var point in check.Points)
                     {
-                        <li class="mat-item mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")">
-                            <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@(point.Passed ? "ok" : "warn")">@UiHtml.Icon(point.Passed ? "check" : "alert")</span></span>
-                            <span class="mat-item__body">
-                                <span class="mat-item__title">@point.Title</span>
-                                @foreach (var item in point.Items)
-                                {
-                                    <span class="mat-item__text">@if (item.Href is { } href) { <a href="@href">@item.Text</a> } else { @item.Text }</span>
-                                }
-                                @if (point.Items.Count > 0 && point.Count > point.Items.Count)
-                                {
-                                    <span class="mat-item__text">@L["tax.Check.More", point.Count - point.Items.Count]</span>
-                                }
-                            </span>
+                        <li class="mat-item mat-item--wrap mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")">
+                            <div class="mat-item__main">
+                                <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@(point.Passed ? "ok" : "warn")">@UiHtml.Icon(point.Passed ? "check" : "alert")</span></span>
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@point.Title</span>
+                                    @foreach (var item in point.Items)
+                                    {
+                                        <span class="mat-item__text">@if (item.Href is { } href) { <a href="@href">@item.Text</a> } else { @item.Text }</span>
+                                    }
+                                    @if (point.Items.Count > 0 && point.Count > point.Items.Count)
+                                    {
+                                        <span class="mat-item__text">@L["tax.Check.More", point.Count - point.Items.Count]</span>
+                                    }
+                                </span>
+                            </div>
                         </li>
                     }
                 </ul>
@@ -234,12 +236,14 @@
                     @foreach (var c in Model.Cases)
                     {
                         var numbers = c.Fields.Count == 0 ? null : L["tax.Field.Number", string.Join(", ", c.Fields)].Value;
-                        <li class="mat-item" data-case="@c.Key" data-count="@c.Documents">
-                            <span class="mat-item__body">
-                                <span class="mat-item__title">@c.Name</span>
-                                <span class="mat-item__text">@string.Join(" · ", new[] { c.Percent is { } percent ? TaxView.Percent(percent) : L["tax.Case.NoTax"].Value, numbers }.Where(t => t is not null))</span>
-                            </span>
-                            <span class="mat-item__end mat-nowrap">@TaxView.Documents(c.Documents) <span class="mat-pill mat-pill--info">@c.Category</span></span>
+                        <li class="mat-item mat-item--wrap" data-case="@c.Key" data-count="@c.Documents">
+                            <div class="mat-item__main">
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@c.Name</span>
+                                    <span class="mat-item__text">@string.Join(" · ", new[] { c.Percent is { } percent ? TaxView.Percent(percent) : L["tax.Case.NoTax"].Value, numbers }.Where(t => t is not null))</span>
+                                </span>
+                                <span class="mat-item__end mat-nowrap">@TaxView.Documents(c.Documents) <span class="mat-pill mat-pill--info">@c.Category</span></span>
+                            </div>
                         </li>
                     }
                 </ul>
@@ -249,25 +253,29 @@
             <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.EInvoice.Title"]</h2></div>
             <ul class="mat-itemlist">
                 @{ var share = TaxView.Share(Model.EInvoices.EInvoices, Model.EInvoices.Outgoing); }
-                <li class="mat-item" data-einvoices="@Model.EInvoices.EInvoices">
-                    <span class="mat-item__body">
-                        <span class="mat-item__title">@L["tax.EInvoice.Share", Model.EInvoices.EInvoices, Model.EInvoices.Outgoing]</span>
-                        <span class="mat-meter mat-d-block" role="meter" aria-label="@L["tax.EInvoice.Title"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share"><span class="mat-meter__fill mat-d-block" data-value="@share"></span></span>
-                    </span>
+                <li class="mat-item mat-item--wrap" data-einvoices="@Model.EInvoices.EInvoices">
+                    <div class="mat-item__main">
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@L["tax.EInvoice.Share", Model.EInvoices.EInvoices, Model.EInvoices.Outgoing]</span>
+                            <span class="mat-meter mat-d-block" role="meter" aria-label="@L["tax.EInvoice.Title"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share"><span class="mat-meter__fill mat-d-block" data-value="@share"></span></span>
+                        </span>
+                    </div>
                 </li>
                 @if (Model.EInvoices.Incoming is { } incoming)
                 {
-                    <li class="mat-item" data-incoming="@incoming">
-                        <span class="mat-item__body"><span class="mat-item__title">@L[incoming == 1 ? "tax.EInvoice.Incoming.One" : "tax.EInvoice.Incoming.Many", incoming]</span></span>
-                        @if (Model.SeesIncoming)
-                        {
-                            <span class="mat-item__end"><a href="/purchasing/Invoices">@L["tax.EInvoice.Open"]</a></span>
-                        }
+                    <li class="mat-item mat-item--wrap" data-incoming="@incoming">
+                        <div class="mat-item__main">
+                            <span class="mat-item__body"><span class="mat-item__title">@L[incoming == 1 ? "tax.EInvoice.Incoming.One" : "tax.EInvoice.Incoming.Many", incoming]</span></span>
+                            @if (Model.SeesIncoming)
+                            {
+                                <span class="mat-item__end"><a href="/purchasing/Invoices">@L["tax.EInvoice.Open"]</a></span>
+                            }
+                        </div>
                     </li>
                 }
                 @if (Model.EInvoices.DutyFrom is { } duty)
                 {
-                    <li class="mat-item"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty", TaxView.Day(duty)]</span></span></li>
+                    <li class="mat-item mat-item--wrap"><div class="mat-item__main"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty", TaxView.Day(duty)]</span></span></div></li>
                 }
             </ul>
         </section>

@@ -18,6 +18,7 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
     check(await noOverflow(page), `${name} fits ${view.width} px`);
     check(await page.locator('table input:not([type="hidden"])').count() === 0, `${name}: nothing is typed inside a table`);
     await tableFits(page, 'main', view, check, name);
+    check(await page.locator('main .mat-item:not(:has(.mat-item__main))').count() === 0, `${name}: every row of a card has its padding`);
   };
   const open = async path => {
     const response = await page.goto(base + path, { waitUntil: 'networkidle' });
