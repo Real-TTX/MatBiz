@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
@@ -13,14 +14,19 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Datev;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Documents.Output;
+using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Payments.Business;
 using MatBiz.Purchasing.Business;
 using MatBiz.Tax;
 using MatBiz.Tax.Business;
+using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Tax.TaxFactory;
 
@@ -113,6 +119,19 @@ public sealed class DatevExportTests(TaxFactory app)
         var rows = Rows(zip);
         Assert.Contains(rows, r => (r[0], r[7], r[8]) == ("100,00", "8192", string.Empty));
         Assert.Contains(rows, r => (r[0], r[7], r[8]) == ("238,00", "4900", string.Empty));
+    }
+
+    [DatabaseFact]
+    public async Task Whoever_changed_to_a_small_business_sees_the_invoices_from_before()
+    {
+        var (company, admin, contact) = await StartAsync();
+        var before = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        Assert.DoesNotContain((await PreviewAsync(admin, MayRange)).Notices, n => n.Code == "small_business");
+
+        await app.MasterAsync(company, m => m with { SmallBusiness = true });
+        await app.InvoiceOnAsync(admin, contact, InMay(5), 100m);
+        var notice = Assert.Single((await PreviewAsync(admin, MayRange)).Notices, n => n.Code == "small_business");
+        Assert.Equal((1, before.Number), (notice.Count, Assert.Single(notice.Examples)));
     }
 
     // ------------------------------------------------------------------------------------------------------------- once
@@ -234,6 +253,50 @@ public sealed class DatevExportTests(TaxFactory app)
         using var later = await ZipAsync(admin, june.Id);
         var back = Assert.Single(Rows(later));
         Assert.Equal(("238,00", "H", "8400", DatevText.Reference(two.Number!)), (back[0], back[1], back[7], back[11]));
+    }
+
+    [DatabaseFact]
+    public async Task A_document_without_its_file_is_named_before_the_export_and_in_the_zip()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.VendorsAsync(admin);
+        var kept = await app.InvoiceOnAsync(admin, contact, InMay(3), 100m);
+        var sale = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var paper = await app.ApprovedAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5) });
+
+        // written by hand: there never was a file
+        var input = await app.InputAsync(admin, PurchasingDocuments.Invoice, paper.ContactId!.Value, InvoicingFactory.Line("Druckerpapier", 1m, 100m));
+        var draft = await app.DocsAsync(admin, d => d.CreateAsync(PurchasingDocuments.Invoice, input with
+        {
+            DocumentDate = InMay(7), SupplyDate = InMay(7), SupplyDateTo = null, Fields = new Dictionary<string, JsonElement> { [PurchasingDocuments.ExternalNumber] = JsonSerializer.SerializeToElement("B-17") },
+        }));
+        var byHand = await app.AsAsync(admin, sp => sp.GetRequiredService<IncomingInvoiceService>().ApproveAsync(draft.Id));
+        Assert.Equal([byHand.Number!], Missing(await PreviewAsync(admin, MayRange)));
+
+        // and two whose files are gone: the bytes of one, the stored PDF of the other
+        await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<KernelDbContext>();
+            foreach (var key in await db.Set<StoredFile>().Where(f => f.FileName == "rechnung.xml").Select(f => f.StorageKey).ToListAsync())
+            {
+                await sp.GetRequiredService<IFileStore>().DeleteAsync(key);
+            }
+
+            await db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == sale.Id && a.Kind == DocumentArtifactKind.Pdf).ExecuteDeleteAsync();
+        });
+        string[] gone = [paper.Number!, byHand.Number!, sale.Number!];
+        var preview = await PreviewAsync(admin, MayRange);
+        Assert.True(preview.CanExport);
+        Assert.Equal(gone.Order(), Missing(preview).Order());
+
+        using var zip = await ZipAsync(admin, (await ExportAsync(admin, MayRange)).Id);
+        Assert.Equal("Belege/" + DatevText.Reference(kept.Number!).Replace('/', '-'), Assert.Single(zip.Entries.Where(e => e.FullName.StartsWith("Belege/", StringComparison.Ordinal)).Select(e => e.FullName[..e.FullName.LastIndexOf('.')]).Distinct()));
+        Assert.Equal(4, Rows(zip).Select(r => r[10]).Distinct().Count());
+        var list = Text(zip, "Nicht-im-Export.csv", Encoding.UTF8);
+        Assert.All(gone, number => Assert.Contains(number, list, StringComparison.Ordinal));
+        Assert.DoesNotContain(kept.Number!, list, StringComparison.Ordinal);
+
+        static IReadOnlyList<string> Missing(DatevPreviewDto preview) => Assert.Single(preview.Notices, n => n.Code == "paper").Examples;
     }
 
     [DatabaseFact]

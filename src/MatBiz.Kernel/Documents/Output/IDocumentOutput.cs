@@ -34,4 +34,7 @@ public interface IDocumentOutput
     /// <summary>The files stored with the document (none for a draft): the PDF, the print model and the XML of an e-invoice, each with kind, profile and hash.</summary>
     /// <exception cref="Contracts.BizException"><c>not_found</c>, <c>forbidden</c>, <c>module_off</c>.</exception>
     Task<IReadOnlyList<DocumentArtifactDto>> ArtifactsAsync(Guid appId, CancellationToken ct = default);
+
+    /// <summary>Which of these issued documents have no PDF stored. It says nothing else about them, so it asks for no right.</summary>
+    Task<IReadOnlySet<Guid>> WithoutPdfAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default);
 }

@@ -138,6 +138,19 @@ internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocum
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlySet<Guid>> WithoutPdfAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(appIds);
+        var without = appIds.ToHashSet();
+        if (without.Count > 0)
+        {
+            without.ExceptWith(await db.Set<DocumentArtifact>().AsNoTracking()
+                .Where(a => a.Kind == DocumentArtifactKind.Pdf && a.Profile == string.Empty && appIds.Contains(a.DocumentAppId)).Select(a => a.DocumentAppId).ToListAsync(ct));
+        }
+
+        return without;
+    }
+
     /// <summary>The model of a document that was never issued, for the one who acts: with prices only when its paper shows them and they may see them.</summary>
     private async Task<PrintModel> DraftAsync(DocumentDto document, CancellationToken ct)
     {

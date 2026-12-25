@@ -16279,6 +16279,313 @@
         }
       }
     },
+    "/api/apps/v1/tax/datev/settings": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxDatevSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatevSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxDatevSettings",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatevSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatevSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/datev/accounts": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxDatevAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DatevAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxDatevAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DatevAccountInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DatevAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/datev/accounts/template": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxDatevAccountsTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatevTemplateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DatevAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/datev/preview": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxDatevPreview",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sources",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DatevSource"
+              }
+            }
+          },
+          {
+            "name": "includeExported",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatevPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/datev/exports": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxDatevExports",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfDatevExportDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxDatevExports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatevRange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatevExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/datev/exports/{id}/file": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxDatevExportsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/reports/summary": {
       "get": {
         "tags": [
@@ -21169,6 +21476,746 @@
           "Reference"
         ],
         "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (\u0060Select\u0060)."
+      },
+      "DatevAccountDto": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The place as one word (\u0060Revenue~taxable~19~~\u0060)."
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/DatevPurpose"
+          },
+          "name": {
+            "type": "string",
+            "description": "What it is for, as people read it."
+          },
+          "caseKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the tax case; null for every one."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The rate; null for every one.",
+            "format": "double"
+          },
+          "costCategory": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the cost category; empty for lines without one, null when it is about none."
+          },
+          "paymentMethod": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the method of payment; empty for payments without one, null when it is about none."
+          },
+          "account": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account; null while there is none."
+          },
+          "automatic": {
+            "type": "boolean",
+            "description": "DATEV works the tax out from the account itself."
+          },
+          "taxKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax key instead of the one of the tax case; null for that one."
+          },
+          "usualTaxKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key a booking gets without a string? DatevAccountDto.TaxKey; null when it depends on the tax case, or when nobody knows one."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "Whether a person saved it; false for one of a template."
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the number of the template was read; null for one a person entered."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Whether the export goes on without it: something is left out then, or a wider place has the account."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision; null while there is no account.",
+            "format": "int64"
+          }
+        },
+        "description": "A place of the assignment with its account, or without one yet."
+      },
+      "DatevAccountInput": {
+        "required": [
+          "key",
+          "account"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The place (string DatevAccountDto.Key)."
+          },
+          "account": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account, digits only; null takes it away."
+          },
+          "automatic": {
+            "type": "boolean",
+            "description": "DATEV works the tax out from the account itself.",
+            "default": false
+          },
+          "taxKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax key instead of the one of the tax case; null for that one."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision one saw; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "An account to save."
+      },
+      "DatevChart": {
+        "enum": [
+          "None",
+          "Skr03",
+          "Skr04"
+        ],
+        "description": "The chart of accounts of the tax adviser. Stored and sent as text."
+      },
+      "DatevExportDto": {
+        "required": [
+          "id",
+          "fileName",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevSource"
+            }
+          },
+          "bookings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "records": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents and payments it has.",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The name of the file (ZIP)."
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its size in bytes.",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The SHA-256 of the file, lower case hex."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the one who made it; null for the system."
+          }
+        },
+        "description": "An export that was made. It never changes."
+      },
+      "DatevGapCode": {
+        "enum": [
+          "ConsultantMissing",
+          "ClientMissing",
+          "AccountMissing",
+          "KeyMissing",
+          "SumDiffers",
+          "NumberTwice",
+          "RangeFull"
+        ],
+        "description": "What keeps a record out of the file. While there is one, nothing is exported."
+      },
+      "DatevGapDto": {
+        "required": [
+          "code",
+          "text",
+          "key",
+          "count",
+          "examples"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "What.",
+            "$ref": "#/components/schemas/DatevGapCode"
+          },
+          "text": {
+            "type": "string",
+            "description": "The same as a sentence."
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The place whose account is missing (string DatevAccountDto.Key); null for something else."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many records wait for it.",
+            "format": "int32"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The numbers of the first of them."
+          }
+        },
+        "description": "Something that is missing."
+      },
+      "DatevLeftOutDto": {
+        "required": [
+          "code",
+          "text",
+          "count",
+          "amount",
+          "examples"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060 or \u0060prepaid\u0060."
+          },
+          "text": {
+            "type": "string",
+            "description": "Why, as a sentence."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many records.",
+            "format": "int32"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What they add up to; null for several currencies.",
+            "format": "double"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The numbers of the first of them."
+          }
+        },
+        "description": "Something that is in no file."
+      },
+      "DatevNoticeDto": {
+        "required": [
+          "code",
+          "text",
+          "count",
+          "examples"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060small_business\u0060, \u0060tax_day\u0060 or \u0060earlier\u0060."
+          },
+          "text": {
+            "type": "string",
+            "description": "The same as a sentence."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many it is about.",
+            "format": "int32"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The numbers of the first of them."
+          }
+        },
+        "description": "Something one should know."
+      },
+      "DatevPartyMode": {
+        "enum": [
+          "Collective",
+          "Individual"
+        ],
+        "description": "Whether contacts have accounts of their own. Stored and sent as text."
+      },
+      "DatevPreviewDto": {
+        "required": [
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevSourceDto"
+            },
+            "description": "What it takes, per source."
+          },
+          "bookings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many bookings it has.",
+            "format": "int32"
+          },
+          "exported": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many records of the period an earlier export has already; they are not taken again.",
+            "format": "int32"
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevGapDto"
+            },
+            "description": "What is missing: nothing is exported while there is something."
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevLeftOutDto"
+            },
+            "description": "What stays out of the file and has to be booked by the tax adviser."
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevNoticeDto"
+            },
+            "description": "What one should know; it stops nothing."
+          },
+          "canExport": {
+            "type": "boolean",
+            "description": "Whether it can be exported."
+          }
+        },
+        "description": "What an export would hold and what is missing for it."
+      },
+      "DatevPurpose": {
+        "enum": [
+          "Revenue",
+          "Expense",
+          "Money",
+          "DiscountGranted",
+          "DiscountReceived",
+          "DebtorCollective",
+          "CreditorCollective",
+          "Rounding",
+          "WriteOff",
+          "Fee"
+        ],
+        "description": "What an account of the assignment is for. Stored and sent as text."
+      },
+      "DatevRange": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day: at most a year.",
+            "format": "date"
+          },
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DatevSource"
+            },
+            "description": "What of it; null for everything the one who asks may read."
+          },
+          "includeExported": {
+            "type": "boolean",
+            "description": "Takes what an earlier export has once more.",
+            "default": false
+          }
+        },
+        "description": "What to export (\u0060POST datev/exports\u0060)."
+      },
+      "DatevSettingsDto": {
+        "type": "object",
+        "properties": {
+          "consultant": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the tax adviser (\u0022Beraternummer\u0022); null while nobody entered it.",
+            "format": "int32"
+          },
+          "client": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the client (\u0022Mandantennummer\u0022); null while nobody entered it.",
+            "format": "int32"
+          },
+          "fiscalYearStartMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The month the fiscal year starts in, 1 to 12.",
+            "format": "int32"
+          },
+          "accountLength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many digits an account has, 4 to 8; an account of a customer or supplier has one more.",
+            "format": "int32"
+          },
+          "chart": {
+            "$ref": "#/components/schemas/DatevChart"
+          },
+          "partyMode": {
+            "$ref": "#/components/schemas/DatevPartyMode"
+          },
+          "debtorFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The first number customers get when each has its own.",
+            "format": "int32"
+          },
+          "creditorFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The first number suppliers get when each has its own.",
+            "format": "int32"
+          },
+          "taxDayColumns": {
+            "type": "boolean",
+            "description": "Whether a booking names the day its tax counts when that is another one than the date of the document."
+          },
+          "accounts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts are entered.",
+            "format": "int32"
+          },
+          "toCheck": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them come from a template and nobody confirmed them.",
+            "format": "int32"
+          },
+          "parties": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many customers and suppliers have a number of their own: while there are some, the length of the accounts stays.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision; 0 while nothing was ever saved.",
+            "format": "int64"
+          }
+        },
+        "description": "What the export for DATEV needs to know of the tax adviser and the company."
+      },
+      "DatevSettingsInput": {
+        "type": "object",
+        "properties": {
+          "consultant": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1001 to 9999999; null for none.",
+            "format": "int32"
+          },
+          "client": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 to 99999; null for none.",
+            "format": "int32"
+          },
+          "fiscalYearStartMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "1 to 12.",
+            "format": "int32"
+          },
+          "accountLength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "4 to 8. The accounts entered already get zeros at their end, or lose them.",
+            "format": "int32"
+          },
+          "chart": {
+            "description": "The chart the file names; the accounts of its template come only when they are asked for (\u0060POST datev/accounts/template\u0060).",
+            "$ref": "#/components/schemas/DatevChart"
+          },
+          "partyMode": {
+            "$ref": "#/components/schemas/DatevPartyMode"
+          },
+          "debtorFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The first number of customers; null for the start of their range.",
+            "format": "int32"
+          },
+          "creditorFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The first number of suppliers; null for the start of their range.",
+            "format": "int32"
+          },
+          "taxDayColumns": {
+            "type": "boolean"
+          }
+        },
+        "description": "The settings of the export (\u0060PUT datev/settings\u0060)."
+      },
+      "DatevSource": {
+        "enum": [
+          "Invoices",
+          "SupplierInvoices",
+          "Payments",
+          "SupplierPayments"
+        ],
+        "description": "What an export takes. Stored and sent as text."
+      },
+      "DatevSourceDto": {
+        "required": [
+          "source",
+          "records",
+          "bookings",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The source.",
+            "$ref": "#/components/schemas/DatevSource"
+          },
+          "records": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents or payments.",
+            "format": "int32"
+          },
+          "bookings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many bookings they give.",
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the documents add up to, or the money that moved.",
+            "format": "double"
+          }
+        },
+        "description": "What a source gives."
+      },
+      "DatevTemplateInput": {
+        "required": [
+          "chart"
+        ],
+        "type": "object",
+        "properties": {
+          "chart": {
+            "description": "The template; DatevChart.None takes every account away.",
+            "$ref": "#/components/schemas/DatevChart"
+          }
+        },
+        "description": "Which template to take (\u0060POST datev/accounts/template\u0060)."
       },
       "DeliveryDto": {
         "required": [
@@ -29144,6 +30191,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BatchDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfDatevExportDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatevExportDto"
             },
             "description": "The rows of this page."
           },

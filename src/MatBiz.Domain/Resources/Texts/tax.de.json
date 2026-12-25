@@ -370,6 +370,8 @@
   "tax.Datev.LeftOut.paper": "Belegdatei fehlt",
   "tax.Datev.Notice.accounts_to_check": "Lass die Konten der Vorlage von deiner Steuerberatung prüfen",
   "tax.Datev.Notice.tax_differs": "Die Steuer weicht um Cent vom Satz ab",
+  "tax.Datev.Notice.paper": "Belegdatei fehlt",
+  "tax.Datev.Notice.small_business": "Diese Rechnungen passen nicht zur Einstellung Kleinunternehmer",
   "tax.Datev.Notice.tax_day": "Die Steuer zählt in einem anderen Monat",
   "tax.Datev.Notice.earlier": "Aus früheren Monaten noch nicht exportiert",
   "tax.Datev.File.LeftOut": "Nicht-im-Export",

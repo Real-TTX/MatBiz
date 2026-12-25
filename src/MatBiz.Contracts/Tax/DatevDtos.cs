@@ -194,7 +194,7 @@ public sealed record DatevGapDto(DatevGapCode Code, string Text, string? Key, in
 public sealed record DatevLeftOutDto(string Code, string Text, int Count, decimal? Amount, IReadOnlyList<string> Examples);
 
 /// <summary>Something one should know.</summary>
-/// <param name="Code"><c>accounts_to_check</c>, <c>tax_day</c>, <c>tax_differs</c> or <c>earlier</c>.</param>
+/// <param name="Code"><c>accounts_to_check</c>, <c>tax_differs</c>, <c>paper</c>, <c>small_business</c>, <c>tax_day</c> or <c>earlier</c>.</param>
 /// <param name="Text">The same as a sentence.</param>
 /// <param name="Count">How many it is about.</param>
 /// <param name="Examples">The numbers of the first of them.</param>

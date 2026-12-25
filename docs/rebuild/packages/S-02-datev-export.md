@@ -161,7 +161,7 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
 ### Nicht in der Datei
 
 Steht in der Vorschau und als `Nicht-im-Export.csv` im ZIP: Belege und Zahlungen in fremder Währung (nie umgerechnet), ausgebuchte Reste und Mahngebühren ohne Konto, was vor einer Eingangsrechnung schon gezahlt
-war (die Rechnung selbst ist ganz gebucht), Belege, deren Datei fehlt. Fremde Währung, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
+war (die Rechnung selbst ist ganz gebucht). Belege ohne Datei (von Hand erfasst oder verloren) sind gebucht; die Vorschau nennt sie als Hinweis, die Liste im ZIP auch. Fremde Währung, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
 
 ### Abweichungen
 
@@ -174,7 +174,7 @@ war (die Rechnung selbst ist ganz gebucht), Belege, deren Datei fehlt. Fremde W�
 ### Bekannte Grenzen
 
 - Der Export läuft in der Anfrage: Ein Monat mit sehr vielen Belegen dauert entsprechend. Scheitert das Speichern nach dem Ablegen der Datei, bleibt sie ohne Eintrag liegen.
-- Dass die Datei eines Belegs fehlt, sagt erst die Liste im ZIP, nicht die Vorschau.
+- Der Schalter „Kleinunternehmer" hat kein Datum (S-04): Es gilt der Stand von heute, auch für Eingangsrechnungen eines früheren Monats. Passen Ausgangsrechnungen nicht dazu, sagt es die Vorschau.
 - Eine vor der Eingangsrechnung geleistete Zahlung ist nur ein Hinweis; die Rechnung selbst wird ganz gebucht.
 - Die Tabelle der BU-Schlüssel und das Prüfprogramm von DATEV waren nicht zugänglich: Kein Export wurde bisher in DATEV eingelesen.
 
@@ -199,7 +199,7 @@ Alles hier ist zu prüfen; die Quelle jedes Kontos steht in `DatevCharts`, die d
 
 ## Geprüft
 
-- Domain: 2885 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (16) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
+- Domain: 2885 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (18) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
   Steuer, Dateien, Architektur, Texte, Verträge, Migrationen.
-- Ende zu Ende: `78-datev.mjs` bei 1360 px hell und 390 px dunkel: Nummern eintragen, Vorlage anwenden, Lücke schließen, exportieren, ZIP lesen.
+- Ende zu Ende: `79-datev.mjs` bei 1360 px hell und 390 px dunkel: Nummern eintragen, Vorlage anwenden, Lücke schließen, exportieren, ZIP lesen.
 - Nicht geprüft: das Einlesen in DATEV.

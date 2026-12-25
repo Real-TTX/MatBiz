@@ -629,7 +629,7 @@ DATEV-Export (S-02), alles unter `tax/datev`. Einstellungen und Konten liest, we
 - `GET/PUT accounts` (`DatevAccountDto`, Liste von `DatevAccountInput`): die Zuordnung. `key` nennt die Stelle (`Revenue~taxable~19~~`, `Money~~~~card`; `-` heißt „ohne"), `account: null` nimmt das
   Konto weg. Was gespeichert wird, ist `confirmed`. `POST accounts/template` ersetzt alle durch `Skr03`, `Skr04` oder `None`; `source` nennt, woher die Nummer stammt.
 - `GET preview?from=&to=&sources=&includeExported=` (`DatevPreviewDto`): höchstens ein Jahr, nach dem Datum der Belege. `gaps` verhindern den Export (`key` nennt das fehlende Konto), `leftOut` steht
-  nicht in der Datei (`currency`, `write_off`, `fee`, `prepaid`), `notices` halten nichts an (`accounts_to_check`, `tax_differs`, `tax_day`, `earlier`). Eine Quelle braucht das Recht, ihre Belege zu
+  nicht in der Datei (`currency`, `write_off`, `fee`, `prepaid`), `notices` halten nichts an (`accounts_to_check`, `tax_differs`, `paper`: Belegdatei fehlt, `small_business`, `tax_day`, `earlier`). Eine Quelle braucht das Recht, ihre Belege zu
   lesen; ohne `sources` sind es alle erlaubten.
 - `GET/POST exports` (`DatevRange`, `DatevExportDto`), `GET exports/{id}/file` (ZIP: je Monat ein Buchungsstapel, Debitoren und Kreditoren, `Belege/`, eine Liste dessen, was fehlt). Ein Vorgang wird
   einmal exportiert, mit `includeExported` noch einmal.

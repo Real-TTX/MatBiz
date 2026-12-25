@@ -191,6 +191,9 @@ public sealed class DatevExportService
 
         public List<Paper> Papers { get; } = [];
 
+        /// <summary>The documents that are booked but have no paper to go with them.</summary>
+        public List<DatevDocument> WithoutPaper { get; } = [];
+
         public List<DatevPartyRow> Parties { get; } = [];
 
         public int Records { get; set; }
@@ -270,6 +273,11 @@ public sealed class DatevExportService
                 if (invoice.OriginalFileId is { } original)
                 {
                     work.Papers.Add(new Paper(DatevText.Reference(document.Number), document.Id, false, original));
+                }
+                else if (invoice.CounterOfDate is null)
+                {
+                    // written by hand; what the company itself takes back never has a paper
+                    work.WithoutPaper.Add(document);
                 }
 
                 Note(DatevRecordKind.SupplierInvoice, document.Id);
@@ -358,6 +366,7 @@ public sealed class DatevExportService
             }
         }
 
+        await PapersAsync(work, ct);
         work.Gaps.AddRange(DatevRules.SameNumbers(work.Documents));
         if (parties.IsFull)
         {
@@ -431,6 +440,17 @@ public sealed class DatevExportService
     {
         var ids = known.Payments.SelectMany(p => p.Allocations).Where(a => a.Taxes.Any(t => t.TaxCase is TaxCaseKeys.IntraEuSupply or TaxCaseKeys.EuService or TaxCaseKeys.Oss)).Select(a => a.DocumentAppId).Distinct().ToList();
         return ids.Count == 0 ? [] : (await _scope.Services.GetRequiredService<IInvoiceReader>().FindAsync(ids, ct)).ToDictionary(i => i.Invoice.AppId, i => new DatevDestination(i.CustomerCountry, i.CustomerVatId));
+    }
+
+    /// <summary>Takes out the papers that are not there, before anybody exports: the preview names them.</summary>
+    private async Task PapersAsync(Work work, CancellationToken ct)
+    {
+        var files = await _scope.Services.GetRequiredService<IFiles>().MissingAsync([.. work.Papers.Select(p => p.FileId).OfType<Guid>()], ct);
+        var documents = await _scope.Services.GetRequiredService<IDocumentOutput>().WithoutPdfAsync([.. work.Papers.Where(p => p.FileId is null).Select(p => p.DocumentId)], ct);
+        var gone = work.Papers.Where(p => p.FileId is { } id ? files.Contains(id) : documents.Contains(p.DocumentId)).ToHashSet();
+        work.Papers.RemoveAll(gone.Contains);
+        var ids = gone.Select(p => p.DocumentId).ToHashSet();
+        work.WithoutPaper.AddRange(work.Documents.Where(d => ids.Contains(d.Id)));
     }
 
     private static DatevDocument Sale(IssuedInvoiceDto issued, bool taxDay, string party)
@@ -538,6 +558,7 @@ public sealed class DatevExportService
             }
         }
 
+        work.LeftOut.AddRange(work.WithoutPaper.Select(d => new LeftOut("paper", d.Id, d.Number, d.Date, d.Text, d.Total, d.Currency)));
         if (work.LeftOut.Count > 0)
         {
             await zip.AddListAsync(
@@ -551,11 +572,8 @@ public sealed class DatevExportService
         var content = await zip.FinishAsync(ct);
         return await files.SaveMadeAsync(new FileUpload(name, content.Length, content), Purpose, ct);
 
-        void Missing(Paper paper)
-        {
-            var document = work.Documents.First(d => d.Id == paper.DocumentId);
-            work.LeftOut.Add(new LeftOut("paper", document.Id, document.Number, document.Date, document.Text, document.Total, document.Currency));
-        }
+        // gone since it was looked for
+        void Missing(Paper paper) => work.WithoutPaper.Add(work.Documents.First(d => d.Id == paper.DocumentId));
     }
 
     // ------------------------------------------------------------------------------------------------------------- the preview
@@ -609,6 +627,11 @@ public sealed class DatevExportService
         var profile = await _scope.ProfileAsync(ct);
         var small = (await _scope.CompanyAsync(ct)).SmallBusiness;
         Add("tax_differs", [.. work.Documents.Where(d => !(small && d.Kind == DatevRecordKind.SupplierInvoice) && DatevRules.TaxDifference(d, profile) != 0m).Select(d => d.Number)]);
+
+        Add("paper", [.. work.WithoutPaper.Select(d => d.Number)]);
+
+        // the switch has no date: whoever became a small business (or stopped being one) before exporting an older month sees it at the invoices of that month
+        Add("small_business", [.. work.Documents.Where(d => d.Kind == DatevRecordKind.Invoice && d.Amounts.Any(a => small ? a.TaxCase == TaxCaseKeys.Taxable && a.Percent != 0m : a.TaxCase == TaxCaseKeys.SmallBusiness)).Select(d => d.Number)]);
 
         static bool Elsewhere(DateOnly date, DateOnly taxDay) => (date.Year, date.Month) != (taxDay.Year, taxDay.Month);
         var taken = work.Documents.Select(d => d.Id).ToHashSet();

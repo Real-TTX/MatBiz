@@ -46,6 +46,9 @@ public interface IFiles
 
     /// <summary>The content of a file of the actor's company; null when there is none (or its bytes are gone).</summary>
     Task<FileContent?> OpenAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Which of <paramref name="ids"/> cannot be opened: no file of the actor's company, or its bytes are gone. Nothing is read.</summary>
+    Task<IReadOnlySet<Guid>> MissingAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 }
 
 /// <summary>The files of the kernel (<see cref="IFiles"/>).</summary>
@@ -111,6 +114,26 @@ internal sealed partial class FileService : IFiles
 
         var row = await _db.Set<StoredFile>().AsNoTracking().FirstOrDefaultAsync(f => f.AppId == id, ct);
         return row is null ? null : await ContentAsync(row, ct);
+    }
+
+    public async Task<IReadOnlySet<Guid>> MissingAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var missing = ids.ToHashSet();
+        if (missing.Count == 0 || _host.Actor.CompanyId is null)
+        {
+            return missing;
+        }
+
+        foreach (var file in await _db.Set<StoredFile>().AsNoTracking().Where(f => ids.Contains(f.AppId)).Select(f => new { f.AppId, f.StorageKey }).ToListAsync(ct))
+        {
+            if (StoreOf(file.StorageKey) is { } store && await store.ExistsAsync(file.StorageKey, ct))
+            {
+                missing.Remove(file.AppId);
+            }
+        }
+
+        return missing;
     }
 
     /// <summary>
