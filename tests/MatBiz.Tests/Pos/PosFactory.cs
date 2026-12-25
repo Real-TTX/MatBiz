@@ -124,7 +124,13 @@ public sealed class PosFactory : InvoicingFactory
 
     /// <summary>How many rows of the company a table has.</summary>
     public Task<long> CountAsync(BizActor actor, string table, string where = "TRUE") => AsAsync(actor, async sp =>
-        await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<long>($"SELECT count(*) AS \"Value\" FROM {table} WHERE \"CompanyId\" = {actor.CompanyId} AND {where}").SingleAsync());
+        await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<long>(Of(actor, $"SELECT count(*) AS \"Value\" FROM {table}", where)).SingleAsync());
+
+    /// <summary>Changes the tables of the company by hand: what a stop in between leaves behind.</summary>
+    public Task ExecuteAsync(BizActor actor, string table, string set, string where) => AsAsync(actor, sp =>
+        sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlRawAsync(Of(actor, $"UPDATE {table} SET {set}", where)));
+
+    private static string Of(BizActor actor, string statement, string where) => $"{statement} WHERE \"CompanyId\" = {actor.CompanyId} AND {where}";
 }
 
 /// <summary>The companies with a device that signs, and what it was given.</summary>

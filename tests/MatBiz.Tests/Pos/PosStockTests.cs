@@ -5,7 +5,6 @@ using MatBiz.Pos.Business;
 using MatBiz.Stock.Business;
 using MatBiz.Tests.Support;
 using MatBiz.Tracking.Business;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 using static MatBiz.Tests.Pos.PosFactory;
@@ -51,8 +50,7 @@ public sealed class PosStockTests(PosFactory app)
         // a stop between the sale and the booking: the row says that its goods wait
         await app.PutInAsync(admin, item, 5m);
         var sale = await app.SellAsync(admin, till, item, 11.90m);
-        await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Data.KernelDbContext>().Database.ExecuteSqlRawAsync(
-            $"UPDATE pos.\"Sale\" SET \"Goods\" = 'Pending' WHERE \"AppId\" = '{sale.Id}'"));
+        await app.ExecuteAsync(admin, "pos.\"Sale\"", "\"Goods\" = 'Pending'", $"\"AppId\" = '{sale.Id}'");
         await CatchUpAsync(admin);
         Assert.Equal((4m, false), (await app.OnHandAsync(admin, item), (await app.SalesAsync(admin, s => s.FindAsync(sale.Id)))!.StockPending));
     }

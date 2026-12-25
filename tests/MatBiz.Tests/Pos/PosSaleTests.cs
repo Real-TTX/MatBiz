@@ -39,8 +39,8 @@ public sealed class PosSaleTests(PosFactory app)
 
         // the receipt is a document of the core: issued, with its number, and nobody changes it
         var receipt = await app.GetAsync(admin, sale.Id);
-        Assert.Equal((PosNames.Receipt, sale.Number, 34.50m), (receipt.Type, receipt.Number, receipt.Totals.Payable));
-        Assert.True(receipt.IsLocked);
+        Assert.Equal((PosNames.Receipt, sale.Number, 34.50m), (receipt.TypeId, receipt.Number, receipt.Totals.Payable));
+        Assert.NotEqual(DocumentPhase.Draft, receipt.Phase);
         Assert.NotNull(await CodeAsync(() => app.DocsAsync(admin, d => d.CreateAsync(PosNames.Receipt, new DocumentInput { Lines = [InvoicingLine()] }))));
 
         // the next number follows, also after a sale that was refused
