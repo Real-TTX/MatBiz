@@ -12,11 +12,11 @@
     ViewData["ActiveHref"] = ProductionModule.Pages;
     ViewData["Width"] = "narrow";
 }
-@if (Model.HasNewFields)
+@if (Model.HasNewFields || Model.TakesMore)
 {
-    <div class="mat-alert mat-alert--info" role="status" data-production-new-fields>
+    <div class="mat-alert mat-alert--info" role="status" data-production-look="@(Model.HasNewFields ? "fields" : "more")">
         @UiHtml.Icon("info")
-        <div class="mat-alert__body">@L["production.Complete.NewFields"]</div>
+        <div class="mat-alert__body">@L[Model.HasNewFields ? "production.Complete.NewFields" : "production.Complete.More"]</div>
     </div>
 }
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="production-complete">
@@ -24,6 +24,7 @@
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Key" value="@Model.Key" />
     <input type="hidden" name="Revision" value="@Model.Revision" />
+    <input type="hidden" name="Shown" value="@ProductionView.Field(form.Quantity)" />
     <div class="mat-card">
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Quantity" label="@L["production.Field.Made"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" suffix="@o.Unit"
@@ -32,6 +33,21 @@
             <partial name="_LineFields" model="new LineFieldsModel(form.Fields, Model.Ext)" />
         </div>
     </div>
+    @if (form.Parts.Count > 0)
+    {
+        <div class="mat-card" data-takes>
+            <div class="mat-card__head"><h2 class="mat-card__title">@(form.Quantity > 0m ? L["production.Complete.Takes", ProductionView.Quantity(form.Quantity, o.Unit)] : L["production.Complete.Rest"])</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    @foreach (var part in form.Parts)
+                    {
+                        <dt>@part.Name</dt>
+                        <dd class="mat-nowrap" data-take="@part.ComponentId">@ProductionView.Quantity(part.Take, part.Unit)</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+    }
     @foreach (var part in form.Parts.Where(p => p.Fields.Count > 0))
     {
         <div class="mat-card" data-part="@part.ComponentId">

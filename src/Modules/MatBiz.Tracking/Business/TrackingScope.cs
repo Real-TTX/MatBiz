@@ -4,6 +4,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
 using MatBiz.Domain.Tracking;
@@ -11,6 +12,7 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
 using MatBiz.Tracking.Data;
@@ -146,8 +148,15 @@ internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext
     /// <summary>The locations by their id.</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> PlacesAsync(CancellationToken ct) => (await Stock.LocationsAsync(ct)).ToDictionary(l => l.Id, l => l.Name);
 
-    /// <summary>Whether the actor may see documents of <paramref name="type"/>: neither their numbers nor their contacts are answered else. What is no document is shown.</summary>
-    public bool Sees(string? type) => type is null || Types.Find(type) is not { } known || Actor.Has(known.Definition.ReadPermission);
+    /// <summary>
+    /// Whether the actor may see documents of <paramref name="type"/>, or records of that kind of another module, on or off (an order of the production): neither their
+    /// numbers nor their contacts are answered else. What belongs to the stock itself is shown.
+    /// </summary>
+    public bool Sees(string? type) => type is null
+        || (Types.Find(type) is { } known
+            ? Actor.Has(known.Definition.ReadPermission)
+            : services.GetRequiredService<IModules>().AllContributions<RecordTypeDefinition>().FirstOrDefault(t => t.Type == type && t.ModuleId != ModuleIds.Stock) is not { Right: { } right }
+              || Actor.Has(right));
 
     /// <summary>A day in <paramref name="language"/>.</summary>
     public static string Day(DateOnly day, string? language) => day.ToString("d", CultureOf(language));

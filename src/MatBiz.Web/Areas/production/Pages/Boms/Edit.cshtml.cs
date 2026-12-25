@@ -30,6 +30,9 @@ public sealed class EditModel(BomService boms, IItemReader items, ICompanyReader
     /// <summary>Its bill; null before the first component.</summary>
     public BomDto? Bom { get; private set; }
 
+    /// <summary>Whether the article was deleted, or is no goods any more: only deleting its bill is left.</summary>
+    public bool IsGone => Bom is { IsGone: true };
+
     /// <summary>The currency of the company.</summary>
     public string Currency { get; private set; } = string.Empty;
 
@@ -107,12 +110,12 @@ public sealed class EditModel(BomService boms, IItemReader items, ICompanyReader
     private async Task<bool> LoadAsync(CancellationToken ct)
     {
         Item = await items.FindAsync(Id!.Value, ct);
-        if (Item is not { Kind: ItemKind.Goods })
+        Bom = await boms.FindAsync(Id.Value, ct);
+        if (Bom is null && Item is not { Kind: ItemKind.Goods })
         {
             return false;
         }
 
-        Bom = await boms.FindAsync(Item.AppId, ct);
         Currency = (await companies.CurrentAsync(ct)).Currency;
         return true;
     }

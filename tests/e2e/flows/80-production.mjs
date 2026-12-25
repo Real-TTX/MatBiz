@@ -113,8 +113,13 @@ export default async function production({ page, base, view, check, shot, noOver
   await go('#production-actual button[type="submit"]');
   check(/^7/.test(await text('[data-production-components] tbody tr:nth-of-type(1) [data-actual]')), 'the order takes seven');
 
-  // two of three, with their numbers; without them the form says so
+  // more than ordered takes more, and the form says so before it reports; then two of three, with their numbers; without them the form says so
   await go('[data-production-complete]');
+  check(/^7/.test(await text(`[data-take="${chassis.id}"]`)), 'the form says what is taken');
+  await page.fill('#production-complete [name="Quantity"]', '4');
+  await go('#production-complete button[type="submit"]');
+  check(await page.locator('[data-production-look="more"]').count() === 1 && /^4/.test(await text(`[data-take="${board.id}"]`)), 'more pieces take more, and nothing is reported yet');
+  await picture('complete-more');
   await page.fill('#production-complete [name="Quantity"]', '2');
   await go('#production-complete button[type="submit"]');
   check(at() === '/production/Complete' && await page.locator('#production-complete .mat-form-summary, #production-complete [aria-invalid="true"]').count() > 0, 'pieces with serial numbers need them');
@@ -146,6 +151,16 @@ export default async function production({ page, base, view, check, shot, noOver
   check(await page.locator('[data-production-facts] [data-state="Started"]').count() === 1, 'the order is in progress again');
   await picture('order-reversed');
 
+  // the rest is not made any more; what is left goes back into the stock unless somebody says it was used up
+  await go('[data-production-close]');
+  check(await page.locator('#production-close [name="Material"][value="back"]').isChecked(), 'the rest goes back into the stock by default');
+  check((await text('#production-close [data-left]')).includes(chassis.name), 'the page says what is left');
+  await picture('close');
+  await page.check('#production-close [name="Material"][value="used"]', { force: true });
+  await go('#production-close button[type="submit"]');
+  check(await page.locator('[data-production-facts] [data-state="Completed"]').count() === 1 && await page.locator('[data-output-used]').count() === 1, 'the order is done, and the rest was used up');
+  await picture('order-closed');
+
   // another one is given up
   await open(`/production/Edit?item=${speaker.id}`);
   await page.fill('#production-form [name="Quantity"]', '50');
@@ -153,6 +168,7 @@ export default async function production({ page, base, view, check, shot, noOver
   check(await page.locator('[data-component] .mat-pill--error').count() === 2, 'the order says which components are missing');
   await picture('order-short');
   await go('[data-production-cancel]');
+  await picture('cancel');
   await page.click('#production-cancel button[type="submit"]');
   check(at() === '/production/Cancel' && await page.locator('#production-cancel [name$="Reason"]:invalid').count() === 1, 'giving an order up needs a reason');
   await page.fill('#production-cancel [name="Reason"]', 'Kunde hat storniert');

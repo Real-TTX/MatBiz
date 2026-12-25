@@ -4,12 +4,14 @@ using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Production;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Production;
+using MatBiz.Domain.Stock;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Production.Data;
 using MatBiz.Production.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Production.Business;
 
@@ -19,7 +21,7 @@ namespace MatBiz.Production.Business;
 /// The two databases have no transaction together: the key of the stock is the id of the output, so a crash between the booking and the note about it books nothing twice.
 /// One worker at a time for each order: it holds the row of the order.
 /// </summary>
-internal sealed class ProductionStock(ProductionScope scope)
+internal sealed class ProductionStock(ProductionScope scope, ILogger<ProductionStock> logger)
 {
     private ProductionDbContext Db => scope.Db;
 
@@ -35,23 +37,28 @@ internal sealed class ProductionStock(ProductionScope scope)
             }
 
             await using var tx = await Db.Database.BeginTransactionAsync(ct);
+            await scope.OneReportAsync(ct);
             if (await scope.HoldAsync(order, ct) is not { } held)
             {
                 return;
             }
 
+            // what the order holds changes with the booking: goods that leave are never counted as gone and still held
             var source = new StockSource(ProductionNames.OrderRecord, held.AppId, held.Number);
-            foreach (var output in held.Outputs.Where(o => o.IsWaiting).OrderBy(o => o.Id))
+            foreach (var output in held.Outputs.Where(o => o.IsWaiting).OrderBy(o => o.Id).ToList())
             {
                 if (output.ReversedDate is null)
                 {
-                    await scope.Booking.BookAsync(source with { Date = output.OutputDate }, KeyOf(output), await LinesAsync(held, output, ct), ct);
-                    output.BookedDate = scope.Now;
+                    if (await LinesAsync(held, output, ct) is { } lines)
+                    {
+                        output.BookedDate = scope.Now;
+                        await scope.Booking.BookAsync(source with { Date = output.OutputDate, Holds = Needs(held) }, KeyOf(output), lines, ct);
+                    }
                 }
                 else
                 {
-                    await scope.Booking.ReverseAsync(source with { Date = output.ReversedDate }, KeyOf(output), ct);
                     output.ReversalBookedDate = scope.Now;
+                    await scope.Booking.ReverseAsync(source with { Date = output.ReversedDate, Holds = Needs(held) }, KeyOf(output), ct);
                 }
             }
 
@@ -73,7 +80,7 @@ internal sealed class ProductionStock(ProductionScope scope)
 
     /// <summary>
     /// Every order the stock may not have followed: open ones, and those with something the stock still has to book. While the module was off nobody told it, and the settings,
-    /// the default location or an article may be another one than before.
+    /// the default location or an article may be another one than before. One that fails is tried again the next time and stops none of the others.
     /// </summary>
     public async Task CatchUpAsync(CancellationToken ct)
     {
@@ -88,7 +95,14 @@ internal sealed class ProductionStock(ProductionScope scope)
 
         foreach (var order in orders)
         {
-            await SyncAsync(order, ct);
+            try
+            {
+                await SyncAsync(order, ct);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "The stock could not follow the production order {Order}; it is tried again in an hour.", order);
+            }
         }
     }
 
@@ -114,7 +128,9 @@ internal sealed class ProductionStock(ProductionScope scope)
             var (levels, items) = (await scope.LevelsAsync(taken, ct), await scope.ItemsAsync(taken, ct));
             foreach (var output in waiting)
             {
-                output.UnitCost = BomRules.UnitCost(output.Consumed.Select(c => (c.Quantity, ProductionScope.CostOf(c.OrderComponent!.ComponentId, levels, items))), output.Quantity);
+                // what was used up without a piece costs what it costs, all of it
+                output.UnitCost = BomRules.UnitCost(
+                    output.Consumed.Select(c => (c.Quantity, ProductionScope.CostOf(c.OrderComponent!.ComponentId, levels, items))), output.Quantity == 0m ? 1m : output.Quantity);
             }
 
             await Db.SaveChangesAsync(ct);
@@ -124,28 +140,48 @@ internal sealed class ProductionStock(ProductionScope scope)
         return true;
     }
 
-    /// <summary>The lines of a booking; an article that is gone, or that the stock keeps no count of, is left out.</summary>
-    private async Task<IReadOnlyList<StockBookingLine>> LinesAsync(ProductionOrder order, ProductionOutput output, CancellationToken ct)
+    /// <summary>
+    /// The lines of a booking; a component that is gone, or that the stock keeps no count of, is left out. Every component leaves with what it costs now, so it comes back
+    /// with that. Null when the article that was made cannot come in any more: components never leave alone, the report waits until it is taken back.
+    /// </summary>
+    private async Task<IReadOnlyList<StockBookingLine>?> LinesAsync(ProductionOrder order, ProductionOutput output, CancellationToken ct)
     {
-        var items = await scope.ItemsAsync(output.Consumed.Select(c => c.OrderComponent!.ComponentId).Append(order.ItemId), ct);
+        var parts = output.Consumed.Select(c => c.OrderComponent!.ComponentId).ToList();
+        var items = await scope.ItemsAsync(parts.Append(order.ItemId), ct);
+        if (output.Quantity > 0m && items.GetValueOrDefault(order.ItemId) is not { TracksStock: true })
+        {
+            logger.LogWarning("The stock keeps no count of what the production order {Order} made; the report waits.", order.AppId);
+            return null;
+        }
+
+        var levels = await scope.LevelsAsync(parts, ct);
         return
         [
             .. output.Consumed.OrderBy(c => c.OrderComponent!.Position).Where(c => items.ContainsKey(c.OrderComponent!.ComponentId))
-                .Select(c => new StockBookingLine(c.OrderComponent!.ComponentId, -c.Quantity, Extensions: ProductionScope.Read(c.Extensions))),
-            .. items.ContainsKey(order.ItemId) ? [new StockBookingLine(order.ItemId, output.Quantity, output.UnitCost, ProductionScope.Read(output.Extensions))] : Array.Empty<StockBookingLine>(),
+                .Select(c => new StockBookingLine(
+                    c.OrderComponent!.ComponentId, -c.Quantity, ProductionScope.CostOf(c.OrderComponent.ComponentId, levels, items), ProductionScope.Read(c.Extensions))),
+            .. output.Quantity > 0m ? [new StockBookingLine(order.ItemId, output.Quantity, output.UnitCost, ProductionScope.Read(output.Extensions))] : Array.Empty<StockBookingLine>(),
         ];
     }
 
-    /// <summary>What an open order still needs of each component.</summary>
-    private List<StockHoldLine> Needs(ProductionOrder order) => !order.IsOpen || !scope.BooksStock
-        ? []
-        :
-        [
-            .. order.Components.Select(c => new StockHoldLine(
-                c.AppId,
-                c.ComponentId,
-                Math.Max(0m, c.ActualQuantity - order.Outputs.Where(o => o.ReversedDate is null).SelectMany(o => o.Consumed).Where(t => t.OrderComponentId == c.Id).Sum(t => t.Quantity)))),
-        ];
+    /// <summary>
+    /// What an order holds of each component: what it still needs while it is open, and what a report took that the stock did not book yet. What comes back is not there
+    /// before its booking, so it is held with that.
+    /// </summary>
+    private List<StockHoldLine> Needs(ProductionOrder order)
+    {
+        return !scope.BooksStock ? [] : [.. order.Components.Select(c => new StockHoldLine(c.AppId, c.ComponentId, Math.Clamp(Of(c), 0m, StockRules.MaxQuantity)))];
+
+        decimal Of(OrderComponent c)
+        {
+            var needed = order.IsOpen ? Math.Max(0m, c.ActualQuantity - Taken(c, o => o.ReversedDate is null)) : 0m;
+            var returning = Taken(c, o => o is { IsWaiting: true, ReversedDate: not null, BookedDate: not null });
+            return Math.Max(0m, needed - returning) + Taken(c, o => o is { IsWaiting: true, ReversedDate: null });
+        }
+
+        decimal Taken(OrderComponent c, Func<ProductionOutput, bool> which) =>
+            order.Outputs.Where(which).SelectMany(o => o.Consumed).Where(t => t.OrderComponentId == c.Id).Sum(t => t.Quantity);
+    }
 }
 
 /// <summary>

@@ -45,14 +45,12 @@
                 }
             </tr>
         }
-    </tbody>
-    @if (costs && Model.UnitCost is { } unit)
-    {
-        <tfoot>
+        @if (costs && Model.UnitCost is { } unit)
+        {
             <tr>
-                <td class="mat-table__primary" colspan="2">@L["production.Bom.Cost"]</td>
+                <td class="mat-table__primary" colspan="2"><strong>@L["production.Bom.Cost"]</strong></td>
                 <td class="mat-num mat-nowrap" data-bom-cost data-label=""><strong>@ProductionView.Money(unit, currency)</strong></td>
             </tr>
-        </tfoot>
-    }
+        }
+    </tbody>
 </mat-table>

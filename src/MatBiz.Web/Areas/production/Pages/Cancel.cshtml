@@ -7,7 +7,7 @@
     var o = Model.Order;
     var kind = Model.Made is null ? "Cancel" : "Reverse";
     ViewData["Title"] = L["production." + kind + ".Title"].Value;
-    ViewData["PageSub"] = L["production." + kind + ".Sub"].Value;
+    ViewData["PageSub"] = L["production." + kind + (Model.Made is { Quantity: 0m } ? ".Sub.Used" : ".Sub")].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, ProductionView.Order(o.Id)), (L["production." + kind + ".Title"].Value, null) };
     ViewData["ActiveHref"] = ProductionModule.Pages;
     ViewData["Width"] = "narrow";
@@ -21,7 +21,7 @@
     }
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
-        <div class="mat-card__head"><h2 class="mat-card__title">@ProductionView.Quantity(Model.Made?.Quantity ?? o.Quantity, o.Unit) · @o.ItemName</h2></div>
+        <div class="mat-card__head"><h2 class="mat-card__title">@(Model.Made is { Quantity: 0m } ? L["production.Output.Used"].Value : ProductionView.Quantity(Model.Made?.Quantity ?? o.Quantity, o.Unit) + " \u00b7 " + o.ItemName)</h2></div>
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Reason" label="@L["production.Field.Reason"]" value="@Model.Reason" placeholder="@L["production.Field.Reason." + kind]" maxlength="500" autocomplete="off" required autofocus full />
         </div>

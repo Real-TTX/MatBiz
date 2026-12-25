@@ -14,11 +14,18 @@
         list,
         [
             BizTable.Column<BomDto>("number", @<span class="mat-mono">@item.ItemNumber</span>),
-            BizTable.Column<BomDto>("item", @<a href="@ProductionView.Bom(item.ItemId, writes)">@item.ItemName</a>),
+            BizTable.Column<BomDto>("item", @<text>@if (item.IsGone && !writes)
+            {
+                @item.ItemName
+            }
+            else
+            {
+                <a href="@ProductionView.Bom(item.ItemId, writes)">@item.ItemName</a>
+            }</text>),
             BizTable.Column<BomDto>("components", @<text>@item.Components</text>),
             BizTable.Column<BomDto>("updated", @<span class="mat-nowrap">@UiDates.Stamp(item.Updated)</span>, hideOnPhone: true),
         ],
-        b => Model.CanWrite
+        b => b.IsGone && !writes ? [] : Model.CanWrite && !b.IsGone
             ? [new RowAction("plus", L["production.New"].Value, ProductionModule.EditPage + "?item=" + b.ItemId.ToString("D"))]
             : [new RowAction("eye", L["production.Action.Open"].Value, ProductionView.Bom(b.ItemId, writes))]);
 }

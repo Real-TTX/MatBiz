@@ -74,7 +74,7 @@ internal sealed class ItemProductionTabs(IBizHost host, IItemReader items, BomSe
             tabs.Add(Tab(ProductionTabs.Bom, "production.Tab.Bom", ProductionModule.BomIcon, ProductionModule.ItemBomPage));
         }
 
-        if (hasBom || open > 0)
+        if (hasBom || open > 0 || await orders.AnyAsync(record.Id, ct))
         {
             tabs.Add(Tab(ProductionTabs.Orders, "production.Tab.Orders", ProductionModule.ProductionIcon, ProductionModule.ItemOrdersPage, open == 0 ? null : open));
         }

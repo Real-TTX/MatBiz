@@ -53,12 +53,12 @@ internal sealed class StockContext(IServiceProvider services)
 
     /// <summary>
     /// The kinds of document, and of record of another module (E-08), the actor may not read: neither their numbers nor their ids are answered, found or sorted
-    /// by. What belongs to the stock itself (a location, a stocktake) is never among them.
+    /// by. What belongs to the stock itself (a location, a stocktake) is never among them. A module that is off counts too: its movements stay in the journal.
     /// </summary>
     public IReadOnlyList<string> HiddenDocuments() =>
     [
         .. services.GetRequiredService<IDocumentTypes>().All.Where(t => !Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id)
-            .Union(Modules.Contributions<RecordTypeDefinition>(Actor.CompanyId).Where(t => t is { Right: { } right } && t.ModuleId != ModuleIds.Stock && !Actor.Has(right)).Select(t => t.Type)),
+            .Union(Modules.AllContributions<RecordTypeDefinition>().Where(t => t is { Right: { } right } && t.ModuleId != ModuleIds.Stock && !Actor.Has(right)).Select(t => t.Type)),
     ];
 
     public DateTime Now => Host.Clock.GetUtcNow().UtcDateTime;

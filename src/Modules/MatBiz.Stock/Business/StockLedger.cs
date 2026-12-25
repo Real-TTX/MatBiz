@@ -25,6 +25,7 @@ internal sealed record LedgerLine(ItemRef Item, Location Location, StockMovement
     /// <summary>The id the movement gets: extensions of the line know it before it is booked.</summary>
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
+    /// <summary>What a unit cost: of a receipt it goes into the average, of anything else it is only kept with the movement.</summary>
     public decimal? UnitCost { get; init; }
 
     /// <summary>What a unit cost of goods that are taken out because they never should have come in (W-03): that cost leaves the average with them.</summary>
@@ -159,7 +160,7 @@ internal sealed class StockLedger(StockContext context)
         Kind = line.Kind,
         Quantity = line.Quantity,
         Balance = balance,
-        UnitCost = line.Kind == StockMovementKind.Receipt ? line.UnitCost : null,
+        UnitCost = line.UnitCost,
         MovementDate = source.Date,
         ReferenceType = line.Other is null ? source.Type : StockModule.LocationType,
         ReferenceId = line.Other?.AppId ?? source.Id,

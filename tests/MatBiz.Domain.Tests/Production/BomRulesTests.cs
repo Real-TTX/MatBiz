@@ -64,6 +64,22 @@ public sealed class BomRulesTests
     }
 
     [Fact]
+    public void More_pieces_than_ordered_take_as_much_each_unless_somebody_set_the_quantity()
+    {
+        Assert.Equal(12m, BomRules.Share(8m, 0m, 2m, 0m, 3m, isFinal: true));
+        Assert.Equal(8m, BomRules.Share(8m, 4m, 2m, 1m, 2m, isFinal: true));
+        Assert.Equal(3.333m, BomRules.Share(10m, 10m, 3m, 3m, 1m, isFinal: true));
+
+        // whole pieces: 1.5 for each, 5 for three
+        Assert.Equal(5m, BomRules.Share(3m, 0m, 2m, 0m, 3m, isFinal: true, whole: true));
+        Assert.Equal(9m, BomRules.Share(9m, 0m, 2m, 0m, 3m, isFinal: true, isSet: true));
+        Assert.Equal(8m, BomRules.Share(8m, 0m, 2m, 0m, 2m, isFinal: true));
+
+        // more was taken by hand before than three pieces need: nothing comes back by itself
+        Assert.Equal(0m, BomRules.Share(8m, 20m, 2m, 1m, 2m, isFinal: true));
+    }
+
+    [Fact]
     public void A_piece_costs_what_its_components_cost_or_nobody_knows()
     {
         Assert.Equal(17.5m, BomRules.UnitCost([(8m, 4m), (1m, 3m)], 2m));

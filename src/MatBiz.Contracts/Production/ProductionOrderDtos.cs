@@ -106,11 +106,12 @@ public sealed record OrderComponentDto
     public bool HasBom { get; init; }
 }
 
-/// <summary>Pieces of an order that were reported as done.</summary>
+/// <summary>Pieces of an order that were reported as done, or what was used up without one.</summary>
 public sealed record ProductionOutputDto
 {
     public required Guid Id { get; init; }
 
+    /// <summary>How many pieces; 0 when the order ended and the rest of its components was used up.</summary>
     public decimal Quantity { get; init; }
 
     public DateOnly Date { get; init; }
@@ -118,7 +119,10 @@ public sealed record ProductionOutputDto
     /// <summary>Whether it ended the order.</summary>
     public bool IsFinal { get; init; }
 
-    /// <summary>What a piece cost by its components when it was booked; null when nobody knows, and for whoever may not see purchase prices.</summary>
+    /// <summary>
+    /// What a piece cost by its components when it was booked, and without a piece what was used up altogether; null when nobody knows, and for whoever may not see
+    /// purchase prices.
+    /// </summary>
     public decimal? UnitCost { get; init; }
 
     /// <summary>Whether the stock books it (the setting <c>production.bookStock</c> when it was reported).</summary>
@@ -175,7 +179,10 @@ public sealed record CompleteInput
     /// <summary>The id of the report: the same one twice is one. Null for any.</summary>
     public Guid? RequestId { get; init; }
 
-    /// <summary>How many; null for what is still open.</summary>
+    /// <summary>
+    /// How many; null for what is still open. More than that takes more of the components, as much for each piece. 0 with <see cref="IsFinal"/> ends the order without another
+    /// piece: what is left of its components was used up.
+    /// </summary>
     public decimal? Quantity { get; init; }
 
     /// <summary>

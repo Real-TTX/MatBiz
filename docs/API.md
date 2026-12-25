@@ -487,13 +487,13 @@ Kosten (`unitCost`) stehen nur mit `items.purchase_prices` in den Antworten, son
 
 | Weg | Was |
 |---|---|
-| `GET boms`, `GET/PUT/DELETE boms/{itemId}` | Stückliste eines Artikels: `{ "notes", "lines": [{ "componentId", "quantity" }] }`, Mengen je Einheit. `PUT` ersetzt sie ganz |
+| `GET boms`, `GET/PUT/DELETE boms/{itemId}` | Stückliste eines Artikels: `{ "notes", "lines": [{ "componentId", "quantity" }] }`, Mengen je Einheit. `PUT` ersetzt sie ganz. `isGone`: der Artikel ist gelöscht oder keine Ware mehr, es bleibt nur `DELETE` |
 | `GET boms/where-used/{componentId}` | in welche Artikel eine Komponente geht (eine Stufe) |
 | `GET/POST orders`, `GET/PUT orders/{id}` | Aufträge (Liste K-12): `status` (`open`, `planned`, `started`, `overdue`, `completed`, `cancelled`), `item`, `q`. Die Liste kommt ohne `components` und `outputs`. `POST` mit `id` ist wiederholbar; `PUT` nur, solange er geplant ist |
 | `POST orders/{id}/bom` | übernimmt die heutige Stückliste in einen geplanten Auftrag (`bomChanged` sagt, dass sie anders ist) |
-| `POST orders/{id}/start`, `…/close` | beginnen; den Rest nicht mehr fertigen (nur, wenn schon etwas fertig ist) |
-| `PUT orders/{id}/components/{componentId}` | `{ "quantity" }`: was der ganze Auftrag wirklich davon verbraucht; nie weniger als schon verbraucht |
-| `POST orders/{id}/complete` | meldet Stücke fertig: `{ "requestId", "quantity", "isFinal", "extensions", "components": [{ "componentId", "extensions" }] }`. Ohne `quantity` der Rest; `isFinal` (Vorgabe `true`) schließt den Auftrag ab und nimmt alles, was von den Komponenten übrig ist. Dieselbe `requestId` zweimal ist eine Meldung |
+| `POST orders/{id}/start`, `…/close` | beginnen; den Rest nicht mehr fertigen (nur, wenn schon etwas fertig ist): das restliche Material bleibt im Lager |
+| `PUT orders/{id}/components/{componentId}` | `{ "quantity" }`: was der ganze Auftrag wirklich davon verbraucht; nie weniger als schon verbraucht, höchstens 10.000.000 |
+| `POST orders/{id}/complete` | meldet Stücke fertig: `{ "requestId", "quantity", "isFinal", "extensions", "components": [{ "componentId", "extensions" }] }`. Ohne `quantity` der Rest; `isFinal` (Vorgabe `true`) schließt den Auftrag ab und nimmt alles, was von den Komponenten übrig ist. Mehr als bestellt nimmt entsprechend mehr, außer bei Komponenten mit eigener tatsächlicher Menge. `quantity` 0 mit `isFinal`: kein Stück mehr, das restliche Material ist verbraucht (`outputs[].unitCost` ist dann, was es zusammen kostet). Dieselbe `requestId` zweimal ist eine Meldung |
 | `POST orders/{id}/outputs/{outputId}/reverse` | `{ "reason" }`: nimmt eine Meldung zurück, der Auftrag ist wieder in Arbeit |
 | `POST orders/{id}/cancel` | `{ "reason" }`: nur, solange nichts Gemeldetes steht |
 
@@ -504,7 +504,7 @@ Buchung im Lager; ein Fehler nennt die Stelle: `ext.…` beim Artikel, `componen
 Ereignisse: `production.order.created`, `.updated`, `.started`, `.produced` (ein Teil ist fertig), `.completed`, `.reversed`, `.cancelled`, immer mit dem Auftrag, bei einer Meldung
 mit `outputId`, `outputQuantity` und `consumed`; ohne Kosten. `GET changes` nennt `production.order` und `production.bom`.
 
-Codes: `bom_missing`, `bom_empty`, `bom_twice`, `bom_circle`, `not_goods`, `unknown_item`, `quantity`, `due_before_start`, `item_fixed`, `not_planned`, `not_started`, `not_open`,
+Codes: `bom_missing`, `bom_empty`, `bom_twice`, `bom_circle`, `not_goods`, `not_tracked` (für den Artikel wird kein Bestand geführt), `unknown_item`, `quantity`, `due_before_start`, `item_fixed`, `not_planned`, `not_started`, `not_open`,
 `already_consumed`, `component_missing`, `nothing_made`, `has_outputs`, `reason_required`, `request_used`, `too_long`.
 
 ### `stock` (Lager & Bestand, W-01)

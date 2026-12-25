@@ -29,8 +29,13 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
     [BindProperty]
     public long? Revision { get; set; }
 
-    [BindProperty]
+    /// <summary>How many; 0 in the address asks for the numbers of what was used up without another piece.</summary>
+    [BindProperty(SupportsGet = true)]
     public string? Quantity { get; set; }
+
+    /// <summary>For how many pieces the page showed what they take.</summary>
+    [BindProperty]
+    public string? Shown { get; set; }
 
     [BindProperty]
     public bool IsFinal { get; set; }
@@ -46,6 +51,9 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
     /// <summary>Whether the form shows fields nobody saw yet, and reported nothing for that.</summary>
     public bool HasNewFields { get; private set; }
 
+    /// <summary>Whether more pieces than ordered take more of the components than the page said, and nothing was reported for that.</summary>
+    public bool TakesMore { get; private set; }
+
     /// <summary>What stands before the names of the fields of a component.</summary>
     public static string PrefixOf(Guid component) => component.ToString("D") + "/";
 
@@ -53,12 +61,14 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
         async () =>
         {
             Key = Guid.CreateVersion7();
-            if (!await LoadAsync(null, ct))
+            var asked = ProductionView.Read(Quantity, out _);
+            IsFinal = asked == 0m;
+            if (!await LoadAsync(asked, ct))
             {
                 return NotFound();
             }
 
-            Quantity = ProductionView.Field(Form.Rest);
+            Quantity = ProductionView.Field(Form.Quantity);
             return Page();
         },
         BackTo(ProductionView.Order(Id)));
@@ -88,6 +98,12 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
             if (ModelState.IsValid && unseen)
             {
                 HasNewFields = true;
+                return Page();
+            }
+
+            if (ModelState.IsValid && quantity > Form.Rest && ProductionView.Read(Shown, out _) != Form.Quantity)
+            {
+                TakesMore = true;
                 return Page();
             }
 
@@ -128,8 +144,8 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
 
     private RedirectResult Done(ProductionOrderDto order)
     {
-        var made = order.Outputs.First(o => o.Id == Key);
-        Flash(Text.T("production.Flash.Completed", ProductionView.Quantity(made.Quantity, order.Unit), order.ItemName));
+        var made = order.Outputs.FirstOrDefault(o => o.Id == Key)?.Quantity ?? 0m;
+        Flash(made > 0m ? Text.T("production.Flash.Completed", ProductionView.Quantity(made, order.Unit), order.ItemName) : Text.T("production.Flash.Closed", order.Number));
         return Redirect(ProductionView.Order(Id));
     }
 

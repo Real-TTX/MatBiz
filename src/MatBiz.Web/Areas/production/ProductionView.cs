@@ -78,6 +78,9 @@ public static class ProductionView
     /// <summary>The page that reports what is done.</summary>
     public static string Complete(Guid order) => ProductionModule.Pages + "/Complete?id=" + order.ToString("D");
 
+    /// <summary>The page that ends an order although not everything is made.</summary>
+    public static string Close(Guid order) => ProductionModule.Pages + "/Close?id=" + order.ToString("D");
+
     /// <summary>The page that asks for the reason to give an order up, or to take back <paramref name="output"/>.</summary>
     public static string Cancel(Guid order, Guid? output = null) =>
         ProductionModule.Pages + "/Cancel?id=" + order.ToString("D") + (output is { } o ? "&output=" + o.ToString("D") : string.Empty);
@@ -88,5 +91,4 @@ public static class ProductionView
     /// <summary>The page of a component of a bill; of a new one without <paramref name="component"/>.</summary>
     public static string BomLine(Guid item, Guid? component = null) =>
         ProductionModule.BomsPage + "/Line?id=" + item.ToString("D") + (component is { } c ? "&component=" + c.ToString("D") : string.Empty);
-
 }

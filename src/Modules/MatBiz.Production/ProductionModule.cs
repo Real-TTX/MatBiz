@@ -125,7 +125,7 @@ public sealed class ProductionModule : BizModule
     {
         services.AddScoped(sp => new ProductionScope(sp));
         services.AddScoped(sp => new BomService(sp.GetRequiredService<ProductionScope>()));
-        services.AddScoped(sp => new ProductionStock(sp.GetRequiredService<ProductionScope>()));
+        services.AddScoped(sp => new ProductionStock(sp.GetRequiredService<ProductionScope>(), sp.GetRequiredService<ILogger<ProductionStock>>()));
         services.AddScoped(sp => new ProductionOrderService(
             sp.GetRequiredService<ProductionScope>(), sp.GetRequiredService<ProductionStock>(), sp.GetRequiredService<ILogger<ProductionOrderService>>()));
         services.AddScoped(sp => new ProductionStockHandler(sp.GetRequiredService<ProductionStock>()));

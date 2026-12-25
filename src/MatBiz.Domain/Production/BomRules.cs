@@ -91,7 +91,8 @@ public static class BomRules
 
     /// <summary>
     /// What a report of <paramref name="made"/> more pieces takes of a component. The last one takes all that is left. Any other takes the share of everything made so far
-    /// less what was taken already: what is rounded in one part is made up for in the next. Never more than what is left.
+    /// less what was taken already: what is rounded in one part is made up for in the next. Never more than what is left, unless more is made than was ordered: then every
+    /// piece takes as much as one that was ordered, except of a component whose quantity somebody set.
     /// </summary>
     /// <param name="actual">What the whole order really takes.</param>
     /// <param name="consumed">What was taken already.</param>
@@ -100,17 +101,20 @@ public static class BomRules
     /// <param name="made">The pieces reported now.</param>
     /// <param name="isFinal">Whether the order is done with it.</param>
     /// <param name="whole">Whether the component comes in whole pieces only (it has serial numbers): a part takes the next whole one.</param>
-    public static decimal Share(decimal actual, decimal consumed, decimal ordered, decimal madeBefore, decimal made, bool isFinal, bool whole = false)
+    /// <param name="isSet">Whether somebody set <paramref name="actual"/> by hand: the order takes that, however many pieces it makes.</param>
+    public static decimal Share(decimal actual, decimal consumed, decimal ordered, decimal madeBefore, decimal made, bool isFinal, bool whole = false, bool isSet = false)
     {
         var left = Math.Max(0m, actual - consumed);
-        if (isFinal || ordered <= 0m)
+        var more = ordered > 0m && madeBefore + made > ordered && !isSet;
+        if (ordered <= 0m || (isFinal && !more))
         {
             return left;
         }
 
-        var due = actual * Math.Min(1m, (madeBefore + made) / ordered);
+        // multiplied first: a third of three is one
+        var due = more ? actual * (madeBefore + made) / ordered : actual * Math.Min(1m, (madeBefore + made) / ordered);
         due = whole ? Math.Ceiling(StockRules.Round(due)) : StockRules.Round(due);
-        return Math.Clamp(due - consumed, 0m, left);
+        return Math.Clamp(due - consumed, 0m, more ? Math.Max(left, due) : left);
     }
 
     /// <summary>

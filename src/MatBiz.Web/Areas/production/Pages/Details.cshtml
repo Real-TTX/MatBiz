@@ -28,13 +28,9 @@
     @if (writes && o.Status == ProductionStatus.Started)
     {
         <a class="mat-btn mat-btn--primary" href="@ProductionView.Complete(o.Id)" data-production-complete>@UiHtml.Icon("check")<span>@L["production.Action.Complete"]</span></a>
-        @if (standing)
+        @if (o.CompletedQuantity > 0m)
         {
-            <form method="post" asp-page-handler="Close" asp-route-id="@o.Id">
-                <input type="hidden" name="Id" value="@o.Id" />
-                <input type="hidden" name="Revision" value="@o.Revision" />
-                <button type="submit" class="mat-btn mat-btn--secondary" data-production-close data-confirm="@L["production.Close.Confirm"]" data-confirm-ok="@L["production.Action.Close"]">@UiHtml.Icon("stop")<span>@L["production.Action.Close"]</span></button>
-            </form>
+            <a class="mat-btn mat-btn--secondary" href="@ProductionView.Close(o.Id)" data-production-close>@UiHtml.Icon("stop")<span>@L["production.Action.Close"]</span></a>
         }
     }
     @if (writes && !standing)
@@ -147,6 +143,10 @@
                                 <tr data-output="@where.Key">
                                     <td class="mat-table__primary" data-label="@L["production.Column.Date"]">
                                         <span class="mat-nowrap">@ProductionView.Day(x.Date)</span>
+                                        @if (x.Quantity == 0m)
+                                        {
+                                            <div class="mat-small mat-text-muted" data-output-used>@L["production.Output.Used"]@(Model.SeesCosts && x.UnitCost is { } used ? " \u00b7 " + ProductionView.Money(used, Model.Currency) : null)</div>
+                                        }
                                         @if (x.Numbers is { } made)
                                         {
                                             <div class="mat-small mat-text-muted mat-break" data-output-numbers>@made</div>
@@ -159,7 +159,7 @@
                                     <td class="mat-num mat-nowrap" data-label="@L["production.Column.Quantity"]">@ProductionView.Quantity(x.Quantity, o.Unit)</td>
                                     @if (Model.SeesCosts)
                                     {
-                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.UnitCost"]" data-unit-cost>@(x.UnitCost is { } cost ? ProductionView.Money(cost, Model.Currency) : "\u2013")</td>
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["production.Column.UnitCost"]" data-unit-cost>@(x is { Quantity: > 0m, UnitCost: { } cost } ? ProductionView.Money(cost, Model.Currency) : "\u2013")</td>
                                     }
                                     <td data-label="@L["production.Column.State"]">
                                         <span class="@where.Css">@where.Label</span>

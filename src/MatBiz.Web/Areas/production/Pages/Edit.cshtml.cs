@@ -68,7 +68,7 @@ public sealed class EditModel(ProductionOrderService orders, BomService boms, IB
 
     public async Task<IActionResult> OnGetItemsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct)
     {
-        var found = await boms.ListAsync(new ListRequest { Search = q, Page = page ?? 1, PageSize = 20 }, ct);
+        var found = await boms.OrderableAsync(new ListRequest { Search = q, Page = page ?? 1, PageSize = 20 }, ct);
         return new JsonResult(new
         {
             items = (page ?? 1) > found.Page ? [] : found.Items.Select(b => new { value = b.ItemId.ToString("D"), name = b.ItemNumber + " \u00b7 " + b.ItemName, description = Text.T("production.Boms.Parts", b.Components) }),

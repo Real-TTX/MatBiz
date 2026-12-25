@@ -64,7 +64,13 @@ public sealed class BomService
 
     /// <summary>A page of the bills, by the name of their article; without their components.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async Task<PageResult<BomDto>> ListAsync(ListRequest request, CancellationToken ct = default)
+    public Task<PageResult<BomDto>> ListAsync(ListRequest request, CancellationToken ct = default) => ListAsync(request, orderable: false, ct);
+
+    /// <summary>The bills an order can be made of, as <see cref="ListAsync(ListRequest, CancellationToken)"/>: without those whose article is gone.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public Task<PageResult<BomDto>> OrderableAsync(ListRequest request, CancellationToken ct = default) => ListAsync(request, orderable: true, ct);
+
+    private async Task<PageResult<BomDto>> ListAsync(ListRequest request, bool orderable, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         _scope.Demand(ProductionModule.Read);
@@ -78,9 +84,9 @@ public sealed class BomService
             return new BomDto
             {
                 ItemId = b.ItemId, Revision = b.Revision, ItemNumber = item?.Number ?? string.Empty, ItemName = item?.Name ?? _scope.Gone, Unit = item?.UnitLabel ?? string.Empty,
-                Components = b.Components, Updated = b.UpdateDate,
+                Components = b.Components, IsGone = item is not { Kind: ItemKind.Goods }, Updated = b.UpdateDate,
             };
-        }).OrderBy(b => b.ItemNumber, StringComparer.Ordinal).AsQueryable();
+        }).Where(b => !orderable || !b.IsGone).OrderBy(b => b.ItemNumber, StringComparer.Ordinal).AsQueryable();
         var spec = Spec;
         if (request.Search?.Trim() is { Length: > 0 } text)
         {
@@ -157,6 +163,7 @@ public sealed class BomService
             Unit = item?.UnitLabel ?? string.Empty,
             Notes = bom.Notes,
             Components = lines.Count,
+            IsGone = item is not { Kind: ItemKind.Goods },
             Lines = lines,
             UnitCost = BomRules.UnitCost(lines.Select(l => (l.Quantity, l.UnitCost)), 1m),
             Updated = bom.UpdateDate,
@@ -249,7 +256,7 @@ public sealed class BomService
 
         var input = change(bom is null ? null : new BomInput { Notes = bom.Notes, Lines = [.. bom.Lines.Select(l => new BomLineInput(l.ComponentId, l.Quantity))] });
         var notes = ProductionScope.Clean(input.Notes, Bom.NotesLength, nameof(BomInput.Notes));
-        await CheckAsync(itemId, input.Lines, ct);
+        await CheckAsync(itemId, input.Lines, [.. (bom?.Lines ?? []).Select(l => l.ComponentId)], ct);
         if (bom is null)
         {
             bom = new Bom { ItemId = itemId };
@@ -292,7 +299,11 @@ public sealed class BomService
         return await DtoAsync(await Db.Bom.AsNoTracking().Include(b => b.Lines.OrderBy(l => l.Id)).FirstAsync(b => b.ItemId == itemId, ct), ct);
     }
 
-    private async Task CheckAsync(Guid itemId, IReadOnlyList<BomLineInput> lines, CancellationToken ct)
+    /// <summary>
+    /// Refuses a bill that is none. Whether a component is there, and goods, is asked only of those that are new to it: of two that were deleted one can be taken out after
+    /// the other.
+    /// </summary>
+    private async Task CheckAsync(Guid itemId, IReadOnlyList<BomLineInput> lines, HashSet<Guid> known, CancellationToken ct)
     {
         const string field = nameof(BomInput.Lines);
         var items = await _scope.ItemsAsync(lines.Select(l => l.ComponentId).Append(itemId), ct);
@@ -306,7 +317,7 @@ public sealed class BomService
             throw ProductionScope.Error("not_goods", "production.Error.ServiceNotMade", nameof(BomDto.ItemId), item.Name);
         }
 
-        string NameOf(Guid? id) => id is { } given && items.TryGetValue(given, out var known) ? known.Name : _scope.Gone;
+        string NameOf(Guid? id) => id is { } given && items.TryGetValue(given, out var found) ? found.Name : _scope.Gone;
         switch (BomRules.Check(itemId, [.. lines.Select(l => new BomPart(l.ComponentId, l.Quantity))], await _scope.TreeAsync(itemId, ct)))
         {
             case { Problem: BomProblem.Empty }:
@@ -319,12 +330,13 @@ public sealed class BomService
                 throw ProductionScope.Error("bom_circle", "production.Error.BomCircle", nameof(BomLineInput.ComponentId), item.Name, NameOf(circle.Component));
         }
 
-        if (lines.Any(l => !items.ContainsKey(l.ComponentId)))
+        var added = lines.Select(l => l.ComponentId).Where(c => !known.Contains(c)).ToList();
+        if (added.Any(c => !items.ContainsKey(c)))
         {
             throw ProductionScope.Error("unknown_item", "production.Error.ComponentUnknown", nameof(BomLineInput.ComponentId));
         }
 
-        if (lines.Select(l => items[l.ComponentId]).FirstOrDefault(i => i.Kind != ItemKind.Goods) is { } service)
+        if (added.Select(c => items[c]).FirstOrDefault(i => i.Kind != ItemKind.Goods) is { } service)
         {
             throw ProductionScope.Error("not_goods", "production.Error.ServiceNoComponent", nameof(BomLineInput.ComponentId), service.Name);
         }

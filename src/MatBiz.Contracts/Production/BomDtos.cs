@@ -20,6 +20,9 @@ public sealed record BomDto
     /// <summary>How many components it has; the list has no <see cref="Lines"/>.</summary>
     public int Components { get; init; }
 
+    /// <summary>Whether the article was deleted or is no goods any more: nothing can be made of the bill, only deleting it is left.</summary>
+    public bool IsGone { get; init; }
+
     /// <summary>The components, for one piece of the article.</summary>
     public IReadOnlyList<BomLineDto> Lines { get; init; } = [];
 

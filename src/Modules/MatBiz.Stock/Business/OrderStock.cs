@@ -607,7 +607,7 @@ internal sealed class StockItemHandler(OrderStock orders) : IEventHandler
 /// <see cref="StockModule.OnEnabledAsync"/> asks them. A module that was switched off holds nothing any more (E-08): nobody can end what holds the goods; switched
 /// on again it says anew what it holds.
 /// </summary>
-internal sealed class StockModuleHandler(OrderStock orders, StockContext context, StockBookingService booking) : IEventHandler
+internal sealed class StockModuleHandler(OrderStock orders, StockBookingService booking) : IEventHandler
 {
     public async Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
     {
@@ -624,15 +624,9 @@ internal sealed class StockModuleHandler(OrderStock orders, StockContext context
                 await orders.RebuildAsync(ct);
             }
         }
-        else if (module != ModuleIds.Sales && !context.Modules.IsOn(module, context.Company))
+        else
         {
-            var prefix = module + ".";
-            var holding = await context.Db.StockReservation.AsNoTracking().Where(r => r.ReferenceType.StartsWith(prefix))
-                .Select(r => new { r.ReferenceType, r.OrderId }).Distinct().ToListAsync(ct);
-            foreach (var record in holding)
-            {
-                await booking.ReserveAsync(new StockSource(record.ReferenceType, record.OrderId), [], ct);
-            }
+            await booking.ReleaseAsync(ct);
         }
     }
 }

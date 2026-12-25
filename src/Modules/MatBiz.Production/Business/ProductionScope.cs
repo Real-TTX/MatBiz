@@ -113,6 +113,12 @@ internal sealed class ProductionScope(IServiceProvider services)
     public async Task<HashSet<Guid>> WithBomAsync(IReadOnlyList<Guid> items, CancellationToken ct) =>
         items.Count == 0 ? [] : [.. await Db.Bom.AsNoTracking().Where(b => items.Contains(b.ItemId)).Select(b => b.ItemId).ToListAsync(ct)];
 
+    /// <summary>
+    /// With <see cref="ProductionModule.RequireComponents"/> only one worker at a time reports or books in the company, until the transaction ends: whoever looks whether the
+    /// components are there finds everything booked and written down, or still waiting, never something between. Taken before the order is held.
+    /// </summary>
+    public Task OneReportAsync(CancellationToken ct) => Settings.GetBool(ProductionModule.RequireComponents) ? Db.LockAllAsync<ProductionOutput>(ct) : Task.CompletedTask;
+
     /// <summary>The order with everything that belongs to it, held until the transaction ends.</summary>
     public async Task<ProductionOrder?> HoldAsync(Guid order, CancellationToken ct)
     {

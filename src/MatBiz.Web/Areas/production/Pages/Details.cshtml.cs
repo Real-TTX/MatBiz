@@ -61,8 +61,6 @@ public sealed class DetailsModel(ProductionOrderService orders, IRecordLinks lin
 
     public Task<IActionResult> OnPostBomAsync(CancellationToken ct) => DoAsync(() => orders.RefreshBomAsync(Id, Revision, ct), "production.Flash.Refreshed");
 
-    public Task<IActionResult> OnPostCloseAsync(CancellationToken ct) => DoAsync(() => orders.CloseAsync(Id, Revision, ct), "production.Flash.Closed");
-
     private Task<IActionResult> DoAsync(Func<Task<ProductionOrderDto>> action, string flash) => TryAsync(
         async () =>
         {

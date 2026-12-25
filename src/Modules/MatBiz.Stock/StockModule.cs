@@ -172,7 +172,7 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new GoodsStock(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new GoodsReceiptHandler(sp.GetRequiredService<GoodsStock>()));
         services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
-        services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>(), sp.GetRequiredService<StockContext>(), sp.GetRequiredService<StockBookingService>()));
+        services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>(), sp.GetRequiredService<StockBookingService>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));
         services.AddList(StockLists.Movements, "/stock/Movements", (sp, ct) => sp.GetRequiredService<StockService>().MovementDefinitionAsync(ct));
         services.AddList(StockLists.Stocktakes, "/stock/Stocktakes", (sp, ct) => sp.GetRequiredService<StocktakeService>().ListDefinitionAsync(ct));
@@ -194,6 +194,9 @@ public sealed class StockModule : BizModule
         using (context.Services.GetRequiredService<IBizHost>().RunAs(BizActor.System(context.CompanyId)))
         {
             await context.Services.GetRequiredService<OrderStock>().RebuildAsync(ct);
+
+            // a module that was switched off right before the stock never reached it: its goods are let go of now
+            await context.Services.GetRequiredService<StockBookingService>().ReleaseAsync(ct);
         }
     }
 }

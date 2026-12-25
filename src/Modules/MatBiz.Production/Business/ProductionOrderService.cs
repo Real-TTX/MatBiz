@@ -86,6 +86,9 @@ public sealed class ProductionOrderService
         }
     }
 
+    /// <summary>Whether an article was ever ordered to be made.</summary>
+    internal Task<bool> AnyAsync(Guid item, CancellationToken ct) => Db.ProductionOrder.AsNoTracking().AnyAsync(o => o.ItemId == item, ct);
+
     /// <summary>How many orders are open; of one article when named.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<ProductionSummaryDto> SummaryAsync(Guid? item = null, CancellationToken ct = default)
@@ -154,7 +157,9 @@ public sealed class ProductionOrderService
         var standing = order.Outputs.Where(o => o.ReversedDate is null).ToList();
         return Row(order, await _scope.TodayAsync(ct)) with
         {
-            UnitCost = costs ? BomRules.UnitCost(standing.Select(o => (o.Quantity, o.UnitCost)), standing.Sum(o => o.Quantity)) : null,
+
+            // a report without pieces says what was used up altogether
+            UnitCost = costs ? BomRules.UnitCost(standing.Select(o => (o.Quantity == 0m ? 1m : o.Quantity, o.UnitCost)), standing.Sum(o => o.Quantity)) : null,
             BomChanged = order.Status == ProductionStatus.Planned && await BomChangedAsync(order, ct),
             Components =
             [
@@ -254,7 +259,10 @@ public sealed class ProductionOrderService
     // ------------------------------------------------------------------------------------------------------------- the order
 
     /// <summary>Makes an order with the components of the bill as they are now. The same <see cref="ProductionOrderInput.Id"/> twice makes one.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>required</c>, <c>quantity</c>, <c>due_before_start</c>, <c>bom_missing</c>, <c>unknown_item</c>, <c>too_long</c>.</exception>
+    /// <exception cref="BizException">
+    /// <c>forbidden</c>, <c>required</c>, <c>quantity</c> (also when it takes more of a component than the stock can book), <c>due_before_start</c>, <c>bom_missing</c>,
+    /// <c>unknown_item</c>, <c>not_goods</c>, <c>not_tracked</c> (the stock keeps no count of the article), <c>too_long</c>.
+    /// </exception>
     public async Task<ProductionOrderDto> CreateAsync(ProductionOrderInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -269,8 +277,7 @@ public sealed class ProductionOrderService
         Db.ChangeTracker.Clear();
         await using (var tx = await Db.Database.BeginTransactionAsync(ct))
         {
-            var items = await _scope.ItemsAsync([item], ct);
-            var made = items.GetValueOrDefault(item) ?? throw ProductionScope.Error("unknown_item", "production.Error.ItemUnknown", nameof(input.ItemId));
+            var made = await MadeAsync(item, nameof(input.ItemId), ct);
             order.ItemNumber = ProductionScope.Cut(made.Number, ProductionOrder.ItemNumberLength);
             order.ItemName = ProductionScope.Cut(made.Name, ProductionOrder.ItemNameLength);
             order.Unit = ProductionScope.Cut(made.UnitLabel, ProductionOrder.UnitLength);
@@ -312,7 +319,7 @@ public sealed class ProductionOrderService
                 Apply(order, input);
                 foreach (var component in order.Components)
                 {
-                    component.Quantity = component.ActualQuantity = BomRules.Need(component.PerUnit, order.Quantity);
+                    component.Quantity = component.ActualQuantity = Need(component, order);
                 }
 
                 return Task.FromResult<string?>(ProductionEvents.Updated);
@@ -335,7 +342,7 @@ public sealed class ProductionOrderService
         ct);
 
     /// <summary>Begins to work on a planned order.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>not_planned</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>not_planned</c>, <c>unknown_item</c>, <c>not_goods</c>, <c>not_tracked</c>.</exception>
     /// <exception cref="BizConflictException">It has another revision.</exception>
     public Task<ProductionOrderDto> StartAsync(Guid id, long? revision = null, CancellationToken ct = default) => ChangeAsync(
         id,
@@ -343,6 +350,7 @@ public sealed class ProductionOrderService
         async order =>
         {
             RequirePlanned(order);
+            await MadeAsync(order.ItemId, null, ct);
             order.Status = ProductionStatus.Started;
             order.PlannedStart ??= await _scope.TodayAsync(ct);
             return ProductionEvents.Started;
@@ -361,9 +369,9 @@ public sealed class ProductionOrderService
             RequireStarted(order);
             var component = order.Components.FirstOrDefault(c => c.ComponentId == componentId) ?? throw ProductionScope.Error("not_found", "production.Error.ComponentNotFound");
             var actual = StockRules.Round(quantity ?? throw ProductionScope.Error("required", "production.Error.QuantityRequired", field));
-            if (actual is < 0m or > BomRules.MaxQuantity)
+            if (actual is < 0m or > StockRules.MaxQuantity)
             {
-                throw ProductionScope.Error("quantity", "production.Error.ActualQuantity", field, BomRules.MaxQuantity);
+                throw ProductionScope.Error("quantity", "production.Error.ActualQuantity", field, StockRules.MaxQuantity);
             }
 
             if (Consumed(order, component) is var consumed && actual < consumed)
@@ -400,7 +408,10 @@ public sealed class ProductionOrderService
         },
         ct);
 
-    /// <summary>Ends an order of which something is made, although not everything is: the rest is not made any more, and takes nothing.</summary>
+    /// <summary>
+    /// Ends an order of which something is made, although not everything is: the rest is not made any more, and its components go back to the stock. When they were used up,
+    /// <see cref="CompleteAsync"/> reports 0 pieces instead.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>not_started</c>, <c>nothing_made</c>.</exception>
     /// <exception cref="BizConflictException">It has another revision.</exception>
     public Task<ProductionOrderDto> CloseAsync(Guid id, long? revision = null, CancellationToken ct = default) => ChangeAsync(
@@ -409,7 +420,7 @@ public sealed class ProductionOrderService
         async order =>
         {
             RequireStarted(order);
-            if (order.Outputs.All(o => o.ReversedDate is not null))
+            if (order.CompletedQuantity <= 0m)
             {
                 throw ProductionScope.Error("nothing_made", "production.Error.NothingMade");
             }
@@ -425,7 +436,7 @@ public sealed class ProductionOrderService
     /// What reporting <paramref name="quantity"/> pieces (null for the rest) would take of each component, and the fields other modules want filled for it (serial numbers,
     /// batches), with what was typed so far. Nothing is saved.
     /// </summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>not_started</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>not_started</c>, <c>unknown_item</c>, <c>not_goods</c>, <c>not_tracked</c>.</exception>
     public async Task<CompletionForm> CompletionAsync(Guid id, decimal? quantity, bool isFinal, CompleteInput? typed = null, CancellationToken ct = default)
     {
         _scope.Demand(ProductionModule.Write);
@@ -433,8 +444,13 @@ public sealed class ProductionOrderService
             .FirstOrDefaultAsync(o => o.AppId == id, ct) ?? throw NotFound();
         RequireStarted(order);
         var rest = Math.Max(0m, order.Quantity - order.CompletedQuantity);
-        var made = quantity is { } given && BomRules.IsQuantity(given) ? StockRules.Round(given) : rest;
+        var made = quantity is { } given && (BomRules.IsQuantity(given) || (given == 0m && isFinal)) ? StockRules.Round(given) : rest;
         var final = isFinal || made >= rest;
+        if (made > 0m)
+        {
+            await MadeAsync(order.ItemId, null, ct);
+        }
+
         var home = await _scope.HomeAsync(ct);
         var extensions = _scope.BooksStock ? _scope.Extensions.For(ProductionScope.Lines) : [];
         async Task<List<(string ExtensionId, LineFieldDto Field)>> FieldsAsync(LineContext line, IReadOnlyDictionary<string, JsonElement>? kept)
@@ -464,15 +480,16 @@ public sealed class ProductionOrderService
             }
         }
 
-        return new CompletionForm(made, rest, final, await FieldsAsync(ProductionScope.Line(order.AppId, order.AppId, order.ItemId, -made, home), typed?.Extensions), parts);
+        var own = made > 0m ? await FieldsAsync(ProductionScope.Line(order.AppId, order.AppId, order.ItemId, -made, home), typed?.Extensions) : [];
+        return new CompletionForm(made, rest, final, own, parts);
     }
 
     /// <summary>
     /// Reports pieces of a started order as done, all in one step: what they took of the components, their numbers, the state of the order. The stock follows right after,
-    /// exactly once. The same <see cref="CompleteInput.RequestId"/> twice is one report.
+    /// exactly once. The same <see cref="CompleteInput.RequestId"/> twice is one report. Nothing made and the order done with it: what is left of the components was used up.
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>not_found</c>, <c>not_started</c>, <c>quantity</c>; <c>component_missing</c> with the setting <c>production.requireComponents</c>; what an extension
+    /// <c>forbidden</c>, <c>not_found</c>, <c>not_started</c>, <c>quantity</c>, <c>unknown_item</c>, <c>not_goods</c>, <c>not_tracked</c>; <c>component_missing</c> with the setting <c>production.requireComponents</c>; what an extension
     /// of the line refuses (<c>tracking_incomplete</c>), at <c>ext.…</c> of the article or <c>components[id].ext.…</c>.
     /// </exception>
     /// <exception cref="BizConflictException">It has another revision.</exception>
@@ -487,12 +504,17 @@ public sealed class ProductionOrderService
                 RequireStarted(order);
                 var rest = order.Quantity - order.CompletedQuantity;
                 var made = input.Quantity ?? rest;
-                if (!BomRules.IsQuantity(made))
+                if (!BomRules.IsQuantity(made) && !(made == 0m && input.IsFinal))
                 {
                     throw ProductionScope.Error("quantity", "production.Error.Quantity", nameof(input.Quantity), BomRules.MaxQuantity);
                 }
 
                 made = StockRules.Round(made);
+                if (made > 0m)
+                {
+                    await MadeAsync(order.ItemId, null, ct);
+                }
+
                 var final = input.IsFinal || made >= rest;
                 var output = new ProductionOutput
                 {
@@ -508,7 +530,11 @@ public sealed class ProductionOrderService
                 }
 
                 var home = await _scope.HomeAsync(ct);
-                output.Extensions = await NumbersAsync(ProductionScope.Line(order.AppId, order.AppId, order.ItemId, -made, home), input.Extensions, output.BooksStock, string.Empty, ct);
+                if (made > 0m)
+                {
+                    output.Extensions = await NumbersAsync(ProductionScope.Line(order.AppId, order.AppId, order.ItemId, -made, home), input.Extensions, output.BooksStock, string.Empty, ct);
+                }
+
                 foreach (var component in order.Components.OrderBy(c => c.Position))
                 {
                     var take = await ShareAsync(order, component, made, final, ct);
@@ -529,7 +555,11 @@ public sealed class ProductionOrderService
                 }
 
                 await RequireComponentsAsync(output, home, ct);
-                order.Outputs.Add(output);
+                if (made > 0m || output.Consumed.Count > 0)
+                {
+                    order.Outputs.Add(output);
+                }
+
                 order.CompletedQuantity += made;
                 if (final)
                 {
@@ -540,7 +570,7 @@ public sealed class ProductionOrderService
             },
             ct,
             again: order => input.RequestId is { } request && order.Outputs.Any(o => o.AppId == request),
-            before: () => _scope.Settings.GetBool(ProductionModule.RequireComponents) ? Db.LockAllAsync<ProductionOutput>(ct) : Task.CompletedTask);
+            before: () => _scope.OneReportAsync(ct));
     }
 
     /// <summary>
@@ -565,14 +595,15 @@ public sealed class ProductionOrderService
         again: order => order.Outputs.Any(o => o.AppId == outputId && o.ReversedDate is not null),
         about: outputId);
 
-    private async Task<decimal> ShareAsync(ProductionOrder order, OrderComponent component, decimal made, bool isFinal, CancellationToken ct) => BomRules.Share(
+    private async Task<decimal> ShareAsync(ProductionOrder order, OrderComponent component, decimal made, bool isFinal, CancellationToken ct) => Bookable(component, BomRules.Share(
         component.ActualQuantity,
         Consumed(order, component),
         order.Quantity,
         order.CompletedQuantity,
         made,
         isFinal,
-        whole: !isFinal && await _scope.Tracking.ModeAsync(component.ComponentId, ct) == TrackingMode.Serial);
+        whole: await _scope.Tracking.ModeAsync(component.ComponentId, ct) == TrackingMode.Serial,
+        isSet: component.ActualQuantity != component.Quantity));
 
     /// <summary>The numbers of a line as the extensions keep them; every piece has to have its number.</summary>
     private async Task<string> NumbersAsync(LineContext line, IReadOnlyDictionary<string, JsonElement>? given, bool books, string prefix, CancellationToken ct)
@@ -665,6 +696,26 @@ public sealed class ProductionOrderService
         order.Notes = ProductionScope.Clean(input.Notes, ProductionOrder.NotesLength, nameof(input.Notes));
     }
 
+    /// <summary>What the order needs of a component; refused when the stock could never book it.</summary>
+    private static decimal Need(OrderComponent component, ProductionOrder order) => Bookable(component, BomRules.Need(component.PerUnit, order.Quantity));
+
+    private static decimal Bookable(OrderComponent component, decimal quantity) => quantity <= StockRules.MaxQuantity
+        ? quantity
+        : throw ProductionScope.Error("quantity", "production.Error.NeedTooLarge", nameof(ProductionOrderInput.Quantity), component.ComponentName, StockRules.MaxQuantity);
+
+    /// <summary>The article that is made: it has to be there, and the stock has to keep count of it while it books, or the components would leave alone.</summary>
+    /// <exception cref="BizException"><c>unknown_item</c>, <c>not_goods</c>, <c>not_tracked</c>.</exception>
+    private async Task<ItemRef> MadeAsync(Guid item, string? field, CancellationToken ct)
+    {
+        var made = (await _scope.ItemsAsync([item], ct)).GetValueOrDefault(item) ?? throw ProductionScope.Error("unknown_item", "production.Error.ItemUnknown", field);
+        if (made.Kind != ItemKind.Goods)
+        {
+            throw ProductionScope.Error("not_goods", "production.Error.ServiceNotMade", field, made.Name);
+        }
+
+        return made.TracksStock || !_scope.BooksStock ? made : throw ProductionScope.Error("not_tracked", "production.Error.NotCounted", field, made.Name);
+    }
+
     /// <summary>The components of the bill as they are now, for the quantity of the order.</summary>
     private async Task TakeBomAsync(ProductionOrder order, CancellationToken ct)
     {
@@ -700,7 +751,7 @@ public sealed class ProductionOrderService
             component.ComponentName = ProductionScope.Cut(item.Name, ProductionOrder.ItemNameLength);
             component.Unit = ProductionScope.Cut(item.UnitLabel, ProductionOrder.UnitLength);
             component.PerUnit = line.Quantity;
-            component.Quantity = component.ActualQuantity = BomRules.Need(line.Quantity, order.Quantity);
+            component.Quantity = component.ActualQuantity = Need(component, order);
         }
     }
 

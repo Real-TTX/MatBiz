@@ -27,8 +27,8 @@ public interface IStockBooking
 
     /// <summary>
     /// Takes back what <see cref="BookAsync"/> booked for the same source and <paramref name="key"/> (E-08), exactly once: every movement the other way round, at the
-    /// location it was booked at (the default one when that is out of use), and what came in leaves the average cost with what it cost. A booking that did not
-    /// happen yet never will: whoever is late with it books nothing.
+    /// location it was booked at (the default one when that is out of use), and what came in leaves the average cost with what it cost; what left with a cost comes back
+    /// with it. A booking that did not happen yet never will: whoever is late with it books nothing.
     /// </summary>
     /// <returns>Not booked when the same was taken back before.</returns>
     Task<StockBookingResult> ReverseAsync(StockSource source, string key, CancellationToken ct = default);
@@ -61,12 +61,19 @@ public sealed record StockSource(string ReferenceType, Guid ReferenceId, string?
 
     /// <summary>Whether a location may fall below zero: what happened, happened (the default).</summary>
     public bool AllowNegative { get; init; } = true;
+
+    /// <summary>
+    /// What the record still holds once this is booked (E-08), as in <see cref="IStockBooking.ReserveAsync"/> and in the same transaction: goods that leave are not
+    /// counted as gone and still held. Null leaves what it holds alone; a booking that happened before changes nothing.
+    /// </summary>
+    public IReadOnlyList<StockHoldLine>? Holds { get; init; }
 }
 
 /// <summary>A line of a booking.</summary>
 /// <param name="ItemId">The item.</param>
 /// <param name="Quantity">What comes in (positive) or goes out (negative).</param>
-/// <param name="UnitCost">What a unit of a receipt cost (net); it moves the average. Null leaves it.</param>
+/// <param name="UnitCost">What a unit cost (net). Of a receipt it moves the average, null leaves it. Of goods that leave it is kept with the movement and changes nothing,
+/// until <see cref="IStockBooking.ReverseAsync"/> brings them back at that cost.</param>
 /// <param name="Extensions">The data of the extensions of the line (K-13), by the id of the extension: kept with the movement.</param>
 public sealed record StockBookingLine(Guid ItemId, decimal Quantity, decimal? UnitCost = null, IReadOnlyDictionary<string, JsonElement>? Extensions = null)
 {

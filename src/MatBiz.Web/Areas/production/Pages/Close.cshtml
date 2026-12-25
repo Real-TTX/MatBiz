@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.CloseModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    var choices = new List<Choice>
+    {
+        new(MatBiz.Web.Areas.Production.Pages.CloseModel.Back, L["production.Close.Left.Back"].Value),
+        new(MatBiz.Web.Areas.Production.Pages.CloseModel.Used, L["production.Close.Left.Used"].Value),
+    };
+    ViewData["Title"] = L["production.Action.Close"].Value;
+    ViewData["PageSub"] = L["production.Close.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, ProductionView.Order(o.Id)), (L["production.Action.Close"].Value, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="production-close">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["production.Made.Of", ProductionView.Quantity(o.CompletedQuantity), ProductionView.Quantity(o.Quantity, o.Unit)] · @o.ItemName</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.Left.Count > 0)
+            {
+                <mat-field name="Material" kind="radios" label="@L["production.Close.Left"]" value="@Model.Material" options="choices" full />
+                <dl class="mat-kv" data-left>
+                    @foreach (var c in Model.Left)
+                    {
+                        <dt>@c.ComponentName</dt>
+                        <dd class="mat-nowrap">@ProductionView.Quantity(c.ActualQuantity - c.ConsumedQuantity, c.Unit)</dd>
+                    }
+                </dl>
+            }
+            else
+            {
+                <p class="mat-muted">@L["production.Close.Nothing"]</p>
+            }
+        </div>
+    </div>
+    <mat-buttons save-icon="stop" save="@L["production.Action.Close"].Value" back="@ProductionView.Order(o.Id)" />
+</form>
