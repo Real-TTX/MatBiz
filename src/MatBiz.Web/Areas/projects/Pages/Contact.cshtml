@@ -1,0 +1,54 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.ContactModel
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Items.Items.Count == 0 ? null : "mat-card--flush")" data-projects-contact>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["projects.Title"]</h2>
+        @if (Model.Has(ProjectsModule.Write))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ProjectsModule.EditPage?contact=@Model.Id" data-project-new>@L["projects.New"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Items.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["projects.Contact.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["projects.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["projects.Column.Name"]</th>
+                        <th scope="col">@L["projects.Column.Status"]</th>
+                        <th scope="col">@L["projects.Column.Budget"]</th>
+                        <th scope="col" class="mat-num">@L["projects.Column.Unbilled"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Items.Items)
+                    {
+                        <tr data-project="@p.Number">
+                            <td class="mat-table__primary" data-label="@L["projects.Column.Name"]"><a href="@ProjectView.Details(p.Id)">@p.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@p.Number</span></td>
+                            <td data-label="@L["projects.Column.Status"]"><span class="@ProjectView.Status(p.Status).Css">@ProjectView.Status(p.Status).Label</span></td>
+                            <td data-label="@L["projects.Column.Budget"]"><partial name="~/Areas/projects/Pages/_Budgets.cshtml" model="@(new BudgetList(ProjectView.Budgets(p, Model.Currency), p.BookedHours))" /></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Unbilled"]">@ProjectView.Hours(p.UnbilledHours)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+    @if (Model.Items.Matching > Model.Items.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@ProjectsModule.Pages?contact=@Model.Id">@L["projects.Contact.All", Model.Items.Matching]</a></div>
+    }
+</div>

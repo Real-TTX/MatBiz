@@ -1,0 +1,56 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.EditModel
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    ViewData["Title"] = stored?.Name ?? L["projects.New"].Value;
+    ViewData["PageSub"] = stored?.Number;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["projects.Title"].Value, ProjectsModule.Pages), (L["projects.New"].Value, null) }
+        : new List<(string, string?)> { (L["projects.Title"].Value, ProjectsModule.Pages), (stored.Name, ProjectView.Details(stored.Id)), (L["projects.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = ProjectsModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="project-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Section.Project"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["projects.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+            <mat-field name="ContactId" kind="picker" label="@L["projects.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" clearable full />
+            <mat-field name="Status" kind="select" label="@L["projects.Field.Status"]" value="@Model.Status" options="Model.Statuses" />
+            <mat-field name="ManagerId" kind="select" label="@L["projects.Field.Manager"]" value="@Model.ManagerId" options="Model.Persons" />
+            <mat-field name="StartDate" kind="date" label="@L["projects.Field.Start"]" value="@DocumentFormat.Iso(Model.StartDate)" />
+            <mat-field name="EndDate" kind="date" label="@L["projects.Field.End"]" value="@DocumentFormat.Iso(Model.EndDate)" />
+            <mat-field name="Description" kind="textarea" label="@L["projects.Field.Description"]" value="@Model.Description" maxlength="4000" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Section.Budget"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="BudgetHours" kind="number" label="@L["projects.Field.BudgetHours"]" value="@ProjectView.Number(Model.BudgetHours)" min="0" step="0.25" />
+            <mat-field name="BudgetAmount" kind="number" label="@L["projects.Field.BudgetAmount"]" value="@ProjectView.Number(Model.BudgetAmount)" min="0" step="0.01" />
+            <mat-field name="HourlyRate" kind="number" label="@L["projects.Field.HourlyRate"]" value="@ProjectView.Number(Model.HourlyRate)" min="0" step="0.01"
+                       hint="@(Model.DefaultRate is { } rate ? L["projects.Field.HourlyRate.Hint", DocumentFormat.Amount(rate, MatBiz.Kernel.Texts.BizLanguages.Current)].Value : null)" />
+            @if (Model.ItemsOn)
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["projects.Field.Item"]" value="@Model.ItemId" options="Model.Items" picker="source-url=/projects/Edit?handler=Items" hint="@L["projects.Field.Item.Hint"]" clearable />
+            }
+            else
+            {
+                <input type="hidden" name="ItemId" value="@Model.ItemId" />
+            }
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["projects.Save"].Value" back="@(stored is null ? ProjectsModule.Pages : ProjectView.Details(stored.Id))" delete-handler="@(stored is { BookedHours: 0m } ? "Delete" : null)"
+                 delete-confirm="@L["projects.Delete.Confirm"]" />
+</form>

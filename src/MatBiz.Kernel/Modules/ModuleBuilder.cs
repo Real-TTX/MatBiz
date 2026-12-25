@@ -37,9 +37,12 @@ public sealed class ModuleBuilder(string moduleId)
         return this;
     }
 
-    /// <summary>A right (<c>&lt;id&gt;.thing.verb</c>, lower case, no dash) and the smallest default role that has it.</summary>
-    public ModuleBuilder Right(string key, string labelKey, RightLevel level, string? hintKey = null) =>
-        Add(new RightDefinition(key, labelKey, level, hintKey, ModuleId));
+    /// <summary>
+    /// A right (<c>&lt;id&gt;.thing.verb</c>, lower case, no dash) and the smallest default role that has it; with <paramref name="withModule"/> it is there only while
+    /// that module is on too (one of <c>Uses</c>).
+    /// </summary>
+    public ModuleBuilder Right(string key, string labelKey, RightLevel level, string? hintKey = null, string? withModule = null) =>
+        Add(new RightDefinition(key, labelKey, level, hintKey, ModuleId) { WithModule = withModule });
 
     /// <summary>Entries of the main menu, below <c>/&lt;id&gt;</c>.</summary>
     public ModuleBuilder Menu(params MenuEntry[] entries)

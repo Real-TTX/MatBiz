@@ -1,0 +1,16 @@
+@model MatBiz.Web.Areas.Projects.BudgetList
+@using MatBiz.Web.Areas.Projects
+@* The budgets of a project as meters; without one only the hours. *@
+@if (Model.Meters.Count == 0)
+{
+    <span class="mat-nowrap" data-booked>@ProjectView.Hours(Model.Booked)</span>
+}
+@foreach (var meter in Model.Meters)
+{
+    <span class="mat-d-block" data-budget="@meter.Key" data-percent="@meter.Percent">
+        <span class="mat-d-flex mat-justify-between mat-small"><span class="mat-nowrap">@meter.Text</span><span class="mat-nowrap">@meter.Percent&nbsp;%</span></span>
+        <span class="mat-meter mat-meter--sm mat-d-block" role="meter" aria-label="@meter.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@meter.Share" aria-valuetext="@meter.Text">
+            <span class="mat-meter__fill mat-d-block" data-value="@meter.Share" data-tone="@meter.Tone"></span>
+        </span>
+    </span>
+}

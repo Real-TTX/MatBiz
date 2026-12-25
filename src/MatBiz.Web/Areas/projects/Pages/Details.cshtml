@@ -1,0 +1,323 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.DetailsModel
+@using MatBiz.Projects
+@using MatBiz.Projects.Business
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Areas.Projects.Pages
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var p = Model.Project;
+    var status = ProjectView.Status(p.Status);
+    var writes = Model.Has(ProjectsModule.Write);
+    var books = Model.Has(ProjectsModule.Book) && p.TakesHours;
+    var meters = ProjectView.Budgets(p, Model.Currency);
+    ViewData["Title"] = p.Name;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { p.Number, p.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["projects.Title"].Value, ProjectsModule.Pages), (p.Name, null) };
+    ViewData["ActiveHref"] = ProjectsModule.Pages;
+}
+@section TopActions {
+    @if (books)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProjectView.NewTime(p.Id, ProjectView.FromProject)" data-time-new>@UiHtml.Icon("plus")<span>@L["projects.Time.Book"]</span></a>
+    }
+    @if (writes)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ProjectView.Edit(p.Id)" data-project-edit>@UiHtml.Icon("edit")<span>@L["projects.Action.Edit"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@switch (Model.Tab)
+{
+    case DetailsModel.MilestonesTab:
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-7 mat-stack">
+                <div class="mat-card @(p.Milestones.Count == 0 ? null : "mat-card--flush")" data-milestones>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Tab.milestones"]</h2></div>
+                    <div class="mat-card__body">
+                        @if (p.Milestones.Count == 0)
+                        {
+                            <p class="mat-muted">@L["projects.Milestones.Empty"]</p>
+                        }
+                        else
+                        {
+                            <ul class="mat-itemlist">
+                                @foreach (var m in p.Milestones)
+                                {
+                                    var late = m.DoneDate is null && m.DueDate < Model.Today;
+                                    <li class="mat-item mat-item--wrap" data-milestone="@(m.DoneDate is null ? "open" : "done")">
+                                        <div class="mat-item__main">
+                                            <span class="mat-item__body">
+                                                <span class="mat-item__title">@m.Name</span>
+                                                @if (m.DoneDate is { } done)
+                                                {
+                                                    <span class="mat-item__text">@L["projects.Milestone.Done", ProjectView.Day(done)]</span>
+                                                }
+                                                else if (m.DueDate is { } due)
+                                                {
+                                                    <span class="mat-item__text">@L[late ? "projects.Milestone.Late" : "projects.Milestone.Due", ProjectView.Day(due)]</span>
+                                                }
+                                            </span>
+                                            <span class="mat-item__end"><span class="mat-pill @(m.DoneDate is not null ? "mat-pill--ok" : late ? "mat-pill--warn" : "mat-pill--plain")">@L[m.DoneDate is not null ? "projects.Milestone.State.Done" : late ? "projects.Milestone.State.Late" : "projects.Milestone.State.Open"]</span></span>
+                                        </div>
+                                        @if (writes)
+                                        {
+                                            <div class="mat-item__aside">
+                                                <form method="post" asp-page-handler="Toggle" asp-route-id="@p.Id" class="mat-btn-row mat-btn-row--plain">
+                                                    <input type="hidden" name="Id" value="@p.Id" />
+                                                    <input type="hidden" name="milestone" value="@m.Id" />
+                                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon" data-milestone-toggle aria-label="@L[m.DoneDate is null ? "projects.Milestone.MarkDone" : "projects.Milestone.MarkOpen"]" title="@L[m.DoneDate is null ? "projects.Milestone.MarkDone" : "projects.Milestone.MarkOpen"]">@UiHtml.Icon(m.DoneDate is null ? "check" : "undo")</button>
+                                                </form>
+                                                <form method="post" asp-page-handler="Remove" asp-route-id="@p.Id" class="mat-btn-row mat-btn-row--plain">
+                                                    <input type="hidden" name="Id" value="@p.Id" />
+                                                    <input type="hidden" name="milestone" value="@m.Id" />
+                                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon" data-milestone-remove aria-label="@L["projects.Milestone.Remove"]" title="@L["projects.Milestone.Remove"]" data-confirm="@L["projects.Milestone.Remove.Confirm", m.Name]" data-confirm-ok="@L["projects.Milestone.Remove"]" data-confirm-danger>@UiHtml.Icon("trash")</button>
+                                                </form>
+                                            </div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+            @if (writes)
+            {
+                <div class="mat-col-12 mat-col-lg-5 mat-stack">
+                    <form class="mat-form" method="post" asp-page-handler="Milestone" asp-route-id="@p.Id" novalidate id="milestone-form">
+                        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                        <input type="hidden" name="Id" value="@p.Id" />
+                        <div class="mat-card">
+                            <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Milestone.New"]</h2></div>
+                            <div class="mat-card__body mat-form__grid">
+                                <mat-field name="Name" label="@L["projects.Field.MilestoneName"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+                                <mat-field name="DueDate" kind="date" label="@L["projects.Field.DueDate"]" value="@DocumentFormat.Iso(Model.DueDate)" full />
+                                <mat-buttons save="@L["projects.Milestone.Add"].Value" />
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            }
+        </div>
+        break;
+
+    case DetailsModel.TimesTab:
+        var times = Model.Times!;
+        <div class="mat-card @(times.Items.Count == 0 ? null : "mat-card--flush")" data-project-times>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L[Model.SeesEverybody ? "projects.Tab.times" : "projects.Times.Mine"]</h2></div>
+            <div class="mat-card__body">
+                @if (times.Items.Count == 0)
+                {
+                    <p class="mat-muted">@L["projects.Times.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["projects.Tab.times"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["projects.Column.Date"]</th>
+                                @if (Model.SeesEverybody)
+                                {
+                                    <th scope="col">@L["projects.Column.Person"]</th>
+                                }
+                                <th scope="col">@L["projects.Column.Description"]</th>
+                                <th scope="col">@L["projects.Column.State"]</th>
+                                <th scope="col" class="mat-num">@L["projects.Column.Hours"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in times.Items)
+                            {
+                                var state = ProjectView.State(t.State);
+                                <tr data-time="@t.State">
+                                    <td class="mat-table__primary mat-nowrap" data-label="@L["projects.Column.Date"]">
+                                        @if (t.CanChange)
+                                        {
+                                            <a href="@ProjectView.EditTime(t.Id, ProjectView.FromProject)">@ProjectView.DayLong(t.WorkDate)</a>
+                                        }
+                                        else
+                                        {
+                                            @ProjectView.DayLong(t.WorkDate)
+                                        }
+                                    </td>
+                                    @if (Model.SeesEverybody)
+                                    {
+                                        <td data-label="@L["projects.Column.Person"]">@t.PersonName</td>
+                                    }
+                                    <td data-label="@L["projects.Column.Description"]">@(t.Description ?? "\u2013")</td>
+                                    <td data-label="@L["projects.Column.State"]"><span class="@state.Css">@state.Label</span></td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]">@ProjectView.Hours(t.Hours)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+            @if (times.Matching > times.Items.Count)
+            {
+                <div class="mat-card__foot"><a href="@ProjectsModule.AllTimesPage?project=@p.Id">@L["projects.Times.AllOf", times.Matching]</a></div>
+            }
+        </div>
+        break;
+
+    case DetailsModel.BillingTab:
+        <div class="mat-card" data-project-open>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Billing.Open"]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <dl class="mat-kv">
+                    <dt>@L["projects.Column.Unbilled"]</dt>
+                    <dd class="mat-nowrap" data-fact="unbilled">@ProjectView.Hours(p.UnbilledHours)</dd>
+                    @if (p.UnbilledValue is { } open)
+                    {
+                        <dt>@L["projects.Fact.Value"]</dt>
+                        <dd class="mat-nowrap" data-fact="unbilled-value">@ProjectView.Money(open, Model.Currency)</dd>
+                    }
+                </dl>
+                @if (Model.MayBill && p.UnbilledHours > 0m)
+                {
+                    <div class="mat-btn-row mat-btn-row--plain">
+                        <a class="mat-btn mat-btn--primary" href="@ProjectView.Bill(p.Id)" data-project-bill>@UiHtml.Icon("file-text")<span>@L["projects.Billing.Bill"]</span></a>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="mat-card @(Model.Runs.Count == 0 ? null : "mat-card--flush")" data-project-runs>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Billing.Runs"]</h2></div>
+            <div class="mat-card__body">
+                @if (Model.Runs.Count == 0)
+                {
+                    <p class="mat-muted">@L["projects.Billing.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["projects.Billing.Runs"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["projects.Billing.Period"]</th>
+                                <th scope="col">@L["projects.Billing.Invoice"]</th>
+                                <th scope="col">@L["projects.Column.State"]</th>
+                                <th scope="col" class="mat-num">@L["projects.Column.Hours"]</th>
+                                <th scope="col" class="mat-num">@L["projects.Billing.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in Model.Runs)
+                            {
+                                var state = ProjectView.Run(run.Status);
+                                <tr data-run="@run.Status">
+                                    <td class="mat-table__primary" data-label="@L["projects.Billing.Period"]">@ProjectView.Span(run.FromDate, run.ToDate)</td>
+                                    <td class="mat-nowrap" data-label="@L["projects.Billing.Invoice"]">
+                                        @if (run.Status == MatBiz.Contracts.Projects.BillingRunStatus.Discarded && run.DocumentNumber is null)
+                                        {
+                                            <text>&ndash;</text>
+                                        }
+                                        else
+                                        {
+                                            <a class="@(run.DocumentNumber is null ? null : "mat-mono")" href="/Open/invoicing.invoice/@run.DocumentId" data-run-invoice>@(run.DocumentNumber ?? L["projects.Billing.Draft"].Value)</a>
+                                        }
+                                    </td>
+                                    <td data-label="@L["projects.Column.State"]"><span class="@state.Css">@state.Label</span></td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["projects.Column.Hours"]">@ProjectView.Hours(run.Hours)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["projects.Billing.Amount"]">@ProjectView.Money(run.InvoicedAmount ?? run.Amount, run.Currency)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        break;
+
+    default:
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-7 mat-stack">
+                <div class="mat-card" data-project-budget>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Section.Progress"]</h2></div>
+                    <div class="mat-card__body mat-stack">
+                        @foreach (var meter in meters)
+                        {
+                            <div data-budget="@meter.Key" data-percent="@meter.Percent">
+                                <div class="mat-d-flex mat-justify-between"><span>@meter.Label</span><strong class="mat-nowrap">@meter.Percent&nbsp;%</strong></div>
+                                <div class="mat-meter" role="meter" aria-label="@meter.Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@meter.Share" aria-valuetext="@meter.Text">
+                                    <div class="mat-meter__fill" data-value="@meter.Share" data-tone="@meter.Tone"></div>
+                                </div>
+                                <div class="mat-small mat-text-muted">@meter.Text</div>
+                            </div>
+                        }
+                        <dl class="mat-kv">
+                            <dt>@L["projects.Fact.Booked"]</dt>
+                            <dd class="mat-nowrap" data-fact="booked">@ProjectView.Hours(p.BookedHours)</dd>
+                            <dt>@L["projects.Fact.Billable"]</dt>
+                            <dd class="mat-nowrap" data-fact="billable">@ProjectView.Hours(p.BillableHours)</dd>
+                            <dt>@L["projects.Column.Unbilled"]</dt>
+                            <dd class="mat-nowrap" data-fact="unbilled">@ProjectView.Hours(p.UnbilledHours)</dd>
+                            @if (p.Value is { } value)
+                            {
+                                <dt>@L["projects.Fact.Value"]</dt>
+                                <dd class="mat-nowrap" data-fact="value">@ProjectView.Money(value, Model.Currency)</dd>
+                            }
+                            @if (p.MilestoneCount > 0)
+                            {
+                                <dt>@L["projects.Tab.milestones"]</dt>
+                                <dd data-fact="milestones">@L["projects.Fact.Milestones", p.MilestonesDone, p.MilestoneCount]</dd>
+                            }
+                        </dl>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(p.Description))
+                {
+                    <div class="mat-card">
+                        <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Field.Description"]</h2></div>
+                        <div class="mat-card__body"><p class="mat-pre-line" data-project-description>@p.Description</p></div>
+                    </div>
+                }
+            </div>
+            <div class="mat-col-12 mat-col-lg-5 mat-stack">
+                <div class="mat-card" data-project-facts>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["projects.Section.Project"]</h2></div>
+                    <div class="mat-card__body">
+                        <dl class="mat-kv">
+                            <dt>@L["projects.Field.Status"]</dt>
+                            <dd data-fact="status"><span class="@status.Css" data-status="@p.Status">@status.Label</span></dd>
+                            <dt>@L["projects.Field.Contact"]</dt>
+                            <dd data-fact="contact">
+                                @if (p.ContactId is { } contact && Model.Has("contacts.read"))
+                                {
+                                    <a href="/Open/contacts.contact/@contact">@p.ContactName</a>
+                                }
+                                else
+                                {
+                                    @(p.ContactName ?? L["projects.Own"].Value)
+                                }
+                            </dd>
+                            @if (p.ManagerName is { } manager)
+                            {
+                                <dt>@L["projects.Field.Manager"]</dt>
+                                <dd data-fact="manager">@manager</dd>
+                            }
+                            <dt>@L["projects.Field.Start"]</dt>
+                            <dd class="mat-nowrap">@ProjectView.Day(p.StartDate)</dd>
+                            <dt>@L["projects.Field.End"]</dt>
+                            <dd class="mat-nowrap">@ProjectView.Day(p.EndDate)</dd>
+                            @if (Model.SeesMoney)
+                            {
+                                <dt>@L["projects.Field.HourlyRate"]</dt>
+                                <dd class="mat-nowrap" data-fact="rate">@ProjectView.Money(p.Rate, Model.Currency)</dd>
+                            }
+                        </dl>
+                    </div>
+                </div>
+                <partial name="_CustomValues" model="Model.CustomValues" />
+                @if (Model.History is { } history)
+                {
+                    <div class="mat-card" id="history">
+                        <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+                        <div class="mat-card__body"><partial name="_History" model="history" /></div>
+                    </div>
+                }
+            </div>
+        </div>
+        break;
+}

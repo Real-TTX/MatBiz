@@ -37,7 +37,7 @@ public interface IModules
     /// <summary>What the kernel and every installed module declared of one kind (catalogues, migrations).</summary>
     IReadOnlyList<T> AllContributions<T>();
 
-    /// <summary>The rights of the modules that are on in <paramref name="companyId"/> (K-04 adds the kernel's).</summary>
+    /// <summary>The rights of the modules that are on in <paramref name="companyId"/> (K-04 adds the kernel's), without those whose <see cref="RightDefinition.WithModule"/> is off.</summary>
     IReadOnlyList<RightDefinition> RightsOf(long? companyId);
 
     /// <summary>The features of the modules that are on in <paramref name="companyId"/>, those with a condition only when it says yes.</summary>
@@ -126,7 +126,8 @@ internal sealed class ModuleRegistry : IModules, Hosting.IDatabaseCache
 
     public IReadOnlyList<T> AllContributions<T>() => [.. Kernel.Of<T>(), .. All.SelectMany(m => m.Of<T>())];
 
-    public IReadOnlyList<RightDefinition> RightsOf(long? companyId) => Contributions<RightDefinition>(companyId);
+    public IReadOnlyList<RightDefinition> RightsOf(long? companyId) =>
+        [.. Contributions<RightDefinition>(companyId).Where(r => r.WithModule is not { } other || IsOn(other, companyId))];
 
     public async Task<IReadOnlyList<string>> FeaturesAsync(long? companyId, CancellationToken ct = default)
     {

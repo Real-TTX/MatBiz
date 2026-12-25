@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Projects.Pages.IndexModel
+@using MatBiz.Contracts.Projects
+@using MatBiz.Projects
+@using MatBiz.Web.Areas.Projects
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["projects.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(ProjectsModule.Write);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ProjectDto>("name", @<span><a href="@ProjectView.Details(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
+            BizTable.Column<ProjectDto>("contact", @<text>@(item.ContactName ?? L["projects.Own"].Value)</text>),
+            BizTable.Column<ProjectDto>("status", @<span class="@ProjectView.Status(item.Status).Css" data-status="@item.Status">@ProjectView.Status(item.Status).Label</span>),
+            BizTable.Column<ProjectDto>("budget", @<partial name="~/Areas/projects/Pages/_Budgets.cshtml" model="@(new BudgetList(ProjectView.Budgets(item, Model.Currency), item.BookedHours))" />),
+            BizTable.Column<ProjectDto>("unbilled", @<span class="mat-nowrap" data-unbilled>@ProjectView.Hours(item.UnbilledHours)</span>),
+            BizTable.Column<ProjectDto>("end", @<span class="mat-nowrap">@ProjectView.Day(item.EndDate)</span>),
+        ],
+        p => writes
+            ? [new RowAction("edit", L["projects.Action.Edit"].Value, ProjectView.Edit(p.Id))]
+            : [new RowAction("eye", L["projects.Action.Open"].Value, ProjectView.Details(p.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProjectsModule.EditPage" data-project-new>@UiHtml.Icon("plus")<span>@L["projects.New"]</span></a>
+    }
+}
+<div class="mat-list" data-projects>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ProjectsModule.ProjectIcon, L["projects.Empty.Title"].Value, L["projects.Empty.Text"].Value, writes ? ProjectsModule.EditPage : null, writes ? L["projects.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

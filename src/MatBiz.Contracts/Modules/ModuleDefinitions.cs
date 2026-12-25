@@ -22,7 +22,14 @@ public enum RightLevel
 /// <param name="Level">The smallest default role that has it.</param>
 /// <param name="HintKey">The text key of a hint; null for none.</param>
 /// <param name="ModuleId">The module that declared it.</param>
-public sealed record RightDefinition(string Key, string LabelKey, RightLevel Level, string? HintKey, string ModuleId);
+public sealed record RightDefinition(string Key, string LabelKey, RightLevel Level, string? HintKey, string ModuleId)
+{
+    /// <summary>
+    /// Another module without which the right is good for nothing (E-05: billing hours without invoices): nobody has it and no role shows it while that module is off.
+    /// Null for none.
+    /// </summary>
+    public string? WithModule { get; init; }
+}
 
 /// <summary>An entry of the main menu (drawn by K-11). It points into the area of its module (<c>/&lt;id&gt;/…</c>).</summary>
 /// <param name="TitleKey">The text key of its title.</param>
