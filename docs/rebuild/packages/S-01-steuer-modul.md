@@ -168,7 +168,7 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
   - **Bekannte Grenzen:** Die Einstellung gilt ab sofort, auch für das laufende Jahr: Wer schon im Dezember umstellt, sieht bis Neujahr die neuen Zeiträume. Ohne eine Voranmeldung im alten Jahr gilt
     auch dort die Einstellung. Wer kein Kleinunternehmer mehr ist, wird nach allen Zeiträumen seit der ältesten Voranmeldung gefragt, weil der Schalter kein Datum hat.
 - **Lücken in Nummern** liest `NumberGaps` mit dem Muster des Nummernkreises. Was nicht dazu passt, wird nach seiner Form beurteilt; Ziffern, die Jahr oder Monat des Belegdatums sind, zählen dabei nie
-  als Zähler. Zwei Beispiele bleiben falsch, bis der Zähler am Beleg steht (unten).
+  als Zähler. Seit R-07 steht der Zähler am Beleg und geht vor; diese Regel gilt noch für Belege von vorher.
 - **Ausbuchungen** mit Steuer nennt der Zeitraum, in dem sie gebucht sind; die Prüfung hält dort an. Wird eine später zurückgenommen, steht das dort als eigener Hinweis und hält nichts an.
 - **Wechsel des Landes:** Eine abgelegte Voranmeldung bleibt, wie sie ist, ohne Abweichung: Kennzahlen zweier Länder lassen sich nicht vergleichen.
 - **Nummer und Partner** eines Belegs sieht, wer ihn lesen darf oder Voranmeldungen erstellt; die Zahlen sieht jeder mit `tax.read`.
@@ -208,20 +208,15 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 8. Schwelle der Fernverkäufe: Auch Leistungen an Verbraucher im EU-Ausland zählen mit. Die Summe kann zu hoch sein, nie zu niedrig.
 9. Abgabefrist, Dauerfristverlängerung und Meldezeitraum der Zusammenfassenden Meldung.
 10. Skonto auf eine später stornierte Rechnung wird am Tag des Stornos zurückgenommen, nicht im Zeitraum der Zahlung: Zwei Zeiträume weichen um diesen Betrag ab, zusammen stimmen sie.
-11. Satz bei einem Leistungszeitraum über einen Satzwechsel: heute der des ersten Tags, § 27 Abs. 1 UStG sieht auf den letzten (eigenes Paket, unten).
+11. Satz bei einem Leistungszeitraum über einen Satzwechsel: seit R-07 der des letzten Tags (§ 27 Abs. 1 UStG). Ist das auch bei Abos im Voraus richtig?
 
 ### Für die nächsten Pakete
 
 - **S-02 (DATEV):** Knopf in `TopActions` von `Areas/tax/Pages/Index.cshtml`, Recht `tax.export`. Die Einträge eines Zeitraums gibt `TaxReader.ReadAsync`, mit Fall, Satz, Quelle und Beleg.
-- **Eigenes kleines Paket (Belegkern)**, drei Dinge, die am Beleg fehlen:
-  1. **Satz bei einem Leistungszeitraum:** Über einen Satzwechsel hinweg gilt heute der Satz des ersten Leistungstags, die Steuer zählt aber am letzten. Den Satz nach
-     `SupplyDateTo ?? SupplyDate ?? DocumentDate` wählen, an drei Stellen gleich: `DocumentService.Compute.cs`, `DocumentLinePage.cs`, `InvoiceMapping.cs`.
-  2. **Zähler der Nummer:** Beim Ausstellen Zähler und Zählzeitraum am Beleg speichern; `NumberGaps` gruppiert dann nach Nummernkreis und Zeitraum, egal welches Muster galt. Bis dahin meldet die Prüfung
-     falsche Lücken, wenn alte Nummern zufällig zum neuen Muster passen oder das Muster hin und zurück wechselt:
-     - `RE-{YYYY}-{MM}{NNN}` mit `RE-2026-11001` bis `11003` und `RE-2026-12001`, danach `RE-{YYYY}-{NNNN}`: gemeldet wird `RE-2026-11004` bis `RE-2026-12000`.
-     - 1 bis 3 mit Muster A, 4 und 5 mit B, ab 6 wieder A: gemeldet werden 4 und 5.
-  3. **Hinweistext:** Ein eigener Hinweistext steht am Beleg nur als Schlüssel. Ist das Modul Steuer aus, zeigt der Beleg (und die Gutschrift dazu) den Standardsatz. Beim Ausstellen Schlüssel, Sprache und
-     Wortlaut speichern; ein Gegenbeleg übernimmt ihn, die Prüfsummen alter Belege bleiben gültig.
+- **Belegkern (R-07, fertig):** Der Satz eines Leistungszeitraums richtet sich nach dem letzten Tag. Zähler und Wortlaut der Hinweise stehen seit R-07 am Beleg. Für Belege von vorher gilt die alte Regel
+  weiter, dort können zwei Fälle noch eine falsche Lücke melden:
+  - `RE-{YYYY}-{MM}{NNN}` mit `RE-2026-11001` bis `11003` und `RE-2026-12001`, danach `RE-{YYYY}-{NNNN}`: gemeldet wird `RE-2026-11004` bis `RE-2026-12000`.
+  - 1 bis 3 mit Muster A, 4 und 5 mit B, ab 6 wieder A: gemeldet werden 4 und 5.
 - **S-03 (Festschreiben):** ein weiterer Punkt in der Karte „Prüfung" (`#tax-check`). Der Abschluss sperrt keine Belege, er legt Zahlen ab. `period_overlaps` verhindert Monat und Quartal zugleich.
 - **S-04:** `VatReturnForm.ToCheck` und die Liste oben. Ein neues Jahr ist ein neuer Eintrag in `VatReturnForm`, abgelegte behalten ihr `FormYear`.
 - **X-03 (ELSTER):** liest eine abgelegte Voranmeldung (`Return.Figures`, `FormYear`), nie einen Entwurf, und vermerkt die Abgabe mit `MarkSubmittedAsync`. Volle Euro rundet erst X-03.

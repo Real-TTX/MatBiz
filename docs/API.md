@@ -264,8 +264,9 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
 - `GET/POST items/categories`, `PUT/DELETE items/categories/{id}`: Baum über `parentId`, Name je Ebene eindeutig (`409 name_taken`), nie
   unter sich selbst (`422 below_itself`); Löschen behält die Artikel und hebt die Unterkategorien eine Ebene höher (`409 name_taken`, wenn es
   dort eine mit demselben Namen gibt).
-- `GET items/{id}/line?quantity=&priceGroup=&day=&priceMode=Net|Gross`: was eine Belegposition übernimmt (Text, Einheit, Satzklasse, der
-  passende Preis im verlangten Preismodus); dieselbe Antwort wie `IItemReader.LineAsync`.
+- `GET items/{id}/line?quantity=&priceGroup=&day=&supplyDay=&priceMode=Net|Gross`: was eine Belegposition übernimmt (Text, Einheit, Satzklasse, der
+  passende Preis im verlangten Preismodus); dieselbe Antwort wie `IItemReader.LineAsync`. `day` ist das Belegdatum (welcher Preis gilt), `supplyDay`
+  der letzte Tag der Leistung (mit welchem Satz umgerechnet wird; ohne Angabe `day`). Ein Kleinunternehmer rechnet nicht um: netto ist gleich brutto.
 
 ### `contacts` (Kontakte, V-01)
 

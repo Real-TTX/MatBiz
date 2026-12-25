@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [S-01, E-01]
-status: in-arbeit
+status: fertig
 ---
 
 # R-07 · Belegkern: Preise des Kleinunternehmers, Satz, Zähler und Hinweistext
@@ -43,8 +43,62 @@ ein Leistungszeitraum über einen Satzwechsel bekommt den richtigen Satz, und ei
 
 ## Fertig, wenn
 
-- [ ] 449,00 brutto bleiben beim Kleinunternehmer 449,00, auf Netto- und Bruttobelegen; eine Firma mit Steuer rechnet wie bisher um.
-- [ ] Leistung 16.12.2026 bis 15.01.2027 mit einem Satz von 20 % ab 01.01.2027: 1.000,00 ergeben 200,00 Steuer, Seite und Beleg nennen denselben Satz.
-- [ ] Die beiden Beispiele aus S-01 (Wechsel von Monat auf Jahr, Muster A, B, A) melden keine falsche Lücke; eine echte Lücke wird gemeldet.
-- [ ] Modul Steuer aus: Rechnung und Gutschrift zeigen den eigenen Text; die Prüfsummen alter Belege bleiben gültig (`VerifyAsync`).
-- [ ] Jeder neue Test fällt durch, wenn man die Regel herausnimmt.
+- [x] 449,00 brutto bleiben beim Kleinunternehmer 449,00, auf Netto- und Bruttobelegen; eine Firma mit Steuer rechnet wie bisher um.
+- [x] Leistung 16.12.2026 bis 15.01.2027 mit einem Satz von 20 % ab 01.01.2027: 1.000,00 ergeben 200,00 Steuer, Seite und Beleg nennen denselben Satz.
+- [x] Die beiden Beispiele aus S-01 (Wechsel von Monat auf Jahr, Muster A, B, A) melden keine falsche Lücke; eine echte Lücke wird gemeldet.
+- [x] Modul Steuer aus: Rechnung und Gutschrift zeigen den eigenen Text; die Prüfsummen alter Belege bleiben gültig (`VerifyAsync`).
+- [x] Jeder neue Test fällt durch, wenn man die Regel herausnimmt.
+
+## Umsetzung
+
+**Preise des Kleinunternehmers**
+
+- Eine Regel in der Domäne: `PriceRates` (Profil, Kleinunternehmer ja/nein, Tag). `Of(Satzklasse)` ist bei einem Kleinunternehmer immer 0, `Convert` rechnet damit um. Der Kern gibt sie mit
+  `ITaxProfiles.PriceRatesAsync(Tag)` heraus. Wer einen gespeicherten Preis zwischen netto und brutto umrechnet, fragt dort.
+- Es fragen dort: `ItemReader.LineAsync` (damit Editor, Schnittstelle `items/{id}/line`, Staffeln, Preisgruppen, Abos) und die Marge in Liste und Ansicht des Artikels. Das Margenbuch der
+  Gebrauchtware bildet dieselbe Regel mit dem Stand der Firma auf der Rechnung.
+- Nichts zu ändern war bei: Umrechnen vereinbarter Preise und Wechsel netto/brutto im Editor, Auswertungen, E-Rechnung und Einkauf (sie nehmen den Satz, den der Beleg hat, beim Kleinunternehmer 0),
+  Konditionen (nur netto). Ein Einlesen von Artikelpreisen gibt es noch nicht.
+- Bei 0 % bleibt der Preis mit allen Nachkommastellen, wie er ist (`ItemMath.Convert` rundete ihn vorher auf Cent).
+- Ausland und steuerfreie Fälle zahlen wie bisher: Ein Bruttopreis wird dort mit dem Satz im Inland umgerechnet (`A_customer_abroad_pays_what_he_paid_before`).
+
+**Satz bei einem Leistungszeitraum**
+
+- `SupplyDay.Of(Datum, von, bis)` ist die eine Stelle. Es nutzen sie Belegkern, Seite der Position, Einlesen von Eingangsrechnungen, Preisumrechnung, Margenbuch, Eingangsrechnungen und `TaxDay`.
+- Der Preis eines Artikels gilt weiter nach dem Belegdatum (Staffel, Zeitraum des Preises), nur der Satz der Umrechnung nach dem Tag der Leistung: `SupplyDay` an `ItemLineRequest` und
+  `PriceRequest`, `supplyDay` an der Schnittstelle. Ändert jemand den Leistungszeitraum, folgen die Preise der Artikel; ein getippter bleibt.
+- Ändert sich der Satz im Zeitraum, hat der Entwurf einmal den Hinweis `supply_rate_changes`. Er hält nichts an. Ein Satz, der im Zeitraum kommt und wieder geht, zählt auch (`TaxEngine.RateChanges`).
+- Gegenbelege behalten den Satz ihres Originals.
+
+**Zähler der Nummer**
+
+- `Document.NumberCounter` und `NumberPeriod` (beide leer erlaubt) neben `NumberRange`, gesetzt, wo der Kern eine Nummer nimmt (`INumbers.TakeAsync`), also auch bei Arten mit Nummer ab dem Entwurf.
+- `NumberGaps` zählt Belege mit Zähler je Nummernkreis und Zeitraum, egal welches Muster galt. Belege von vorher behalten ihre Regel. Eine Lücke wird nur zwischen zwei Belegen derselben Sorte gemeldet.
+- Eine fehlende Nummer schreibt die Meldung mit dem heutigen Muster, sonst nach dem Vorbild der nächsten vorhandenen.
+
+**Hinweistext**
+
+- `Document.TaxNotes` (JSON: Schlüssel, Sprache, Wortlaut), geschrieben beim Ausstellen. Seite, Blatt, Link, Schnittstelle und E-Rechnung lesen ihn über `DocumentDto.Notes`.
+- Ein Gegenbeleg übernimmt ihn beim Anlegen. Der Wortlaut gilt für seine Sprache: Wird der Gegenbeleg auf eine andere umgestellt, steht dort der Text von heute.
+- `DocumentNoteDto.TaxCases` nennt die Steuerfälle der Zeilen. Die E-Rechnung findet den Grund einer Befreiung darüber und braucht das Modul Steuer nicht mehr dafür.
+
+**Prüfsumme:** Zähler, Zeitraum und Wortlaut stehen darin, aber nur, wenn der Beleg sie hat. Ein Beleg von vorher behält seine Prüfsumme; der Test vergleicht mit einem Wert, den der Stand vor diesem
+Paket errechnet hat.
+
+**Datenbank:** eine Migration des Kerns (`DocumentNumberAndNotes`), drei Spalten, die leer sein dürfen. Contracts 0.58.0, Domain 0.31.0, nur Ergänzungen. Rendering ist unverändert.
+
+**Bekannte Grenzen**
+
+- Vorhandene Entwürfe eines Kleinunternehmers behalten den falsch umgerechneten Preis: Er sieht aus wie ein getippter. Den Artikel neu wählen, dann stimmt er. Ausgestellte Belege ändert niemand.
+- Der Schalter „Kleinunternehmer" hat kein Datum (S-04): Umgerechnet wird nach dem Stand von heute, auch für ein Belegdatum von früher.
+- Eine Lücke genau zwischen dem letzten alten und dem ersten neuen Beleg wird nicht gemeldet.
+- Setzt jemand den Zähler im selben Zeitraum zurück und wechselt das Muster, zählen beide Reihen als eine: Eine Lücke der zweiten kann unbemerkt bleiben, eine falsche entsteht nicht.
+- Belege von vorher haben keinen Wortlaut: Ist das Modul Steuer aus, zeigen sie weiter den Standardsatz.
+- Schon gebuchte Margen bleiben, wie sie sind.
+
+**Für die Steuerberatung**
+
+1. Leistungszeitraum über einen Satzwechsel: Es gilt für alles der Satz des letzten Tags (§ 13 Abs. 1 Nr. 1 a, § 27 Abs. 1 UStG). Wer Teilleistungen abrechnet, braucht dafür eigene Belege. Gilt das auch
+   für ein Abo, das im Voraus über den Wechsel hinweg abgerechnet wird?
+2. Eine Eingangsrechnung mit dem alten Satz und einem Zeitraum, der unter dem neuen endet, wird nicht als Vorsteuer zu diesem Satz erkannt; jemand muss die Position prüfen. Richtig so?
+3. Ein Kleinunternehmer mit Kunden im Ausland: Auch dort gilt der Preis des Artikels unverändert.
