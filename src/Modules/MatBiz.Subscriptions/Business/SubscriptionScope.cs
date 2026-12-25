@@ -191,6 +191,10 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
             .Any(c => profile.Case(c)?.Requires.HasFlag(TaxRequirement.ExemptionReason) == true);
     }
 
+    /// <summary>Whether <paramref name="taxCase"/> has to say why there is no tax.</summary>
+    public async Task<bool> NeedsReasonAsync(string? taxCase, CancellationToken ct) =>
+        (await services.GetRequiredService<ITaxProfiles>().ForCompanyAsync(ct)).Case(taxCase)?.Requires.HasFlag(TaxRequirement.ExemptionReason) == true;
+
     private static string? SubjectOf(Subscription subscription, DateOnly from, DateOnly to, string language)
     {
         if (!subscription.StatePeriod)

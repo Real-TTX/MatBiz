@@ -160,18 +160,28 @@ public sealed class SubscriptionService
     /// <see cref="ResumeAsync"/>). The template counts for the invoices that come. Whoever lets it issue needs the right to issue invoices.
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>; at its field <c>required</c>, <c>invalid</c>, <c>too_long</c>, <c>not_found</c> (contact), <c>no_lines</c>; <c>subscription_ended</c>; whatever the
-    /// document core refuses of the lines.
+    /// <c>forbidden</c>; at its field <c>required</c>, <c>invalid</c>, <c>too_long</c>, <c>not_found</c> (contact), <c>no_lines</c>; <c>exemption_reason</c> while it runs and
+    /// issues by itself; <c>subscription_ended</c>; whatever the document core refuses of the lines.
     /// </exception>
     /// <exception cref="BizConflictException">It has another revision.</exception>
-    public async Task<SubscriptionDto> SaveAsync(SubscriptionInput input, long? revision, CancellationToken ct = default)
+    public Task<SubscriptionDto> SaveAsync(SubscriptionInput input, long? revision, CancellationToken ct = default) => SaveAsync(input, revision, linesFollow: false, ct);
+
+    /// <summary>
+    /// As <see cref="SaveAsync(SubscriptionInput, long?, CancellationToken)"/>, on the way to one of its lines: a line that needs the reason of a tax exemption does not stop it, for
+    /// it may be the one that is corrected next.
+    /// </summary>
+    /// <exception cref="BizException">As <see cref="SaveAsync(SubscriptionInput, long?, CancellationToken)"/>.</exception>
+    /// <exception cref="BizConflictException">It has another revision.</exception>
+    public Task<SubscriptionDto> SaveForLineAsync(SubscriptionInput input, long? revision, CancellationToken ct = default) => SaveAsync(input, revision, linesFollow: true, ct);
+
+    private async Task<SubscriptionDto> SaveAsync(SubscriptionInput input, long? revision, bool linesFollow, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.Demand(SubscriptionsModule.Write, SubscriptionScope.WriteInvoices);
         var known = input.Id is { } id && id != Guid.Empty ? await SubscriptionScope.LoadAsync(Db, id, ct) : null;
         if (known is not null)
         {
-            return await ChangeAsync(known.AppId, revision, s => ApplyAsync(s, input, ct), ct);
+            return await ChangeAsync(known.AppId, revision, s => ApplyAsync(s, input, linesFollow, ct), ct);
         }
 
         var made = new Subscription { AppId = input.Id is { } wanted && wanted != Guid.Empty ? wanted : Guid.CreateVersion7(), Currency = (await _scope.CompanyAsync(ct)).Currency };
@@ -179,10 +189,10 @@ public sealed class SubscriptionService
         {
             // it goes on from that invoice, so its dates are counted from the date of that one
             var invoice = await SourceAsync(source, ct);
-            (made.SourceDocumentAppId, made.AnchorDate) = (invoice.Id, invoice.DocumentDate);
+            (made.SourceDocumentAppId, made.SourceDate) = (invoice.Id, invoice.DocumentDate);
         }
 
-        await ApplyAsync(made, input, ct);
+        await ApplyAsync(made, input, linesFollow, ct);
         if (input.Start)
         {
             RequireLines(made);
@@ -507,7 +517,7 @@ public sealed class SubscriptionService
     private async Task<SubscriptionDto?> GetOwnAsync(Guid appId, CancellationToken ct) =>
         await SubscriptionScope.LoadAsync(Db, appId, ct) is { } found ? (await _scope.ToDtosAsync([found], ct))[0] : null;
 
-    private async Task ApplyAsync(Subscription subscription, SubscriptionInput input, CancellationToken ct)
+    private async Task ApplyAsync(Subscription subscription, SubscriptionInput input, bool linesFollow, CancellationToken ct)
     {
         var isNew = subscription.Id == 0;
         var today = await _scope.TodayAsync(ct);
@@ -574,7 +584,21 @@ public sealed class SubscriptionService
         }
 
         await RescheduleAsync(subscription, ct);
-        await WorkOutAsync(subscription, ct);
+        var worked = await WorkOutAsync(subscription, ct);
+        if (subscription.Status == SubscriptionStatus.Active && (!linesFollow || await _scope.NeedsReasonAsync(worked.TaxCase, ct)))
+        {
+            DemandReason(subscription, worked);
+        }
+    }
+
+    /// <summary>Nobody looks at an invoice that is issued by itself: the reason of a tax exemption, without which every one of them would fail, is asked for before.</summary>
+    /// <exception cref="BizException"><c>exemption_reason</c> (field <c>ExemptionReason</c>).</exception>
+    private static void DemandReason(Subscription subscription, DocumentDto worked)
+    {
+        if (subscription.AutoIssue && worked.Problems.Any(p => p.Code == TaxProblems.ExemptionReasonMissing))
+        {
+            throw new BizException("exemption_reason", "doc.Problem." + TaxProblems.ExemptionReasonMissing) { Field = nameof(SubscriptionInput.ExemptionReason) };
+        }
     }
 
     private static string NameOf(string customer, Subscription subscription)
@@ -644,13 +668,13 @@ public sealed class SubscriptionService
 
     /// <summary>
     /// The day the dates are counted from, and the next date, after a change of the series; one whose dates stayed as they were keeps what it has. What has its invoice
-    /// gets none again, and no day is left out: a new interval begins with the first day that has none, and a new first date changes nothing once there is an invoice.
+    /// gets none again, and no day is left out (<see cref="SeriesAnchor.Change"/>); a new first date changes nothing once there is an invoice.
     /// </summary>
     private async Task RescheduleAsync(Subscription subscription, CancellationToken ct)
     {
         if (subscription.Id == 0)
         {
-            subscription.AnchorDate = AnchorOf(subscription);
+            Begin(subscription);
             return;
         }
 
@@ -661,26 +685,25 @@ public sealed class SubscriptionService
             return;
         }
 
-        // while it runs the next date is the first day without an invoice, also after a pause and when it is due and failed
-        DateOnly? open = null;
-        if (subscription.InvoicedTo is { } to)
+        var today = await _scope.TodayAsync(ct);
+        var from = subscription.NextRunDate is { } due && due < today ? due : today;
+        var open = subscription.InvoicedTo?.AddDays(1);
+        if (open is null && start)
         {
-            var first = subscription.NextRunDate ?? to.AddDays(1);
-            open = interval || !SeriesAnchor.Has(subscription.AnchorDate, subscription.Interval, first) ? first : null;
+            Begin(subscription);
         }
-        else if (start || (interval && subscription.NextRunDate is null))
+        else if (interval || (open > subscription.AnchorDate && !SeriesAnchor.Has(subscription.AnchorDate, subscription.Interval, open.Value)))
         {
-            subscription.AnchorDate = AnchorOf(subscription);
-        }
-        else if (interval)
-        {
-            open = subscription.NextRunDate;
-        }
-
-        if (open is { } goesOn)
-        {
-            var monthly = entry.Property(s => s.Interval).OriginalValue != RecurrenceInterval.Weekly;
-            subscription.AnchorDate = SeriesAnchor.GoOn(goesOn, subscription.Interval, monthly ? subscription.AnchorDate.Day : goesOn.Day);
+            // another interval, or the last period was a shortened one and the contract goes on after all
+            var changed = SeriesAnchor.Change(
+                new SeriesDates(subscription.AnchorDate, subscription.AnchorDay, subscription.NextRunDate),
+                open ?? subscription.StartDate,
+                open is null ? AnchorOf(subscription) : null,
+                entry.Property(s => s.Interval).OriginalValue,
+                subscription.Interval,
+                today);
+            (subscription.AnchorDate, subscription.AnchorDay) = (changed.Anchor, changed.Day);
+            from = changed.Next ?? from;
         }
 
         if (subscription.Status != SubscriptionStatus.Active)
@@ -688,8 +711,7 @@ public sealed class SubscriptionService
             return;
         }
 
-        var today = await _scope.TodayAsync(ct);
-        var next = SubscriptionScope.NextFrom(subscription, open ?? (subscription.NextRunDate is { } due && due < today ? due : today));
+        var next = SubscriptionScope.NextFrom(subscription, from);
         if (next != subscription.NextRunDate)
         {
             subscription.NextRunDate = next;
@@ -702,9 +724,14 @@ public sealed class SubscriptionService
     /// that series (after 31 January come 28 February and 31 March).
     /// </summary>
     private static DateOnly AnchorOf(Subscription subscription) =>
-        subscription.SourceDocumentAppId is not null && SeriesAnchor.Has(subscription.AnchorDate, subscription.Interval, subscription.StartDate)
-            ? subscription.AnchorDate
-            : subscription.StartDate;
+        subscription.SourceDate is { } source && SeriesAnchor.Has(source, subscription.Interval, subscription.StartDate) ? source : subscription.StartDate;
+
+    /// <summary>The dates of one without an invoice begin anew.</summary>
+    private static void Begin(Subscription subscription)
+    {
+        subscription.AnchorDate = AnchorOf(subscription);
+        subscription.AnchorDay = subscription.AnchorDate.Day;
+    }
 
     /// <summary>It runs from today: what was due before is not made up for.</summary>
     private async Task StartAsync(Subscription subscription, CancellationToken ct)
@@ -715,11 +742,9 @@ public sealed class SubscriptionService
             ?? throw new BizException("subscription_no_dates", "subscriptions.Error.NoDates") { Field = nameof(SubscriptionInput.EndDate) };
         Forget(subscription);
 
-        // nobody looks at an invoice that is issued by itself: what would stop every one of them is asked for now
-        if (subscription.AutoIssue && _scope.Actor.Has(SubscriptionScope.WriteInvoices)
-            && (await WorkOutAsync(subscription, ct)).Problems.Any(p => p.Code == TaxProblems.ExemptionReasonMissing))
+        if (subscription.AutoIssue && _scope.Actor.Has(SubscriptionScope.WriteInvoices))
         {
-            throw new BizException("exemption_reason", "doc.Problem." + TaxProblems.ExemptionReasonMissing) { Field = nameof(SubscriptionInput.ExemptionReason) };
+            DemandReason(subscription, await WorkOutAsync(subscription, ct));
         }
     }
 

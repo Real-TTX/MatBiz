@@ -236,6 +236,12 @@ public sealed partial class SubscriptionRunner
         (held.NetAmount, held.GrossAmount) = (invoice.Totals.Net, invoice.Totals.Gross);
         held.InvoicedTo = period.To;
         held.NextRunDate = SubscriptionScope.NextFrom(held, date.AddDays(1));
+        if (held.Interval == RecurrenceInterval.Weekly)
+        {
+            // with an invoice of a week the day of the month moves on: a later monthly series comes on the day it begins
+            held.AnchorDay = period.To.AddDays(1).Day;
+        }
+
         db.Publish(SubscriptionsEvents.RunCreated, 1, new SubscriptionRunEvent
         {
             Id = run.AppId,

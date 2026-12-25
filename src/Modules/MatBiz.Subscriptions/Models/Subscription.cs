@@ -39,6 +39,10 @@ internal sealed class Subscription : CompanyEntity
     [NoAudit]
     public DateOnly AnchorDate { get; set; }
 
+    /// <summary>The day of the month the series comes on: a series of the 31st keeps it, also while its dates are counted from 28 February or come every week.</summary>
+    [NoAudit]
+    public int AnchorDay { get; set; }
+
     /// <summary>The last day that has its invoice; null before the first one. No date lies on or before it.</summary>
     [NoAudit]
     public DateOnly? InvoicedTo { get; set; }
@@ -76,6 +80,10 @@ internal sealed class Subscription : CompanyEntity
 
     [NoAudit]
     public Guid? SourceDocumentAppId { get; set; }
+
+    /// <summary>The date of the invoice it goes on from.</summary>
+    [NoAudit]
+    public DateOnly? SourceDate { get; set; }
 
     public string? ContractNumber { get; set; }
 

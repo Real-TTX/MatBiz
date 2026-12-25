@@ -122,12 +122,13 @@ public sealed class EditModel(
         {
             if (saved.Lines.Count == 0)
             {
-                return Redirect(LineHref(saved.Id) + "&new=item");
+                return Task.FromResult<IActionResult>(Redirect(LineHref(saved.Id) + "&new=item"));
             }
 
             Flash(Text.T("subscriptions.Flash.Saved"));
-            return Redirect(SubscriptionView.Details(saved.Id));
+            return Task.FromResult<IActionResult>(Redirect(SubscriptionView.Details(saved.Id)));
         },
+        subscriptions.SaveAsync,
         ct);
 
     /// <summary>"Position hinzufügen", "Text hinzufügen".</summary>
@@ -144,6 +145,7 @@ public sealed class EditModel(
             await subscriptions.ChangeLineAsync(saved.Id, saved.Revision, new LineChange(LineChangeKind.Move, line, To: to), ct);
             return Redirect(SubscriptionView.Edit(saved.Id) + "&focus=" + line + "#line-" + line);
         },
+        subscriptions.SaveForLineAsync,
         ct);
 
     /// <summary>Deletes one that made no invoice.</summary>
@@ -161,9 +163,10 @@ public sealed class EditModel(
         },
         ex => AgainAsync(ex, ct));
 
-    private Task<IActionResult> StoreAsync(Func<SubscriptionDto, IActionResult> then, CancellationToken ct) => StoreAsync(saved => Task.FromResult(then(saved)), ct);
+    /// <summary>Saves the head on the way to one of the lines.</summary>
+    private Task<IActionResult> StoreAsync(Func<SubscriptionDto, IActionResult> then, CancellationToken ct) => StoreAsync(saved => Task.FromResult(then(saved)), subscriptions.SaveForLineAsync, ct);
 
-    private Task<IActionResult> StoreAsync(Func<SubscriptionDto, Task<IActionResult>> then, CancellationToken ct) => TryAsync(
+    private Task<IActionResult> StoreAsync(Func<SubscriptionDto, Task<IActionResult>> then, Func<SubscriptionInput, long?, CancellationToken, Task<SubscriptionDto>> save, CancellationToken ct) => TryAsync(
         async () =>
         {
             SubscriptionInput basis;
@@ -180,7 +183,7 @@ public sealed class EditModel(
             {
                 if (Form.Key != Guid.Empty && await subscriptions.GetAsync(Form.Key, ct) is { } made)
                 {
-                    return await AgainOverAsync(made, then, ct);
+                    return await AgainOverAsync(made, then, save, ct);
                 }
 
                 basis = From is { } from
@@ -190,7 +193,7 @@ public sealed class EditModel(
             }
 
             var input = await ReadAsync(basis, ct);
-            return ModelState.IsValid ? await then(await subscriptions.SaveAsync(input, Form.Revision, ct)) : await ShowAsync(null, ct);
+            return ModelState.IsValid ? await then(await save(input, Form.Revision, ct)) : await ShowAsync(null, ct);
         },
         ex => AgainAsync(ex, ct));
 
@@ -198,7 +201,8 @@ public sealed class EditModel(
     /// The form of a new one sent again, with what the first time made: the same once more changes nothing, something else is saved over it as long as nobody changed it
     /// since; else the page of it says that it is there already, and nothing is said to be saved.
     /// </summary>
-    private async Task<IActionResult> AgainOverAsync(SubscriptionDto made, Func<SubscriptionDto, Task<IActionResult>> then, CancellationToken ct)
+    private async Task<IActionResult> AgainOverAsync(
+        SubscriptionDto made, Func<SubscriptionDto, Task<IActionResult>> then, Func<SubscriptionInput, long?, CancellationToken, Task<SubscriptionDto>> save, CancellationToken ct)
     {
         var stored = InputOf(made);
         var posted = await ReadAsync(stored, ct);
@@ -218,7 +222,7 @@ public sealed class EditModel(
         {
             if (made.Revision == Untouched)
             {
-                return await then(await subscriptions.SaveAsync(posted, made.Revision, ct));
+                return await then(await save(posted, made.Revision, ct));
             }
         }
         catch (BizConflictException)
@@ -465,7 +469,7 @@ public sealed class EditModel(
         var cases = profile.Cases.Where(c => c.Direction == TaxDirection.Output && !c.Requires.HasFlag(TaxRequirement.LineOnly)).OrderBy(c => c.Sort).ToList();
         TaxCases = [new Choice(OfCustomer, Text.T("subscriptions.Term.Customer")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))];
         CasesWithReason = string.Join(",", cases.Where(c => c.Requires.HasFlag(TaxRequirement.ExemptionReason)).Select(c => c.Key));
-        NeedsReason = !string.IsNullOrEmpty(Form.ExemptionReason);
+        NeedsReason = !string.IsNullOrEmpty(Form.ExemptionReason) || ModelState["Form.ExemptionReason"] is { Errors.Count: > 0 };
 
         if (Stored is null && From is { } from && await documents.GetAsync(from, ct) is { } invoice)
         {
@@ -484,14 +488,20 @@ public sealed class EditModel(
         {
             // what is wrong with the tax stands at its field; what is wrong with a line stands there too
             CaseOfCustomer = Stored.TaxCase is null && template.TaxCase is { } own ? Text.T("subscriptions.Field.TaxCase.Hint", TaxTexts.Get(TaxTexts.CaseName(own), Language)) : null;
+
+            // the template is the stored one: it says nothing about a customer or a tax case that was just chosen
+            var sameCase = SameContact && (Form.TaxCase ?? string.Empty) == (Stored.TaxCase ?? string.Empty);
             foreach (var problem in template.Problems.Where(p => p.Code.StartsWith("tax_", StringComparison.Ordinal)))
             {
                 if (problem.Code == TaxProblems.ExemptionReasonMissing)
                 {
                     NeedsReason = true;
-                    AddOnce("Form.ExemptionReason", problem.Text);
+                    if (sameCase && string.IsNullOrWhiteSpace(Form.ExemptionReason))
+                    {
+                        AddOnce("Form.ExemptionReason", problem.Text);
+                    }
                 }
-                else if (problem is { LineId: null, Blocking: true })
+                else if (sameCase && problem is { LineId: null, Blocking: true })
                 {
                     AddOnce("Form.TaxCase", problem.Text);
                 }
@@ -527,10 +537,17 @@ public sealed class EditModel(
         }
         catch (BizException ex) when (ex is { Code: "not_found", Field: nameof(SubscriptionInput.ContactId) })
         {
-            AddOnce("Form.ContactId", Said(ex));
+            if (SameContact)
+            {
+                AddOnce("Form.ContactId", Said(ex));
+            }
+
             return null;
         }
     }
+
+    /// <summary>Whether the customer in the form is the stored one.</summary>
+    private bool SameContact => Guid.TryParse(Form.ContactId, out var contact) && contact == Stored?.ContactId;
 
     /// <summary>A message at a field that has none yet: what a save refused comes first.</summary>
     private void AddOnce(string field, string message)

@@ -92,6 +92,9 @@ namespace MatBiz.Subscriptions.Data.Migrations
                     b.Property<DateOnly>("AnchorDate")
                         .HasColumnType("date");
 
+                    b.Property<int>("AnchorDay")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -218,6 +221,9 @@ namespace MatBiz.Subscriptions.Data.Migrations
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
+
+                    b.Property<DateOnly?>("SourceDate")
+                        .HasColumnType("date");
 
                     b.Property<Guid?>("SourceDocumentAppId")
                         .HasColumnType("uuid");

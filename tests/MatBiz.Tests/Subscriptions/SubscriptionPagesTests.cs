@@ -3,6 +3,7 @@ using System.Net;
 using MatBill.Domain.Billing;
 using MatBiz.Contacts.Business;
 using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Domain;
 using MatBiz.Tests.Support;
@@ -78,6 +79,83 @@ public sealed class SubscriptionPagesTests(SubscriptionsFactory app)
         await SaveAsync(client, id, form);
         Assert.Equal((null, null), await TaxAsync(admin, id));
     }
+
+    [DatabaseFact]
+    public async Task A_line_without_a_reason_stops_the_save_but_not_the_way_to_the_line()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        using var client = app.ClientAs(admin);
+        var made = await app.StartedAsync(admin);
+        var line = made.Lines[0].Id;
+        await app.SubsAsync(admin, s => s.ChangeLineAsync(made.Id, null, new LineChange(LineChangeKind.Change, line, Line("Kurs", 1m, 100m) with { TaxCase = "exempt" })));
+
+        // "Speichern" asks for the reason at its field
+        var form = await HeadAsync(admin, made.Id);
+        Assert.Contains(MissingReason, ErrorAt(await PostAsync(null), "Form_ExemptionReason"), StringComparison.Ordinal);
+
+        // the line opens, moves and gets another one beside it
+        foreach (var handler in new[] { "OpenLine&line=" + line, "AddLine&kind=item" })
+        {
+            form = await HeadAsync(admin, made.Id);
+            using var way = await client.PostFormAsync($"{Edit}?id={made.Id}", form, $"{Edit}?id={made.Id}&handler={handler}");
+            Assert.StartsWith("/subscriptions/Line?id=" + made.Id, way.Headers.Location?.ToString(), StringComparison.Ordinal);
+        }
+
+        // the case of the head has its field on this page: there it is asked for on every way
+        form = await HeadAsync(admin, made.Id);
+        form["Form.TaxCase"] = "exempt";
+        Assert.Contains(MissingReason, ErrorAt(await PostAsync("OpenLine&line=" + line), "Form_ExemptionReason"), StringComparison.Ordinal);
+
+        async Task<string> PostAsync(string? handler)
+        {
+            using var response = await client.PostFormAsync($"{Edit}?id={made.Id}", form, handler is null ? null : $"{Edit}?id={made.Id}&handler={handler}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_refused_save_says_nothing_about_what_was_just_put_right()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        using var client = app.ClientAs(admin);
+        var exempt = await app.StartedAsync(admin, s => s with { Start = false }, await app.CustomerAsync(admin, c => c with { TaxCase = "exempt" }));
+        var other = (await app.CustomerAsync(admin)).ToString();
+
+        // the reason is typed, or not needed any more, and only the end is wrong
+        foreach (var (field, value) in new[] { ("Form.ExemptionReason", "Unterricht"), ("Form.TaxCase", "taxable"), ("Form.ContactId", other) })
+        {
+            var drawn = await RefusedAsync(exempt.Id, field, value);
+            Assert.DoesNotContain(MissingReason, drawn, StringComparison.Ordinal);
+        }
+
+        // left empty it is still asked for
+        Assert.Contains(MissingReason, ErrorAt(await RefusedAsync(exempt.Id, "Form.Name", "Kurs"), "Form_ExemptionReason"), StringComparison.Ordinal);
+
+        // the customer is gone and another one is chosen
+        var gone = await app.StartedAsync(admin);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(gone.ContactId));
+        Assert.Equal(string.Empty, ErrorAt(await RefusedAsync(gone.Id, "Form.ContactId", other), "Form_ContactId"));
+
+        async Task<string> RefusedAsync(Guid id, string field, string value)
+        {
+            var form = await HeadAsync(admin, id);
+            (form["Form.EndDate"], form[field]) = ("2020-01-01", value);
+            using var response = await client.PostFormAsync($"{Edit}?id={id}", form);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+            Assert.NotEqual(string.Empty, ErrorAt(page, "Form_EndDate"));
+            return page;
+        }
+    }
+
+    private const string MissingReason = "Gib den Grund der Steuerbefreiung an.";
+
+    /// <summary>What stands in the line of the error below a field.</summary>
+    private static string ErrorAt(string page, string field) =>
+        System.Text.RegularExpressions.Regex.Match(page, "id=\"" + field + "-error\"[^>]*>([^<]*)<").Groups[1].Value.Trim();
 
     [DatabaseFact]
     public async Task The_form_opens_without_its_customer_so_another_one_can_be_chosen()

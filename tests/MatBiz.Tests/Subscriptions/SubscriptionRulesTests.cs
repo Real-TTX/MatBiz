@@ -106,6 +106,125 @@ public sealed class SubscriptionRulesTests(SubscriptionsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_shorter_interval_after_skipped_dates_goes_on_with_its_first_date_from_today()
+    {
+        // yearly from 1 January, started on 10 June: the next date is in January, and as a monthly one on 1 July
+        var company = await app.SubscriptionCompanyAsync(Day(6, 10));
+        var admin = TestActors.Admin(company);
+        var late = await app.StartedAsync(admin, s => s with { Interval = RecurrenceInterval.Yearly, StartDate = Day(1, 1) });
+        Assert.Equal(Day(1, 1, 2027), late.NextRunDate);
+        Assert.Equal(Day(7, 1), (await ChangeAsync(admin, late.Id, s => s with { Interval = RecurrenceInterval.Monthly })).NextRunDate);
+        Assert.Equal([Day(7, 1), Day(8, 1)], await app.SubsAsync(admin, s => s.UpcomingAsync(late.Id, 2)));
+    }
+
+    [DatabaseFact]
+    public Task A_shorter_interval_goes_on_from_today_after_a_pause() => AfterSkippedDatesAsync(paused: true);
+
+    [DatabaseFact]
+    public Task A_shorter_interval_goes_on_from_today_after_the_module_was_off() => AfterSkippedDatesAsync(paused: false);
+
+    private async Task AfterSkippedDatesAsync(bool paused)
+    {
+        var company = await app.SubscriptionCompanyAsync(Day(2, 1, 2025));
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { Interval = RecurrenceInterval.Yearly, StartDate = Day(2, 1, 2025) });
+        Assert.Equal(1, await app.PassAsync(company));
+        if (paused)
+        {
+            await app.SubsAsync(admin, s => s.PauseAsync(made.Id));
+            app.GoTo(Day(6, 10));
+            await app.SubsAsync(admin, s => s.ResumeAsync(made.Id));
+        }
+        else
+        {
+            app.GoTo(Day(6, 10));
+            var now = app.Clock.GetUtcNow().UtcDateTime;
+            await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlAsync(
+                $"""UPDATE kernel."ModuleState" SET "EnabledDate" = {now} WHERE "CompanyId" = {company} AND "ModuleId" = 'subscriptions'"""));
+            Assert.Equal(0, await app.PassAsync(company));
+        }
+
+        var stored = await app.StoredAsync(admin, made.Id);
+        Assert.Equal((Day(1, 31), Day(2, 1, 2027)), (stored.InvoicedTo, stored.NextRunDate));
+        Assert.Equal(Day(7, 1), (await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Monthly })).NextRunDate);
+    }
+
+    [DatabaseFact]
+    public Task Weekly_by_mistake_and_back_keeps_the_end_of_the_month() => ThereAndBackAsync(RecurrenceInterval.Weekly);
+
+    [DatabaseFact]
+    public Task Yearly_by_mistake_and_back_keeps_the_end_of_the_month() => ThereAndBackAsync(RecurrenceInterval.Yearly);
+
+    private async Task ThereAndBackAsync(RecurrenceInterval mistake)
+    {
+        var company = await app.SubscriptionCompanyAsync(Day(1, 31, 2027));
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { StartDate = Day(1, 31, 2027) });
+        await app.PassAsync(company);
+        app.GoTo(Day(2, 10, 2027));
+        await ChangeAsync(admin, made.Id, s => s with { Interval = mistake });
+        await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Monthly });
+        Assert.Equal([Day(2, 28, 2027), Day(3, 31, 2027), Day(4, 30, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(made.Id, 3)));
+
+        // the same of one that goes on from an invoice and is not started yet
+        app.GoTo(Day(1, 31, 2027));
+        var invoice = await app.InvoiceAsync(admin);
+        var from = await app.SubsAsync(admin, s => s.FromInvoiceAsync(invoice.Id, new FromInvoiceInput()));
+        await ChangeAsync(admin, from.Id, s => s with { Interval = RecurrenceInterval.Quarterly });
+        await ChangeAsync(admin, from.Id, s => s with { Interval = RecurrenceInterval.Monthly });
+        await app.SubsAsync(admin, s => s.ResumeAsync(from.Id));
+        Assert.Equal([Day(2, 28, 2027), Day(3, 31, 2027), Day(4, 30, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(from.Id, 3)));
+    }
+
+    [DatabaseFact]
+    public async Task A_weekly_series_that_becomes_monthly_comes_on_the_day_it_goes_on()
+    {
+        // monthly from the 31st, then one invoice of a week: the 31st is over
+        var company = await app.SubscriptionCompanyAsync(Day(1, 31, 2027));
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { StartDate = Day(1, 31, 2027) });
+        await app.PassAsync(company);
+        await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Weekly });
+        app.GoTo(Day(2, 28, 2027));
+        Assert.Equal(1, await app.PassAsync(company));
+        await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Monthly });
+        Assert.Equal([Day(3, 7, 2027), Day(4, 7, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(made.Id, 2)));
+    }
+
+    [DatabaseFact]
+    public async Task A_contract_that_goes_on_after_a_shortened_period_makes_up_for_nothing_twice()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { EndDate = Day(7, 20) });
+        app.GoTo(Day(7, 15));
+        Assert.Equal(2, await app.PassAsync(company));
+        var goesOn = await ChangeAsync(admin, made.Id, s => s with { EndDate = null });
+        Assert.Equal((Day(7, 20), Day(7, 21)), (goesOn.InvoicedTo, goesOn.NextRunDate));
+        Assert.Equal([Day(7, 21), Day(8, 21)], await app.SubsAsync(admin, s => s.UpcomingAsync(made.Id, 2)));
+    }
+
+    [DatabaseFact]
+    public async Task A_running_subscription_is_not_saved_without_the_reason_its_invoices_need()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin);
+        Assert.Equal("exemption_reason", await CodeAsync(() => ChangeAsync(admin, made.Id, s => s with { TaxCase = "exempt" })));
+        var exempt = await app.CustomerAsync(admin, c => c with { TaxCase = "exempt" });
+        Assert.Equal("exemption_reason", await CodeAsync(() => ChangeAsync(admin, made.Id, s => s with { ContactId = exempt })));
+        Assert.Equal((null, made.ContactId), ((await app.StoredAsync(admin, made.Id)).TaxCase, (await app.StoredAsync(admin, made.Id)).ContactId));
+
+        // with the reason it is; emptied again it is not; a draft is looked at by a person, and so is a paused one before it starts
+        await ChangeAsync(admin, made.Id, s => s with { TaxCase = "exempt", ExemptionReason = Reason });
+        Assert.Equal("exemption_reason", await CodeAsync(() => ChangeAsync(admin, made.Id, s => s with { ExemptionReason = null })));
+        await ChangeAsync(admin, made.Id, s => s with { ExemptionReason = null, AutoIssue = false });
+        Assert.Equal("exemption_reason", await CodeAsync(() => ChangeAsync(admin, made.Id, s => s with { AutoIssue = true })));
+        await app.SubsAsync(admin, s => s.PauseAsync(made.Id));
+        await ChangeAsync(admin, made.Id, s => s with { AutoIssue = true });
+    }
+
+    [DatabaseFact]
     public async Task A_series_after_an_invoice_of_the_31st_stays_at_the_end_of_the_month()
     {
         var company = await app.SubscriptionCompanyAsync(Day(1, 31, 2027));
