@@ -405,7 +405,7 @@ public sealed class SubscriptionsTests(SubscriptionsFactory app)
         var line = new DocumentLineInput { Id = stored.Lines[0].Id, Name = "Wartung", Quantity = 1m, UnitPrice = 300m, Unit = "Stk", RateClass = "standard" };
         var input = new SubscriptionInput { Id = made.Id, Name = "Wartung", ContactId = made.ContactId, Interval = RecurrenceInterval.Quarterly, StartDate = Today, AutoIssue = true, Lines = [line] };
         var changed = await app.SubsAsync(admin, s => s.SaveAsync(input, stored.Revision));
-        Assert.Equal((Day(9, 15), 300m, 100m, stored.Lines[0].Id), (changed.NextRunDate, changed.NetAmount, changed.MonthlyAmount, changed.Lines[0].Id));
+        Assert.Equal((Day(7, 15), 300m, 100m, stored.Lines[0].Id), (changed.NextRunDate, changed.NetAmount, changed.MonthlyAmount, changed.Lines[0].Id));
         Assert.Equal("conflict", await CodeAsync(() => app.SubsAsync(admin, s => s.SaveAsync(input, stored.Revision))));
         Assert.Equal("conflict", await CodeAsync(() => app.SubsAsync(admin, s => s.ChangeLineAsync(made.Id, stored.Revision, new LineChange(LineChangeKind.Remove, line.Id)))));
 

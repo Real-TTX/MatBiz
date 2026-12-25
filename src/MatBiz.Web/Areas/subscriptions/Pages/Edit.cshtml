@@ -18,6 +18,12 @@
     ViewData["ActiveHref"] = SubscriptionsModule.Pages;
     var form = Model.Form;
 }
+@section Scripts {
+    @if (Model.FirstDates.Count > 0)
+    {
+        <script src="/_content/MatBiz.Web/js/subscriptions.js" asp-append-version="true"></script>
+    }
+}
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-from="@Model.From" novalidate id="subscription-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     @if (Model.Id is { } id)
@@ -30,6 +36,10 @@
     }
     <input type="hidden" name="Form.Key" value="@form.Key" />
     <input type="hidden" name="Form.Revision" value="@form.Revision" />
+    @if (Model.FirstDates.Count > 0)
+    {
+        <input type="hidden" name="Form.Proposed" value="@form.Proposed" data-first-dates="@string.Join(" ", Model.FirstDates.Select(d => d.Key + "=" + DocumentFormat.Iso(d.Value)))" />
+    }
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["subscriptions.Section.Series"]</h2></div>
         <div class="mat-card__body mat-form__grid">
@@ -38,6 +48,10 @@
             <mat-field name="Form.Interval" kind="select" label="@L["subscriptions.Field.Interval"]" value="@form.Interval" options="Model.Intervals" />
             <mat-field name="Form.StartDate" kind="date" label="@L["subscriptions.Field.Start"]" value="@form.StartDate" required />
             <mat-field name="Form.EndDate" kind="date" label="@L["subscriptions.Field.End"]" value="@form.EndDate" hint="@L["subscriptions.Field.End.Hint"]" />
+            @if (stored?.InvoicedTo is { } invoiced)
+            {
+                <p class="mat-hint mat-field--full" data-invoiced-to="@DocumentFormat.Iso(invoiced)">@L["subscriptions.Edit.InvoicedTo", SubscriptionView.Day(invoiced)]</p>
+            }
         </div>
     </div>
     @if (Model.Lines is { } lines)
@@ -64,6 +78,15 @@
                     <mat-field name="Form.Title" label="@L["subscriptions.Field.Title"]" value="@form.Title" maxlength="200" autocomplete="off" full />
                     <mat-field name="Form.StatePeriod" kind="switch" label="@L["subscriptions.Field.StatePeriod"]" value="@(form.StatePeriod ? "true" : "false")" full />
                     <mat-field name="Form.Term" kind="select" label="@L["subscriptions.Field.Term"]" value="@form.Term" options="Model.Terms" full />
+                    <mat-field name="Form.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" hint="@Model.CaseOfCustomer" full />
+                    @if (Model.NeedsReason)
+                    {
+                        <mat-field name="Form.ExemptionReason" label="@L["doc.Head.ExemptionReason"]" value="@form.ExemptionReason" maxlength="1000" full />
+                    }
+                    else
+                    {
+                        <mat-field name="Form.ExemptionReason" label="@L["doc.Head.ExemptionReason"]" value="@form.ExemptionReason" maxlength="1000" show-if="Form.TaxCase" show-value="@Model.CasesWithReason" full />
+                    }
                     <mat-field name="Form.IntroText" kind="textarea" label="@L["subscriptions.Field.Intro"]" value="@form.IntroText" rows="2" maxlength="4000" full />
                     <mat-field name="Form.ClosingText" kind="textarea" label="@L["subscriptions.Field.Closing"]" value="@form.ClosingText" rows="2" maxlength="4000" full />
                     <mat-field name="Form.AutoIssue" kind="switch" label="@L["subscriptions.Field.AutoIssue"]" value="@(form.AutoIssue ? "true" : "false")" full />

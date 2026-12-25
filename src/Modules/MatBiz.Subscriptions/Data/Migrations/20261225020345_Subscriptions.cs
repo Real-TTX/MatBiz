@@ -51,6 +51,8 @@ namespace MatBiz.Subscriptions.Data.Migrations
                     ContactAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Interval = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     StartDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    AnchorDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    InvoicedTo = table.Column<DateOnly>(type: "date", nullable: true),
                     EndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     NextRunDate = table.Column<DateOnly>(type: "date", nullable: true),
                     Status = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),

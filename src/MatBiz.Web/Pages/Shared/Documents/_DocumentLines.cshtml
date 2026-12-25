@@ -41,7 +41,7 @@
                         <th scope="col">@L["doc.Line.Unit"]</th>
                         @if (priced)
                         {
-                            <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                            <th scope="col" class="mat-num">@(Model.UnitPriceLabel ?? L["doc.Line.UnitPrice"].Value)</th>
                             <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
                             <th scope="col" class="mat-num">@L["doc.Line.Rate"]</th>
                             <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
@@ -101,7 +101,7 @@
                                 <td data-label="@L["doc.Line.Unit"]">@line.Unit</td>
                                 @if (priced)
                                 {
-                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]" data-doc-unit-price>@DocumentFormat.Money(line.UnitPrice, currency, language)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@(Model.UnitPriceLabel ?? L["doc.Line.UnitPrice"].Value)" data-doc-unit-price>@DocumentFormat.Money(line.UnitPrice, currency, language)</td>
                                     <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? string.Empty : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
                                     <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
                                     <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-doc-amount>@Model.AmountOf(i)</td>

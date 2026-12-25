@@ -210,6 +210,9 @@ public sealed class DocumentEditorView
     /// <summary>The line the focus goes to after it was moved (its button), or that was opened last; null for none.</summary>
     public Guid? FocusLine { get; set; }
 
+    /// <summary>The name of the column of the unit price; null for "Einzelpreis".</summary>
+    public string? UnitPriceLabel { get; init; }
+
     /// <summary>A new document posted again under the key of a draft that was changed since: that draft (the page links to it; nothing was stored).</summary>
     public Guid? Taken { get; set; }
 
@@ -373,6 +376,9 @@ public sealed class DocumentLineView
 {
     /// <summary>The page is drawn from a post that stored nothing: leaving it asks first (documents.js).</summary>
     public bool Unsaved { get; set; }
+
+    /// <summary>The name of the field of the unit price; null for "Einzelpreis".</summary>
+    public string? UnitPriceLabel { get; init; }
 
     /// <summary>The document type.</summary>
     public required DocumentTypeDto Type { get; init; }

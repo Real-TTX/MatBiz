@@ -2,6 +2,7 @@ using System.Globalization;
 using MatBill.Domain.Billing;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Subscriptions;
+using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Texts;
 using MatBiz.Subscriptions;
@@ -25,6 +26,9 @@ public static class SubscriptionView
 
     /// <summary>How often: "monatlich".</summary>
     public static string Interval(RecurrenceInterval interval) => Text.T("subscriptions.Interval." + interval);
+
+    /// <summary>"Einzelpreis (netto)": the price of a line, named as net or gross.</summary>
+    public static string UnitPrice(PriceMode mode) => Text.T("subscriptions.Field.UnitPrice." + mode);
 
     /// <summary>Where a subscription stands, and its pill: what went wrong goes before "aktiv".</summary>
     public static (string Key, string Label, string Css) State(SubscriptionDto subscription)

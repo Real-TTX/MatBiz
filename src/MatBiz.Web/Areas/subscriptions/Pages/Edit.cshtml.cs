@@ -6,6 +6,8 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Invoicing.Business;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
@@ -24,8 +26,12 @@ namespace MatBiz.Web.Areas.Subscriptions.Pages;
 /// (<c>/subscriptions/Line</c>). Every button of the lines saves the head first, so nothing typed is lost.
 /// </summary>
 [RequireRight(SubscriptionsModule.Write)]
-public sealed class EditModel(SubscriptionService subscriptions, IDocuments documents, IPaymentTerms terms, IContactReader contacts, IBizHost host) : SubscriptionPageModel(host)
+public sealed class EditModel(
+    SubscriptionService subscriptions, IDocuments documents, IPaymentTerms terms, IContactReader contacts, ITaxProfiles taxes, InvoicingDefaults defaults, IBizHost host) : SubscriptionPageModel(host)
 {
+    /// <summary>The revision of one nobody changed since it was made.</summary>
+    private const long Untouched = 1;
+
     /// <summary>The choice "wie beim Kunden".</summary>
     private const string OfCustomer = "";
 
@@ -64,6 +70,21 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
 
     public IReadOnlyList<Choice> Terms { get; private set; } = [];
 
+    /// <summary>The tax cases of an invoice, the one of the customer first.</summary>
+    public IReadOnlyList<Choice> TaxCases { get; private set; } = [];
+
+    /// <summary>The tax case an invoice gets now, while it follows the customer.</summary>
+    public string? CaseOfCustomer { get; private set; }
+
+    /// <summary>The tax cases that need a reason, for the field that shows with them.</summary>
+    public string CasesWithReason { get; private set; } = string.Empty;
+
+    /// <summary>Whether the reason is asked for whatever is chosen: one is stored, or the case of the customer or of a line needs it.</summary>
+    public bool NeedsReason { get; private set; }
+
+    /// <summary>The first date per interval of one that goes on from an invoice; empty for every other one.</summary>
+    public IReadOnlyDictionary<RecurrenceInterval, DateOnly> FirstDates { get; private set; } = new Dictionary<RecurrenceInterval, DateOnly>();
+
     public Task<IActionResult> OnGetAsync(Guid? contact, Guid? focus, CancellationToken ct) => TryAsync(
         async () =>
         {
@@ -85,9 +106,10 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
             {
                 var input = From is { } from
                     ? await subscriptions.PrepareFromInvoiceAsync(from, new FromInvoiceInput(), ct)
-                    : new SubscriptionInput { ContactId = contact };
+                    : new SubscriptionInput { ContactId = contact, PriceMode = defaults.Invoice.PriceMode };
                 Fill(await subscriptions.WithDefaultsAsync(input, ct), await terms.ListAsync(ct));
                 Form.Key = Guid.CreateVersion7();
+                Form.Proposed = From is null ? null : Form.StartDate;
             }
 
             return await ShowAsync(focus, ct);
@@ -156,20 +178,57 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
             }
             else
             {
-                // sent twice, the second one finds what the first one made
                 if (Form.Key != Guid.Empty && await subscriptions.GetAsync(Form.Key, ct) is { } made)
                 {
-                    return await then(made);
+                    return await AgainOverAsync(made, then, ct);
                 }
 
-                basis = From is { } from ? await subscriptions.PrepareFromInvoiceAsync(from, new FromInvoiceInput(), ct) : new SubscriptionInput();
+                basis = From is { } from
+                    ? await subscriptions.PrepareFromInvoiceAsync(from, new FromInvoiceInput(), ct)
+                    : new SubscriptionInput { PriceMode = defaults.Invoice.PriceMode };
                 basis = basis with { Id = Form.Key == Guid.Empty ? null : Form.Key };
             }
 
-            var input = Read(basis, await terms.ListAsync(ct));
+            var input = await ReadAsync(basis, ct);
             return ModelState.IsValid ? await then(await subscriptions.SaveAsync(input, Form.Revision, ct)) : await ShowAsync(null, ct);
         },
         ex => AgainAsync(ex, ct));
+
+    /// <summary>
+    /// The form of a new one sent again, with what the first time made: the same once more changes nothing, something else is saved over it as long as nobody changed it
+    /// since; else the page of it says that it is there already, and nothing is said to be saved.
+    /// </summary>
+    private async Task<IActionResult> AgainOverAsync(SubscriptionDto made, Func<SubscriptionDto, Task<IActionResult>> then, CancellationToken ct)
+    {
+        var stored = InputOf(made);
+        var posted = await ReadAsync(stored, ct);
+        if (!ModelState.IsValid)
+        {
+            return await ShowAsync(null, ct);
+        }
+
+        // an empty name was filled in when it was made
+        posted = string.IsNullOrWhiteSpace(posted.Name) ? posted with { Name = stored.Name } : posted;
+        if (posted == stored)
+        {
+            return await then(made);
+        }
+
+        try
+        {
+            if (made.Revision == Untouched)
+            {
+                return await then(await subscriptions.SaveAsync(posted, made.Revision, ct));
+            }
+        }
+        catch (BizConflictException)
+        {
+            // somebody was faster just now
+        }
+
+        FlashError(Text.T("subscriptions.Error.Made"));
+        return Redirect(SubscriptionView.Details(made.Id));
+    }
 
     private async Task<IActionResult> AgainAsync(BizException refused, CancellationToken ct)
     {
@@ -249,6 +308,19 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
         ],
     };
 
+    /// <summary>The posted form over <paramref name="basis"/>. The first date after an invoice that nobody touched follows the interval that was chosen.</summary>
+    private async Task<SubscriptionInput> ReadAsync(SubscriptionInput basis, CancellationToken ct)
+    {
+        var input = Read(basis, await terms.ListAsync(ct));
+        if (Id is null && From is { } from && !string.IsNullOrEmpty(Form.Proposed) && Form.StartDate == Form.Proposed && await documents.GetAsync(from, ct) is { } invoice)
+        {
+            input = input with { StartDate = SubscriptionService.FirstDateAfter(invoice, input.Interval) };
+            Form.StartDate = Form.Proposed = DocumentFormat.Iso(input.StartDate);
+        }
+
+        return input;
+    }
+
     private void Fill(SubscriptionInput input, IReadOnlyList<PaymentTermDto> known)
     {
         Form = new SubscriptionForm
@@ -264,6 +336,8 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
             Term = TermOf(input, known),
             IntroText = input.IntroText,
             ClosingText = input.ClosingText,
+            TaxCase = input.TaxCase,
+            ExemptionReason = input.ExemptionReason,
             AutoIssue = input.AutoIssue ?? false,
             AutoSend = input.AutoSend ?? false,
             ContractNumber = input.ContractNumber,
@@ -293,6 +367,8 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
             StatePeriod = Form.StatePeriod,
             IntroText = Form.IntroText,
             ClosingText = Form.ClosingText,
+            TaxCase = string.IsNullOrEmpty(Form.TaxCase) ? null : Form.TaxCase,
+            ExemptionReason = Form.ExemptionReason,
             AutoIssue = Form.AutoIssue,
             AutoSend = Form.AutoSend,
             ContractNumber = Form.ContractNumber,
@@ -377,13 +453,24 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
         Intervals = [.. Enum.GetValues<RecurrenceInterval>().Select(i => new Choice(i.ToString(), SubscriptionView.Interval(i)))];
         if (Guid.TryParse(Form.ContactId, out var chosen))
         {
-            var name = Has("contacts.read") ? (await contacts.FindAsync(chosen, ct))?.Name : null;
-            Contacts = [new Choice(chosen.ToString("D"), name ?? Text.T("doc.List.UnknownContact"))];
+            var customer = await contacts.FindAsync(chosen, ct);
+            Contacts = [new Choice(chosen.ToString("D"), (Has("contacts.read") ? customer?.Name : null) ?? Text.T("doc.List.UnknownContact"))];
+            if (customer?.Status == ContactStatus.Locked)
+            {
+                AddOnce("Form.ContactId", Text.T("subscriptions.Error.ContactLocked"));
+            }
         }
+
+        var profile = await taxes.ForCompanyAsync(ct);
+        var cases = profile.Cases.Where(c => c.Direction == TaxDirection.Output && !c.Requires.HasFlag(TaxRequirement.LineOnly)).OrderBy(c => c.Sort).ToList();
+        TaxCases = [new Choice(OfCustomer, Text.T("subscriptions.Term.Customer")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))];
+        CasesWithReason = string.Join(",", cases.Where(c => c.Requires.HasFlag(TaxRequirement.ExemptionReason)).Select(c => c.Key));
+        NeedsReason = !string.IsNullOrEmpty(Form.ExemptionReason);
 
         if (Stored is null && From is { } from && await documents.GetAsync(from, ct) is { } invoice)
         {
             SourceNumber = invoice.Number;
+            FirstDates = Enum.GetValues<RecurrenceInterval>().ToDictionary(i => i, i => SubscriptionService.FirstDateAfter(invoice, i));
             SourceLines =
             [
                 .. invoice.Lines.Select(l => l.Kind == DocumentLineKind.Text
@@ -392,11 +479,27 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
             ];
         }
 
-        if (Stored is not null && await subscriptions.TemplateAsync(Stored.Id, ct) is { } template
+        if (Stored is not null && await TemplateAsync(Stored.Id, ct) is { } template
             && (await documents.TypesAsync(ct)).FirstOrDefault(t => t.Id == InvoicingDocuments.Invoice) is { } type)
         {
+            // what is wrong with the tax stands at its field; what is wrong with a line stands there too
+            CaseOfCustomer = Stored.TaxCase is null ? TaxTexts.Get(TaxTexts.CaseName(template.TaxCase ?? string.Empty), Language) : null;
+            foreach (var problem in template.Problems.Where(p => p.Code.StartsWith("tax_", StringComparison.Ordinal)))
+            {
+                if (problem.Code == TaxProblems.ExemptionReasonMissing)
+                {
+                    NeedsReason = true;
+                    AddOnce("Form.ExemptionReason", problem.Text);
+                }
+                else if (problem is { LineId: null, Blocking: true })
+                {
+                    AddOnce("Form.TaxCase", problem.Text);
+                }
+            }
+
             Lines = new DocumentEditorView
             {
+                UnitPriceLabel = SubscriptionView.UnitPrice(template.PriceMode),
                 Type = type,
                 Form = new DocumentForm { DiscountKind = Input.DiscountKind ?? "percent", Discount = Input.Discount, DiscountLabel = Input.DiscountLabel },
                 Stored = template,
@@ -413,6 +516,29 @@ public sealed class EditModel(SubscriptionService subscriptions, IDocuments docu
         }
 
         return Page();
+    }
+
+    /// <summary>The template worked out; without a customer that is there any more only the head is drawn, so that somebody can choose another one.</summary>
+    private async Task<DocumentDto?> TemplateAsync(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            return await subscriptions.TemplateAsync(id, ct);
+        }
+        catch (BizException ex) when (ex is { Code: "not_found", Field: nameof(SubscriptionInput.ContactId) })
+        {
+            AddOnce("Form.ContactId", Said(ex));
+            return null;
+        }
+    }
+
+    /// <summary>A message at a field that has none yet: what a save refused comes first.</summary>
+    private void AddOnce(string field, string message)
+    {
+        if (ModelState[field] is not { Errors.Count: > 0 })
+        {
+            AddError(field, message);
+        }
     }
 }
 
@@ -433,6 +559,9 @@ public sealed class SubscriptionForm
 
     public string? StartDate { get; set; }
 
+    /// <summary>The first date the page proposed after an invoice: while it stands in the form it follows the interval.</summary>
+    public string? Proposed { get; set; }
+
     public string? EndDate { get; set; }
 
     public string? Title { get; set; }
@@ -445,6 +574,11 @@ public sealed class SubscriptionForm
     public string? IntroText { get; set; }
 
     public string? ClosingText { get; set; }
+
+    /// <summary>The tax case of the invoices; empty for the one of the customer.</summary>
+    public string? TaxCase { get; set; }
+
+    public string? ExemptionReason { get; set; }
 
     public bool AutoIssue { get; set; }
 

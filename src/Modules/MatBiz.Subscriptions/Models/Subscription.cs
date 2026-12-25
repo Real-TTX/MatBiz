@@ -29,8 +29,19 @@ internal sealed class Subscription : CompanyEntity
 
     public RecurrenceInterval Interval { get; set; }
 
-    /// <summary>The anchor: every date is counted from it.</summary>
+    /// <summary>The first date; the terms of the contract count from it.</summary>
     public DateOnly StartDate { get; set; }
+
+    /// <summary>
+    /// The day the dates are counted from: the first date, the date of the invoice it goes on from (31 January keeps the end of the month), or the date a new interval
+    /// began with.
+    /// </summary>
+    [NoAudit]
+    public DateOnly AnchorDate { get; set; }
+
+    /// <summary>The last day that has its invoice; null before the first one. No date lies on or before it.</summary>
+    [NoAudit]
+    public DateOnly? InvoicedTo { get; set; }
 
     public DateOnly? EndDate { get; set; }
 
@@ -83,6 +94,7 @@ internal sealed class Subscription : CompanyEntity
     /// <summary>The tax case of the invoices; null for the one of the customer.</summary>
     public string? TaxCase { get; set; }
 
+    /// <summary>The reason of a tax exemption, whoever needs it: the invoice, the customer's own case or a single line.</summary>
     public string? ExemptionReason { get; set; }
 
     public decimal? DiscountPercent { get; set; }
@@ -192,8 +204,10 @@ internal sealed class SubscriptionRun : CompanyEntity, IAuditChild, INotInChange
     [NoAudit]
     public Guid? DocumentAppId { get; set; }
 
+    /// <summary>Its number when it was issued with the run.</summary>
     public string? DocumentNumber { get; set; }
 
+    /// <summary>Why there is no invoice, or what a person still has to do with the draft.</summary>
     public string? Message { get; set; }
 
     public bool IsManual { get; set; }

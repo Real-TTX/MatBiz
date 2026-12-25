@@ -62,6 +62,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     /// <summary>Whether the page has the fields other modules add to a line (K-13); a template has no place for them.</summary>
     protected virtual bool HasExtensions => true;
 
+    /// <summary>The name of the field of the unit price, for a page that has no switch of net and gross prices beside it; null for the usual one.</summary>
+    protected virtual string? UnitPriceLabel(DocumentDto document) => null;
+
     private IDocumentEditor Editor => Service<IDocumentEditor>();
 
     private IItemReader Items => Service<IItemReader>();
@@ -478,6 +481,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             ListHref = ListHref(type),
             Amount = AmountOf(calculated, id),
             UnitPrice = line.UnitPrice,
+            UnitPriceLabel = UnitPriceLabel(document),
             Unit = line.Unit,
             PriceHint = PriceHint(Line),
             TaxCases = [new Choice(string.Empty, T("doc.Line.TaxCase.Document")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))],

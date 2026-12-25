@@ -41,6 +41,12 @@ public sealed class LineModel(SubscriptionService subscriptions, IServiceProvide
         return await LoadAsync(ct) ?? throw new BizException("not_found", "subscriptions.Error.NotFound");
     }
 
+    protected override string? UnitPriceLabel(DocumentDto document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return SubscriptionView.UnitPrice(document.PriceMode);
+    }
+
     protected override string DocumentHref(DocumentTypeDto type, Guid document, Guid? line) =>
         SubscriptionView.Edit(document) + (line is { } l ? "&focus=" + l + "#line-" + l : string.Empty);
 

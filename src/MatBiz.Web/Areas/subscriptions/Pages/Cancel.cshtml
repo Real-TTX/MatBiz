@@ -12,24 +12,32 @@
     ViewData["ActiveHref"] = SubscriptionsModule.Pages;
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="get" id="subscription-cancel-day">
-    <input type="hidden" name="id" value="@Model.Id" />
-    <div class="mat-card">
-        <div class="mat-card__body mat-form__grid">
-            <mat-field name="On" kind="date" label="@L["subscriptions.Cancel.On"]" value="@DocumentFormat.Iso(Model.On)" required full />
-        </div>
-        <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
-            <button type="submit" class="mat-btn mat-btn--secondary">@L["subscriptions.Cancel.Check"]</button>
-        </div>
-    </div>
-</form>
+@* one form: the day that stands in it counts, and Enter in it works the end out (the first button) *@
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="subscription-cancel">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
-    <input type="hidden" name="On" value="@DocumentFormat.Iso(Model.On)" />
-    <p data-cancel-end>@L["subscriptions.Cancel.Ends", SubscriptionView.Day(Model.Ends)]</p>
+    <input type="hidden" name="Shown" value="@DocumentFormat.Iso(Model.Ends)" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="On" kind="date" label="@L["subscriptions.Cancel.On"]" value="@Model.On" required full />
+        </div>
+        <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Check" asp-route-id="@Model.Id" data-cancel-check>@L["subscriptions.Cancel.Check"]</button>
+        </div>
+    </div>
+    @if (Model.Ends is { } ends)
+    {
+        <p data-cancel-end="@DocumentFormat.Iso(ends)">@L["subscriptions.Cancel.Ends", SubscriptionView.Day(ends)]</p>
+        @if (Model.Shortened is { } period)
+        {
+            <p data-cancel-shortened>@L["subscriptions.Cancel.Shortened", SubscriptionView.Day(period.From), SubscriptionView.Day(period.To)]</p>
+        }
+    }
     <div class="mat-btn-row">
-        <button type="submit" class="mat-btn mat-btn--primary" data-cancel-do>@L["subscriptions.Action.Cancel", SubscriptionView.Day(Model.Ends)]</button>
+        @if (Model.Ends is { } end)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" data-cancel-do>@L["subscriptions.Action.Cancel", SubscriptionView.Day(end)]</button>
+        }
         <a class="mat-btn mat-btn--secondary" href="@back">@L["subscriptions.Back"]</a>
     </div>
 </form>

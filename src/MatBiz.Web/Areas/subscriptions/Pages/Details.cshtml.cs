@@ -95,7 +95,7 @@ public sealed class DetailsModel(SubscriptionService subscriptions, Subscription
                 return Redirect(SubscriptionView.Details(Id));
             }
 
-            Flash(result.DocumentNumber is { } number ? Text.T("subscriptions.Flash.Issued", number) : Text.T("subscriptions.Flash.Drafted"));
+            Flash(result.DocumentNumber is { } number ? Text.T("subscriptions.Flash.Issued", number) : result.Note ?? Text.T("subscriptions.Flash.Drafted"));
             return Redirect(SubscriptionView.Details(Id, RunsTab));
         },
         BackTo(SubscriptionView.Details(Id)));
@@ -108,7 +108,9 @@ public sealed class DetailsModel(SubscriptionService subscriptions, Subscription
             Flash(Text.T("subscriptions.Flash.Started", SubscriptionView.Day((await subscriptions.ResumeAsync(Id, null, ct)).NextRunDate)));
             return Redirect(SubscriptionView.Details(Id));
         },
-        BackTo(SubscriptionView.Details(Id)));
+
+        // the form has the field that is missing
+        ex => BackTo(ex.Field is nameof(SubscriptionInput.ExemptionReason) or nameof(SubscriptionInput.ContactId) ? SubscriptionView.Edit(Id) : SubscriptionView.Details(Id))(ex));
 
     public Task<IActionResult> OnPostEndAsync(CancellationToken ct) => DoAsync(() => subscriptions.EndAsync(Id, null, ct), "subscriptions.Flash.Ended");
 

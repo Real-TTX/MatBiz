@@ -186,7 +186,7 @@
                                     <tr>
                                         <th scope="col">@L["doc.Line.Name"]</th>
                                         <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
-                                        <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                                        <th scope="col" class="mat-num">@SubscriptionView.UnitPrice(s.PriceMode)</th>
                                         <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
                                     </tr>
                                 </thead>
@@ -202,7 +202,7 @@
                                             {
                                                 <td class="mat-table__primary" data-label="@L["doc.Line.Name"]">@line.Name</td>
                                                 <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, Model.PageLanguage)</td>
-                                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@SubscriptionView.Money(line.UnitPrice, s.Currency)</td>
+                                                <td class="mat-num mat-nowrap" data-label="@SubscriptionView.UnitPrice(s.PriceMode)">@SubscriptionView.Money(line.UnitPrice, s.Currency)</td>
                                                 <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]">@SubscriptionView.Money(line.Amount, s.Currency)</td>
                                             }
                                         </tr>

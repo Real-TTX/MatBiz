@@ -136,3 +136,44 @@ internal sealed class SubscriptionTodoSource(SubscriptionService subscriptions) 
         await sink.ResolveMissingAsync(Module, Kind, count > 0 ? [Key] : [], ct);
     }
 }
+
+/// <summary>"Zu erledigen": the draft of a last period the end of the contract cut short, until somebody issues or deletes it.</summary>
+internal sealed class ShortenedTodoSource(IBizHost host, SubscriptionRunner runner) : ITodoSource
+{
+    /// <summary>The kind of the points.</summary>
+    public const string Kind = "subscription.shortened";
+
+    /// <summary>The key of the point of a draft.</summary>
+    public static string KeyOf(Guid document) => "subscriptions.shortened:" + document.ToString("D");
+
+    public string Module => ModuleIds.Subscriptions;
+
+    public async Task RefreshAsync(ITodoSink sink, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        if (!host.Actor.Has(SubscriptionsModule.Read) || !host.Actor.Has(SubscriptionScope.ReadInvoices))
+        {
+            return;
+        }
+
+        var live = new List<string>();
+        foreach (var (name, document) in await runner.ShortenedDraftsAsync(ct))
+        {
+            live.Add(KeyOf(document));
+            await sink.RaiseAsync(
+                new TodoSignal(KeyOf(document), Module, Kind, "subscriptions.Todo.Shortened")
+                {
+                    Args = [name],
+                    Record = new RecordRef(InvoicingDocuments.Invoice, document),
+                    ActionKey = "subscriptions.Todo.Failed.Open",
+                    ActionHref = "/Open/" + InvoicingDocuments.Invoice + "/" + document.ToString("D"),
+                    Icon = SubscriptionsModule.SubscriptionIcon,
+                    Severity = TodoSeverity.Warn,
+                    Permission = SubscriptionScope.WriteInvoices,
+                },
+                ct);
+        }
+
+        await sink.ResolveMissingAsync(Module, Kind, live, ct);
+    }
+}

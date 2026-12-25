@@ -89,6 +89,9 @@ namespace MatBiz.Subscriptions.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateOnly>("AnchorDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -170,6 +173,9 @@ namespace MatBiz.Subscriptions.Data.Migrations
                     b.Property<string>("IntroText")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<DateOnly?>("InvoicedTo")
+                        .HasColumnType("date");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(1000)

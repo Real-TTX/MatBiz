@@ -66,8 +66,11 @@ public sealed record SubscriptionDto
 
     public RecurrenceInterval Interval { get; init; }
 
-    /// <summary>The first date; every other one is counted from it.</summary>
+    /// <summary>The first date.</summary>
     public DateOnly StartDate { get; init; }
+
+    /// <summary>The last day that has its invoice; null before the first one. After a change of the interval it goes on the day after.</summary>
+    public DateOnly? InvoicedTo { get; init; }
 
     /// <summary>The last day; null for none.</summary>
     public DateOnly? EndDate { get; init; }
@@ -265,11 +268,13 @@ public sealed record SubscriptionInput
     /// <summary>The currency; null for the one of the company.</summary>
     public string? Currency { get; init; }
 
+    /// <summary>Net or gross prices; net when it says nothing, as for a document.</summary>
     public PriceMode PriceMode { get; init; } = PriceMode.Net;
 
     /// <summary>The tax case of the invoices; null for the one of the customer.</summary>
     public string? TaxCase { get; init; }
 
+    /// <summary>The reason of a tax exemption; it is on the invoice when its tax case, or the one of a line, needs it.</summary>
     public string? ExemptionReason { get; init; }
 
     public decimal? DiscountPercent { get; init; }
@@ -305,6 +310,7 @@ public sealed record SubscriptionRunDto
     /// <summary>Its number; null for a draft, and without the right to read invoices.</summary>
     public string? DocumentNumber { get; init; }
 
+    /// <summary>Why there is no invoice, or what still has to be done with the draft.</summary>
     public string? Message { get; init; }
 
     /// <summary>Whether a person asked for it.</summary>
@@ -326,7 +332,8 @@ public sealed record RunInput(DateOnly? Date = null);
 /// <param name="DocumentNumber">Its number; null for a draft.</param>
 /// <param name="Error">Why there is no invoice.</param>
 /// <param name="Existing">Whether the invoice of the date was there already.</param>
-public sealed record RunResultDto(DateOnly Date, Guid? DocumentId, string? DocumentNumber, string? Error = null, bool Existing = false);
+/// <param name="Note">What still has to be done with the draft: the last period of a contract that ends within it is never issued by itself.</param>
+public sealed record RunResultDto(DateOnly Date, Guid? DocumentId, string? DocumentNumber, string? Error = null, bool Existing = false, string? Note = null);
 
 /// <summary>The notice for a contract.</summary>
 /// <param name="CancelledOn">The day it was given; null for today.</param>

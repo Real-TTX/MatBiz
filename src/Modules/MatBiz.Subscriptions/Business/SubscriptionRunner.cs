@@ -53,13 +53,14 @@ public sealed partial class SubscriptionRunner
     // ------------------------------------------------------------------------------------------------------------- the pass of the scheduler
 
     /// <summary>
-    /// Every active subscription whose date has come makes its invoices, one per date; then the mails that wait go to the mail service, and what is behind its end is
-    /// over. Returns how many invoices were made.
+    /// Every active subscription whose date has come makes its invoices, one per date, but none for a date before the module came on; then the mails that wait go to the
+    /// mail service, and what is behind its end is over. Returns how many invoices were made.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<int> RunDueAsync(CancellationToken ct = default)
     {
         _scope.Demand(SubscriptionsModule.Run);
+        await CatchUpNothingAsync(ct);
         var made = 0;
         foreach (var id in await DueAsync(null, ct))
         {
@@ -173,7 +174,7 @@ public sealed partial class SubscriptionRunner
             if (held.NextRunDate == date)
             {
                 // whatever set it back: this date has its invoice, on to the next one
-                held.NextRunDate = SubscriptionScope.NextFrom(held, Recurrence.After(held.StartDate, held.Interval, date));
+                held.NextRunDate = SubscriptionScope.NextFrom(held, date.AddDays(1));
                 SubscriptionService.Forget(held);
                 await db.SaveChangesAsync(ct);
             }
@@ -181,7 +182,8 @@ public sealed partial class SubscriptionRunner
             return there;
         }
 
-        if (held.Status != SubscriptionStatus.Active || held.NextRunDate != date)
+        // a date of the time the module was off is not made up for, also when it came on in this very moment
+        if (held.Status != SubscriptionStatus.Active || held.NextRunDate != date || (!manual && date < await _scope.FirstDayAsync(ct)))
         {
             throw Moved();
         }
@@ -192,17 +194,24 @@ public sealed partial class SubscriptionRunner
             throw new BizException("no_lines", "subscriptions.Error.NoLines");
         }
 
+        SubscriptionScope.DemandUnlocked(await _scope.Contacts.FindAsync(held.ContactAppId, ct));
+
+        // the period ends with the contract; whether a shortened one costs the full price is not decided here, so a person looks at it before it is issued
+        var period = SubscriptionScope.PeriodOf(held, date);
+        var (issues, sends) = (held.AutoIssue && !period.Shortened, held.AutoSend && !period.Shortened);
+        var language = await _scope.CompanyLanguageAsync(ct);
+        var note = period.Shortened ? Text.In(language, "subscriptions.Run.Shortened", SubscriptionScope.Day(period.To, language)) : null;
         var input = await _scope.InvoiceAsync(held, date, ct);
-        if (held.AutoSend && string.IsNullOrWhiteSpace(input.Contact?.InvoiceEmail) && string.IsNullOrWhiteSpace(input.Contact?.Email))
+        if (sends && string.IsNullOrWhiteSpace(input.Contact?.InvoiceEmail) && string.IsNullOrWhiteSpace(input.Contact?.Email))
         {
-            throw new BizException("no_email", "subscriptions.Error.NoEmail", input.Contact?.Name ?? held.Name);
+            throw new BizException("no_email", "subscriptions.Error.NoEmail");
         }
 
         // the lines of the template have ids of their own, those of the invoice are new
         input = input with { Lines = [.. input.Lines.Select(l => l with { Id = null })] };
         var documents = _scope.Documents;
         var invoice = await documents.CreateAsync(InvoicingDocuments.Invoice, input, ct);
-        if (held.AutoIssue)
+        if (issues)
         {
             invoice = await documents.TransitionAsync(invoice.Id, InvoiceActions.Issue, invoice.Revision, ct: ct);
         }
@@ -216,26 +225,28 @@ public sealed partial class SubscriptionRunner
             Status = SubscriptionRunStatus.Created,
             DocumentAppId = invoice.Id,
             DocumentNumber = invoice.Number,
+            Message = note,
             IsManual = manual,
-            MailState = held.AutoIssue && held.AutoSend ? SubscriptionMailState.Pending : SubscriptionMailState.None,
+            MailState = issues && sends ? SubscriptionMailState.Pending : SubscriptionMailState.None,
         };
         db.Add(run);
         SubscriptionService.Forget(held);
         held.CreatedCount++;
         held.LastRunDate = _scope.Now;
         (held.NetAmount, held.GrossAmount) = (invoice.Totals.Net, invoice.Totals.Gross);
-        held.NextRunDate = SubscriptionScope.NextFrom(held, Recurrence.After(held.StartDate, held.Interval, date));
+        held.InvoicedTo = period.To;
+        held.NextRunDate = SubscriptionScope.NextFrom(held, date.AddDays(1));
         db.Publish(SubscriptionsEvents.RunCreated, 1, new SubscriptionRunEvent
         {
             Id = run.AppId,
             SubscriptionId = held.AppId,
-            Name = invoice.Number is { } number ? held.Name + ": " + number : held.Name,
+            Name = (invoice.Number ?? note) is { } more ? held.Name + ": " + more : held.Name,
             ScheduledDate = date,
             DocumentId = invoice.Id,
             DocumentNumber = invoice.Number,
         });
         await db.SaveChangesAsync(ct);
-        return new RunResultDto(date, invoice.Id, invoice.Number);
+        return new RunResultDto(date, invoice.Id, invoice.Number, Note: note);
     }
 
     /// <summary>
@@ -297,10 +308,27 @@ public sealed partial class SubscriptionRunner
     }
 
     /// <summary>The invoice <paramref name="date"/> has already; null for none.</summary>
-    private static async Task<RunResultDto?> ExistingAsync(SubscriptionsDbContext db, long subscription, DateOnly date, CancellationToken ct) =>
-        await db.SubscriptionRun.AsNoTracking().FirstOrDefaultAsync(r => r.SubscriptionId == subscription && r.ScheduledDate == date && r.Status == SubscriptionRunStatus.Created, ct) is { } run
-            ? new RunResultDto(date, run.DocumentAppId, run.DocumentNumber, Existing: true)
-            : null;
+    private async Task<RunResultDto?> ExistingAsync(SubscriptionsDbContext db, long subscription, DateOnly date, CancellationToken ct)
+    {
+        var run = await db.SubscriptionRun.AsNoTracking().FirstOrDefaultAsync(r => r.SubscriptionId == subscription && r.ScheduledDate == date && r.Status == SubscriptionRunStatus.Created, ct);
+        if (run is null)
+        {
+            return null;
+        }
+
+        var number = run.DocumentNumber ?? (await IssuedMeanwhileAsync([run], ct)).GetValueOrDefault(run.DocumentAppId ?? Guid.Empty);
+        return new RunResultDto(date, run.DocumentAppId, number, Existing: true, Note: number is null ? run.Message : null);
+    }
+
+    /// <summary>The numbers of the invoices of <paramref name="runs"/> that were drafts then and are issued now, for whoever may read invoices.</summary>
+    private async Task<Dictionary<Guid, string>> IssuedMeanwhileAsync(IEnumerable<SubscriptionRun> runs, CancellationToken ct)
+    {
+        var drafts = runs.Where(r => r is { Status: SubscriptionRunStatus.Created, DocumentNumber: null, DocumentAppId: not null }).Select(r => r.DocumentAppId!.Value).ToList();
+        return drafts.Count == 0 || !_scope.Actor.Has(SubscriptionScope.ReadInvoices)
+            ? []
+            : (await _scope.Documents.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], Ids: drafts), ct))
+                .Where(d => d.Number is not null).ToDictionary(d => d.Id, d => d.Number!);
+    }
 
     /// <summary>What is written down: everything but a stop, what moved meanwhile, and what the person may not do.</summary>
     private static bool IsFailure(Exception ex, bool manual, CancellationToken ct) => ex switch
@@ -407,10 +435,9 @@ public sealed partial class SubscriptionRunner
                 {
                     Id = run.AppId,
                     SubscriptionId = run.Subscription.AppId,
-                    Name = run.Subscription.Name + ": " + Text.In(await _scope.CompanyLanguageAsync(ct), "subscriptions.Notice.MailFailed", run.DocumentNumber ?? string.Empty),
+                    // who hears of it may not read invoices: which one it is stands behind the run
+                    Name = run.Subscription.Name + ": " + Text.In(await _scope.CompanyLanguageAsync(ct), "subscriptions.Notice.MailFailed"),
                     ScheduledDate = run.ScheduledDate,
-                    DocumentId = run.DocumentAppId,
-                    DocumentNumber = run.DocumentNumber,
                     Error = problem,
                 });
             }
@@ -515,31 +542,60 @@ public sealed partial class SubscriptionRunner
     // ------------------------------------------------------------------------------------------------------------- the module comes on, the runs
 
     /// <summary>
-    /// The module came on again: every active subscription goes on with its next date from today, and a mail that waited since before is left to a person. Safe to run
-    /// again.
+    /// What the module did not do while it was off is not made up for: every active subscription goes on with its first date since the module is on, and a mail that
+    /// waited since before is left to a person. It holds from what is stored, so it runs when the module comes on and before every pass: a switch that stopped in
+    /// between, or a pass that was faster, makes no invoice of that time.
     /// </summary>
     internal async Task CatchUpNothingAsync(CancellationToken ct)
     {
-        Db.ChangeTracker.Clear();
-        var today = await _scope.TodayAsync(ct);
-        var language = await _scope.CompanyLanguageAsync(ct);
-        foreach (var id in await Db.Subscription.AsNoTracking().Where(s => s.Status == SubscriptionStatus.Active && s.NextRunDate < today).Select(s => s.Id).ToListAsync(ct))
+        if (await _scope.OnSinceAsync(ct) is not { } since || await _scope.FirstDayAsync(ct) is not { } first)
         {
-            var last = await Db.SubscriptionRun.Where(r => r.SubscriptionId == id && r.Status == SubscriptionRunStatus.Created).MaxAsync(r => (DateOnly?)r.ScheduledDate, ct);
-            await HoldAsync(id, s => s.Status == SubscriptionStatus.Active && s.NextRunDate < today, s =>
+            return;
+        }
+
+        Db.ChangeTracker.Clear();
+        foreach (var id in await Db.Subscription.AsNoTracking().Where(s => s.Status == SubscriptionStatus.Active && s.NextRunDate < first).Select(s => s.Id).ToListAsync(ct))
+        {
+            await HoldAsync(id, s => s.Status == SubscriptionStatus.Active && s.NextRunDate < first, s =>
             {
-                s.NextRunDate = SubscriptionScope.NextFromToday(s, last, today);
+                s.NextRunDate = SubscriptionScope.NextFrom(s, first);
                 SubscriptionService.Forget(s);
             }, ct);
         }
 
         Db.ChangeTracker.Clear();
-        foreach (var run in await Db.SubscriptionRun.Include(r => r.Subscription).Where(r => r.MailState == SubscriptionMailState.Pending).ToListAsync(ct))
+        foreach (var id in await Db.SubscriptionRun.AsNoTracking().Where(r => r.MailState == SubscriptionMailState.Pending && r.RunDate < since).Select(r => r.Id).ToListAsync(ct))
         {
-            (run.MailState, run.MailError, run.MailAfterDate) = (SubscriptionMailState.Failed, Text.In(language, "subscriptions.Error.MailWasOff"), null);
+            var problem = Text.In(await _scope.CompanyLanguageAsync(ct), "subscriptions.Error.MailWasOff");
+            Db.ChangeTracker.Clear();
+            await using var transaction = await Db.Database.BeginTransactionAsync(ct);
+            var run = await Db.SubscriptionRun.Include(r => r.Subscription).FirstOrDefaultAsync(r => r.Id == id, ct);
+            if (run is not null && await Db.LockAsync(run, ct) && run.MailState == SubscriptionMailState.Pending)
+            {
+                (run.MailState, run.MailError, run.MailAfterDate) = (SubscriptionMailState.Failed, problem, null);
+                await Db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+        }
+    }
+
+    /// <summary>The drafts of a shortened last period nobody has issued yet: the name of the subscription and the invoice, the latest first.</summary>
+    internal async Task<IReadOnlyList<(string Name, Guid DocumentId)>> ShortenedDraftsAsync(CancellationToken ct)
+    {
+        _scope.Demand(SubscriptionsModule.Read, SubscriptionScope.ReadInvoices);
+        var runs = await Db.SubscriptionRun.AsNoTracking().Include(r => r.Subscription)
+            .Where(r => r.Status == SubscriptionRunStatus.Created && r.Message != null && r.DocumentAppId != null).OrderByDescending(r => r.Id).Take(MaxRuns).ToListAsync(ct);
+        var issued = await IssuedMeanwhileAsync(runs, ct);
+        var drafts = new List<(string, Guid)>();
+        foreach (var run in runs.Where(r => !issued.ContainsKey(r.DocumentAppId!.Value)))
+        {
+            if (await _scope.Documents.GetAsync(run.DocumentAppId!.Value, ct) is { IssuedAt: null, Phase: DocumentPhase.Draft })
+            {
+                drafts.Add((run.Subscription!.Name, run.DocumentAppId!.Value));
+            }
         }
 
-        await Db.SaveChangesAsync(ct);
+        return drafts;
     }
 
     /// <summary>The runs of a subscription, the last one first.</summary>
@@ -549,7 +605,9 @@ public sealed partial class SubscriptionRunner
         _scope.Demand(SubscriptionsModule.Read);
         var subscription = await Db.Subscription.AsNoTracking().Where(s => s.AppId == appId).Select(s => (long?)s.Id).FirstOrDefaultAsync(ct) ?? throw SubscriptionScope.NotFound();
         var numbers = _scope.Actor.Has(SubscriptionScope.ReadInvoices);
-        var runs = await Db.SubscriptionRun.AsNoTracking().Where(r => r.SubscriptionId == subscription).OrderByDescending(r => r.RunDate).ThenByDescending(r => r.Id).Take(MaxRuns).ToListAsync(ct);
+        List<SubscriptionRun> runs = await Db.SubscriptionRun.AsNoTracking().Where(r => r.SubscriptionId == subscription).OrderByDescending(r => r.RunDate).ThenByDescending(r => r.Id).Take(MaxRuns).ToListAsync(ct);
+        var issued = await IssuedMeanwhileAsync(runs, ct);
+        string? NumberOf(SubscriptionRun run) => run.DocumentNumber ?? issued.GetValueOrDefault(run.DocumentAppId ?? Guid.Empty);
         return
         [
             .. runs.Select(r => new SubscriptionRunDto
@@ -559,8 +617,10 @@ public sealed partial class SubscriptionRunner
                 RunDate = r.RunDate,
                 Status = r.Status,
                 DocumentId = r.DocumentAppId,
-                DocumentNumber = numbers ? r.DocumentNumber : null,
-                Message = r.Message,
+                DocumentNumber = numbers ? NumberOf(r) : null,
+
+                // once the draft is issued there is nothing more to do with it
+                Message = r.Status == SubscriptionRunStatus.Created && NumberOf(r) is not null ? null : r.Message,
                 IsManual = r.IsManual,
                 Mail = r.MailState,
                 MailError = r.MailError,

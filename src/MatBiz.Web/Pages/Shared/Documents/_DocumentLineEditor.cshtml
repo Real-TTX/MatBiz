@@ -91,7 +91,7 @@
                 @if (Model.Type.ShowPrices)
                 {
                 <div class="mat-field">
-                    <span class="mat-label">@L["doc.Line.UnitPrice"]</span>
+                    <span class="mat-label">@(Model.UnitPriceLabel ?? L["doc.Line.UnitPrice"].Value)</span>
                     <span class="mat-nowrap" data-doc-fixed-price>@DocumentFormat.Money(Model.UnitPrice, Model.Document.Currency, Model.Language)@(string.IsNullOrEmpty(Model.Unit) ? string.Empty : " / " + Model.Unit)</span>
                 </div>
                 }
@@ -133,7 +133,7 @@
                 <mat-field name="Line.Quantity" label="@L["doc.Line.Quantity"]" value="@form.Quantity" inputmode="decimal" maxlength="24" />
                 <mat-field name="Line.Unit" label="@L["doc.Line.Unit"]" value="@form.Unit" maxlength="40" />
                 <div class="mat-field@(priceError is null ? string.Empty : " is-invalid")">
-                    <label class="mat-label" for="Line_UnitPrice">@L["doc.Line.UnitPrice"]</label>
+                    <label class="mat-label" for="Line_UnitPrice">@(Model.UnitPriceLabel ?? L["doc.Line.UnitPrice"].Value)</label>
                     <input class="mat-input" id="Line_UnitPrice" name="Line.UnitPrice" value="@form.UnitPrice" inputmode="decimal" maxlength="24"
                            aria-invalid="@(priceError is null ? null : "true")" aria-describedby="Line_UnitPrice-hint Line_UnitPrice-error" />
                     <span class="mat-hint" id="Line_UnitPrice-hint" data-doc-price-hint hidden="@(Model.PriceHint is null)">@Model.PriceHint</span>

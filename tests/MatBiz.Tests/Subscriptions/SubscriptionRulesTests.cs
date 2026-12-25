@@ -1,0 +1,317 @@
+using MatBill.Domain.Billing;
+using MatBiz.Contacts.Business;
+using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Subscriptions;
+using MatBiz.Contracts.Todos;
+using MatBiz.Domain.Documents;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Todos;
+using MatBiz.Subscriptions.Business;
+using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
+
+namespace MatBiz.Tests.Subscriptions;
+
+/// <summary>What the review of E-04 found in the rules: the time the module was off, a changed series, the tax of the invoices, the last period, a customer that is gone.</summary>
+[Collection(SubscriptionsCollection.Name)]
+public sealed class SubscriptionRulesTests(SubscriptionsFactory app)
+{
+    private const string Reason = "Steuerfrei nach \u00a7 4 Nr. 21 UStG";
+
+    private static DateOnly Day(int month, int day, int year = 2026) => new(year, month, day);
+
+    [DatabaseFact]
+    public async Task A_pass_right_after_the_module_came_on_makes_up_for_nothing_whatever_became_of_the_switch()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        app.Transport.IsAvailable = false;
+        SubscriptionDto made;
+        try
+        {
+            made = await app.StartedAsync(admin, s => s with { AutoSend = true }, await app.CustomerAsync(admin, c => c with { Email = "abo-off@example.com" }));
+            Assert.Equal(1, await app.PassAsync(company));
+        }
+        finally
+        {
+            app.Transport.IsAvailable = true;
+        }
+
+        // the module was off since then and came on today, but the process ended before anybody told the subscriptions
+        app.GoTo(Day(9, 20));
+        var now = app.Clock.GetUtcNow().UtcDateTime;
+        await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlAsync(
+            $"""UPDATE kernel."ModuleState" SET "EnabledDate" = {now} WHERE "CompanyId" = {company} AND "ModuleId" = 'subscriptions'"""));
+        Assert.Equal(0, await app.PassAsync(company));
+        Assert.Single(await app.InvoicesAsync(admin));
+        Assert.Equal(Day(10, 15), (await app.StoredAsync(admin, made.Id)).NextRunDate);
+        var run = Assert.Single(await app.RunsAsync(admin, made.Id));
+        Assert.Equal((SubscriptionMailState.Failed, "Das Modul war aus: sende die Rechnung von Hand."), (run.Mail, run.MailError));
+
+        // what is due since it is on is made up for as ever, also when the server was off for a while
+        app.GoTo(Day(11, 20));
+        Assert.Equal(2, await app.PassAsync(company));
+    }
+
+    [DatabaseFact]
+    public async Task A_new_interval_goes_on_the_day_after_the_last_invoiced_period()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin);
+        await app.PassAsync(company);
+        Assert.Equal(Day(7, 14), (await app.StoredAsync(admin, made.Id)).InvoicedTo);
+
+        // monthly, invoiced to 14 July, and now yearly: not in a year, and nothing of June again
+        var yearly = await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Yearly });
+        Assert.Equal(Day(7, 15), yearly.NextRunDate);
+        Assert.Equal([Day(7, 15), Day(7, 15, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(made.Id, 2)));
+
+        // another first date changes nothing once there is an invoice
+        Assert.Equal(Day(7, 15), (await ChangeAsync(admin, made.Id, s => s with { StartDate = Day(7, 1) })).NextRunDate);
+        app.GoTo(Day(7, 15));
+        Assert.Equal(1, await app.PassAsync(company));
+
+        // back to weekly, while the year is paid: after it, also when it was paused for the change
+        await app.SubsAsync(admin, s => s.PauseAsync(made.Id));
+        await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Weekly });
+        Assert.Equal(Day(7, 15, 2027), (await app.SubsAsync(admin, s => s.ResumeAsync(made.Id))).NextRunDate);
+        app.GoTo(Day(7, 22, 2027));
+        Assert.Equal(2, await app.PassAsync(company));
+        var periods = (await app.InvoicesAsync(admin)).Select(i => (i.SupplyDate, i.SupplyDateTo)).ToList();
+        Assert.Equal(
+            [(Day(6, 15), Day(7, 14)), (Day(7, 15), Day(7, 14, 2027)), (Day(7, 15, 2027), Day(7, 21, 2027)), (Day(7, 22, 2027), Day(7, 28, 2027))],
+            periods.Select(p => (p.SupplyDate!.Value, p.SupplyDateTo!.Value)));
+    }
+
+    [DatabaseFact]
+    public async Task A_new_interval_before_the_first_invoice_leaves_no_day_out()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+
+        // from 1 January, started in June: the next date is 1 July, also as a yearly one
+        var made = await app.StartedAsync(admin, s => s with { StartDate = Day(1, 1) });
+        Assert.Equal(Day(7, 1), made.NextRunDate);
+        Assert.Equal(Day(7, 1), (await ChangeAsync(admin, made.Id, s => s with { Interval = RecurrenceInterval.Yearly })).NextRunDate);
+
+        // a new first date counts while there is no invoice
+        Assert.Equal(Day(8, 1), (await ChangeAsync(admin, made.Id, s => s with { StartDate = Day(8, 1) })).NextRunDate);
+    }
+
+    [DatabaseFact]
+    public async Task A_series_after_an_invoice_of_the_31st_stays_at_the_end_of_the_month()
+    {
+        var company = await app.SubscriptionCompanyAsync(Day(1, 31, 2027));
+        var admin = TestActors.Admin(company);
+        var invoice = await app.InvoiceAsync(admin);
+        var made = await app.SubsAsync(admin, s => s.FromInvoiceAsync(invoice.Id, new FromInvoiceInput()));
+        Assert.Equal(Day(2, 28, 2027), made.StartDate);
+        await app.SubsAsync(admin, s => s.ResumeAsync(made.Id));
+        Assert.Equal([Day(2, 28, 2027), Day(3, 31, 2027), Day(4, 30, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(made.Id, 3)));
+        app.GoTo(Day(3, 31, 2027));
+        Assert.Equal(2, await app.PassAsync(company));
+        Assert.Equal((Day(2, 28, 2027), Day(3, 30, 2027)), Period((await app.InvoicesAsync(admin))[1]));
+
+        // another first date is one of its own
+        var other = await app.SubsAsync(admin, s => s.FromInvoiceAsync(invoice.Id, new FromInvoiceInput(StartDate: Day(4, 5, 2027))));
+        Assert.Equal([Day(4, 5, 2027), Day(5, 5, 2027)], await app.SubsAsync(admin, s => s.UpcomingAsync(other.Id, 2)));
+    }
+
+    [DatabaseFact]
+    public async Task The_last_period_ends_with_the_contract_and_its_invoice_waits_for_a_person()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { EndDate = Day(7, 20), AutoSend = true }, await app.CustomerAsync(admin, c => c with { Email = "abo-end@example.com" }));
+        Assert.Equal((Day(7, 15), Day(7, 20)), await app.SubsAsync(admin, s => s.ShortenedByAsync(made.Id, Day(7, 20))));
+        Assert.Null(await app.SubsAsync(admin, s => s.ShortenedByAsync(made.Id, Day(8, 14))));
+        app.GoTo(Day(7, 15));
+        Assert.Equal(2, await app.PassAsync(company));
+
+        var invoices = await app.InvoicesAsync(admin);
+        Assert.Equal((DocumentPhase.Issued, DocumentPhase.Draft), (invoices[0].Phase, invoices[1].Phase));
+        Assert.Equal((Day(7, 15), Day(7, 20)), Period(invoices[1]));
+        Assert.Equal("Wartungsvertrag \u00b7 15.07.2026 bis 20.07.2026", invoices[1].Subject);
+        var run = (await app.RunsAsync(admin, made.Id))[0];
+        const string told = "Der Vertrag endet am 20.07.2026 mitten im Zeitraum: pr\u00fcf den Betrag und stell die Rechnung aus.";
+        Assert.Equal((SubscriptionRunStatus.Created, told, SubscriptionMailState.None), (run.Status, run.Message, run.Mail));
+        var stored = await app.StoredAsync(admin, made.Id);
+        Assert.Equal((null, Day(7, 20), null), (stored.NextRunDate, stored.InvoicedTo, stored.LastError));
+
+        // it stands under "Zu erledigen" until somebody issues it; the run has its number then and nothing more to say
+        var point = Assert.Single(await TodosAsync(company, admin));
+        Assert.Equal(("Pr\u00fcf die letzte Rechnung von Wartung und stell sie aus.", $"/Open/{InvoicingDocuments.Invoice}/{invoices[1].Id}"), (point.Title, point.ActionHref));
+        var issued = await app.IssueAsync(admin, invoices[1]);
+        Assert.Empty(await TodosAsync(company, admin));
+        run = (await app.RunsAsync(admin, made.Id))[0];
+        Assert.Equal((issued.Number, null), (run.DocumentNumber, run.Message));
+    }
+
+    [DatabaseFact]
+    public async Task A_draft_that_was_issued_later_has_its_number_in_the_run()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { AutoIssue = false });
+        await app.PassAsync(company);
+        Assert.Null(Assert.Single(await app.RunsAsync(admin, made.Id)).DocumentNumber);
+        var issued = await app.IssueAsync(admin, Assert.Single(await app.InvoicesAsync(admin)));
+        Assert.Equal(issued.Number, Assert.Single(await app.RunsAsync(admin, made.Id)).DocumentNumber);
+        Assert.Equal((issued.Number, true), await AgainAsync(admin));
+
+        // nobody learns it without the right to read invoices
+        var runs = TestActors.Person(company, "subscriptions.read", "subscriptions.run", "invoicing.write");
+        Assert.Null(Assert.Single(await app.RunsAsync(runs, made.Id)).DocumentNumber);
+        Assert.Equal((null, true), await AgainAsync(runs));
+
+        async Task<(string?, bool)> AgainAsync(BizActor actor)
+        {
+            var again = await app.RunnerAsync(actor, r => r.RunAsync(made.Id, date: Today));
+            return (again.DocumentNumber, again.Existing);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_reason_of_a_tax_exemption_reaches_the_invoice_whoever_needs_it()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+
+        // a line without tax in an invoice with tax goes on with its reason
+        var course = Line("Kurs", 1m, 300m) with { TaxCase = "exempt" };
+        var input = await app.InputAsync(admin, InvoicingDocuments.Invoice, await app.CustomerAsync(admin), Line("Buch", 1m, 20m), course) with { ExemptionReason = Reason };
+        var source = await app.IssueAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(InvoicingDocuments.Invoice, input)));
+        var goesOn = await app.SubsAsync(admin, s => s.FromInvoiceAsync(source.Id, new FromInvoiceInput()));
+        Assert.Equal((null, Reason), (goesOn.TaxCase, goesOn.ExemptionReason));
+
+        // a customer without tax: by itself nothing is issued without the reason, so it does not start before it is there
+        var exempt = await app.CustomerAsync(admin, c => c with { TaxCase = "exempt" });
+        var made = await app.StartedAsync(admin, s => s with { Start = false }, exempt);
+        Assert.Equal("exemption_reason", await CodeAsync(() => app.SubsAsync(admin, s => s.ResumeAsync(made.Id))));
+        Assert.Equal(SubscriptionStatus.Paused, (await app.StoredAsync(admin, made.Id)).Status);
+        Assert.Equal("exemption_reason", await CodeAsync(() => app.StartedAsync(admin, contact: exempt)));
+        await ChangeAsync(admin, made.Id, s => s with { ExemptionReason = Reason });
+        await app.SubsAsync(admin, s => s.ResumeAsync(made.Id));
+
+        // who needs no reason has none on the invoice
+        await app.StartedAsync(admin, s => s with { ExemptionReason = Reason, Title = "Mit Steuer" });
+        await app.SubsAsync(admin, s => s.ResumeAsync(goesOn.Id));
+        app.GoTo(Day(7, 15));
+        Assert.Equal(5, await app.PassAsync(company));
+        var invoices = (await app.InvoicesAsync(admin)).Where(i => i.Id != source.Id).ToList();
+        Assert.All(invoices, i => Assert.Equal(DocumentPhase.Issued, i.Phase));
+        Assert.Equal((2, 3), (invoices.Count(i => i.Subject?.StartsWith("Mit Steuer", StringComparison.Ordinal) == true && i.ExemptionReason is null), invoices.Count(i => i.ExemptionReason == Reason)));
+    }
+
+    [DatabaseFact]
+    public async Task Without_a_tax_case_of_its_own_a_subscription_is_a_service()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var french = await app.CustomerAsync(admin, c => c with { Name = "Lune SARL", Country = "FR", City = "Paris", PostalCode = "75001", VatId = "FR40303265045" });
+        await app.StartedAsync(admin, contact: french);
+
+        // what somebody chose counts, at the subscription and at the contact
+        await app.StartedAsync(admin, s => s with { TaxCase = "intra-eu-supply" }, french);
+        await app.StartedAsync(admin, contact: await app.CustomerAsync(admin, c => c with { Country = "FR", VatId = "FR40303265045", TaxCase = "intra-eu-supply" }));
+        await app.PassAsync(company);
+        var invoices = await app.InvoicesAsync(admin);
+        Assert.Equal(["eu-service", "intra-eu-supply", "intra-eu-supply"], invoices.Select(i => i.TaxCase));
+
+        // an invoice over goods goes on over goods, one over the service follows the customer
+        Assert.Equal("intra-eu-supply", (await app.SubsAsync(admin, s => s.PrepareFromInvoiceAsync(invoices[1].Id, new FromInvoiceInput()))).TaxCase);
+        Assert.Null((await app.SubsAsync(admin, s => s.PrepareFromInvoiceAsync(invoices[0].Id, new FromInvoiceInput()))).TaxCase);
+    }
+
+    [DatabaseFact]
+    public async Task A_locked_customer_gets_no_further_invoice()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin);
+        await app.PassAsync(company);
+        Assert.Equal(ContactRemoval.Locked, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(made.ContactId)));
+        app.GoTo(Day(7, 15));
+        Assert.Equal(0, await app.PassAsync(company));
+        Assert.Single(await app.InvoicesAsync(admin));
+        const string told = "Der Kunde ist gesperrt: w\u00e4hl einen anderen oder beende das Abo.";
+        Assert.Equal((told, Day(7, 15)), ((await app.StoredAsync(admin, made.Id)).LastError, (await app.StoredAsync(admin, made.Id)).NextRunDate));
+        Assert.Equal("Ein Abo konnte keine Rechnung erstellen.", Assert.Single(await TodosAsync(company, admin)).Title);
+
+        // nor does it start for one; with another customer it goes on
+        await app.SubsAsync(admin, s => s.PauseAsync(made.Id));
+        Assert.Equal("contact_locked", await CodeAsync(() => app.SubsAsync(admin, s => s.ResumeAsync(made.Id))));
+        Assert.Equal("contact_locked", await CodeAsync(() => app.StartedAsync(admin, contact: made.ContactId)));
+        var other = await app.CustomerAsync(admin);
+        await ChangeAsync(admin, made.Id, s => s with { ContactId = other });
+        await app.SubsAsync(admin, s => s.ResumeAsync(made.Id));
+        Assert.Equal(1, await app.PassAsync(company));
+    }
+
+    [DatabaseFact]
+    public async Task What_everybody_who_reads_subscriptions_is_told_names_neither_the_invoice_nor_the_customer()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var made = await app.StartedAsync(admin, s => s with { AutoSend = true });
+        Assert.Equal(0, await app.PassAsync(company));
+        Assert.Equal("Der Kunde hat keine E-Mail-Adresse: trag sie beim Kontakt ein.", (await app.StoredAsync(admin, made.Id)).LastError);
+
+        // the mail of an invoice that could not be handed over, five times
+        await app.MoveCustomerAsync(admin, made.ContactId, "Elbchaussee 1", "abo-told@example.com");
+        app.Transport.IsAvailable = false;
+        try
+        {
+            await app.RunnerAsync(admin, r => r.RunAsync(made.Id));
+            for (var hour = 0; hour < 8; hour++)
+            {
+                app.Clock.Advance(TimeSpan.FromHours(4));
+                await app.PassAsync(company);
+            }
+        }
+        finally
+        {
+            app.Transport.IsAvailable = true;
+        }
+
+        var number = Assert.Single(await app.InvoicesAsync(admin)).Number!;
+        Assert.Equal(SubscriptionMailState.Failed, (await app.RunsAsync(admin, made.Id))[0].Mail);
+        var failed = (await app.TellsAsync(company)).Where(e => e.Type == SubscriptionsEvents.RunFailed).Select(e => e.Payload).ToList();
+        Assert.Equal(2, failed.Count);
+        Assert.Equal("Wartung: eine Rechnung ging nicht per E-Mail raus", failed[1].GetProperty("name").GetString());
+        Assert.All(failed, e =>
+        {
+            Assert.DoesNotContain(number, e.GetRawText(), StringComparison.Ordinal);
+            Assert.DoesNotContain("Elbblick", System.Text.RegularExpressions.Regex.Unescape(e.GetRawText()), StringComparison.Ordinal);
+            Assert.False(e.TryGetProperty("documentId", out var document) && document.ValueKind != System.Text.Json.JsonValueKind.Null);
+        });
+    }
+
+    private static (DateOnly, DateOnly) Period(DocumentDto invoice) => (invoice.SupplyDate!.Value, invoice.SupplyDateTo!.Value);
+
+    private async Task<List<TodoDto>> TodosAsync(long company, BizActor actor)
+    {
+        await app.Services.GetRequiredService<TodoRefresher>().RefreshAsync(company);
+        return [.. (await app.AsAsync(actor, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery()))).Items.Where(t => t.Module == ModuleIds.Subscriptions)];
+    }
+
+    /// <summary>Saves the whole template of a stored one again, with <paramref name="change"/>.</summary>
+    private async Task<SubscriptionDto> ChangeAsync(BizActor actor, Guid id, Func<SubscriptionInput, SubscriptionInput> change)
+    {
+        var s = await app.StoredAsync(actor, id);
+        var input = new SubscriptionInput
+        {
+            Id = s.Id, Name = s.Name, ContactId = s.ContactId, Interval = s.Interval, StartDate = s.StartDate, EndDate = s.EndDate, AutoIssue = s.AutoIssue, AutoSend = s.AutoSend, Title = s.Title,
+            StatePeriod = s.StatePeriod, TaxCase = s.TaxCase, ExemptionReason = s.ExemptionReason, PriceMode = s.PriceMode,
+            Lines = [.. s.Lines.Select(l => new DocumentLineInput { Id = l.Id, Kind = l.Kind, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Unit = l.Unit, RateClass = l.RateClass, TaxCase = l.TaxCase })],
+        };
+        return await app.SubsAsync(actor, x => x.SaveAsync(change(input), s.Revision));
+    }
+}

@@ -4,14 +4,17 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Subscriptions;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
 using MatBiz.Subscriptions.Data;
@@ -76,37 +79,54 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
 
     public static BizException NotFound() => new("not_found", "subscriptions.Error.NotFound");
 
+    /// <summary>Stops when nobody writes invoices for the customer any more: a contact is locked instead of deleted when an invoice names it.</summary>
+    /// <exception cref="BizException"><c>contact_locked</c> (field <c>ContactId</c>).</exception>
+    public static void DemandUnlocked(ContactRef? customer)
+    {
+        if (customer?.Status == ContactStatus.Locked)
+        {
+            throw new BizException("contact_locked", "subscriptions.Error.ContactLocked") { Field = nameof(SubscriptionInput.ContactId) };
+        }
+    }
+
     /// <summary>The subscription with its lines in their order.</summary>
     public static Task<Subscription?> LoadAsync(SubscriptionsDbContext context, Guid appId, CancellationToken ct) =>
         context.Subscription.Include(s => s.Lines.OrderBy(l => l.Position)).FirstOrDefaultAsync(s => s.AppId == appId, ct);
 
     // ------------------------------------------------------------------------------------------------------------- dates
 
-    /// <summary>The first date of the series on or after <paramref name="from"/>; null when its end comes first.</summary>
+    /// <summary>
+    /// The first date of the series on or after <paramref name="from"/>; null when its end comes first. No date lies before the first one, and none in a time that has
+    /// its invoice, whatever the clock says.
+    /// </summary>
     public static DateOnly? NextFrom(Subscription subscription, DateOnly from)
     {
-        var next = Recurrence.OnOrAfter(subscription.StartDate, subscription.Interval, from);
+        var open = subscription.InvoicedTo is { } to ? to.AddDays(1) : subscription.StartDate;
+        var next = Recurrence.OnOrAfter(subscription.AnchorDate, subscription.Interval, from > open ? from : open);
         return subscription.EndDate is { } end && next > end ? null : next;
     }
 
-    /// <summary>The last date that has its invoice; null for none.</summary>
-    public static Task<DateOnly?> LastInvoicedAsync(SubscriptionsDbContext context, Subscription subscription, CancellationToken ct) =>
-        subscription.Id == 0
-            ? Task.FromResult<DateOnly?>(null)
-            : context.SubscriptionRun.Where(r => r.SubscriptionId == subscription.Id && r.Status == SubscriptionRunStatus.Created).MaxAsync(r => (DateOnly?)r.ScheduledDate, ct);
-
-    /// <summary>
-    /// The next date from today: what was due before is not made up for (a start, the end of a pause, the module came on again), and a date that has its invoice
-    /// never comes again, also when the clock went back.
-    /// </summary>
-    public static DateOnly? NextFromToday(Subscription subscription, DateOnly? lastInvoiced, DateOnly today) =>
-        NextFrom(subscription, lastInvoiced is { } last && last >= today ? last.AddDays(1) : today);
-
-    /// <summary>The next date after the series itself changed: one that is due and failed stays due, one that has its invoice never comes again.</summary>
-    public static DateOnly? NextAfterChange(Subscription subscription, DateOnly? before, DateOnly? lastInvoiced, DateOnly today)
+    /// <summary>The period the invoice of <paramref name="date"/> is for: until the day before the next date, or until the contract ends (it is <c>Shortened</c> then).</summary>
+    public static (DateOnly From, DateOnly To, bool Shortened) PeriodOf(Subscription subscription, DateOnly date)
     {
-        var from = before is { } due && due < today ? due : today;
-        return NextFrom(subscription, lastInvoiced is { } last && last >= from ? last.AddDays(1) : from);
+        var (from, to) = Recurrence.Period(subscription.AnchorDate, subscription.Interval, date);
+        return subscription.EndDate is { } end && end < to && end >= from ? (from, end, true) : (from, to, false);
+    }
+
+    /// <summary>Since when the module is on (UTC); null when nobody ever switched it on.</summary>
+    public Task<DateTime?> OnSinceAsync(CancellationToken ct) => services.GetRequiredService<ModuleSwitchService>().OnSinceAsync(ModuleIds.Subscriptions, ct);
+
+    /// <summary>The day the module came on: the first one that makes invoices, the ones before are not made up for. Null when nobody ever switched it on.</summary>
+    public async Task<DateOnly?> FirstDayAsync(CancellationToken ct)
+    {
+        if (await OnSinceAsync(ct) is not { } since)
+        {
+            return null;
+        }
+
+        var day = DateOnly.FromDateTime(HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(since, DateTimeKind.Utc)), (await CompanyAsync(ct)).TimeZone));
+        var today = await TodayAsync(ct);
+        return day < today ? day : today;
     }
 
     // ------------------------------------------------------------------------------------------------------------- the invoice of a date
@@ -117,10 +137,10 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
     /// </summary>
     public async Task<DocumentInput> InvoiceAsync(Subscription subscription, DateOnly date, CancellationToken ct)
     {
-        const string type = InvoicingDocuments.Invoice;
-        var input = await Editor.ApplyContactAsync(type, await Editor.NewAsync(type, ct: ct), subscription.ContactAppId, ct: ct);
-        var (from, to) = Recurrence.Period(subscription.StartDate, subscription.Interval, date);
+        var input = await OfCustomerAsync(subscription.ContactAppId, ct);
+        var (from, to, _) = PeriodOf(subscription, date);
         var own = subscription.PaymentTermDays;
+        var taxCase = subscription.TaxCase ?? input.TaxCase;
         return input with
         {
             DocumentDate = date,
@@ -129,8 +149,8 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
             DueDate = null,
             Currency = subscription.Currency,
             PriceMode = subscription.PriceMode,
-            TaxCase = subscription.TaxCase ?? input.TaxCase,
-            ExemptionReason = subscription.TaxCase is null ? input.ExemptionReason : subscription.ExemptionReason,
+            TaxCase = taxCase,
+            ExemptionReason = await NeedsReasonAsync(subscription, taxCase, ct) ? subscription.ExemptionReason : null,
             DiscountPercent = subscription.DiscountPercent,
             DiscountAmount = subscription.DiscountAmount,
             DiscountLabel = subscription.DiscountLabel,
@@ -142,6 +162,33 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
             ClosingText = subscription.ClosingText,
             Lines = [.. subscription.Lines.OrderBy(l => l.Position).Select(LineInput)],
         };
+    }
+
+    /// <summary>
+    /// A new invoice for <paramref name="contact"/> as it is now. Its tax case is the one the contact has; without one it is proposed for a service, for what comes again
+    /// and again is one: a business in another country of the EU gets no "innergemeinschaftliche Lieferung" for its hosting.
+    /// </summary>
+    /// <exception cref="BizException"><c>not_found</c> (field <c>ContactId</c>).</exception>
+    public async Task<DocumentInput> OfCustomerAsync(Guid contact, CancellationToken ct)
+    {
+        const string type = InvoicingDocuments.Invoice;
+        var input = await Editor.ApplyContactAsync(type, await Editor.NewAsync(type, ct: ct), contact, ct: ct);
+        if ((await Contacts.SnapshotAsync(contact, ct: ct))?.TaxCase is { Length: > 0 } own && own == input.TaxCase)
+        {
+            return input;
+        }
+
+        var taxes = services.GetRequiredService<ITaxProfiles>();
+        var situation = await taxes.SituationAsync(TaxDirection.Output, input.Contact, SupplyKind.Service, ct);
+        return input with { TaxCase = TaxEngine.Suggest(await taxes.ForCompanyAsync(ct), situation) };
+    }
+
+    /// <summary>Whether the invoice has to say why it is without tax: for its own tax case or the one of a line. Nobody else's invoice prints the reason.</summary>
+    private async Task<bool> NeedsReasonAsync(Subscription subscription, string? taxCase, CancellationToken ct)
+    {
+        var profile = await services.GetRequiredService<ITaxProfiles>().ForCompanyAsync(ct);
+        return subscription.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.TaxCase).Append(taxCase)
+            .Any(c => profile.Case(c)?.Requires.HasFlag(TaxRequirement.ExemptionReason) == true);
     }
 
     private static string? SubjectOf(Subscription subscription, DateOnly from, DateOnly to, string language)
@@ -235,6 +282,7 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
         ContactName = contact,
         Interval = s.Interval,
         StartDate = s.StartDate,
+        InvoicedTo = s.InvoicedTo,
         EndDate = s.EndDate,
         NextRunDate = s.NextRunDate,
         Status = s.Status,

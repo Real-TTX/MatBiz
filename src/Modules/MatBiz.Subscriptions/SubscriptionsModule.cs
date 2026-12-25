@@ -114,6 +114,7 @@ public sealed class SubscriptionsModule : BizModule
         services.AddScoped(sp => new SubscriptionService(sp.GetRequiredService<SubscriptionScope>()));
         services.AddScoped(sp => new SubscriptionRunner(sp.GetRequiredService<SubscriptionScope>(), sp.GetRequiredService<ILogger<SubscriptionRunner>>()));
         services.AddTodoSource<SubscriptionTodoSource>();
+        services.AddTodoSource<ShortenedTodoSource>();
         services.AddSingleton(new ListSource(SubscriptionList.Id, Pages, (sp, _) => Task.FromResult(
             sp.GetRequiredService<IBizHost>().Actor.Has(Read) ? sp.GetRequiredService<SubscriptionService>().ListDefinition() : null)));
         services.AddDemoData<SubscriptionsDemo>();

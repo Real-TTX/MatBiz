@@ -28861,6 +28861,13 @@
             "type": "boolean",
             "description": "Whether the invoice of the date was there already.",
             "default": false
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What still has to be done with the draft: the last period of a contract that ends within it is never issued by itself."
           }
         },
         "description": "What a run did."
@@ -30122,7 +30129,15 @@
           },
           "startDate": {
             "type": "string",
-            "description": "The first date; every other one is counted from it.",
+            "description": "The first date.",
+            "format": "date"
+          },
+          "invoicedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day that has its invoice; null before the first one. After a change of the interval it goes on the day after.",
             "format": "date"
           },
           "endDate": {
@@ -30556,6 +30571,7 @@
             "description": "The currency; null for the one of the company."
           },
           "priceMode": {
+            "description": "Net or gross prices; net when it says nothing, as for a document.",
             "$ref": "#/components/schemas/PriceMode"
           },
           "taxCase": {
@@ -30569,7 +30585,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The reason of a tax exemption; it is on the invoice when its tax case, or the one of a line, needs it."
           },
           "discountPercent": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -30769,7 +30786,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Why there is no invoice, or what still has to be done with the draft."
           },
           "isManual": {
             "type": "boolean",
