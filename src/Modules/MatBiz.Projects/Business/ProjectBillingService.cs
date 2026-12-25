@@ -6,6 +6,7 @@ using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Projects;
+using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Projects;
 using MatBiz.Domain.Tax;

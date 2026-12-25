@@ -57,7 +57,7 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
     public IReadOnlyList<Choice> Persons { get; private set; } = [];
 
     /// <summary>The page the form goes back to.</summary>
-    public string Back => Origin switch
+    public string BackHref => Origin switch
     {
         ProjectView.FromAll => ProjectsModule.AllTimesPage,
         ProjectView.FromProject when (Stored?.ProjectId ?? Project) is { } project => ProjectView.Details(project, DetailsModel.TimesTab),
@@ -105,7 +105,7 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
             };
             Stored = Id is { } id ? await times.UpdateAsync(id, input, ct) : await times.BookAsync(input, ct);
             Flash(Text.T(Id is null ? "projects.Flash.Booked" : "projects.Flash.TimeSaved", ProjectView.Hours(Stored.Hours), Stored.ProjectName));
-            return Redirect(Back);
+            return Redirect(BackHref);
         },
         ex =>
         {
@@ -124,7 +124,7 @@ public sealed class EditModel(TimeService times, IBizHost host) : ProjectPageMod
             Stored = entry;
             await times.DeleteAsync(id, Revision, ct);
             Flash(Text.T("projects.Flash.TimeDeleted"));
-            return Redirect(Back);
+            return Redirect(BackHref);
         },
         ex =>
         {

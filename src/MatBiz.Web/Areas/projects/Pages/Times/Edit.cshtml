@@ -33,7 +33,7 @@
             </dl>
         </div>
     </div>
-    <div class="mat-btn-row mat-btn-row--plain"><a class="mat-btn mat-btn--secondary" href="@Model.Back">@L["projects.Back"]</a></div>
+    <div class="mat-btn-row mat-btn-row--plain"><a class="mat-btn mat-btn--secondary" href="@Model.BackHref">@L["projects.Back"]</a></div>
 }
 else
 {
@@ -57,6 +57,6 @@ else
                 <mat-field name="Billable" kind="switch" label="@L["projects.Field.Billable"]" value="@(Model.Billable ? "true" : "false")" full />
             </div>
         </div>
-        <mat-buttons save="@L["projects.Save"].Value" back="@Model.Back" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["projects.Time.Delete.Confirm"]" />
+        <mat-buttons save="@L["projects.Save"].Value" back="@Model.BackHref" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["projects.Time.Delete.Confirm"]" />
     </form>
 }
