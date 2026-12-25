@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/MatBiz.Automation/MatBiz.Automation.csproj" />
+    <Project Path="src/Modules/MatBiz.Bank/MatBiz.Bank.csproj" />
     <Project Path="src/Modules/MatBiz.Contacts/MatBiz.Contacts.csproj" />
     <Project Path="src/Modules/MatBiz.Documents/MatBiz.Documents.csproj" />
     <Project Path="src/Modules/MatBiz.Invoicing/MatBiz.Invoicing.csproj" />

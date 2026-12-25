@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Bank" (id "bank", E-06): statement files of the bank accounts, their movements and what these paid. -->
+
+</Project>

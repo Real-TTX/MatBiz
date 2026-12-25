@@ -20,6 +20,9 @@ public sealed record OpenItem(Guid Id, string Kind, string? Number, decimal Amou
 {
     /// <summary>What is still to pay.</summary>
     public decimal Rest => Amount - Paid;
+
+    /// <summary>More accounts of the other side: a partner may pay from several.</summary>
+    public IReadOnlyCollection<string> PartyIbans { get; init; } = [];
 }
 
 /// <summary>A booking as the matcher sees it.</summary>
@@ -130,7 +133,7 @@ public static partial class PaymentMatcher
                 reasons.Add(MatchReason.CashDiscount);
             }
 
-            if (iban.Length > 10 && string.Equals(iban, item.PartyIban?.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase))
+            if (iban.Length > 10 && item.PartyIbans.Append(item.PartyIban).Any(i => string.Equals(iban, i?.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase)))
             {
                 score += 25;
                 reasons.Add(MatchReason.PartnerIban);
@@ -233,5 +236,8 @@ public sealed class OpenItemSet
         Prepared = [.. items.Where(i => i.Rest > 0).Select(i => (i, PaymentMatcher.Compact(i.Number), PaymentMatcher.Tokens(i.PartyName)))];
     }
 
-    internal IReadOnlyList<(OpenItem Item, string Number, HashSet<string> Tokens)> Prepared { get; }
+    internal List<(OpenItem Item, string Number, HashSet<string> Tokens)> Prepared { get; }
+
+    /// <summary>Takes an item out: a booking settled it.</summary>
+    public void Remove(Guid id) => Prepared.RemoveAll(i => i.Item.Id == id);
 }

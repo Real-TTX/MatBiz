@@ -32,7 +32,7 @@ public sealed class HostileStatementTests
         }
 
         Assert.Equal(StatementProblem.Unreadable, Problem(StatementFile.Read([0x50, 0x4B, 3, 4, 0, 0, 0, 0, 8, 0])));
-        Assert.Equal(StatementProblem.MissingColumns, Problem(StatementFile.Read([])));
+        Assert.Equal(StatementProblem.NoLines, Problem(StatementFile.Read([])));
     }
 
     [Fact]

@@ -402,7 +402,13 @@ public static class CsvStatement
         ArgumentNullException.ThrowIfNull(mapping);
         ArgumentNullException.ThrowIfNull(problems);
         var result = new List<StatementLine>();
-        if (!mapping.IsUsable || (table.Headers.Count == 0 && table.Rows.Count == 0))
+        if (table.Headers.Count == 0 && table.Rows.Count == 0)
+        {
+            problems.Add(StatementProblem.NoLines);
+            return result;
+        }
+
+        if (!mapping.IsUsable)
         {
             problems.Add(StatementProblem.Of(StatementProblem.MissingColumns));
             return result;
