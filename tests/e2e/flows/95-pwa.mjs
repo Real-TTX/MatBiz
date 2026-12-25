@@ -61,10 +61,15 @@ async function waitNoneKept(page, paths) {
   return false;
 }
 
-/** Goes offline the way a phone does: the browser has no network and says so. */
+/**
+ * Goes offline the way a phone does: the browser has no network and says so. It says by itself when the network is back: a second event of the
+ * flow would load the page twice, and the first of the two loads, broken off, ends a waitForURL at once.
+ */
 async function offline(context, page, on) {
   await context.setOffline(on);
-  await page.evaluate(o => window.dispatchEvent(new Event(o ? 'offline' : 'online')), on).catch(() => {});
+  if (on) {
+    await page.evaluate(() => window.dispatchEvent(new Event('offline'))).catch(() => {});
+  }
 }
 
 export default async function pwa({ page, base, view, account, check, noOverflow }) {
@@ -198,8 +203,8 @@ export default async function pwa({ page, base, view, account, check, noOverflow
     check(await own.locator('[data-offline-page]').count() === 1, 'a link into a company shows /Offline without a connection');
     check((await kept(own)).includes('/sample'), 'and the kept pages stay then too');
     await offline(context, own, false); // the page asks again by itself: the link leads on now
-    await own.waitForURL('**/Search', { timeout: 15000 }).catch(() => {});
-    check(new URL(own.url()).pathname === '/Search', `the link leads to its page (${own.url()})`);
+    const broken = await own.waitForURL('**/Search', { timeout: 15000 }).then(() => '', e => ', ' + e.message.split('\n')[0]);
+    check(new URL(own.url()).pathname === '/Search', `the link leads to its page (${own.url()}${broken})`);
     check(await waitNoneKept(own, ['/sample']), 'after the link no page from before is kept');
 
     // signing out clears the kept pages; without a connection the list is gone
