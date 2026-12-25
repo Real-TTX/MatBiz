@@ -20,9 +20,5 @@
 @media (max-width: 720px) { .mat-table tr.biz-group th { display: block; padding: 0; } }
 
 /* An item list at the end of a card has the round corners of the card, as MatUi gives them to a table there (E-05). */
-.mat-card > .mat-itemlist:last-child, .mat-card--flush > .mat-card__body:last-child > .mat-itemlist:only-child {
-  border-bottom: 0;
-  border-bottom-left-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px);
-  border-bottom-right-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px);
-}
+.mat-card > .mat-itemlist:last-child, .mat-card--flush > .mat-card__body:last-child > .mat-itemlist:only-child { border-bottom: 0; border-bottom-left-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px); border-bottom-right-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px); }
 :is(.mat-card > .mat-itemlist:last-child, .mat-card--flush > .mat-card__body:last-child > .mat-itemlist:only-child) > .mat-item:last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }

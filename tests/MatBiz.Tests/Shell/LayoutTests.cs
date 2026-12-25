@@ -144,6 +144,7 @@ public sealed partial class LayoutTests
         // link, until MatUi has one (P-16); it uses MatUi's colours, never one of its own; and the size of an amount on "Heute" on a phone, which broke before
         // its sign of the currency (W-05; MatUi makes the value of a mat-stat smaller only inside mat-stats);
         // and the heading of a group of rows in the VAT return (S-01: the groups of MatUi, mat-group, fold and lose the cards of a phone; none only names what follows)
+        // and the round corners of an item list at the end of a card (E-05: MatUi gives them to a table there, not to a mat-itemlist; no colour in it)
         Assert.Equal(
             [
                 "[data-app=\"matbiz\"] { --mat-app-accent: #17b0a7; --mat-app-on-accent: #0b1020; --mat-app-accent-text: #0a7570; }",
@@ -155,6 +156,8 @@ public sealed partial class LayoutTests
                 ".mat-table tr.biz-group, .mat-table tr.biz-group:hover { background: var(--mat-surface-2); }",
                 ".mat-table tr.biz-group th { color: var(--mat-text-muted); }",
                 "@media (max-width: 720px) { .mat-table tr.biz-group th { display: block; padding: 0; } }",
+                ".mat-card > .mat-itemlist:last-child, .mat-card--flush > .mat-card__body:last-child > .mat-itemlist:only-child { border-bottom: 0; border-bottom-left-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px); border-bottom-right-radius: calc(var(--mat-card-radius, var(--mat-radius-lg)) - 1px); }",
+                ":is(.mat-card > .mat-itemlist:last-child, .mat-card--flush > .mat-card__body:last-child > .mat-itemlist:only-child) > .mat-item:last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }",
             ],
             rules);
     }
