@@ -27,8 +27,9 @@ internal static class StatementAccounts
     public static string? Id(string? text)
     {
         var id = Iban.Normalize(StatementFile.Clean(text, Longest));
-        if (id.Length > 4 && !Iban.IsValid(id) && id[^3..].All(char.IsAsciiLetterUpper) && char.IsAsciiDigit(id[^4]))
+        if (id.Length > 4 && id[^3..].All(char.IsAsciiLetterUpper) && char.IsAsciiDigit(id[^4]) && (Iban.IsValid(id[..^3]) || !Iban.IsValid(id)))
         {
+            // one IBAN in 97 stays valid with "EUR" behind it: what is valid without the currency is the account
             id = id[..^3];
         }
 

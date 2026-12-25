@@ -31,6 +31,9 @@ public sealed record StatementLine(
     /// <summary>The line of the file the booking stands in; 0 when it is not known.</summary>
     public int Line { get; init; }
 
+    /// <summary>The signed total of the entry this is a part of, when a batch was split; null for a booking of its own. Other files may have the total only.</summary>
+    public decimal? BatchTotal { get; init; }
+
     /// <summary>
     /// What identifies a booking when the source gives no id of its own: date, amount, counterparty and purpose. Two equal bookings on one day are told apart
     /// by their place among the equal ones (<see cref="StatementDedup"/>).
@@ -81,9 +84,24 @@ public static class StatementDedup
 /// <summary>The purpose of a SEPA transfer as banks write it: tags such as "EREF+", "SVWZ+", "MREF+" are taken apart.</summary>
 public static partial class SepaPurpose
 {
-    // No word boundary before a tag: the subfields of MT940 are joined without a separator ("...210SVWZ+"). Upper case only, as banks write the tags.
-    [GeneratedRegex(@"(?<![A-Za-z])(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC|COAM|OAMT)\+")]
+    private const string Tags = @"(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC|COAM|OAMT)\+";
+
+    // Not within a word of letters. Upper case only, as banks write the tags.
+    [GeneratedRegex("(?<![A-Za-z])" + Tags)]
     private static partial Regex TagRegex();
+
+    [GeneratedRegex("^" + Tags)]
+    private static partial Regex FirstTagRegex();
+
+    /// <summary>
+    /// The pieces of a purpose (subfields or lines of MT940) as one text. A piece that begins with a tag stands apart from what is before it ("EREF+NOTPROVIDED", "SVWZ+..."); all
+    /// others follow without a space, because banks cut words and numbers in two.
+    /// </summary>
+    public static string Join(IEnumerable<string> pieces)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+        return string.Concat(pieces.Select(p => FirstTagRegex().IsMatch(p) ? " " + p : p)).TrimStart();
+    }
 
     /// <summary>The text of the purpose ("SVWZ+") without the other tags; the whole text when it has no tags.</summary>
     public static string Clean(string? text)

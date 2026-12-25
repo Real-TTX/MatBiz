@@ -137,6 +137,7 @@ public sealed record StatementFile(
                 Purpose = Clean(line.Purpose, PurposeLength),
                 Reference = StatementDedup.Reference(Clean(line.Reference, PurposeLength)),
                 EndToEndId = StatementDedup.Reference(Clean(line.EndToEndId, EndToEndLength)),
+                BatchTotal = line.BatchTotal is { } total && SettlementRules.IsAmount(Math.Abs(total)) ? total : null,
             });
         }
 

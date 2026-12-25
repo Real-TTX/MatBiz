@@ -169,7 +169,50 @@ public sealed class BankExportTests
         Assert.Equal([(StatementProblem.BadDate, "3", "morgen"), (StatementProblem.BadAmount, "4", "drei"), (StatementProblem.BadDate, "5", "")], Problems(file));
     }
 
+    [Theory]
+    [InlineData("166?00GUTSCHR. UEBERWEISUNG?20EREF+NOTPROVIDED?21SVWZ+Rechnung RE-2026-0004 Danke?32Studio Nord GmbH", "Rechnung RE-2026-0004 Danke", null)]
+    [InlineData("166?00GUTSCHRIFT?20EREF+ABC?21KREF+NONREF?22SVWZ+Rechnung RE-2026-?230004?32Studio Nord GmbH", "Rechnung RE-2026-0004", "ABC")]
+    [InlineData("166?20EREF+TK-554210?21MREF+M-ABC?22CRED+DE00ZZZ?23SVWZ+Zwei?24teilig?60er Text", "Zweiteiliger Text", "TK-554210")]
+    [InlineData("EREF+NOTPROVIDED\nSVWZ+Rechnung RE-2026-\n0004", "Rechnung RE-2026-0004", null)]
+    public void The_purpose_of_MT940_stays_whatever_stands_before_it(string field, string purpose, string? endToEnd)
+    {
+        var line = Assert.Single(Read($":20:A\n:25:{Own}\n:61:2610151015C238,00NTRFNONREF\n:86:{field}\n:62F:C261015EUR238,00\n", Own).Lines);
+        Assert.Equal((purpose, endToEnd), (line.Purpose, line.EndToEndId));
+    }
+
+    [Fact]
+    public void Two_payments_of_MT940_that_differ_only_in_the_purpose_are_told_apart()
+    {
+        static string Payment(string number) => $":61:2610151015C238,00NTRFNONREF\n:86:166?20EREF+NOTPROVIDED?21SVWZ+Rechnung {number}?32Studio Nord GmbH\n";
+        var lines = Read($":20:A\n:25:{Own}\n" + Payment("RE-2026-0004") + Payment("RE-2026-0005"), Own).Lines;
+        Assert.Equal(2, lines.Select(l => l.Fingerprint()).Distinct().Count());
+    }
+
+    [Fact]
+    public void The_parts_of_a_batch_know_its_total()
+    {
+        static string Tx(string amount) => $"<TxDtls><Amt Ccy=\"EUR\">{amount}</Amt></TxDtls>";
+        static string Entry(string amount, string parts) =>
+            $"<Ntry><Amt Ccy=\"EUR\">{amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-10-15</Dt></BookgDt><NtryDtls>{parts}</NtryDtls></Ntry>";
+        var lines = Read("<Document xmlns=\"camt.053\"><BkToCstmrStmt><Stmt>" + Entry("300.00", Tx("100.00") + Tx("120.00") + Tx("80.00")) + Entry("50.00", Tx("50.00")) + "</Stmt></BkToCstmrStmt></Document>").Lines;
+        Assert.Equal([(-100m, -300m), (-120m, -300m), (-80m, -300m), (-50m, null)], lines.Select(l => (l.Amount, l.BatchTotal)));
+        Assert.Equal(lines[0].Fingerprint(), (lines[0] with { BatchTotal = null }).Fingerprint());
+    }
+
     // ------------------------------------------------------------------------------------------------ whose bookings
+
+    [Theory]
+    [InlineData("DE16370400440532013053")]
+    [InlineData("NL02INGB0123456055")]
+    [InlineData(Own)]
+    public void The_currency_behind_an_IBAN_is_no_part_of_it(string iban)
+    {
+        // with "EUR" behind them the first two are valid too
+        var file = Read(Swift((iban + "EUR", "1,00")), iban);
+        Assert.Equal((iban, false), (file.Info.Iban, file.Info.IsOther));
+        Assert.Equal(iban, Read(Swift((iban + "EUR", "1,00"))).Info.Iban);
+        Assert.True(Read(Swift((iban + "EUR", "1,00")), Customer).Info.IsOther);
+    }
 
     private static string Swift(params (string Id, string Amount)[] statements) =>
         string.Concat(statements.Select(s => $":20:A\n:25:{s.Id}\n:61:2610151015C{s.Amount}NTRF\n:62F:C261015EUR{s.Amount}\n-\n"));

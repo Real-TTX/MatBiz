@@ -193,7 +193,7 @@ public static class CamtStatement
             var reference = Text(Path(tx, "Refs", "AcctSvcrRef")) ?? (entryRef is null ? null : split ? string.Create(CultureInfo.InvariantCulture, $"{entryRef}/{i + 1}") : entryRef);
             var endToEnd = Text(Path(tx, "Refs", "EndToEndId"));
             lines.Add(new StatementLine(day, valueDate, split ? txSign * Amount(tx)!.Value : sign * total, currency, name, iban,
-                string.IsNullOrWhiteSpace(purpose) ? null : SepaPurpose.Squeeze(purpose), reference, StatementDedup.Reference(endToEnd)) { Line = Line(tx) });
+                string.IsNullOrWhiteSpace(purpose) ? null : SepaPurpose.Squeeze(purpose), reference, StatementDedup.Reference(endToEnd)) { Line = Line(tx), BatchTotal = split ? sign * total : null });
         }
     }
 
@@ -382,29 +382,30 @@ public static partial class Mt940Statement
         var separator = flat.Length > 3 && !char.IsLetterOrDigit(flat[3]) && flat[3] != ' ' ? flat[3] : '?';
         if (!flat.Contains(separator + "20", StringComparison.Ordinal) && !flat.Contains(separator + "32", StringComparison.Ordinal))
         {
-            return (null, null, SepaPurpose.Clean(flat) is { Length: > 0 } whole ? whole : null, SepaPurpose.EndToEnd(flat));
+            var plain = SepaPurpose.Join(text.Split('\n'));
+            return (null, null, SepaPurpose.Clean(plain) is { Length: > 0 } whole ? whole : null, SepaPurpose.EndToEnd(plain));
         }
 
-        var fields = new Dictionary<int, StringBuilder>();
+        var fields = new Dictionary<int, List<string>>();
         foreach (var part in flat.Split(separator).Skip(1))
         {
             if (part.Length >= 2 && char.IsAsciiDigit(part[0]) && char.IsAsciiDigit(part[1]))
             {
                 var code = ((part[0] - '0') * 10) + (part[1] - '0');
-                if (!fields.TryGetValue(code, out var sb))
+                if (!fields.TryGetValue(code, out var pieces))
                 {
-                    fields[code] = sb = new StringBuilder();
+                    fields[code] = pieces = [];
                 }
 
-                sb.Append(part.AsSpan(2));
+                pieces.Add(part[2..]);
             }
         }
 
-        string Join(IEnumerable<int> codes) => string.Concat(codes.Where(fields.ContainsKey).Select(c => fields[c].ToString()));
-        var raw = Join(Enumerable.Range(20, 10).Concat(Enumerable.Range(60, 4)));
+        IEnumerable<string> Pieces(IEnumerable<int> codes) => codes.Where(fields.ContainsKey).SelectMany(c => fields[c]);
+        var raw = SepaPurpose.Join(Pieces(Enumerable.Range(20, 10).Concat(Enumerable.Range(60, 4))));
         var purpose = SepaPurpose.Clean(raw);
-        var name = Join([32, 33]).Trim();
-        var iban = fields.TryGetValue(31, out var ib) ? ib.ToString().Trim() : null;
+        var name = string.Concat(Pieces([32, 33])).Trim();
+        var iban = string.Concat(Pieces([31])).Trim();
         return (name.Length == 0 ? null : name, string.IsNullOrWhiteSpace(iban) ? null : iban, purpose.Length == 0 ? null : purpose, SepaPurpose.EndToEnd(raw));
     }
 

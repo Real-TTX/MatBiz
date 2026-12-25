@@ -112,9 +112,9 @@ public static partial class PaymentMatcher
         var purposeTokens = Tokens(payment.Purpose);
         var iban = (payment.Iban ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal);
         var sameAmount = items.Prepared.Count(i => i.Item.Rest == amount);
-        var result = new List<MatchCandidate>();
+        var result = new List<(MatchCandidate Match, Lazy<DocumentNumbers> Numbers)>();
 
-        foreach (var (item, itemNumber, itemTokens) in items.Prepared)
+        foreach (var (item, itemNumber, itemTokens, numbers) in items.Prepared)
         {
             var score = 0;
             var reasons = new List<string>();
@@ -164,14 +164,14 @@ public static partial class PaymentMatcher
 
             if (score >= 25)
             {
-                result.Add(new MatchCandidate(item, score, reasons, fits));
+                result.Add((new MatchCandidate(item, score, reasons, fits), numbers));
             }
         }
 
         return
         [
-            .. result.OrderByDescending(c => c.Score).ThenBy(c => Math.Abs(c.Item.Date.DayNumber - payment.Date.DayNumber))
-                .Select((c, i) => i < CheckedForOtherNumbers && DocumentNumbers.NamesAnother(said, Compact(c.Item.Number)) ? c with { Reasons = [.. c.Reasons, MatchReason.OtherNumber] } : c),
+            .. result.OrderByDescending(c => c.Match.Score).ThenBy(c => Math.Abs(c.Match.Item.Date.DayNumber - payment.Date.DayNumber))
+                .Select((c, i) => i < CheckedForOtherNumbers && c.Numbers.Value.NamesAnother(said) ? c.Match with { Reasons = [.. c.Match.Reasons, MatchReason.OtherNumber] } : c.Match),
         ];
     }
 
@@ -224,7 +224,8 @@ public static partial class PaymentMatcher
         return all ? common == a.Count : common * 2 >= Math.Min(a.Count, b.Count) && common > 0;
     }
 
-    private static string Fold(string? text)
+    /// <summary>Lower case without accents, everything else as it is written.</summary>
+    internal static string Fold(string? text)
     {
         // German spelling first: "Müller" and "Mueller" are the same name.
         var s = (text ?? "").ToLowerInvariant().Replace("\u00df", "ss", StringComparison.Ordinal).Replace("\u00e4", "ae", StringComparison.Ordinal)
@@ -255,10 +256,10 @@ public sealed class OpenItemSet
     public OpenItemSet(IEnumerable<OpenItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        Prepared = [.. items.Where(i => i.Rest > 0).Select(i => (i, PaymentMatcher.Compact(i.Number), PaymentMatcher.Tokens(i.PartyName)))];
+        Prepared = [.. items.Where(i => i.Rest > 0).Select(i => (i, PaymentMatcher.Compact(i.Number), PaymentMatcher.Tokens(i.PartyName), new Lazy<DocumentNumbers>(() => new DocumentNumbers(PaymentMatcher.Fold(i.Number)))))];
     }
 
-    internal List<(OpenItem Item, string Number, HashSet<string> Tokens)> Prepared { get; }
+    internal List<(OpenItem Item, string Number, HashSet<string> Tokens, Lazy<DocumentNumbers> Numbers)> Prepared { get; }
 
     /// <summary>Takes an item out: a booking settled it.</summary>
     public void Remove(Guid id) => Prepared.RemoveAll(i => i.Item.Id == id);
