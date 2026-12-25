@@ -445,6 +445,36 @@ Vorzeichen: Eingang positiv.
 - Codes: `already_matched` und `busy` (beide `409`), `ignored`, `exceeds_movement`, `exceeds_open`, `item_not_found`, `item_twice`, `currency_mismatch`, `id_taken`,
   `nothing_assigned`; beim Einlesen `missing_columns`, `too_large`, `file_gone` (die Vorschau ist zu alt), `several_accounts` (mehrere Konten, dieses ist nicht darunter), `wrong_account` (Datei eines anderen Kontos), `wrong_currency`, als Hinweis zu einer Zeile `bad_date`, `bad_amount`, `no_account`; dazu die Codes von `payments` und `purchasing`.
 
+### `tracking` (Serien & Chargen, E-02)
+
+Unter `/api/apps/v1/tracking` (Modul `tracking`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `tracking.read`, `.write` (Verfolgung am Artikel, Chargen
+ändern, Nummern nachtragen), `.block` (sperren, freigeben). Nummer, Verweis und Kontakt eines Belegs stehen nur mit dem Leserecht seiner Art in den Antworten; `hasHidden`
+sagt, dass etwas fehlt.
+
+Gebucht wird im Lager. Das Modul folgt dem Journal (`stock.movement.booked` weckt es nur) und schreibt auf, welche Nummern bewegt wurden. Fehlt eine Nummer oder passt sie
+nicht, ist die Bewegung trotzdem gebucht und wartet unter `open`. Je Lagerort ergeben bekannte Nummern und offene Bewegungen zusammen den Bestand.
+
+| Weg | Was |
+|---|---|
+| `GET/PUT items/{itemId}` | wie der Artikel verfolgt wird: `{ "mode": "None\|Serial\|Batch", "bestBeforeRequired", "warnDays", "revision" }`. Die Art ist nur ohne Bestand und ohne offene Bewegung änderbar |
+| `GET batches`, `GET/PUT batches/{id}`, `POST batches` | Liste (K-12): `state` (`stocked`, `expiring`, `blocked`, `empty`), `item`, `q`; eine Charge mit Bestand je Lagerort. `POST` legt eine leere an, der Bestand kommt nur aus dem Lager |
+| `POST batches/{id}/block` (`{ "reason" }`), `…/unblock?revision=` | sperren (Grund ist Pflicht), freigeben |
+| `GET batches/{id}/trace`, `GET serials/{id}/trace` | der Weg: `received`, `issued`, `moved`; `returned` ist, was davon zurückkam; `open` zählt Bewegungen des Artikels ohne Nummer, die dazugehören könnten |
+| `GET batches/{id}/recipients` | wer etwas davon hat, als CSV; braucht auch `transfer.export` und das Leserecht für jede Belegart darin |
+| `GET serials`, `GET serials/{id}`, `GET serials/find?number=&item=` | Liste, eine Nummer, genau diese Nummer (für Scanner) |
+| `GET suggest?item=&location=&quantity=` | was zu nehmen ist: was zuerst abläuft zuerst, nie Gesperrtes; `missing` ist, was fehlt |
+| `GET open?item=&page=` | Bewegungen ohne Nummern; eine Umbuchung steht einmal da. `isConflict` mit `reason` und `wanted`: die genannte Nummer passte nicht |
+| `POST movements/{movementId}/assign` | `{ "serials": [] }` oder `{ "batches": [{ "number", "quantity", "bestBefore" }] }`: alles oder nichts; weniger als die Menge geht. Antwort: der Rest, sonst `204` |
+| `GET expiring?days=` | Chargen mit Bestand, die bald ablaufen oder abgelaufen sind |
+
+An einer Belegposition stehen die Nummern unter `extensions["tracking.numbers"]`: `{ "serials": ["…"] }` oder `{ "batches": [{ "number", "quantity", "bestBefore" }] }` (gespeichert
+werden sie in der Form der Seite: `serials` mit einer Nummer je Zeile, `batch1`, `quantity1`, `bestBefore1` …; beide Formen werden gelesen). Dasselbe gilt für `extensions` einer Buchung im
+Lager. Ein Entwurf darf unvollständig sein; Ausstellen und Buchen lehnen ab mit `tracking_incomplete`, `tracking_duplicate`, `tracking_not_in_stock`, `tracking_already_in_stock`,
+`tracking_batch_blocked`, `tracking_batch_expired` (bei abgeschalteter Einstellung nur ein Hinweis), `tracking_best_before`, `tracking_best_before_other`.
+
+Ereignisse: `tracking.batch.created`, `.blocked`, `.expiring` (einmal je Charge), `tracking.serial.registered`. Weitere Codes: `tracking_mode_stock`, `tracking_open`, `tracking_batch_exists`,
+`tracking_empty`, `tracking_too_many`, `tracking_quantity`, `tracking_number`, `not_open`.
+
 ### `stock` (Lager & Bestand, W-01)
 
 Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`
