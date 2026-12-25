@@ -21569,11 +21569,10 @@
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
-              "null",
               "integer",
               "string"
             ],
-            "description": "The revision; null while there is no account.",
+            "description": "The revision; 0 while there never was an account.",
             "format": "int64"
           }
         },
@@ -21616,7 +21615,7 @@
               "integer",
               "string"
             ],
-            "description": "The revision one saw; null checks nothing.",
+            "description": "The revision one saw (long DatevAccountDto.Revision, 0 when there was no account); null checks nothing.",
             "format": "int64"
           }
         },
@@ -21712,7 +21711,8 @@
           "KeyMissing",
           "SumDiffers",
           "NumberTwice",
-          "RangeFull"
+          "RangeFull",
+          "InputTaxUnclear"
         ],
         "description": "What keeps a record out of the file. While there is one, nothing is exported."
       },
@@ -21772,7 +21772,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060 or \u0060prepaid\u0060."
+            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060 or \u0060tax\u0060 (the tax does not fit the rate)."
           },
           "text": {
             "type": "string",
@@ -21818,7 +21818,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060small_business\u0060, \u0060tax_day\u0060 or \u0060earlier\u0060."
+            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060 or \u0060earlier\u0060."
           },
           "text": {
             "type": "string",
@@ -22012,6 +22012,7 @@
             "format": "int32"
           },
           "chart": {
+            "description": "The chart the file names: that of the template the accounts were taken from (\u0060POST datev/accounts/template\u0060).",
             "$ref": "#/components/schemas/DatevChart"
           },
           "partyMode": {
@@ -22074,6 +22075,15 @@
             ],
             "description": "The revision; 0 while nothing was ever saved.",
             "format": "int64"
+          },
+          "accountsRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Rises with every change of an account, for long? DatevTemplateInput.Revision.",
+            "format": "int64"
           }
         },
         "description": "What the export for DATEV needs to know of the tax adviser and the company."
@@ -22118,10 +22128,6 @@
             ],
             "description": "4 to 8. The accounts entered already get zeros at their end, or lose them.",
             "format": "int32"
-          },
-          "chart": {
-            "description": "The chart the file names; the accounts of its template come only when they are asked for (\u0060POST datev/accounts/template\u0060).",
-            "$ref": "#/components/schemas/DatevChart"
           },
           "partyMode": {
             "$ref": "#/components/schemas/DatevPartyMode"
@@ -22213,6 +22219,16 @@
           "chart": {
             "description": "The template; DatevChart.None takes every account away.",
             "$ref": "#/components/schemas/DatevChart"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The long DatevSettingsDto.AccountsRevision one saw; null checks nothing.",
+            "format": "int64"
           }
         },
         "description": "Which template to take (\u0060POST datev/accounts/template\u0060)."

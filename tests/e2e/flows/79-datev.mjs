@@ -1,4 +1,4 @@
-// The export for the tax adviser (S-02): the numbers of the adviser are entered, the template SKR03 fills the accounts, a gap leads to the account it misses, a month is exported and its ZIP holds
+// The export for the tax adviser (S-02): the numbers of the adviser are entered, the chart is only named there, the template SKR03 fills the accounts, a gap leads to the account it misses, a month is exported and its ZIP holds
 // bookings and papers; what was exported is not taken again. The view of 1360 px sets up and exports the last month, the one
 // of 390 px the month before.
 import fs from 'node:fs';
@@ -41,6 +41,7 @@ export default async function datev({ page, base, view, check, shot, noOverflow,
   if (!phone) {
     await go('#datev-settings-open');
     await fits('the settings');
+    check(await page.getAttribute('#datev-chart', 'data-chart') === 'Skr03' && await page.locator('[name="Chart"]').count() === 0, 'the settings name the chart; only a template changes it');
     await picture('datev-settings');
     await page.fill('[name="Consultant"]', '1000');
     await go('#datev-settings button[type="submit"]:not([formaction])');

@@ -152,29 +152,42 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
   in den Spalten 115 und 116. Gutschriften und Stornos stehen an ihrem eigenen Tag, mit der Nummer des Originals in Belegfeld 2.
 - **Dateien:** je Monat ein Buchungsstapel, höchstens 99.999 Buchungen (dann `_2`), nie über den Beginn des Wirtschaftsjahres. `Festschreibung` ist 0. Zeichen, die windows-1252 nicht hat, werden ersetzt.
 - **Zahlungen:** Geld auf das Konto der Zahlungsart, Skonto je Steuerfall und Satz aus den Buchungen der Zahlung. Eine Verrechnung bewegt kein Geld und ergibt keine Buchung.
-- **Kleinunternehmer:** ein Erlöskonto; was Lieferanten berechnen, ist brutto Aufwand ohne Schlüssel. Automatikkonten mit Vorsteuer übernimmt die Vorlage dort nicht.
+- **Die Steuer passt nicht zum Satz:** DATEV rechnet sie aus Betrag und Satz. Verglichen wird je Steuerfall und Satz; bis zu einem Cent je Position (mindestens 0,02) ist es Rundung und nur ein Hinweis, darüber
+  bleibt der Beleg ganz draußen und wird von Hand gebucht. Eine Lücke wäre falsch: Ein freigegebener Beleg lässt sich nicht mehr ändern, der ganze Monat hinge an ihm.
+- **Kleinunternehmer:** ein Erlöskonto; was Lieferanten berechnen, ist brutto Aufwand ohne Schlüssel. Ob Vorsteuer galt, entscheidet jeder Beleg für sich: nach der abgeschlossenen Voranmeldung seines Zeitraums
+  (`NoInputTax`), nicht nach dem Schalter von heute. Ist keine abgeschlossen und die Firma heute Kleinunternehmer, ist ein Beleg mit Vorsteuer eine Lücke.
+- **Eine Stelle entscheidet:** `DatevJudge` sagt je Vorgang, was von ihm noch zu exportieren ist; der Export, die Vorschau und der Hinweis „Aus früheren Monaten" gehen alle danach. Genannt wird nur, was
+  eine Buchung oder eine Lücke hat, nie eine Verrechnung und nie etwas, das nur ohne Konto draußen bleibt.
+- **Konto des Belegs:** `DatevExportItem` merkt sich das Personenkonto. Zahlung, Skonto, Gutschrift und Storno folgen ihm, auch wenn die Firma inzwischen vom Sammelkonto auf eigene Konten gewechselt hat (oder
+  zurück). Kein Kontakt bekommt ein Konto, auf dem als Sammelkonto schon gebucht wurde, und kein Sammelkonto die Nummer eines Kontakts.
+- **Anschrift:** Die Stammdaten nehmen den jüngsten Beleg; hat ein früherer Export schon einen jüngeren geschickt, bleibt der Kontakt weg. Ein Storno zählt mit dem Tag des Originals, denn es trägt dessen Anschrift.
+- **Kontenrahmen:** Er kommt nur mit einer Vorlage (auch „Eigener Kontenrahmen", der alle Konten entfernt), damit der Kopf der Datei nie einen anderen nennt als die Konten. Die Einstellungen zeigen ihn nur.
+- **Formulare von gestern:** Die Zeile eines Kontos bleibt, wenn es entfernt wird; ihre Revision steigt nur. Auch die Vorlage prüft, ob sich seit dem Anzeigen etwas geändert hat (`accountsRevision`).
 - **Einmal exportiert:** `DatevExportItem` hat einen eindeutigen Schlüssel je Vorgang; wer gleichzeitig exportiert, wartet an der Sperre und findet nur noch den Rest. Was später dazukam, nennt die Vorschau
   des nächsten Monats (höchstens drei Monate zurück). `TaxDbContext` lehnt jede Änderung an Exporten und Personenkonten ab.
 - **ZIP:** entsteht in einer temporären Datei, ein Beleg nach dem anderen. `IFiles.SaveMadeAsync` (neu im Kernel) legt eine Datei ab, die MatBiz selbst gemacht hat; die Grenzen für hochgeladene gelten dort nicht.
-- **Rechte:** Eine Quelle exportiert nur, wer ihre Belege lesen darf; dasselbe gilt für das Laden eines Exports.
+- **Rechte:** Eine Quelle exportiert nur, wer ihre Belege lesen darf; Zahlungen von Kunden nennen Rechnungen und brauchen beide Rechte. Dasselbe gilt für das Laden eines Exports.
 
 ### Nicht in der Datei
 
 Steht in der Vorschau und als `Nicht-im-Export.csv` im ZIP: Belege und Zahlungen in fremder Währung (nie umgerechnet), ausgebuchte Reste und Mahngebühren ohne Konto, was vor einer Eingangsrechnung schon gezahlt
-war (die Rechnung selbst ist ganz gebucht). Belege ohne Datei (von Hand erfasst oder verloren) sind gebucht; die Vorschau nennt sie als Hinweis, die Liste im ZIP auch. Fremde Währung, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
+war (die Rechnung selbst ist ganz gebucht), Belege, deren Steuer nicht zum Satz passt, und das Skonto dazu. Belege ohne Datei (von Hand erfasst oder verloren) sind gebucht; die Vorschau nennt sie als Hinweis, die Liste im ZIP auch. Fremde Währung, unpassende Steuer, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
 
 ### Abweichungen
 
 - Die Einstellungen stehen in einer eigenen Tabelle `tax.DatevSetting` statt unter `tax.datev.*`: Der Einstellungsdienst verlangt `settings.manage`, die Konten gehören aber zu `tax.manage`.
 - `DatevAccount` hat eine Spalte `Slot` (Zweck, Steuerfall, Satz, Aufwandsart, Zahlungsart als ein Wort) statt fünf Spalten: ein eindeutiger Schlüssel ohne Sonderfälle für leere Werte.
 - Jede Zeile hat ihre eigene Revision, deshalb `SaveAccountsAsync(rows)` ohne eine gemeinsame. Weitere Zwecke: `Rounding`.
-- `IDatevAccounts.ExpenseAsync` und `RevenueAsync` geben Konto und Schlüssel (`DatevTarget`); `ExpenseAsync` nimmt auch Steuerfall und Satz, weil das Konto davon abhängt.
+- `DatevSettingsInput` hat keinen Kontenrahmen; `POST datev/accounts/template` setzt ihn.
+- `IDatevAccounts.ExpenseAsync` und `RevenueAsync` geben Konto und Schlüssel (`DatevTarget`); `ExpenseAsync` nimmt auch Steuerfall, Satz und den Tag der Steuer, weil das Konto davon abhängt.
 - Die Seite wählt Monat oder Quartal mit dem Schalter der Steuer; jeder andere Zeitraum bis zu einem Jahr geht über die API.
 
 ### Bekannte Grenzen
 
 - Der Export läuft in der Anfrage: Ein Monat mit sehr vielen Belegen dauert entsprechend. Scheitert das Speichern nach dem Ablegen der Datei, bleibt sie ohne Eintrag liegen.
-- Der Schalter „Kleinunternehmer" hat kein Datum (S-04): Es gilt der Stand von heute, auch für Eingangsrechnungen eines früheren Monats. Passen Ausgangsrechnungen nicht dazu, sagt es die Vorschau.
+- Der Schalter „Kleinunternehmer" hat kein Datum (S-04). Wer gewechselt hat und die Voranmeldung von davor erst jetzt abschließt, muss ihn dafür kurz zurückstellen, sonst wird sie ohne Vorsteuer abgeschlossen.
+- Ist eine Zahlung exportiert, ihre Rechnung aber noch nicht, und wechselt die Firma dazwischen das Sammelkonto, stehen beide auf verschiedenen Konten.
+- Das Skonto auf einen Beleg, dessen Steuer nicht passt, steht in der Liste des Exports, in dem die Zahlung war, danach nicht mehr.
 - Eine vor der Eingangsrechnung geleistete Zahlung ist nur ein Hinweis; die Rechnung selbst wird ganz gebucht.
 - Die Tabelle der BU-Schlüssel und das Prüfprogramm von DATEV waren nicht zugänglich: Kein Export wurde bisher in DATEV eingelesen.
 
@@ -199,7 +212,7 @@ Alles hier ist zu prüfen; die Quelle jedes Kontos steht in `DatevCharts`, die d
 
 ## Geprüft
 
-- Domain: 2885 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (18) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
+- Domain: 2967 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (32) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
   Steuer, Dateien, Architektur, Texte, Verträge, Migrationen.
 - Ende zu Ende: `79-datev.mjs` bei 1360 px hell und 390 px dunkel: Nummern eintragen, Vorlage anwenden, Lücke schließen, exportieren, ZIP lesen.
 - Nicht geprüft: das Einlesen in DATEV.
