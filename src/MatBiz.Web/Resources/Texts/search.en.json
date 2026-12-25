@@ -32,6 +32,8 @@
   "search.Group.bank.account": "Bank accounts",
   "search.Group.purchasing.invoice": "Supplier invoices",
   "search.Group.purchasing.creditNote": "Supplier credit notes",
+  "search.Group.tracking.batch": "Batches",
+  "search.Group.tracking.serial": "Serial numbers",
   "search.Group.used.item": "Used goods",
   "search.Group.used.voucher": "Purchase vouchers"
 }

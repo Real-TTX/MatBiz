@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Serials.DetailsModel
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var s = Model.Serial;
+    var trace = Model.Trace;
+    var state = TrackingView.State(s);
+    ViewData["Title"] = s.Number;
+    ViewData["PageSub"] = s.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Serials.Title"].Value, TrackingModule.SerialPage), (s.Number, null) };
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+}
+@if (trace.Open > 0)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-trace-open>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L[trace.Open == 1 ? "tracking.Trace.Open.One" : "tracking.Trace.Open", trace.Open]</div>
+        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TrackingModule.OpenPage">@L["tracking.Todo.Open.Action"]</a>
+    </div>
+}
+<div class="mat-card" data-serial="@s.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title mat-mono mat-break">@s.Number</h2>
+        <span class="@state.Css" data-serial-state="@s.Status">@state.Label</span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["tracking.Column.Item"]</dt>
+            <dd>@if (Model.ItemHref is { } item) { <a href="@item">@s.ItemName</a> } else { @(s.ItemName ?? "\u2013") }</dd>
+            @if (s.LocationName is { } place)
+            {
+                <dt>@L["tracking.Column.Location"]</dt>
+                <dd>@place</dd>
+            }
+        </dl>
+    </div>
+</div>
+<partial name="_TrackingSteps" model="@(new TrackingSteps("issued", L["tracking.Trace.Issued"].Value, L["tracking.Trace.Issued.None"].Value, trace.Issued, Model.Links, trace.Unit))" />
+<partial name="_TrackingSteps" model="@(new TrackingSteps("received", L["tracking.Trace.Received"].Value, L["tracking.Trace.Received.None"].Value, trace.Received, Model.Links, trace.Unit))" />
+@if (trace.Moved.Count > 0)
+{
+    <partial name="_TrackingSteps" model="@(new TrackingSteps("moved", L["tracking.Trace.Moved"].Value, string.Empty, trace.Moved, Model.Links, trace.Unit))" />
+}
+@if (trace.HasHidden)
+{
+    <p class="mat-muted" data-hidden>@L["tracking.Trace.Hidden"]</p>
+}

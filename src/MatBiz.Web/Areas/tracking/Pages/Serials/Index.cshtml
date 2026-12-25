@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Serials.IndexModel
+@using MatBiz.Contracts.Tracking
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tracking.Serials.Title"].Value;
+    ViewData["PageSub"] = L["tracking.Serials.Sub"].Value;
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<SerialDto>("number", @<a class="mat-mono mat-break" href="@TrackingView.Serial(item.Id)">@item.Number</a>),
+            BizTable.Column<SerialDto>("item", @<text>@(item.ItemName ?? "\u2013")</text>),
+            BizTable.Column<SerialDto>("location", @<text>@(item.LocationName ?? "\u2013")</text>),
+            BizTable.Column<SerialDto>("state", @<span class="@TrackingView.State(item).Css" data-state="@item.Status">@TrackingView.State(item).Label</span>),
+        ],
+        s => [new RowAction("eye", L["tracking.Action.Open"].Value, TrackingView.Serial(s.Id))]);
+}
+<partial name="_TrackingTabs" model="Model.Tabs" />
+<div class="mat-list" data-serials>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(TrackingModule.SerialIcon, L["tracking.Serials.Empty.Title"].Value, L["tracking.Serials.Empty.Text"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

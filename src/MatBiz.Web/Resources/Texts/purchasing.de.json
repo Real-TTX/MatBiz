@@ -178,6 +178,7 @@
   "purchasing.Receive.Part": "Mengen anpassen",
   "purchasing.Receive.Lines": "Offene Positionen",
   "purchasing.Receive.Draft": "Der Wareneingang ist angelegt.",
+  "purchasing.Receive.Asks": "Trag bei den Positionen noch die Nummern ein und buch dann.",
   "purchasing.Receive.Booked": "Wareneingang {0} ist gebucht.",
   "purchasing.Receive.Late": "überfällig",
   "purchasing.Receive.NoCost": "Die Bestellung ist in {0}: Das Lager bucht nur die Menge, ohne Wert.",

@@ -1,0 +1,138 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.ItemModel
+@using MatBiz.Contracts.Tracking
+@using MatBiz.Tracking
+@using MatBiz.Tracking.Business
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var setup = Model.Setup;
+    ViewData["Title"] = setup.ItemName;
+    ViewData["PageSub"] = setup.ItemNumber;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    var modes = Enum.GetValues<TrackingMode>().Select(m => new Choice(m.ToString(), L["tracking.Mode." + m].Value)).ToList();
+    var chosen = Model.CanWrite && setup.CanChangeMode;
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+@if (setup.Open > 0)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-item-open>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L[setup.Open == 1 ? "tracking.Item.Open.One" : "tracking.Item.Open", setup.Open]</div>
+        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TrackingModule.OpenPage">@L["tracking.Todo.Open.Action"]</a>
+    </div>
+}
+@if (Model.CanWrite)
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="tracking-setup">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tracking.Item.Title"]</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                @if (chosen)
+                {
+                    <mat-field name="Mode" kind="radios" label="@L["tracking.Item.Mode"]" value="@Model.Mode" options="modes" full />
+                }
+                else
+                {
+                    <input type="hidden" name="Mode" value="@setup.Mode" />
+                    <mat-field name="Shown" label="@L["tracking.Item.Mode"]" value="@L["tracking.Mode." + setup.Mode]" hint="@L["tracking.Item.Mode.Fixed"]" disabled full />
+                }
+                @if (chosen || setup.Mode == TrackingMode.Batch)
+                {
+                    <mat-field name="BestBeforeRequired" kind="switch" label="@L["tracking.Item.BestBeforeRequired"]" value="@(Model.BestBeforeRequired ? "true" : "false")" full show-if="@(chosen ? "Mode" : null)" show-value="@(chosen ? nameof(TrackingMode.Batch) : null)" />
+                    <mat-field name="WarnDays" label="@L["tracking.Item.WarnDays"]" value="@Model.WarnDays" inputmode="numeric" maxlength="4" hint="@L["tracking.Item.WarnDays.Hint", Model.DefaultDays]" show-if="@(chosen ? "Mode" : null)" show-value="@(chosen ? nameof(TrackingMode.Batch) : null)" />
+                }
+            </div>
+        </div>
+        @if (chosen || setup.Mode == TrackingMode.Batch)
+        {
+            <mat-buttons save="@L["tracking.Action.Save"].Value" back="@Model.Return" />
+        }
+    </form>
+}
+else
+{
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["tracking.Item.Title"]</h2></div>
+        <div class="mat-card__body"><p>@L["tracking.Mode." + setup.Mode]</p></div>
+    </div>
+}
+@if (setup.Mode == TrackingMode.Batch)
+{
+    <div class="mat-card @(Model.Batches.Items.Count == 0 ? null : "mat-card--flush")" data-item-batches>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["tracking.Batches.Title"]</h2>
+            <a href="@TrackingModule.BatchPage?@TrackingLists.ItemFilter=@Model.Id">@L["tracking.Item.All", Model.Batches.Matching]</a>
+        </div>
+        @if (Model.Batches.Items.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["tracking.Batches.Empty.Text"]</p></div>
+        }
+        else
+        {
+            <mat-table caption="@L["tracking.Batches.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tracking.Column.Batch"]</th>
+                        <th scope="col">@L["tracking.Column.BestBefore"]</th>
+                        <th scope="col">@L["tracking.Column.State"]</th>
+                        <th scope="col" class="mat-num">@L["tracking.Column.OnHand"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Batches.Items)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["tracking.Column.Batch"]"><a class="mat-break" href="@TrackingView.Batch(b.Id)">@b.Number</a></td>
+                            <td class="mat-nowrap" data-label="@L["tracking.Column.BestBefore"]">@TrackingView.Day(b.BestBefore)</td>
+                            <td data-label="@L["tracking.Column.State"]"><span class="@TrackingView.State(b).Css">@TrackingView.State(b).Label</span></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["tracking.Column.OnHand"]">@TrackingView.Quantity(b.OnHand, b.Unit)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+}
+else if (setup.Mode == TrackingMode.Serial)
+{
+    <div class="mat-card @(Model.Serials.Items.Count == 0 ? null : "mat-card--flush")" data-item-serials>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["tracking.Serials.Title"]</h2>
+            <a href="@TrackingModule.SerialPage?@TrackingLists.ItemFilter=@Model.Id">@L["tracking.Item.All", Model.Serials.Matching]</a>
+        </div>
+        @if (Model.Serials.Items.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["tracking.Serials.Empty.Text"]</p></div>
+        }
+        else
+        {
+            <mat-table caption="@L["tracking.Serials.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tracking.Column.Serial"]</th>
+                        <th scope="col">@L["tracking.Column.Location"]</th>
+                        <th scope="col">@L["tracking.Column.State"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Serials.Items)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["tracking.Column.Serial"]"><a class="mat-mono mat-break" href="@TrackingView.Serial(s.Id)">@s.Number</a></td>
+                            <td data-label="@L["tracking.Column.Location"]">@(s.LocationName ?? "\u2013")</td>
+                            <td data-label="@L["tracking.Column.State"]"><span class="@TrackingView.State(s).Css">@TrackingView.State(s).Label</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+}

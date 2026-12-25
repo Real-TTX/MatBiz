@@ -60,5 +60,6 @@
   "audit.Record.payments.allocation": "Zuordnung",
   "audit.Record.bank.bankAllocation": "Zuordnung",
   "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung",
-  "audit.Record.purchasing.invoicePayment": "Zahlung"
+  "audit.Record.purchasing.invoicePayment": "Zahlung",
+  "audit.Record.tracking.setup": "Serien & Chargen"
 }

@@ -1,0 +1,65 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.OpenModel
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tracking.Open.Title"].Value;
+    ViewData["PageSub"] = L["tracking.Open.Sub"].Value;
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+}
+<partial name="_TrackingTabs" model="Model.Tabs" />
+<div class="mat-list" data-open-assignments>
+    @if (Model.Items.Items.Count == 0)
+    {
+        <div class="mat-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon("check")</span>
+            <div class="mat-empty__title">@L["tracking.Open.Empty"]</div>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["tracking.Open.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["tracking.Column.Item"]</th>
+                    <th scope="col">@L["tracking.Column.Reference"]</th>
+                    <th scope="col">@L["tracking.Column.Date"]</th>
+                    <th scope="col">@L["tracking.Column.Location"]</th>
+                    <th scope="col" class="mat-num">@L["tracking.Column.Quantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model.Items.Items)
+                {
+                    <tr data-open="@o.MovementId">
+                        <td class="mat-table__primary" data-label="@L["tracking.Column.Item"]">
+                            @if (Model.CanWrite) { <a href="@TrackingView.Assign(o.MovementId)">@(o.ItemName ?? "\u2013")</a> } else { @(o.ItemName ?? "\u2013") }
+                            @if (o.IsConflict)
+                            {
+                                <span class="mat-pill mat-pill--error" data-conflict>@L["tracking.Open.Conflict"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["tracking.Column.Reference"]">@TrackingView.Reference(Model.Links, o.Kind, o.DocumentType, o.DocumentNumber)</td>
+                        <td class="mat-nowrap" data-label="@L["tracking.Column.Date"]">@TrackingView.Day(o.MovementDate)</td>
+                        <td data-label="@L["tracking.Column.Location"]">@(o.TargetLocationName is null ? o.LocationName ?? "\u2013" : o.LocationName + " \u2192 " + o.TargetLocationName)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["tracking.Column.Quantity"]">@(o.TargetLocationName is null ? TrackingView.Signed(o.Quantity, o.Unit) : TrackingView.Quantity(-o.Quantity, o.Unit))</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        @if (Model.Items.Pages > 1)
+        {
+            <nav class="mat-btn-row" aria-label="@L["tracking.Open.Pages"]">
+                @if (Model.Items.Page > 1)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@TrackingModule.OpenPage?page=@(Model.Items.Page - 1)" rel="prev">@UiHtml.Icon("chevron-left")<span>@L["tracking.Open.Previous"]</span></a>
+                }
+                @if (Model.Items.Page < Model.Items.Pages)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@TrackingModule.OpenPage?page=@(Model.Items.Page + 1)" rel="next">@UiHtml.Icon("chevron-right")<span>@L["tracking.Open.Next"]</span></a>
+                }
+            </nav>
+        }
+    }
+</div>

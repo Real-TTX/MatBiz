@@ -1,0 +1,80 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.AssignModel
+@using MatBiz.Contracts.Tracking
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var o = Model.Movement;
+    var bySerial = o.Mode == TrackingMode.Serial;
+    var comesIn = o.Quantity > 0m;
+    ViewData["Title"] = L["tracking.Assign.Title"].Value;
+    ViewData["PageSub"] = L[bySerial ? "tracking.Assign.Sub.Serial" : "tracking.Assign.Sub.Batch"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Open.Title"].Value, TrackingModule.OpenPage), (L["tracking.Assign.Title"].Value, null) };
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    ViewData["Width"] = "narrow";
+    var reference = TrackingView.Reference(Model.Links, o.Kind, o.DocumentType, o.DocumentNumber);
+    var quantity = o.TargetLocationName is null ? TrackingView.Signed(o.Quantity, o.Unit) : TrackingView.Quantity(-o.Quantity, o.Unit);
+}
+@if (o.IsConflict)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-assign-conflict>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@o.Reason</div>
+    </div>
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="tracking-assign">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@o.ItemName</h2>
+            <strong class="mat-nowrap" data-assign-quantity>@quantity</strong>
+        </div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["tracking.Column.Reference"]</dt>
+                <dd>@if (TrackingView.Href(Model.Links, o.DocumentType, o.DocumentId) is { } href) { <a href="@href">@reference</a> } else { @reference }</dd>
+                @if (o.ContactName is { } contact)
+                {
+                    <dt>@L["tracking.Column.Contact"]</dt>
+                    <dd>@contact</dd>
+                }
+                <dt>@L["tracking.Column.Date"]</dt>
+                <dd>@TrackingView.Day(o.MovementDate)</dd>
+                <dt>@L["tracking.Column.Location"]</dt>
+                <dd>@(o.TargetLocationName is null ? o.LocationName : o.LocationName + " \u2192 " + o.TargetLocationName)</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (bySerial)
+            {
+                <mat-field name="Serials" kind="textarea" label="@L["tracking.Line.Serials"]" value="@Model.Serials" rows="6" hint="@Model.SerialHint" required autofocus full />
+            }
+            else
+            {
+                for (var i = 0; i < Model.Batches.Count; i++)
+                {
+                    var row = Model.Batches[i];
+                    var no = i + 1;
+                    if (comesIn)
+                    {
+                        <mat-field name="@($"Batches[{i}].Number")" label="@(i == 0 ? L["tracking.Line.Batch"].Value : L["tracking.Line.Batch.More", no].Value)" value="@row.Number" maxlength="60" autocomplete="off" full />
+                    }
+                    else
+                    {
+                        <mat-field name="@($"Batches[{i}].Number")" kind="select" label="@(i == 0 ? L["tracking.Line.Batch"].Value : L["tracking.Line.Batch.More", no].Value)" value="@row.Number" options="Model.Stock" full />
+                    }
+                    <mat-field name="@($"Batches[{i}].Quantity")" label="@(i == 0 ? L["tracking.Line.Quantity"].Value : L["tracking.Line.Quantity.More", no].Value)" value="@row.Quantity" inputmode="decimal" maxlength="24" hint="@(i == 0 ? L["tracking.Line.Quantity.Hint"].Value : null)" />
+                    @if (comesIn)
+                    {
+                        <mat-field name="@($"Batches[{i}].BestBefore")" kind="date-picker" label="@(i == 0 ? L["tracking.Line.BestBefore"].Value : L["tracking.Line.BestBefore.More", no].Value)" value="@row.BestBefore?.ToString("yyyy-MM-dd")" optional="@(i > 0 || !o.BestBeforeRequired)" />
+                    }
+                }
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["tracking.Action.Assign"].Value" back="@TrackingModule.OpenPage" />
+</form>

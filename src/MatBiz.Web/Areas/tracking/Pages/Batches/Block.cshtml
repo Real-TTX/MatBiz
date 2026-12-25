@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Batches.BlockModel
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var b = Model.Batch;
+    ViewData["Title"] = L["tracking.Block.Title"].Value;
+    ViewData["PageSub"] = L["tracking.Block.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Batches.Title"].Value, TrackingModule.BatchPage), (b.Number, TrackingView.Batch(b.Id)), (L["tracking.Block.Title"].Value, null) };
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="batch-block">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@b.Number · @b.ItemName</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["tracking.Field.Reason"]" value="@Model.Reason" placeholder="@L["tracking.Field.Reason.Example"]" maxlength="300" autocomplete="off" required autofocus full />
+        </div>
+    </div>
+    <mat-buttons save="@L["tracking.Action.Block"].Value" back="@TrackingView.Batch(b.Id)" />
+</form>

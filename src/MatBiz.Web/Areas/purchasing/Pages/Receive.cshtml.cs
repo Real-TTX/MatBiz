@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Purchasing;
@@ -66,9 +67,27 @@ public sealed class ReceiveModel(ReceiptService receipts, ICompanyClock clock, I
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
     {
         ReceiptDto? booked = null;
-        if (Id is not { } id || !await TryAsync(async () => booked = await receipts.ReceiveAsync(id, Input(), ct)))
+        var asks = false;
+        if (Id is not { } id || !await TryAsync(async () =>
+            {
+                try
+                {
+                    booked = await receipts.ReceiveAsync(id, Input(), ct);
+                }
+                catch (DocumentProblemsException ex) when (ex.Problems.Any(p => p.Field?.StartsWith("ext.", StringComparison.Ordinal) == true))
+                {
+                    // a line asks for more than its quantity (serial numbers, a batch): that is typed at the line of a draft
+                    (asks, booked) = (true, await receipts.CreateDraftAsync(id, Input(), ct));
+                }
+            }))
         {
             return await LoadAsync(ct) ? Page() : NotFound();
+        }
+
+        if (asks)
+        {
+            Flash(Text.T("purchasing.Receive.Asks"));
+            return Redirect("/purchasing/Receipts/Edit?id=" + booked!.Id.ToString("D"));
         }
 
         Flash(Text.T("purchasing.Receive.Booked", booked!.Number ?? string.Empty));

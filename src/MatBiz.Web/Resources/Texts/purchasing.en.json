@@ -178,6 +178,7 @@
   "purchasing.Receive.Part": "Adjust quantities",
   "purchasing.Receive.Lines": "Open lines",
   "purchasing.Receive.Draft": "The goods receipt was created.",
+  "purchasing.Receive.Asks": "Enter the numbers at the lines, then book.",
   "purchasing.Receive.Booked": "Goods receipt {0} is booked.",
   "purchasing.Receive.Late": "overdue",
   "purchasing.Receive.NoCost": "The order is in {0}: the stock books the quantity only, without a value.",

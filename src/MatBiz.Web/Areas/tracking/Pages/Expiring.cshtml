@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.ExpiringModel
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tracking.Expiring.Title"].Value;
+    ViewData["PageSub"] = L["tracking.Expiring.Sub"].Value;
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+}
+<partial name="_TrackingTabs" model="Model.Tabs" />
+<div class="mat-list" data-expiring-batches>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="mat-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon("check")</span>
+            <div class="mat-empty__title">@L["tracking.Expiring.Empty"]</div>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["tracking.Expiring.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["tracking.Column.Batch"]</th>
+                    <th scope="col">@L["tracking.Column.Item"]</th>
+                    <th scope="col">@L["tracking.Column.BestBefore"]</th>
+                    <th scope="col">@L["tracking.Column.State"]</th>
+                    <th scope="col" class="mat-num">@L["tracking.Column.OnHand"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model.Items)
+                {
+                    <tr data-expiring="@b.Number">
+                        <td class="mat-table__primary" data-label="@L["tracking.Column.Batch"]"><a class="mat-break" href="@TrackingView.Batch(b.Id)">@b.Number</a></td>
+                        <td data-label="@L["tracking.Column.Item"]">@(b.ItemName ?? "\u2013")</td>
+                        <td class="mat-nowrap" data-label="@L["tracking.Column.BestBefore"]">@TrackingView.Day(b.BestBefore)</td>
+                        <td data-label="@L["tracking.Column.State"]"><span class="mat-pill @(b.IsExpired ? "mat-pill--error" : "mat-pill--warn")">@TrackingView.Left(b)</span></td>
+                        <td class="mat-num mat-nowrap" data-label="@L["tracking.Column.OnHand"]">@TrackingView.Quantity(b.OnHand, b.Unit)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

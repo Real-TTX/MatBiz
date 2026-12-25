@@ -1,0 +1,92 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Batches.DetailsModel
+@using MatBiz.Contracts.Rights
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var b = Model.Batch;
+    var trace = Model.Trace;
+    var state = TrackingView.State(b);
+    ViewData["Title"] = b.Number;
+    ViewData["PageSub"] = b.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Batches.Title"].Value, TrackingModule.BatchPage), (b.Number, null) };
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    var file = trace.Issued.Any(s => s.DocumentId is not null && !s.IsReturn) && Model.Has(KernelRights.TransferExport) ? TrackingModule.BatchDetailsPage + "?handler=Recipients&id=" + b.Id.ToString("D") : null;
+}
+@section TopActions {
+    @if (Model.CanWrite)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TrackingView.EditBatch(b.Id)" data-batch-edit>@UiHtml.Icon("edit")<span>@L["tracking.Action.Edit"]</span></a>
+    }
+    @if (Model.CanBlock && !b.IsBlocked)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TrackingView.BlockBatch(b.Id)" data-batch-block>@UiHtml.Icon("lock")<span>@L["tracking.Action.Block"]</span></a>
+    }
+}
+@if (b.IsBlocked)
+{
+    <div class="mat-alert mat-alert--error" role="status" data-batch-blocked>
+        @UiHtml.Icon("lock")
+        <div class="mat-alert__body">@L["tracking.Batch.Blocked", b.BlockReason ?? string.Empty]</div>
+        @if (Model.CanBlock)
+        {
+            <form method="post" asp-page-handler="Unblock" asp-route-id="@b.Id" id="batch-unblock">
+                <input type="hidden" name="Revision" value="@b.Revision" />
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["tracking.Action.Unblock"]</button>
+            </form>
+        }
+    </div>
+}
+@if (trace.Open > 0)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-trace-open>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L[trace.Open == 1 ? "tracking.Trace.Open.One" : "tracking.Trace.Open", trace.Open]</div>
+        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TrackingModule.OpenPage">@L["tracking.Todo.Open.Action"]</a>
+    </div>
+}
+<div class="mat-card" data-batch="@b.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title mat-nowrap" data-batch-stock>@TrackingView.Quantity(b.OnHand, b.Unit)</h2>
+        <span class="@state.Css" data-batch-state="@state.Key">@state.Label</span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["tracking.Column.Item"]</dt>
+            <dd>@if (Model.ItemHref is { } item) { <a href="@item">@b.ItemName</a> } else { @(b.ItemName ?? "\u2013") }</dd>
+            <dt>@L["tracking.Column.BestBefore"]</dt>
+            <dd data-batch-date>@TrackingView.Day(b.BestBefore)@if (b.OnHand > 0m && b.IsExpiring) { <text> · </text><span class="mat-muted">@TrackingView.Left(b)</span> }</dd>
+            @foreach (var level in b.Levels)
+            {
+                <dt>@(level.LocationName ?? L["tracking.Column.Location"].Value)</dt>
+                <dd class="mat-nowrap" data-batch-level>@TrackingView.Quantity(level.Quantity, b.Unit)</dd>
+            }
+            @if (b.ProducedOn is { } made)
+            {
+                <dt>@L["tracking.Field.ProducedOn"]</dt>
+                <dd>@TrackingView.Day(made)</dd>
+            }
+            @if (b.SupplierBatch is { } own)
+            {
+                <dt>@L["tracking.Field.SupplierBatch"]</dt>
+                <dd class="mat-break">@own</dd>
+            }
+            @if (b.Note is { } note)
+            {
+                <dt>@L["tracking.Field.Note"]</dt>
+                <dd class="mat-break">@note</dd>
+            }
+        </dl>
+    </div>
+</div>
+<partial name="_TrackingSteps" model="@(new TrackingSteps("issued", L["tracking.Trace.Issued"].Value, L["tracking.Trace.Issued.None"].Value, trace.Issued, Model.Links, trace.Unit, file))" />
+<partial name="_TrackingSteps" model="@(new TrackingSteps("received", L["tracking.Trace.Received"].Value, L["tracking.Trace.Received.None"].Value, trace.Received, Model.Links, trace.Unit))" />
+@if (trace.Moved.Count > 0)
+{
+    <partial name="_TrackingSteps" model="@(new TrackingSteps("moved", L["tracking.Trace.Moved"].Value, string.Empty, trace.Moved, Model.Links, trace.Unit))" />
+}
+@if (trace.HasHidden)
+{
+    <p class="mat-muted" data-hidden>@L["tracking.Trace.Hidden"]</p>
+}

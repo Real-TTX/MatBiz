@@ -1,0 +1,8 @@
+@model MatBiz.Web.Areas.Tracking.TrackingTabs
+@using MatBiz.Tracking
+<mat-tabs label="@L["tracking.Tabs.Label"]">
+    <mat-tab href="@TrackingModule.BatchPage" active="@(Model.Active == "Batches")">@L["tracking.Tabs.Batches"]</mat-tab>
+    <mat-tab href="@TrackingModule.SerialPage" active="@(Model.Active == "Serials")">@L["tracking.Tabs.Serials"]</mat-tab>
+    <mat-tab href="@TrackingModule.OpenPage" active="@(Model.Active == "Open")">@L["tracking.Tabs.Open"]@if (Model.Open > 0) { <span class="mat-badge mat-badge--error" data-open-count>@Model.Open</span> }</mat-tab>
+    <mat-tab href="@TrackingModule.ExpiringPage" active="@(Model.Active == "Expiring")">@L["tracking.Tabs.Expiring"]@if (Model.Expiring > 0) { <span class="mat-badge mat-badge--soft" data-expiring-count>@Model.Expiring</span> }</mat-tab>
+</mat-tabs>

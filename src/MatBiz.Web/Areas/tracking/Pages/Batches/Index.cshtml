@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Batches.IndexModel
+@using MatBiz.Contracts.Tracking
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tracking.Batches.Title"].Value;
+    ViewData["PageSub"] = L["tracking.Batches.Sub"].Value;
+    var list = Model.List;
+    var create = TrackingModule.BatchPage + "/Edit";
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<BatchDto>("number", @<a class="mat-break" href="@TrackingView.Batch(item.Id)">@item.Number</a>),
+            BizTable.Column<BatchDto>("item", @<text>@(item.ItemName ?? "\u2013")</text>),
+            BizTable.Column<BatchDto>("bestBefore", @<span class="mat-nowrap">@TrackingView.Day(item.BestBefore)</span>),
+            BizTable.Column<BatchDto>("quantity", @<span class="mat-nowrap">@TrackingView.Quantity(item.OnHand, item.Unit)</span>),
+            BizTable.Column<BatchDto>("state", @<span class="@TrackingView.State(item).Css" data-state="@TrackingView.State(item).Key">@TrackingView.State(item).Label</span>),
+        ],
+        b => [new RowAction("eye", L["tracking.Action.Open"].Value, TrackingView.Batch(b.Id))]);
+}
+@section TopActions {
+    @if (Model.CanCreate && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@create" data-batch-new>@UiHtml.Icon("plus")<span>@L["tracking.Batch.New"]</span></a>
+    }
+}
+<partial name="_TrackingTabs" model="Model.Tabs" />
+<div class="mat-list" data-batches>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(TrackingModule.BatchIcon, L["tracking.Batches.Empty.Title"].Value, L["tracking.Batches.Empty.Text"].Value, Model.CanCreate ? create : null, Model.CanCreate ? L["tracking.Batch.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

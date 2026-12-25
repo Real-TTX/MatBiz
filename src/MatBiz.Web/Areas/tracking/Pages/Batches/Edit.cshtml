@@ -1,0 +1,33 @@
+@page
+@model MatBiz.Web.Areas.Tracking.Pages.Batches.EditModel
+@using MatBiz.Tracking
+@using MatBiz.Web.Areas.Tracking
+@{
+    Layout = "_BizLayout";
+    var title = Model.Stored?.Number ?? L["tracking.Batch.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Stored?.ItemName ?? L["tracking.Batch.New.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tracking.Batches.Title"].Value, TrackingModule.BatchPage), (title, null) };
+    ViewData["ActiveHref"] = TrackingModule.BatchPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="batch-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.Stored is null)
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["tracking.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.Items" placeholder="@L["tracking.Pick.Item"]" required full />
+            }
+            <mat-field name="Number" label="@L["tracking.Column.Batch"]" value="@Model.Number" maxlength="60" autocomplete="off" required full />
+            <mat-field name="BestBefore" kind="date-picker" label="@L["tracking.Column.BestBefore"]" value="@Model.BestBefore?.ToString("yyyy-MM-dd")" optional />
+            <mat-field name="ProducedOn" kind="date-picker" label="@L["tracking.Field.ProducedOn"]" value="@Model.ProducedOn?.ToString("yyyy-MM-dd")" optional />
+            <mat-field name="SupplierBatch" label="@L["tracking.Field.SupplierBatch"]" value="@Model.SupplierBatch" hint="@L["tracking.Field.SupplierBatch.Hint"]" maxlength="100" autocomplete="off" full />
+            <mat-field name="Note" kind="textarea" label="@L["tracking.Field.Note"]" value="@Model.Note" maxlength="1000" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["tracking.Action.Save"].Value" back="@(Model.Stored is { } stored ? TrackingView.Batch(stored.Id) : TrackingModule.BatchPage)" />
+</form>

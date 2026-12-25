@@ -32,6 +32,8 @@
   "search.Group.bank.account": "Bankkonten",
   "search.Group.purchasing.invoice": "Eingangsrechnungen",
   "search.Group.purchasing.creditNote": "Lieferantengutschriften",
+  "search.Group.tracking.batch": "Chargen",
+  "search.Group.tracking.serial": "Seriennummern",
   "search.Group.used.item": "Gebrauchtware",
   "search.Group.used.voucher": "Ankaufbelege"
 }

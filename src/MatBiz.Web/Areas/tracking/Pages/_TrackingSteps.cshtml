@@ -1,0 +1,52 @@
+@model MatBiz.Web.Areas.Tracking.TrackingSteps
+@using MatBiz.Web.Areas.Tracking
+<div class="mat-card @(Model.Steps.Count == 0 ? null : "mat-card--flush")" data-steps="@Model.Key">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@Model.Title</h2>
+        @if (Model.FileHref is { } file)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@file" download data-recipients>@L["tracking.Action.Recipients"]</a>
+        }
+    </div>
+    @if (Model.Steps.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@Model.Empty</p></div>
+    }
+    else
+    {
+        <mat-table caption="@Model.Title">
+            <thead>
+                <tr>
+                    <th scope="col">@L["tracking.Column.Reference"]</th>
+                    <th scope="col">@L["tracking.Column.Contact"]</th>
+                    <th scope="col">@L["tracking.Column.Date"]</th>
+                    <th scope="col">@L["tracking.Column.Location"]</th>
+                    <th scope="col" class="mat-num">@L["tracking.Column.Quantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var step in Model.Steps)
+                {
+                    var reference = TrackingView.Reference(Model.Links, step.Kind, step.DocumentType, step.DocumentNumber);
+                    <tr data-step>
+                        <td class="mat-table__primary" data-label="@L["tracking.Column.Reference"]">
+                            @if (TrackingView.Href(Model.Links, step.DocumentType, step.DocumentId) is { } href) { <a href="@href">@reference</a> } else { @reference }
+                            @if (step.IsReturn)
+                            {
+                                <span class="mat-pill mat-pill--plain">@L["tracking.Step.Return"]</span>
+                            }
+                            else if (step.Returned > 0m)
+                            {
+                                <span class="mat-pill mat-pill--warn" data-returned>@(step.Returned == step.Quantity ? L["tracking.Step.TakenBack"] : L["tracking.Step.Returned", TrackingView.Quantity(step.Returned)])</span>
+                            }
+                        </td>
+                        <td data-label="@L["tracking.Column.Contact"]">@(step.ContactName ?? "\u2013")</td>
+                        <td class="mat-nowrap" data-label="@L["tracking.Column.Date"]">@TrackingView.Day(step.Date)</td>
+                        <td data-label="@L["tracking.Column.Location"]">@(step.LocationName ?? "\u2013")</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["tracking.Column.Quantity"]">@TrackingView.Quantity(step.Quantity, Model.Unit)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>
