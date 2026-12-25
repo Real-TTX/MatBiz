@@ -197,6 +197,12 @@ public sealed record DocumentTypeDefinition
     public bool HasPaymentTerm { get; init; } = true;
 
     /// <summary>
+    /// Whether its documents name a partner and an address before the issue. A receipt of a till (E-10) does not have to: it goes to whoever stands there. The core takes both when
+    /// they are there all the same.
+    /// </summary>
+    public bool NeedsContact { get; init; } = true;
+
+    /// <summary>
     /// The mail template (K-20, <c>DocumentMailTemplate(…)</c> of the module) its documents are sent with (V-11): only documents of a type that names one can be sent
     /// and shared. Null: they are not.
     /// </summary>

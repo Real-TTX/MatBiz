@@ -100,6 +100,9 @@ public static class KernelServices
         services.AddContractFallback<Contracts.Used.IUsedItemReader, NullUsedItemReader>();
         services.AddContractFallback<Contracts.Used.IMarginReader, NullMarginReader>();
 
+        // E-10: nobody signs the receipts of a till until a module brings a device (X-05)
+        services.AddContractFallback<Contracts.Pos.IReceiptSigner, NullReceiptSigner>();
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"
