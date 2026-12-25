@@ -513,10 +513,11 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         Assert.Equal((190m, 19m), (food.Totals.Tax, drinks.Totals.Tax));
         await DifferAsync(food.Id, drinks.Id);
         await DifferAsync(drinks.Id, food.Id);
-        foreach (var sources in new[] { new[] { december.Id, january.Id }, [january.Id, december.Id] })
-        {
-            Assert.Equal(33m, (await Successor(company, TestDocumentsModule.Bill, sources)).Totals.Tax);
-        }
+        var speaker = await NoteAsync(company, Line(TaxRateClasses.Standard, 100m) with { SupplyDate = new DateOnly(2025, 12, 30) });
+        var buffet = await NoteAsync(company, Line(TaxRateClasses.RestaurantFood, 200m) with { SupplyDate = new DateOnly(2026, 1, 5) });
+        Assert.Equal(33m, (await Successor(company, TestDocumentsModule.Bill, [december.Id, january.Id])).Totals.Tax);
+        Assert.Equal(33m, (await Successor(company, TestDocumentsModule.Bill, [buffet.Id, speaker.Id])).Totals.Tax);
+        december = await NoteAsync(company, Line(TaxRateClasses.Standard, 100m) with { SupplyDate = new DateOnly(2025, 12, 30) });
 
         // an undated source had the rate of its own date
         await DifferAsync(december.Id, undated.Id);
