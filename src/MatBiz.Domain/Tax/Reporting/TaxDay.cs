@@ -19,7 +19,7 @@ public static class TaxDay
     {
         DocumentKind.Correction => date,
         DocumentKind.Cancellation when original is { } day => day,
-        _ => supplyTo ?? supply ?? date,
+        _ => SupplyDay.Of(date, supply, supplyTo),
     };
 
     /// <summary>The day of a paper of a supplier, or of the one the company takes it back with.</summary>

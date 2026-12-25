@@ -69,6 +69,22 @@ public static class TaxEngine
     }
 
     /// <summary>
+    /// Whether a supply from <paramref name="from"/> to <paramref name="to"/> meets another rate than that of its last day, the one <see cref="Decide"/> is asked for (<see cref="SupplyDay"/>).
+    /// A day without a rate says nothing. Who supplied in parts bills each part with its own rate, on lines or documents of their own.
+    /// </summary>
+    public static bool RateChanges(TaxProfile profile, string? caseKey, string? rateClass, DateOnly from, DateOnly to, string? destinationCountry = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (from >= to || Decide(profile, caseKey, rateClass, to, destinationCountry).Value is not { } last)
+        {
+            return false;
+        }
+
+        return profile.Rates.Where(r => r.RateClass == rateClass && r.ValidFrom > from && r.ValidFrom <= to).Select(r => r.ValidFrom).Append(from).Distinct()
+            .Any(day => Decide(profile, caseKey, rateClass, day, destinationCountry).Value is { } decision && decision.Percent != last.Percent);
+    }
+
+    /// <summary>
     /// The key of the tax case the engine suggests for <paramref name="situation"/>. Only a suggestion to a human, who may pick any other
     /// case; <c>reverse-charge</c> (§ 13b inland), <c>exempt</c> and <c>margin</c> are never suggested. The table is the one of package V-03
     /// and is to be checked by a tax adviser (S-04); it is no legal advice.

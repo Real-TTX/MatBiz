@@ -15,11 +15,11 @@ public static class ItemMath
     /// <summary>
     /// <paramref name="price"/> from <paramref name="from"/> into <paramref name="to"/> at <paramref name="percent"/> through <see cref="TaxMath"/>:
     /// net to gross adds the tax (<c>10.00</c> at 19 % → <c>11.90</c>), gross to net takes it out (<c>119.00</c> → <c>100.00</c>), each rounded
-    /// to the cent once, at the end (<c>1.0270</c> → <c>1.22</c>). The same mode leaves the price as it is.
+    /// to the cent once, at the end (<c>1.0270</c> → <c>1.22</c>). The same mode and a rate of 0 % leave the price as it is, with all its places.
     /// </summary>
     public static decimal Convert(decimal price, PriceMode from, PriceMode to, decimal percent)
     {
-        if (from == to)
+        if (from == to || percent == 0m)
         {
             return price;
         }

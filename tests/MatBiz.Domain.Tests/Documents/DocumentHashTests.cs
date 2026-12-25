@@ -6,7 +6,7 @@ namespace MatBiz.Domain.Tests.Documents;
 
 public sealed class DocumentHashTests
 {
-    private static readonly string[] JsonProperties = ["Contact", "BillingAddress", "ShippingAddress", "Seller", "Fields", "Extensions", "Stated"];
+    private static readonly string[] JsonProperties = ["Contact", "BillingAddress", "ShippingAddress", "Seller", "Fields", "Extensions", "Stated", "TaxNotes"];
 
     private static DocumentHashLine Line(int position) => new()
     {
@@ -191,6 +191,23 @@ public sealed class DocumentHashTests
         Assert.Contains("\nline.amount=712.00\nline.statedAmount=712.01\n", DocumentHash.TextForm(stated), StringComparison.Ordinal);
     }
 
+    /// <summary>The hash <c>Content()</c> had with the code before R-07 (6c676108), not worked out with this one.</summary>
+    private const string HashBeforeR07 = "8b91071482321b6f5e1bc9b5c8e7a742b6b38cf18949578f04a5fd318250d3fe";
+
+    /// <summary>R-07: how the number was counted and the wording of the notes are in the hash of the documents that have them; every document from before keeps its own.</summary>
+    [Fact]
+    public void The_counter_and_the_notes_are_in_the_hash_only_where_they_are()
+    {
+        Assert.Equal(HashBeforeR07, DocumentHash.Compute(Content()));
+        Assert.Equal(HashBeforeR07, DocumentHash.ComputeLike(Content(), HashBeforeR07));
+        var form = DocumentHash.TextForm(Content());
+        Assert.All(["numberCounter", "numberPeriod", "taxNotes"], name => Assert.DoesNotContain(name, form, StringComparison.Ordinal));
+
+        var issued = Content() with { NumberCounter = 1, NumberPeriod = string.Empty, TaxNotes = """[{"text":"Eigener Text","key":"tax.note.export","language":"de"}]""" };
+        Assert.Contains("\nnumberCounter=1\nnumberPeriod=\ntaxNotes=[{\"key\":\"tax.note.export\",\"language\":\"de\",\"text\":\"Eigener Text\"}]\n", DocumentHash.TextForm(issued), StringComparison.Ordinal);
+        Assert.NotEqual(DocumentHash.Compute(issued), DocumentHash.Compute(issued with { TaxNotes = issued.TaxNotes.Replace("Eigener", "Anderer", StringComparison.Ordinal) }));
+    }
+
     [Fact]
     public void A_value_never_spans_lines()
     {
@@ -227,6 +244,7 @@ public sealed class DocumentHashTests
             IReadOnlyList<TaxLine> lines => lines.Select(l => l with { Tax = l.Tax + 0.01m }).ToList(),
             null when type == typeof(string) => "x",
             null when type == typeof(decimal) => 1m,
+            null when type == typeof(long) => 1L,
             null => throw new InvalidOperationException($"No other value for {property.Name}."),
             _ => throw new InvalidOperationException($"No other value for {property.Name} ({property.PropertyType.Name})."),
         };

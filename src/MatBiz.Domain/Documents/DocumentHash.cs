@@ -26,6 +26,12 @@ public sealed record DocumentHashContent
 
     public string? NumberRange { get; init; }
 
+    /// <summary>The counter the number was made of (R-07); null for documents from before it was stored, which so keep their hash.</summary>
+    public long? NumberCounter { get; init; }
+
+    /// <summary>The period of that counter (<c>2026</c>, <c>2026-10</c>, empty for one that never starts again); null like <see cref="NumberCounter"/>.</summary>
+    public string? NumberPeriod { get; init; }
+
     public required DateOnly DocumentDate { get; init; }
 
     public DateOnly? SupplyDate { get; init; }
@@ -62,6 +68,9 @@ public sealed record DocumentHashContent
 
     /// <summary>The amounts the partner stated on its own paper (<see cref="StatedTotals"/> as JSON, W-04); null for none, so documents without them keep their hash.</summary>
     public string? Stated { get; init; }
+
+    /// <summary>The wording of the tax notes the document was issued with as JSON (R-07); null for none and for documents from before it was stored, which so keep their hash.</summary>
+    public string? TaxNotes { get; init; }
 
     public decimal? DiscountPercent { get; init; }
 
@@ -220,6 +229,22 @@ public static class DocumentHash
         if (content.Stated is { } stated)
         {
             w.Json("stated", stated);
+        }
+
+        // R-07: the same rule
+        if (content.NumberCounter is { } counter)
+        {
+            w.Text("numberCounter", counter.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (content.NumberPeriod is { } period)
+        {
+            w.Text("numberPeriod", period);
+        }
+
+        if (content.TaxNotes is { } taxNotes)
+        {
+            w.Json("taxNotes", taxNotes);
         }
 
         w.Percent("discountPercent", content.DiscountPercent);

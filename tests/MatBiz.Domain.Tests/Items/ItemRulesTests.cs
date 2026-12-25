@@ -27,6 +27,10 @@ public sealed class ItemRulesTests
         // rounded once: 1.0270 * 1.19 = 1.22213, not 1.03 * 1.19 = 1.2257
         Assert.Equal(1.22m, ItemMath.Convert(1.0270m, PriceMode.Net, PriceMode.Gross, 19m));
         Assert.Equal(42.5m, ItemMath.Convert(42.5m, PriceMode.Gross, PriceMode.Gross, 19m));
+
+        // at 0 % nothing is turned, so nothing is rounded
+        Assert.Equal(1.0270m, ItemMath.Convert(1.0270m, PriceMode.Net, PriceMode.Gross, 0m));
+        Assert.Equal(1.0270m, ItemMath.Convert(1.0270m, PriceMode.Gross, PriceMode.Net, 0m));
         Assert.Null(ItemMath.Margin(null, 6.00m));
         Assert.Null(ItemMath.Margin(0m, 1m));
         Assert.Null(ItemMath.Margin(10m, null));
