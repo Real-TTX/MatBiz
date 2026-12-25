@@ -59,6 +59,7 @@
   "audit.Error.Forbidden": "You may not read the audit log.",
   "audit.Record.payments.allocation": "Allocation",
   "audit.Record.bank.bankAllocation": "Assignment",
+  "audit.Record.pos.cashMovement": "Cash movement",
   "audit.Record.payments.dunningNoticeItem": "Dunned invoice",
   "audit.Record.purchasing.invoicePayment": "Payment",
   "audit.Record.tracking.setup": "Serials & batches"

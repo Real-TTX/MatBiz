@@ -1,0 +1,38 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Shifts.IndexModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pos.Shifts.Title"].Value;
+    ViewData["PageSub"] = L["pos.Shifts.Sub"].Value;
+    var list = Model.List;
+    var sells = Model.Has(PosRights.Sell);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PosShiftDto>("closing", @<a href="@PosView.Shift(item.Id)">@PosView.Name(item)</a>),
+            BizTable.Column<PosShiftDto>("register", @<text>@item.RegisterName</text>),
+            BizTable.Column<PosShiftDto>("opened", @<span class="mat-nowrap">@Model.Time(item.OpenedAt)</span>),
+            BizTable.Column<PosShiftDto>("closed", @<span class="mat-nowrap">@(item.ClosedAt is { } closed ? Model.Time(closed) : "\u2013")</span>, hideOnPhone: true),
+            BizTable.Column<PosShiftDto>("state", @<span class="@PosView.State(item).Css">@PosView.State(item).Label</span>),
+            BizTable.Column<PosShiftDto>("difference", @<span class="mat-nowrap @PosView.Tone(item.Difference)">@(item.Difference is { } difference ? PosView.Money(difference, item.Currency) : "\u2013")</span>),
+            BizTable.Column<PosShiftDto>("total", @<span class="mat-nowrap">@PosView.Money(item.Total, item.Currency)</span>),
+        ],
+        s => [new RowAction("eye", L["pos.Action.Show"].Value, PosView.Shift(s.Id))]);
+}
+<div class="mat-list" data-shifts>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PosModule.ShiftsIcon, L["pos.Shifts.Empty.Title"].Value, L["pos.Shifts.Empty.Text"].Value, sells ? PosModule.Pages : null, sells ? L["pos.Action.ToTill"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -68,12 +68,20 @@ public sealed class SaleService
 
     // ------------------------------------------------------------------------------------------------------------- selling
 
-    /// <summary>Items for the till by number, GTIN or name; the one whose number or GTIN is <paramref name="text"/> comes first.</summary>
+    /// <summary>Items for the till and its keys by number, GTIN or name; the one whose number or GTIN is <paramref name="text"/> comes first.</summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<IReadOnlyList<ItemRef>> SearchItemsAsync(string? text, int max = 12, CancellationToken ct = default)
     {
-        _scope.Demand(PosRights.Sell);
+        DemandItems();
         return string.IsNullOrWhiteSpace(text) ? [] : await _scope.Service<IItemReader>().SearchAsync(text.Trim(), max, ct: ct);
+    }
+
+    /// <summary>An item; null when it is gone.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<ItemRef?> FindItemAsync(Guid id, CancellationToken ct = default)
+    {
+        DemandItems();
+        return await _scope.Service<IItemReader>().FindAsync(id, ct);
     }
 
     /// <summary>What a sale would cost, what stops it, and the change; nothing is saved.</summary>
@@ -160,6 +168,15 @@ public sealed class SaleService
         var cancellation = await Documents.TogetherAsync((work, token) => TakeBackAsync(original, reason, work, token), ct);
         await _stock.CatchUpAsync(cancellation, ct: ct);
         return await SavedAsync(cancellation, ct);
+    }
+
+    /// <summary>Items are named to whoever sells them or puts them on keys.</summary>
+    private void DemandItems()
+    {
+        if (!_scope.May(PosRights.Manage))
+        {
+            _scope.Demand(PosRights.Sell);
+        }
     }
 
     private async Task<Guid> SellAsync(PosSaleInput input, string key, string fingerprint, DocumentWorkContext work, CancellationToken ct)

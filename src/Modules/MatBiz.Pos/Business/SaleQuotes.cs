@@ -139,6 +139,12 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
         var draft = await scope.Service<IDocuments>().CalculateAsync(PosNames.Receipt, basket.Input, ct);
         var fields = await scope.Service<IDocumentEditor>().LineFieldsAsync(PosNames.Receipt, null, basket.Input, ct);
         var problems = basket.Problems.Concat(draft.Problems.Where(p => p.Blocking && !basket.Problems.Any(b => b.Line == p.LineId && b.Line is not null)).Select(p => (Line: p.LineId, p.Code, p.Text))).ToList();
+        for (var i = 0; i < fields.Count && i < basket.Input.Lines.Count; i++)
+        {
+            // a number somebody has to name (a serial number, a batch): the issue would refuse it, the till says so before
+            problems.AddRange(fields[i].Where(f => f.Field.Required && string.IsNullOrWhiteSpace(f.Field.Value)).Select(f => (basket.Input.Lines[i].Id, "required", Text.T("pos.Error.FieldRequired", f.Field.Title))));
+        }
+
         var asked = basket.Input.Lines.Select((l, i) =>
         {
             var row = draft.Lines.FirstOrDefault(d => d.Id == l.Id);

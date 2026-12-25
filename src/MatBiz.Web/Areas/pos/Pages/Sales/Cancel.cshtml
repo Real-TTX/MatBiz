@@ -1,0 +1,34 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Sales.CancelModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@{
+    Layout = "_BizLayout";
+    var s = Model.Sale;
+    ViewData["Title"] = L["pos.Cancel.Title"].Value;
+    ViewData["PageSub"] = L["pos.Cancel.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pos.Sales.Title"].Value, PosModule.SalesPage), (s.Number, PosView.Sale(s.Id)), (L["pos.Cancel.Title"].Value, null) };
+    ViewData["ActiveHref"] = PosModule.SalesPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="sale-cancel">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@s.Number · <span class="mat-nowrap">@PosView.Money(s.Total, s.Currency)</span></h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                @foreach (var p in s.Payments)
+                {
+                    <dt>@L["pos.Cancel.Back", p.Label]</dt>
+                    <dd class="mat-nowrap">@PosView.Money(p.Amount, s.Currency)</dd>
+                }
+            </dl>
+            <div class="mat-form__grid">
+                <mat-field name="Reason" label="@L["pos.Field.Reason"]" value="@Model.Reason" maxlength="500" autocomplete="off" required autofocus full />
+            </div>
+        </div>
+    </div>
+    <mat-buttons save="@L["pos.Action.Cancel"].Value" back="@PosView.Sale(s.Id)" />
+</form>

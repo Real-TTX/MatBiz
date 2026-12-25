@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Registers.IndexModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pos.Registers.Title"].Value;
+    ViewData["PageSub"] = L["pos.Registers.Sub"].Value;
+    ViewData["Crumbs"] = Model.Has(PosRights.Sell) ? new List<(string, string?)> { (L["pos.Menu.Till"].Value, PosModule.Pages), (L["pos.Registers.Title"].Value, null) } : null;
+    ViewData["ActiveHref"] = PosModule.Pages;
+    var located = Model.Registers.Any(r => r.LocationName is not null);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="@PosModule.RegisterPage" data-register-new>@UiHtml.Icon("plus")<span>@L["pos.Register.New"]</span></a>
+}
+@if (Model.Registers.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel(PosModule.TillIcon, L["pos.Till.None.Title"].Value, L["pos.Till.None.Text"].Value, false, PosModule.RegisterPage, L["pos.Register.New"].Value))" />
+}
+else
+{
+    <div class="mat-card" data-registers>
+        <mat-table caption="@L["pos.Registers.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["pos.Field.Name"]</th>
+                    <th scope="col">@L["pos.Field.Code"]</th>
+                    @if (located)
+                    {
+                        <th scope="col">@L["pos.Field.Location"]</th>
+                    }
+                    <th scope="col">@L["pos.Column.State"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Registers)
+                {
+                    <tr data-register="@r.Id">
+                        <td class="mat-table__primary" data-label="@L["pos.Field.Name"]"><a href="@PosModule.RegisterPage?id=@r.Id">@r.Name</a></td>
+                        <td class="mat-mono" data-label="@L["pos.Field.Code"]">@r.Code</td>
+                        @if (located)
+                        {
+                            <td data-label="@L["pos.Field.Location"]">@(r.LocationName ?? "\u2013")</td>
+                        }
+                        <td data-label="@L["pos.Column.State"]">
+                            @if (!r.IsActive)
+                            {
+                                <span class="mat-pill">@L["pos.Register.Off"]</span>
+                            }
+                            else if (r.OpenShiftId is not null)
+                            {
+                                <span class="mat-pill mat-pill--info">@L["pos.ShiftState.Open"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill">@L["pos.ShiftState.Closed"]</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

@@ -1,0 +1,79 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Registers.EditModel
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Name ?? L["pos.Register.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["pos.Register.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pos.Registers.Title"].Value, PosModule.RegistersPage), (title, null) };
+    ViewData["ActiveHref"] = PosModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="register-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["pos.Field.Name"]" value="@Model.Name" maxlength="100" autocomplete="off" required />
+            <mat-field name="Code" label="@L["pos.Field.Code"]" value="@Model.Code" hint="@L["pos.Field.Code.Hint"]" maxlength="20" autocomplete="off" required />
+            @if (Model.Locations.Count > 0)
+            {
+                <mat-field name="LocationId" kind="picker" label="@L["pos.Field.Location"]" value="@Model.LocationId" options="Model.Locations" placeholder="@L["pos.Field.Location.Default"]" picker="clearable" full />
+            }
+            else
+            {
+                <input type="hidden" name="LocationId" value="@Model.LocationId" />
+            }
+            <mat-field name="IsActive" kind="switch" label="@L["pos.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pos.Action.SaveRegister"].Value" back="@PosModule.RegistersPage" />
+</form>
+@if (stored is not null)
+{
+    <div class="mat-card" data-register-keys>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["pos.Keys.Title"]</h2>
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@PosModule.RegistersPage/Key?register=@stored.Id" data-key-new>@L["pos.Key.Add"]</a>
+        </div>
+        @if (Model.Keys.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["pos.Keys.Empty"]</p></div>
+        }
+        else
+        {
+            <mat-table caption="@L["pos.Keys.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["pos.Field.Label"]</th>
+                        <th scope="col">@L["pos.Field.Group"]</th>
+                        <th scope="col">@L["pos.Field.EveryRegister"]</th>
+                        <th scope="col" class="mat-num">@L["pos.Field.Price"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var k in Model.Keys)
+                    {
+                        <tr data-key="@k.Id">
+                            <td class="mat-table__primary mat-break" data-label="@L["pos.Field.Label"]">
+                                <a href="@PosModule.RegistersPage/Key?register=@stored.Id&amp;id=@k.Id">@k.Label</a>
+                                @if (!k.IsSellable)
+                                {
+                                    <span class="mat-pill mat-pill--warning">@L["pos.Key.NotSellable"]</span>
+                                }
+                            </td>
+                            <td data-label="@L["pos.Field.Group"]">@(k.Group ?? "\u2013")</td>
+                            <td data-label="@L["pos.Field.EveryRegister"]">@L[k.EveryRegister ? "pos.Yes" : "pos.No"]</td>
+                            <td class="mat-num mat-nowrap" data-label="@L["pos.Field.Price"]">@(k.Price is { } price ? PosView.Money(price, Model.Currency) : "\u2013")</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+}

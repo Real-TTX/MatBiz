@@ -1,0 +1,120 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Sales.DetailsModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Domain.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var s = Model.Sale;
+    var state = PosView.State(s);
+    var language = MatBiz.Kernel.Texts.BizLanguages.Current;
+    string Money(decimal amount) => PosView.Money(amount, s.Currency);
+    ViewData["Title"] = s.Number;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { Model.Time(s.FinishedAt), s.RegisterName, s.Cashier }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pos.Sales.Title"].Value, PosModule.SalesPage), (s.Number, null) };
+    ViewData["ActiveHref"] = PosModule.SalesPage;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (s.CanCancel)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PosModule.SalesPage/Cancel?id=@s.Id" data-sale-cancel>@UiHtml.Icon("undo")<span>@L["pos.Action.Cancel"]</span></a>
+    }
+    <a class="mat-btn mat-btn--primary" href="@PosView.Receipt(s.Id)" target="_blank" rel="noopener" data-sale-receipt>@UiHtml.Icon("print")<span>@L["pos.Action.PrintReceipt"]</span></a>
+}
+@if (s.IsTraining)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-sale-training>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["pos.Receipt.Training"]</div>
+    </div>
+}
+<div class="mat-card" data-sale="@s.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title mat-nowrap" data-sale-total>@Money(s.Total)</h2>
+        <span class="@state.Css" data-sale-state>@state.Label</span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            @if (s.OriginalId is { } original)
+            {
+                <dt>@L["pos.Column.Original"]</dt>
+                <dd><a class="mat-mono" href="@PosView.Sale(original)">@s.OriginalNumber</a></dd>
+            }
+            @if (s.CancelledById is { } by)
+            {
+                <dt>@L["pos.Sale.CancelledBy"]</dt>
+                <dd><a class="mat-mono" href="@PosView.Sale(by)" data-sale-cancelled-by>@s.CancelledByNumber</a></dd>
+            }
+            @if (s.Reason is { } reason)
+            {
+                <dt>@L["pos.Field.Reason"]</dt>
+                <dd class="mat-break">@reason</dd>
+            }
+            @if (s.ContactName is { } contact)
+            {
+                <dt>@L["pos.Field.Customer"]</dt>
+                <dd class="mat-break">@contact</dd>
+            }
+            @foreach (var p in s.Payments)
+            {
+                <dt>@p.Label</dt>
+                <dd><span class="mat-nowrap">@Money(p.Given)</span>@if (p.Reference is { } reference) { <span class="mat-muted mat-break"> · @reference</span> }</dd>
+            }
+            @if (s.Change != 0m)
+            {
+                <dt>@L["pos.Receipt.Change"]</dt>
+                <dd class="mat-nowrap">@Money(s.Change)</dd>
+            }
+            @if (s.StockPending)
+            {
+                <dt>@L["pos.Sale.Stock"]</dt>
+                <dd>@L["pos.Sale.StockPending"]</dd>
+            }
+        </dl>
+    </div>
+</div>
+<div class="mat-card" data-sale-lines>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["pos.Sale.Lines"]</h2></div>
+    <mat-table caption="@L["pos.Sale.Lines"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["pos.Column.Item"]</th>
+                <th scope="col" class="mat-num">@L["pos.Field.Quantity"]</th>
+                <th scope="col" class="mat-num">@L["pos.Field.Price"]</th>
+                <th scope="col" class="mat-num">@L["pos.Column.Total"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in s.Lines)
+            {
+                <tr>
+                    <td class="mat-table__primary mat-break" data-label="@L["pos.Column.Item"]">@line.Name</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["pos.Field.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, language)</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["pos.Field.Price"]">@Money(line.UnitPrice)@(line.DiscountPercent == 0m ? null : " \u2212 " + DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["pos.Column.Total"]">@Money(line.Amount)</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            @foreach (var t in s.Taxes)
+            {
+                <dt>@t.Label @DocumentFormat.PercentSign(t.Percent, language)</dt>
+                <dd class="mat-nowrap">@L["pos.Sale.TaxOf", Money(t.Tax), Money(t.Net)]</dd>
+            }
+            @if (s.Rounding != 0m)
+            {
+                <dt>@L["pos.Report.Rounding"]</dt>
+                <dd class="mat-nowrap">@Money(s.Rounding)</dd>
+            }
+        </dl>
+        @foreach (var note in s.Notes)
+        {
+            <p class="mat-muted">@note</p>
+        }
+    </div>
+</div>

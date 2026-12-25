@@ -21,7 +21,7 @@ public static class ApiProblems
     private static readonly HashSet<string> Conflicts = new(StringComparer.Ordinal)
     {
         ApiCodes.Conflict, ApiCodes.IdempotencyInProgress, "type_fixed", "key_taken", "name_taken", "id_taken", "role_standard", "role_has_members", "module_requires", "module_required_by",
-        "read_running", "already_matched", "busy",
+        "read_running", "already_matched", "busy", "code_taken", "shift_open", "shift_closed", "shift_moved", "no_open_shift", "total_changed", "key_reused",
     };
 
     /// <summary>The status of a code: 400, 401, 403, 404, 409, 413, 429, else 422.</summary>

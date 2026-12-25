@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Pos.Pages.Sales.IndexModel
+@using MatBiz.Contracts.Pos
+@using MatBiz.Pos
+@using MatBiz.Web.Areas.Pos
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pos.Sales.Title"].Value;
+    ViewData["PageSub"] = L["pos.Sales.Sub"].Value;
+    var list = Model.List;
+    var sells = Model.Has(PosRights.Sell);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PosSaleListItem>("number", @<a class="mat-mono" href="@PosView.Sale(item.Id)">@item.Number</a>),
+            BizTable.Column<PosSaleListItem>("time", @<span class="mat-nowrap">@Model.Time(item.FinishedAt)</span>),
+            BizTable.Column<PosSaleListItem>("register", @<text>@item.RegisterName</text>, hideOnPhone: true),
+            BizTable.Column<PosSaleListItem>("contact", @<text>@(item.ContactName ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<PosSaleListItem>("payment", @<text>@PosView.Payments(item)</text>),
+            BizTable.Column<PosSaleListItem>("state", @<span class="@PosView.State(item).Css">@PosView.State(item).Label</span>),
+            BizTable.Column<PosSaleListItem>("total", @<span class="mat-nowrap">@PosView.Money(item.Total, item.Currency)</span>),
+        ],
+        s => [new RowAction("eye", L["pos.Action.Show"].Value, PosView.Sale(s.Id))]);
+}
+@section TopActions {
+    @if (sells)
+    {
+        <a class="mat-btn mat-btn--primary" href="@PosModule.Pages">@UiHtml.Icon(PosModule.TillIcon)<span>@L["pos.Action.ToTill"]</span></a>
+    }
+}
+<div class="mat-list" data-sales>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PosModule.SalesIcon, L["pos.Sales.Empty.Title"].Value, L["pos.Sales.Empty.Text"].Value, sells ? PosModule.Pages : null, sells ? L["pos.Action.ToTill"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

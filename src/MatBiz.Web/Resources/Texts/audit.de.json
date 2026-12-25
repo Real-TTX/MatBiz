@@ -59,6 +59,7 @@
   "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",
   "audit.Record.payments.allocation": "Zuordnung",
   "audit.Record.bank.bankAllocation": "Zuordnung",
+  "audit.Record.pos.cashMovement": "Einlage oder Entnahme",
   "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung",
   "audit.Record.purchasing.invoicePayment": "Zahlung",
   "audit.Record.tracking.setup": "Serien & Chargen"
