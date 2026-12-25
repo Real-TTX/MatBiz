@@ -116,7 +116,7 @@
   "bank.Allocations.Back": "Aufgehoben",
   "bank.Allocations.Pending": "Wird gebucht",
   "bank.Allocations.Automatic": "Automatisch zugeordnet.",
-  "bank.Transaction.MaybeDuplicate": "Vielleicht doppelt: Ein Umsatz mit diesem Tag und Betrag ist schon da.",
+  "bank.Transaction.MaybeDuplicate": "Vielleicht doppelt: Das Geld steht wohl schon aus einer anderen Datei da.",
   "bank.Matches.Title": "Vorschläge",
   "bank.Document.None": "Kein Bankumsatz ist dieser Rechnung zugeordnet.",
   "bank.Assign.Title": "Umsatz zuordnen",

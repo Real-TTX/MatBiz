@@ -114,8 +114,13 @@ internal sealed class BankTransaction : CompanyEntity
     [NoAudit]
     public string ImportKey { get; set; } = string.Empty;
 
+    /// <summary>The signed total of the batch it is a part of; null for a movement of its own. Another export may have only the total.</summary>
+    [NoAudit]
+    public decimal? BatchTotal { get; set; }
+
     /// <summary>
-    /// When it was read, another import had a movement of the same day and amount which its file did not have: perhaps the same one, written differently. A person decides.
+    /// When it was read, another import had a movement of the same day and amount, or the same batch in one sum or in its parts, which its file did not have: perhaps the same money,
+    /// written differently. A person decides.
     /// </summary>
     [NoAudit]
     public bool MaybeTwice { get; set; }

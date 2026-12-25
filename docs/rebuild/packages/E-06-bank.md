@@ -169,13 +169,15 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 
 Eine falsche Buchung ist schlimmer als eine fehlende. Diese Fälle sind deshalb nur ein Vorschlag:
 
-- **Der Zweck nennt einen anderen Beleg** (`DocumentNumbers.NamesAnother`, Grund `bank.reason.OtherNumber`): eine Nummer derselben Art, eine Nummer hinter „Rechnung“, „Rg.“, „RE“ oder eine Aufzählung hinter der
-  eigenen. Auch eine abgekürzte eigene Nummer („Rechnung 0042“) wartet.
+- **Der Zweck nennt einen anderen Beleg** (`DocumentNumbers.NamesAnother`, Grund `bank.reason.OtherNumber`): eine Nummer derselben Art, auch ohne ihre Buchstaben („2026-0041“), eine Nummer hinter „Rechnung“, „Rech.-Nr.“,
+  „Rg.“, „RE“, „Nr.“ oder eine Aufzählung hinter der eigenen. Die eigene Nummer ohne Buchstaben („2026-0042“) wird gebucht. Tage, Beträge mit Währung, IBAN, Kundennummern und Mandate zählen nicht.
+  Es warten auch eine abgekürzte eigene Nummer („Rechnung 0042“) und dieselben Ziffern mit anderen Buchstaben („GS-2026-0042“). Die Schreibweisen stehen als Tabelle in `MatchDoubtTests`.
 - **Das Geld kam vor dem Datum der Rechnung** und der Zweck nennt ihre Nummer nicht.
 - **Die IBAN ist nur gelernt:** Was Zuordnungen von Hand über ein Konto verraten, gibt Punkte im Vorschlag, bucht aber nie. Führt eine IBAN zu mehreren Kontakten (PayPal, Klarna) oder gehört sie der Firma
   selbst, zählt sie gar nicht. Von selbst zählt nur die IBAN am Kontakt oder auf der Eingangsrechnung.
 - **Der Umsatz ist wohl schon da** (`MaybeTwice`, `maybeDuplicate`): Tag und Betrag stehen schon aus einer anderen Datei da, und diese Datei enthält jenen Umsatz nicht. Banken schreiben denselben Umsatz je nach
-  Export anders. Die Vorschau zählt sie, die Seite des Umsatzes sagt es.
+  Export anders. Das gilt auch für eine Sammelbuchung, die einmal als Summe und einmal in ihren Teilen kommt (`BatchTotal` an den Teilen), in beiden Reihenfolgen. Die Vorschau zählt sie, die Seite des
+  Umsatzes sagt es.
 
 ### Fremde Dateien
 

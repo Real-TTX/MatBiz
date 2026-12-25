@@ -146,7 +146,8 @@ public sealed class StatementImportService
                     Purpose = line.Purpose,
                     EndToEndId = line.EndToEndId,
                     ImportKey = keys[i],
-                    MaybeTwice = twins.ContainsKey((line.BookingDate, line.Amount)),
+                    BatchTotal = line.BatchTotal,
+                    MaybeTwice = twins.MayHave(line),
                     State = BankTransactionState.Open,
                 });
             }
@@ -255,7 +256,7 @@ public sealed class StatementImportService
             Total = file.Lines.Count,
             Added = fresh.Count,
             Duplicates = file.Lines.Count - fresh.Count,
-            Similar = fresh.GroupBy(l => (l.BookingDate, l.Amount)).Sum(g => Math.Min(g.Count(), twins.GetValueOrDefault(g.Key))),
+            Similar = twins.Count(fresh),
             Iban = file.Info.Iban,
             Balance = file.Info.Balance,
             BalanceDate = file.Info.BalanceDate,
@@ -309,20 +310,37 @@ public sealed class StatementImportService
         keys.Count == 0 ? [] : (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && keys.Contains(t.ImportKey)).Select(t => t.ImportKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The movements of other files that this one does not have, by day and amount. The same bank writes the same booking differently from export to export (another format,
+    /// The movements of other files that this one does not have. The same bank writes the same booking differently from export to export (another format,
     /// other columns, a cut purpose), so a new booking of such a day and amount may be one of them. A movement this file has too is no such sign: then it is a second payment.
     /// </summary>
-    private async Task<Dictionary<(DateOnly Day, decimal Amount), int>> TwinsAsync(BankAccount account, IReadOnlyList<StatementLine> lines, IReadOnlyList<string> keys, CancellationToken ct)
+    private async Task<Twins> TwinsAsync(BankAccount account, IReadOnlyList<StatementLine> lines, IReadOnlyList<string> keys, CancellationToken ct)
     {
         if (lines.Count == 0)
         {
-            return [];
+            return new Twins([], []);
         }
 
         var (from, to, read) = (lines.Min(l => l.BookingDate), lines.Max(l => l.BookingDate), keys.ToHashSet(StringComparer.Ordinal));
-        return (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && t.BookingDate >= from && t.BookingDate <= to)
-            .Select(t => new { t.BookingDate, t.Amount, t.ImportKey }).ToListAsync(ct)).Where(t => !read.Contains(t.ImportKey))
-            .GroupBy(t => (t.BookingDate, t.Amount)).ToDictionary(g => g.Key, g => g.Count());
+        var others = (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && t.BookingDate >= from && t.BookingDate <= to)
+            .Select(t => new { t.BookingDate, t.Amount, t.BatchTotal, t.ImportKey }).ToListAsync(ct)).Where(t => !read.Contains(t.ImportKey)).ToList();
+        return new Twins(
+            others.GroupBy(t => (t.BookingDate, t.Amount)).ToDictionary(g => g.Key, g => g.Count()),
+            others.Where(t => t.BatchTotal is not null).Select(t => (t.BookingDate, t.BatchTotal!.Value)).ToHashSet());
+    }
+
+    /// <summary>What may be there already, for the preview and the import alike.</summary>
+    /// <param name="Same">How many movements of a day and amount are there.</param>
+    /// <param name="Batches">The day and the total of the batches whose parts are there.</param>
+    private sealed record Twins(Dictionary<(DateOnly Day, decimal Amount), int> Same, HashSet<(DateOnly Day, decimal Total)> Batches)
+    {
+        /// <summary>Whether a new booking may be there already: written differently, in one sum, or in its parts.</summary>
+        public bool MayHave(StatementLine line) => Same.ContainsKey((line.BookingDate, line.Amount)) || InBatch(line);
+
+        /// <summary>How many of the new bookings may be there already: every part of a batch, and of equal ones not more than there are.</summary>
+        public int Count(IReadOnlyCollection<StatementLine> fresh) => fresh.Count(InBatch)
+            + fresh.Where(l => !InBatch(l)).GroupBy(l => (l.BookingDate, l.Amount)).Sum(g => Math.Min(g.Count(), Same.GetValueOrDefault(g.Key)));
+
+        private bool InBatch(StatementLine line) => Batches.Contains((line.BookingDate, line.Amount)) || (line.BatchTotal is { } total && Same.ContainsKey((line.BookingDate, total)));
     }
 
     // ------------------------------------------------------------------------------------------------------------- keeping the file

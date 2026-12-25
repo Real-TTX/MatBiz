@@ -116,7 +116,7 @@
   "bank.Allocations.Back": "Undone",
   "bank.Allocations.Pending": "Being booked",
   "bank.Allocations.Automatic": "Assigned automatically.",
-  "bank.Transaction.MaybeDuplicate": "Possibly twice: a transaction with this day and amount is already there.",
+  "bank.Transaction.MaybeDuplicate": "Possibly twice: another file seems to have brought this money already.",
   "bank.Matches.Title": "Suggestions",
   "bank.Document.None": "No bank transaction is assigned to this invoice.",
   "bank.Assign.Title": "Assign transaction",

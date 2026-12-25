@@ -40,6 +40,9 @@ public sealed class BankDoubtTests(BankFactory app)
         Assert.Equal(open.Id, match.DocumentId);
         Assert.Contains(match.Reasons, r => r is { Code: "other_number", Text.Length: > 5 } && !r.Text.StartsWith("bank.", StringComparison.Ordinal));
 
+        // without its letters it is the same number
+        Assert.Equal(BankTransactionState.Open, (await app.MoveAsync(admin, account.Id, 238m, "Nr. " + paid.Number!.Split('-', 2)[1], Cafe, day: Today.AddDays(-3))).State);
+
         // a purpose without a number is as clear as before
         await app.MatchAsync(admin, m => m.IgnoreAsync(twice.Id, "Doppelt gezahlt"));
         Assert.Equal(BankTransactionState.Matched, (await app.MoveAsync(admin, account.Id, 238m, "Danke", Cafe, day: Today.AddDays(-2))).State);
@@ -124,6 +127,56 @@ public sealed class BankDoubtTests(BankFactory app)
         await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Csv((Today, "Kunde", null, "Anzahlung", 119m)), "eins.csv"));
         var both = await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Csv((Today, "Kunde", null, "Anzahlung", 119m), (Today, "Kunde", null, "Rechnung " + other.Number, 119m)), "beide.csv"));
         Assert.Equal((1, 1, 1), (both.Added, both.Duplicates, both.Matched));
+    }
+
+    [DatabaseFact]
+    public Task A_batch_read_in_one_sum_and_then_in_its_parts_is_pointed_out() => BatchAsync(sumFirst: true);
+
+    [DatabaseFact]
+    public Task A_batch_read_in_its_parts_and_then_in_one_sum_is_pointed_out() => BatchAsync(sumFirst: false);
+
+    private async Task BatchAsync(bool sumFirst)
+    {
+        var (admin, account) = await app.BankAsync();
+        await app.IncomingAsync(admin, new SupplierPaper { Number = "HV-2026-0815", Iban = ServiceIban });
+        static string Tx(string name, string amount) => $"<TxDtls><Amt Ccy=\"EUR\">{amount}</Amt><RltdPties><Cdtr><Nm>{name}</Nm></Cdtr></RltdPties></TxDtls>";
+        var parts = Encoding.UTF8.GetBytes(
+            $"<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.08\"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>{OwnIban}</IBAN></Id></Acct><Ntry><Amt Ccy=\"EUR\">438.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>"
+            + $"<BookgDt><Dt>{Today:yyyy-MM-dd}</Dt></BookgDt><NtryDtls>{Tx("HiFi-Versand", "238.00")}{Tx("Funknetz", "120.00")}{Tx("Stadtwerke", "80.00")}</NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>");
+        var sum = Csv((Today, "Sammler", null, "Sammelbuchung 3 Posten", -438m));
+
+        // nothing is booked by itself at first: the second file must hold back what would be clear
+        await app.SetAutoAsync(admin, false);
+        await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, sumFirst ? sum : parts, "eins"));
+        await app.SetAutoAsync(admin, true);
+        var (second, fresh) = sumFirst ? (parts, 3) : (sum, 1);
+        var preview = await app.ImportsAsync(admin, i => i.PreviewAsync(account.Id, second, "zwei"));
+        Assert.Equal((fresh, 0, fresh), (preview.Added, preview.Duplicates, preview.Similar));
+        var done = await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, second, "zwei"));
+        Assert.Equal((fresh, 0), (done.Added, done.Matched));
+        var movements = await app.MovementsAsync(admin);
+        Assert.Equal(4, movements.Count);
+        Assert.All(movements, t => Assert.Equal(sumFirst ? t.Amount != -438m : t.Amount == -438m, t.MaybeDuplicate));
+
+        // the same files again bring nothing
+        foreach (var file in new[] { parts, sum })
+        {
+            var again = await app.ImportsAsync(admin, i => i.PreviewAsync(account.Id, file, "noch einmal"));
+            Assert.Equal((0, again.Total, 0), (again.Added, again.Duplicates, again.Similar));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task An_account_gets_its_IBAN_without_the_currency_behind_it()
+    {
+        var (admin, _) = await app.BankAsync();
+        const string iban = "DE16370400440532013053";
+        var bare = await app.AccountsAsync(admin, a => a.SaveAsync(new StatementAccountInput { Name = "Tagesgeld" }));
+        static byte[] Swift(int day) => Encoding.ASCII.GetBytes($":20:A\r\n:25:{iban}EUR\r\n:61:2606{day}06{day}C25,00NTRF\r\n:62F:C2606{day}EUR125,00\r\n-\r\n");
+        await app.ImportsAsync(admin, i => i.ImportAsync(bare.Id, Swift(12), "eins.sta"));
+        Assert.Equal(iban, (await app.AccountsAsync(admin, a => a.FindAsync(bare.Id)))!.Iban);
+        Assert.Equal(1, (await app.ImportsAsync(admin, i => i.ImportAsync(bare.Id, Swift(15), "zwei.sta"))).Added);
+        Assert.Equal(1, (await app.ImportsAsync(admin, i => i.ImportAsync(bare.Id, Camt(iban, 1m, (Today, "A", null, "B", 3m, "C1")), "drei.xml"))).Added);
     }
 
     [DatabaseFact]

@@ -193,7 +193,7 @@ public sealed record StatementPreviewDto
     /// <summary>How many it has already.</summary>
     public int Duplicates { get; init; }
 
-    /// <summary>How many of the new ones may be there already from another file: same day, same amount, written differently.</summary>
+    /// <summary>How many of the new ones may be there already from another file: same day, same amount, written differently, or the same batch in one sum or in its parts.</summary>
     public int Similar { get; init; }
 
     /// <summary>The account the file names; null for none.</summary>
@@ -276,7 +276,7 @@ public sealed record BankTransactionDto
     public decimal Rest { get; init; }
 
     /// <summary>
-    /// It is open, and another file brought a movement of the same day and amount: perhaps the same one, written differently. It is never assigned without a person.
+    /// It is open, and another file brought a movement of the same day and amount, or the same batch in one sum or in its parts: perhaps the same money. It is never assigned without a person.
     /// </summary>
     public bool MaybeDuplicate { get; init; }
 

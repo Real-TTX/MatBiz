@@ -17494,7 +17494,7 @@
           },
           "maybeDuplicate": {
             "type": "boolean",
-            "description": "It is open, and another file brought a movement of the same day and amount: perhaps the same one, written differently. It is never assigned without a person."
+            "description": "It is open, and another file brought a movement of the same day and amount, or the same batch in one sum or in its parts: perhaps the same money. It is never assigned without a person."
           },
           "matchedAutomatically": {
             "type": "boolean",
@@ -30966,7 +30966,7 @@
               "integer",
               "string"
             ],
-            "description": "How many of the new ones may be there already from another file: same day, same amount, written differently.",
+            "description": "How many of the new ones may be there already from another file: same day, same amount, written differently, or the same batch in one sum or in its parts.",
             "format": "int32"
           },
           "iban": {
