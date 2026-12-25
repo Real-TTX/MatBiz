@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: L
 depends: [D-05, V-09]
-status: offen
+status: fertig
 ---
 
 # D-06 · Belege: Angebote, Aufträge, Rechnungen
@@ -110,19 +110,19 @@ warum es ihn gibt: ein Auftrag mit zehn Positionen ohne Maus.
 
 ## Fertig, wenn
 
-- [ ] `DocumentTests.The_client_totals_equal_the_servers_for_every_sample_document` (auch brutto erfasst, mit Rabatt, zwei Sätzen, § 19).
-- [ ] `DocumentTests.The_server_gives_the_number_and_the_pdf` (nach dem Test der Vorlage): Vor dem Ausstellen hat eine Rechnung keine
+- [x] `DocumentTests.The_client_totals_equal_the_servers_for_every_sample_document` (auch brutto erfasst, mit Rabatt, zwei Sätzen, § 19).
+- [x] `DocumentTests.The_server_gives_the_number_and_the_pdf` (nach dem Test der Vorlage): Vor dem Ausstellen hat eine Rechnung keine
       Nummer; Angebot und Auftrag tragen sie schon als Entwurf (`NumberAt.Created`, V-04).
-- [ ] `DocumentTests.An_issued_document_cannot_be_changed_here` und `DocumentTests.Unknown_extension_data_survives_a_save`.
-- [ ] `DocumentTests.Issuing_and_cancelling_are_refused_offline` und `DocumentTests.An_issued_pdf_is_readable_offline_a_draft_is_not`.
-- [ ] UI-Test `An_order_with_four_lines_is_typed_without_the_mouse` (Tastenfolge wie im Hinweis des Mockups, Summen stimmen).
-- [ ] UI-Test `An_invoice_is_written_in_its_form_previewed_and_issued` (nach dem Test der Vorlage, ohne Zahlung).
-- [ ] UI-Test `Cancelling_asks_for_a_reason_and_the_list_shows_the_counter_document`.
-- [ ] UI-Test `An_order_becomes_an_invoice_in_parts_and_the_chain_shows_both`.
-- [ ] UI-Test `The_detail_pane_follows_the_selection_and_hides_on_a_narrow_window`.
-- [ ] `PrintingTests.The_print_job_names_the_default_printer_and_has_one_page_per_preview` (Drucker als Attrappe, kein echter Druck).
-- [ ] Alle neuen Seiten in `Every_page_opens_in_light_and_dark` und „keine eigene Farbe"; Bilder in `docs/images`.
-- [ ] Build ohne Warnung auf Windows und macOS, `--self-test` grün (mit Druckweg), `CLAUDE.md` nachgeführt.
+- [x] `DocumentTests.An_issued_document_cannot_be_changed_here` und `DocumentTests.Unknown_extension_data_survives_a_save`.
+- [x] `DocumentTests.Issuing_and_cancelling_are_refused_offline` und `DocumentTests.An_issued_pdf_is_readable_offline_a_draft_is_not`.
+- [x] UI-Test `An_order_with_four_lines_is_typed_without_the_mouse` (Tastenfolge wie im Hinweis des Mockups, Summen stimmen).
+- [x] UI-Test `An_invoice_is_written_in_its_form_previewed_and_issued` (nach dem Test der Vorlage, ohne Zahlung).
+- [x] UI-Test `Cancelling_asks_for_a_reason_and_the_list_shows_the_counter_document`.
+- [x] UI-Test `An_order_becomes_an_invoice_in_parts_and_the_chain_shows_both`.
+- [x] UI-Test `The_detail_pane_follows_the_selection_and_hides_on_a_narrow_window`.
+- [x] `PrintingTests.The_print_job_names_the_default_printer_and_has_one_page_per_preview` (Drucker als Attrappe, kein echter Druck).
+- [x] Alle neuen Seiten in `Every_page_opens_in_light_and_dark` und „keine eigene Farbe"; Bilder in `docs/images`.
+- [x] Build ohne Warnung auf Windows und macOS, `--self-test` grün (mit Druckweg), `CLAUDE.md` nachgeführt.
 
 ## Hinweise
 
@@ -133,3 +133,66 @@ warum es ihn gibt: ein Auftrag mit zehn Positionen ohne Maus.
 - `LineEditor` hat in der Vorlage 370 Zeilen und eine Zeile je `LineRow`; bei vielen Positionen zählt, dass Zeilen einmal gebaut werden.
 - Die Karte „Kunde" zeigt offene Posten nur mit dem Feature der Zahlungen; ohne es entfällt die Zeile, statt „0,00 €" zu behaupten.
 - Ein Beleg gehört zu genau einer Firma. Wechselt die Firma, schließt ein offenes Formular nach Rückfrage.
+
+## Umsetzung
+
+**Aufbau.** Eine Liste (`DocumentListPage`), ein Formular (`DocumentForm`), eine Seite je Position (`DocumentLineForm`) und ein Dienst (`DocumentService`)
+für alle Belegarten. Was sich unterscheidet, steht als Daten in `DocumentKinds` (Pfad, Rechte, Menüeintrag, Status, Folgebelege, Daten im Kopf). Der Dienst
+nimmt die Art in jedem Aufruf, weil alle Arten sich `DocumentDto` teilen.
+
+**Entscheidungen**
+
+- Im Cache liegen je Art die Zeilen der Liste und die schon geöffneten Belege. „Überfällig“ rechnet der Client aus Fälligkeit und Status.
+- Positionen stehen im Beleg nur zum Lesen. Enter oder Doppelklick öffnet die Seite der Position, vorher wird der Kopf gespeichert. „Speichern und nächste“
+  (Strg/⌘+Enter) geht zur folgenden oder zu einer neuen Position. Umordnen (Alt+↑/↓) und Löschen gelten mit „Speichern“ des Belegs.
+- Antworten des Servers, die beim Tippen kommen: Eine überholte Antwort (anderer Kunde, Artikel, andere Preisart) fällt samt Fehler weg. Eine gültige gilt
+  für den Stand, der dann im Formular steht. Sie ändert nur die Felder, um die es geht, und nie eines, das inzwischen geändert wurde. Welche das sind, steht in
+  `DocumentAnswers` (Geschäftslogik ohne Oberfläche). „Speichern“ wartet auf das, was unterwegs ist (`FormPage.SettleInputAsync`).
+- Der Preis folgt der Menge, solange der Listenpreis im Feld steht; ein eigener Preis bleibt. Ein im Auftrag oder Angebot vereinbarter Preis bleibt, solange
+  die Position den Artikel des Auftrags hat. Dafür wird nur im Cache nachgesehen: Hat den Auftrag hier niemand geöffnet, gilt der Preis als vereinbart, und
+  daneben steht der Listenpreis.
+- Nennt der Server die Preise eines Artikels nicht (Staffeln, Preisgruppen), fragt „Speichern“ noch einmal. Ohne Antwort wird die Position erst gespeichert,
+  wenn jemand den Preis selbst eintippt. Eine vorhandene Position mit unveränderter Menge behält ihren Preis und lässt sich immer speichern.
+- Eine Leitweg-ID, die vor dem ersten Kunden im Beleg steht, macht ihn zur XRechnung, wie am Server.
+  Netto und brutto rechnen mit dem Inlandssatz des Artikels um, auch bei Export oder Reverse Charge.
+- Beim Wechsel zwischen netto und brutto behalten Positionen mit eigenem Preis ihre Zahl; die Seite nennt, wie viele zu prüfen sind.
+- Freier Text im Feld „Artikel“ wird zur Bezeichnung, solange dort nichts Eigenes steht. Sonst fragt das Feld nach einem Artikel aus der Liste.
+  Ein Mausklick auf einen Eintrag der offenen Liste geht vor.
+- Beim Tippen rechnet `DocumentMath`, nach dem Speichern gelten die Zahlen des Servers.
+- Knöpfe für Aktionen entstehen aus `DocumentDto.Actions`, auch für Aktionen, die der Client nicht kennt. Jede hat ihren eigenen `WriteAttempt`: Nach einer
+  verlorenen Antwort entsteht keine zweite Rechnung und kein zweiter Storno.
+- „Rechnung“ aus einem Auftrag und „Gutschrift“ gehen über dieselbe Seite (`DocumentPartsForm`), vorbelegt mit den offenen Mengen. Ein Abzug steht dort mit
+  seiner Größe und dem Wort „Abzug“. Eine Gutschrift braucht die Rechte zum Ausstellen und zum Schreiben.
+- Entwürfe mit Nummer (Angebot, Auftrag) lassen sich löschen; die Frage nennt die Nummer.
+- Lehnt der Server einen Grund ab, fragt der Dialog noch einmal, mit dem getippten Text und dem Fehler am Feld.
+- Ändern sich Rechte oder Module, fragt der Abgleich zuerst nach ihnen und holt dann die Belege; ebenso nach „Cache neu aufbauen“. Ohne Antwort bleiben Belege
+  unbekannter Art bis zum nächsten Abgleich offen. Fällt ein Recht oder Modul weg, verschwinden auch die aufgehobenen Dateien dieser Belege. „Trennen“ löscht die geöffneten PDF-Kopien.
+- Die Vorschau zeigt höchstens 100 Seiten und sagt es dann. Gedruckt wird so ein Beleg nur aus der PDF-Datei.
+- Gedruckt wird unter Windows über GDI (`winspool.drv`, `gdi32.dll`) mit Seitenbildern in 300 dpi, unter macOS mit `/usr/bin/lpr` und dem PDF. Kein neues
+  NuGet-Paket: `System.Drawing.Printing` hätte `System.Drawing.Common` gebraucht. Eine quer liegende Seite wird auf hochkantem Papier gedreht.
+- Fußknöpfe und Strg/⌘+S kommen aus `FormPage` (`SetFurtherButtons`, `SaveNowAsync`, `RunAsync`), nicht aus den einzelnen Seiten.
+
+**Abweichungen**
+
+- Der Grund einer Gutschrift steht im Einleitungstext ihres Entwurfs: `CounterInput` hat kein Feld dafür. Lässt er sich nicht schreiben, öffnet der Entwurf mit
+  einem Hinweis, der den Grund nennt.
+- Beim Wechsel des Kunden bleiben die Preise vorhandener Positionen; das Anpassen kann bisher nur die Weboberfläche.
+- „Verbindungen“ warnt nicht vor einer anderen Hauptversion von `MatBiz.Domain`: `me` nennt sie nicht.
+- Das Detail nennt Seitenzahl und E-Rechnung, aber keine Dateigröße und kein „PDF/A-3“.
+- Die Pille mit dem Status steht rechts oben statt neben dem Titel (`MatPage` hat dort keinen Platz dafür).
+- „Senden“ öffnet die Seite im Browser.
+- Zwei Fehler des Servers, die R-07 behebt, stecken auch im Client und folgen dort nach R-07: Der Preis eines Artikels wird bei Kleinunternehmern mit dem
+  Inlandssatz umgerechnet (`DocumentService.PriceFor`, `ItemService.NetPriceOf`), und der Satz richtet sich nach dem ersten statt dem letzten Tag der Leistung.
+
+**Für D-07.** Lieferschein und Bestellung sind je ein Eintrag in `DocumentKinds` samt Beispielen; Liste, Formular und Positionen sind dann da. Bestellungen
+brauchen Einkaufspreise: `DocumentLineForm` nimmt heute immer den Verkaufspreis. Teilmengen: `DocumentPartsForm` mit einem anderen Ziel.
+
+**Für D-08.** `Platform/Printing.cs` kennt nur den Standarddrucker. Ein Drucker je Belegart gehört in `PrintJob.Printer`, ein Etikett ist ein eigener
+`PrintJob`. In Tests, Bildern und Selbsttest steht immer ein `MemoryPrinter`.
+
+**Für D-09.** Entwürfe tragen schon IDs vom Client, auch jede Position. Vorbereiten, Preisart wechseln und alle Aktionen brauchen den Server.
+PDF und Seiten eines Entwurfs werden absichtlich nicht aufgehoben.
+
+**Geprüft.** Alle Tests laufen auf Windows und macOS in der CI. `LiveServerTests` sind gegen einen echten MatBiz-Server mit Demodaten gelaufen; der nachgebaute Server
+der Tests antwortet dort in jeder Zeile wie der echte. Die veröffentlichte (getrimmte) Windows-Fassung besteht den Selbsttest samt Druckweg bis vor den Drucker.
+Nicht geprüft: ein echter Ausdruck unter Windows und macOS.
