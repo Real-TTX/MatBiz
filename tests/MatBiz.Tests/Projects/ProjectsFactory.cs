@@ -50,7 +50,17 @@ public sealed class ProjectsFactory : InvoicingFactory
     }
 
     /// <summary>A person of <paramref name="company"/> with the role <paramref name="role"/>, as it acts there.</summary>
-    public async Task<BizActor> PersonAsync(long company, string role) => await this.ActorAsync(await CreatePersonAsync(company, role), new TestCompany(company, Guid.Empty, string.Empty));
+    public async Task<BizActor> PersonAsync(long company, string role)
+    {
+        var account = await CreatePersonAsync(company, role);
+        while (account.PersonId <= TestActors.PersonId)
+        {
+            // the first accounts of a database have the ids of the actors of the tests
+            account = await CreatePersonAsync(company, role);
+        }
+
+        return await this.ActorAsync(account, new TestCompany(company, Guid.Empty, string.Empty));
+    }
 
     public Task<T> ProjectsAsync<T>(BizActor actor, Func<ProjectService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<ProjectService>()));
 

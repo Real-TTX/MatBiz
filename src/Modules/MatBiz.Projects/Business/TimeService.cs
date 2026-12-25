@@ -341,11 +341,13 @@ public sealed class TimeService
 
         var goal = held.GetValueOrDefault(wanted) ?? throw ProjectScope.At(nameof(TimeInput.ProjectId), "not_found", "projects.Error.NotFound");
         var entry = await Db.TimeEntry.FirstOrDefaultAsync(t => t.AppId == id, ct) ?? throw NotThere();
-        Db.ExpectRevision(entry, revision);
         if (entry.BillingRunId is not null)
         {
+            // before the revision: billing raised it, and why it is fixed says more than that it changed
             throw new BizException("time_billed", "projects.Error.Billed");
         }
+
+        Db.ExpectRevision(entry, revision);
 
         await change(entry, goal);
         await Db.SaveChangesAsync(ct);

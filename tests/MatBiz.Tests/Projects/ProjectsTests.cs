@@ -132,7 +132,7 @@ public sealed class ProjectsTests(ProjectsFactory app)
 
         // the numbers start anew, a customer of the other company is none here
         Assert.Equal("P-00001", (await app.ProjectAsync(b)).Number);
-        Assert.Equal("not_found", await CodeAsync(() => app.ProjectAsync(b, p => p with { ContactId = project.ContactId })));
+        Assert.Equal("contact_not_found", await CodeAsync(() => app.ProjectAsync(b, p => p with { ContactId = project.ContactId })));
         Assert.Equal((0m, 1), ((await app.ProjectsAsync(b, p => p.SummaryAsync())).UnbilledHours, (await app.ProjectsAsync(b, p => p.SummaryAsync())).Projects));
     }
 

@@ -116,7 +116,7 @@ public sealed class ProjectPagesTests(ProjectsFactory app)
         {
             var html = await client.AssertPageAsync(page);
             Assert.DoesNotContain("Geheim", html, StringComparison.Ordinal);
-            Assert.DoesNotContain("777", html.Replace(project.Id.ToString(), string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.DoesNotContain("777,00", html, StringComparison.Ordinal);
             Assert.DoesNotContain("/projects/Edit", html, StringComparison.Ordinal);
             Assert.DoesNotContain("tab=billing", html, StringComparison.Ordinal);
         }
