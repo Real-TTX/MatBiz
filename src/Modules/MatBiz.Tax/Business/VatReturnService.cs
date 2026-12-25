@@ -1,0 +1,506 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Tax;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Domain.Tax.Reporting;
+using MatBiz.Domain.Transfer;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Tax.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace MatBiz.Tax.Business;
+
+/// <summary>
+/// The VAT return of a period (S-01): worked out from the documents when somebody looks (<see cref="ComputeAsync"/>), checked, and kept for good (<see cref="FinalizeAsync"/>). It is sent by hand:
+/// <see cref="MarkSubmittedAsync"/> only notes that; X-03 will send it with the same calls.
+/// </summary>
+public sealed class VatReturnService
+{
+    /// <summary>The most things a point of the check names.</summary>
+    private const int MostItems = 20;
+
+    private readonly TaxScope _scope;
+    private readonly TaxReader _reader;
+
+    internal VatReturnService(TaxScope scope, TaxReader reader)
+    {
+        _scope = scope;
+        _reader = reader;
+    }
+
+    /// <summary>Whether the company's returns are monthly or quarterly.</summary>
+    public TaxPeriodKind PeriodKind => _scope.PeriodKind;
+
+    /// <summary>The last period that is over, of the length the company chose: what there is to do now.</summary>
+    public async Task<TaxPeriod> LastPeriodAsync(CancellationToken ct = default) => TaxPeriod.Of(await _scope.TodayAsync(ct), _scope.PeriodKind).Previous;
+
+    /// <summary>The returns kept for <paramref name="year"/>, the newest period first, a correction before what it corrects.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<IReadOnlyList<VatReturnListDto>> ListAsync(int year, CancellationToken ct = default)
+    {
+        _scope.Demand(TaxModule.Read);
+        var rows = await _scope.Db.Return.AsNoTracking().Where(r => r.Year == year).ToListAsync(ct);
+        return [.. rows.OrderByDescending(r => TaxPeriod.FromKey(r.Year, r.Period).Last).ThenBy(r => r.Period, StringComparer.Ordinal).ThenByDescending(r => r.Sequence).Select(ListDto)];
+    }
+
+    /// <summary>
+    /// The return of <paramref name="period"/>: a draft with the figures of now, or the last one that was kept with its own figures and what changed since. In a country without a form the
+    /// figures stand per tax case and rate.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public async Task<VatReturnDto> ComputeAsync(TaxPeriod period, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Read);
+        var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
+        var now = await WorkOutAsync(period, data, ct);
+        return await DtoAsync(period, now, data, await LatestAsync(period, ct), ct);
+    }
+
+    /// <summary>
+    /// The documents <paramref name="field"/> of the return is made of, a page of them, the oldest first; over all pages they add up to its figure. Of a return that was kept these are the ones
+    /// it was kept with; <paramref name="current"/> asks for those of now.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c> (the form has no such field).</exception>
+    public async Task<VatDocumentsDto> DocumentsAsync(TaxPeriod period, string field, PageQuery? page = null, bool current = false, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Read);
+        var query = (page ?? new PageQuery()).Normalized();
+        var profile = await _scope.ProfileAsync(ct);
+        if (!current && await LatestAsync(period, ct) is { } kept)
+        {
+            var form = FormOf(kept);
+            var figure = Figures(kept).FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
+            var rows = _scope.Db.ReturnEntry.AsNoTracking().Where(e => e.ReturnId == kept.Id && e.Field == field);
+            var count = await rows.CountAsync(ct);
+            var entries = await rows.OrderBy(e => e.EntryDate).ThenBy(e => e.DocumentNumber).ThenBy(e => e.Id).Skip(query.Skip).Take(query.PageSize).ToListAsync(ct);
+            var stored = new List<VatEntryDto>();
+            foreach (var e in entries)
+            {
+                stored.Add(new VatEntryDto
+                {
+                    DocumentId = e.DocumentAppId, DocumentType = e.DocumentType, DocumentNumber = e.DocumentNumber, Source = e.Source, Date = e.EntryDate, Partner = e.Partner, TaxCase = e.CaseKey,
+                    TaxCaseName = _scope.CaseName(profile, e.CaseKey), Percent = e.Percent, Base = e.Base, Tax = e.Tax, Href = await _scope.HrefAsync(e.DocumentType, e.DocumentAppId, ct),
+                });
+            }
+
+            return new VatDocumentsDto(period.ToString(), FieldDtos(form, [figure], onlyGiven: true).Single(), new PageResult<VatEntryDto>(stored, count, count, query.Page, query.PageSize));
+        }
+
+        var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, ct: ct), ct);
+        var shown = now.Figures.FirstOrDefault(f => f.Field == field) ?? throw TaxScope.NotFound();
+        var postings = now.Postings.Where(p => p.Field == field).OrderBy(p => p.Entry.Date).ThenBy(p => p.Entry.DocumentNumber, StringComparer.Ordinal).ToList();
+        var live = new List<VatEntryDto>();
+        foreach (var (entry, _, net, tax) in postings.Skip(query.Skip).Take(query.PageSize))
+        {
+            live.Add(new VatEntryDto
+            {
+                DocumentId = entry.DocumentId, DocumentType = entry.DocumentType, DocumentNumber = entry.DocumentNumber, Source = entry.Source, Date = entry.Date, Partner = entry.Partner,
+                TaxCase = entry.TaxCase, TaxCaseName = _scope.CaseName(profile, entry.TaxCase), Percent = entry.Percent, Base = net, Tax = tax,
+                Href = await _scope.HrefAsync(entry.DocumentType, entry.DocumentId, ct),
+            });
+        }
+
+        return new VatDocumentsDto(period.ToString(), FieldDtos(now.Form, [shown], onlyGiven: true).Single(), new PageResult<VatEntryDto>(live, postings.Count, postings.Count, query.Page, query.PageSize));
+    }
+
+    /// <summary>
+    /// Checks <paramref name="period"/>: numbers without a gap, a field for every document, no drafts, VAT IDs written like one, nothing left out. It changes nothing. The numbers and customers it names need
+    /// <see cref="TaxModule.Returns"/>.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<TaxCheckDto> CheckAsync(TaxPeriod period, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Returns);
+        var data = await _reader.ReadAsync(period.First, period.Last, ct: ct);
+        var now = await WorkOutAsync(period, data, ct);
+        var profile = await _scope.ProfileAsync(ct);
+        var gaps = await GapsAsync(period, ct);
+        var drafts = await DraftsAsync(period, ct);
+        var badIds = data.Entries.Concat(data.OtherCurrency)
+            .Where(e => e.IsDocument && NeedsVatId(profile.Case(e.TaxCase)) && !VatId.IsPlausible(e.PartnerVatId))
+            .DistinctBy(e => e.DocumentId).ToList();
+        var missing = Margin(data).Concat(data.OtherCurrency).Concat(data.WrittenOff).DistinctBy(e => e.DocumentId).ToList();
+        List<TaxCheckPointDto> points =
+        [
+            Point(TaxCheckCodes.Numbers, "tax.Check.Numbers", gaps.Count, [.. gaps.Take(MostItems).Select(g => new TaxCheckItemDto(g.First == g.Last ? g.First : g.First + " \u2013 " + g.Last, null))]),
+            Point(TaxCheckCodes.Cases, "tax.Check.Cases", now.Unassigned.DistinctBy(e => e.DocumentId).Count(), await ItemsAsync(now.Unassigned.DistinctBy(e => e.DocumentId), profile, ct)),
+            Point(TaxCheckCodes.Drafts, "tax.Check.Drafts", drafts.Count, drafts.Items),
+            Point(TaxCheckCodes.VatIds, "tax.Check.VatIds", badIds.Count, await ItemsAsync(badIds, null, ct)),
+            Point(TaxCheckCodes.Complete, "tax.Check.Complete", missing.Count, await ItemsAsync(missing, null, ct)),
+        ];
+        return new TaxCheckDto(period.ToString(), points.TrueForAll(p => p.Passed), points);
+    }
+
+    /// <summary>
+    /// Keeps the figures of now as the return of <paramref name="period"/>: the first one, or a corrected one when documents changed the figures since. When nothing changed the return that is there
+    /// is the answer, so two who finalize at once make one return.
+    /// </summary>
+    /// <exception cref="BizException">
+    /// <c>forbidden</c>, <c>no_form</c> (a country without a form), <c>period_not_over</c>, <c>period_overlaps</c> (a return of the month or the quarter around it is there), <c>check_open</c> (the check
+    /// found something and <see cref="VatFinalizeInput.AcceptOpen"/> is not set), <c>figures_changed</c> (others than the ones one saw).
+    /// </exception>
+    public async Task<VatReturnDto> FinalizeAsync(TaxPeriod period, VatFinalizeInput? input = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Returns);
+        _scope.Demand(TaxModule.Read);
+        input ??= new VatFinalizeInput();
+        if (await _scope.FormAsync(period.Year, ct) is null)
+        {
+            throw new BizException("no_form", "tax.Error.NoForm");
+        }
+
+        if (await _scope.TodayAsync(ct) <= period.Last)
+        {
+            throw new BizException("period_not_over", "tax.Error.PeriodNotOver", _scope.PeriodName(period));
+        }
+
+        if (!input.AcceptOpen && !(await CheckAsync(period, ct)).Passed)
+        {
+            throw new BizException("check_open", "tax.Error.CheckOpen");
+        }
+
+        await using (var transaction = await _scope.Db.Database.BeginTransactionAsync(ct))
+        {
+            await _scope.Db.LockAllAsync<Return>(ct);
+            var latest = await LatestAsync(period, ct);
+            await RefuseOverlapAsync(period, ct);
+
+            // read again behind the lock: what one keeps is what stands there now
+            var now = await WorkOutAsync(period, await _reader.ReadAsync(period.First, period.Last, fresh: true, ct), ct);
+            if (input.Stamp is { Length: > 0 } seen && seen != StampOf(now))
+            {
+                throw new BizException("figures_changed", "tax.Error.FiguresChanged");
+            }
+
+            if (latest is null || VatReturnMath.Difference(Figures(latest), now.Figures).Count > 0)
+            {
+                var row = await NewReturnAsync(period, latest is null ? 0 : latest.Sequence + 1, now, ct);
+                _scope.Db.Add(row);
+                await _scope.Db.SaveChangesAsync(ct);
+                _scope.Db.Publish(TaxEvents.ReturnFinalized, 1, EventOf(row, period));
+                await _scope.Db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                _scope.Db.ChangeTracker.Clear();
+            }
+        }
+
+        return await ComputeAsync(period, ct);
+    }
+
+    /// <summary>Notes that the tax office has the return <paramref name="returnId"/>. Its figures stay; day and reference can be put right by calling it again.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>date_invalid</c> (after today, before the period was over), <c>too_long</c>.</exception>
+    public async Task<VatReturnListDto> MarkSubmittedAsync(Guid returnId, VatSubmittedInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        _scope.Demand(TaxModule.Returns);
+        _scope.Demand(TaxModule.Read);
+        var row = await _scope.Db.Return.FirstOrDefaultAsync(r => r.AppId == returnId, ct) ?? throw TaxScope.NotFound();
+        if (input.Date > await _scope.TodayAsync(ct) || input.Date <= TaxPeriod.FromKey(row.Year, row.Period).Last)
+        {
+            throw new BizException("date_invalid", "tax.Error.SubmittedDate") { Field = nameof(VatSubmittedInput.Date) };
+        }
+
+        var reference = input.Reference?.Trim() is { Length: > 0 } text ? text : null;
+        if (reference?.Length > Return.ReferenceLength)
+        {
+            throw new BizException("too_long", "tax.Error.TooLong", Return.ReferenceLength) { Field = nameof(VatSubmittedInput.Reference) };
+        }
+
+        row.State = VatReturnState.Submitted;
+        row.SubmittedDate = input.Date;
+        row.Reference = reference;
+        await _scope.Db.SaveChangesAsync(ct);
+        return ListDto(row);
+    }
+
+    /// <summary>The figures of <paramref name="period"/> as a CSV file, as <see cref="ComputeAsync"/> shows them: a line per field, then the two sums and the amount to pay. Needs <see cref="TaxModule.Export"/>.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<(string Name, byte[] Content)> CsvAsync(TaxPeriod period, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Export);
+        var dto = await ComputeAsync(period, ct);
+        static string? Amount(decimal value, bool shown) => shown ? value.ToString("0.00", CultureInfo.InvariantCulture) : null;
+        var rows = dto.Fields
+            .Select(f => (IReadOnlyList<string?>)
+            [
+                f.Number, f.Label, f.Documents.ToString(CultureInfo.InvariantCulture), Amount(f.Base, f.Content != VatFieldContent.Tax), Amount(f.Tax, f.Content != VatFieldContent.Base),
+            ])
+            .Append([null, _scope.T("tax.Sum.Output"), null, null, Amount(dto.OutputTax, true)])
+            .Append([null, _scope.T("tax.Sum.Input"), null, null, Amount(dto.InputTax, true)])
+            .Append([dto.PayableNumber, _scope.T(dto.Payable < 0m ? "tax.Refund" : "tax.Payable"), null, null, Amount(dto.Payable, true)]);
+        var name = _scope.T("tax.File.VatReturn") + "-" + period + (dto.Sequence > 0 ? "-" + dto.Sequence.ToString(CultureInfo.InvariantCulture) : string.Empty) + ".csv";
+        return (name, Csv.Write([_scope.T("tax.Column.Field"), _scope.T("tax.Column.Label"), _scope.T("tax.Column.Documents"), _scope.T("tax.Column.Base"), _scope.T("tax.Column.Tax")], rows));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- for the module
+
+    /// <summary>The last return kept for <paramref name="period"/>, with nothing of what it is made of; null for none.</summary>
+    internal Task<Return?> LatestAsync(TaxPeriod period, CancellationToken ct) =>
+        _scope.Db.Return.AsNoTracking().Where(r => r.Year == period.Year && r.Period == period.Key).OrderByDescending(r => r.Sequence).FirstOrDefaultAsync(ct);
+
+    /// <summary>The figures of now over <paramref name="data"/>, on the form of the country or per tax case.</summary>
+    internal async Task<VatReturnResult> WorkOutAsync(TaxPeriod period, TaxData data, CancellationToken ct)
+    {
+        var profile = await _scope.ProfileAsync(ct);
+        return await _scope.FormAsync(period.Year, ct) is { } form ? VatReturnMath.Compute(form, data.Entries, profile) : VatReturnMath.ComputeByCase(data.Entries, profile);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>The documents with the margin scheme: their tax is a rule of its own (E-01) and is not in the figures.</summary>
+    private static IEnumerable<VatEntry> Margin(TaxData data) => data.Entries.Where(e => e.IsDocument && e.TaxCase == TaxCaseKeys.Margin);
+
+    private static bool NeedsVatId(TaxCase? taxCase) => taxCase is { RecapitulativeStatement: true } || taxCase?.Key == TaxCaseKeys.InputIntraEu;
+
+    private async Task<VatReturnDto> DtoAsync(TaxPeriod period, VatReturnResult now, TaxData data, Return? kept, CancellationToken ct)
+    {
+        var company = await _scope.CompanyAsync(ct);
+        var form = kept is null ? now.Form : FormOf(kept);
+        var figures = kept is null ? now.Figures : Figures(kept);
+        var difference = kept is null ? [] : VatReturnMath.Difference(figures, now.Figures);
+        return new VatReturnDto
+        {
+            Period = period.ToString(),
+            From = period.First,
+            To = period.Last,
+            Country = kept?.Country ?? company.Country,
+            Currency = kept?.Currency ?? await _scope.CurrencyAsync(ct),
+            IsOfficial = form.IsOfficial,
+            FormYear = kept?.FormYear ?? form.Year,
+            State = kept?.State ?? VatReturnState.Draft,
+            ReturnId = kept?.AppId,
+            Sequence = kept?.Sequence ?? 0,
+            FinalizedAt = kept?.FinalizedAt,
+            SubmittedDate = kept?.SubmittedDate,
+            Reference = kept?.Reference,
+            DueDate = period.DueDate(_scope.DueDay, _scope.Extension),
+            Groups = [.. form.Groups.Select(g => new VatGroupDto(g.Key, TaxTexts.Get(g.LabelKey, _scope.Language), g.Side))],
+            Fields = FieldDtos(form, figures),
+            OutputTax = kept?.OutputTax ?? now.OutputTax,
+            InputTax = kept?.InputTax ?? now.InputTax,
+            Payable = kept?.Payable ?? now.Payable,
+            PayableNumber = form.PayableNumber,
+            Documents = data.Documents,
+            Difference = difference.Count == 0 ? null : new VatDifferenceDto(
+                FieldDtos(form, difference, onlyGiven: true), now.OutputTax - kept!.OutputTax, now.InputTax - kept.InputTax, now.Payable - kept.Payable),
+            Notices = Notices(now, data),
+            Stamp = StampOf(now),
+        };
+    }
+
+    /// <summary>What the figures leave out, the most important first. The last one always holds: what was never a document is not there.</summary>
+    private List<TaxNoticeDto> Notices(VatReturnResult now, TaxData data)
+    {
+        var notices = new List<TaxNoticeDto>();
+        if (!now.Form.IsOfficial)
+        {
+            notices.Add(new TaxNoticeDto(TaxNoticeCodes.NoForm, _scope.T("tax.Notice.NoForm"), 0));
+        }
+
+        Count(TaxNoticeCodes.Unassigned, "tax.Notice.Unassigned", now.Unassigned);
+        Count(TaxNoticeCodes.Margin, "tax.Notice.Margin", Margin(data));
+        Count(TaxNoticeCodes.Currency, "tax.Notice.Currency", data.OtherCurrency);
+        Count(TaxNoticeCodes.WriteOff, "tax.Notice.WriteOff", data.WrittenOff);
+        if (data.Incoming is null)
+        {
+            notices.Add(new TaxNoticeDto(TaxNoticeCodes.PurchasingOff, _scope.T("tax.Notice.PurchasingOff"), 0));
+        }
+
+        if (!data.HasPayments)
+        {
+            notices.Add(new TaxNoticeDto(TaxNoticeCodes.PaymentsOff, _scope.T("tax.Notice.PaymentsOff"), 0));
+        }
+
+        notices.Add(new TaxNoticeDto(TaxNoticeCodes.OnlyDocuments, _scope.T("tax.Notice.OnlyDocuments"), 0));
+        return notices;
+
+        void Count(string code, string key, IEnumerable<VatEntry> entries)
+        {
+            var count = entries.Select(e => e.DocumentId).Distinct().Count();
+            if (count > 0)
+            {
+                notices.Add(new TaxNoticeDto(code, count == 1 ? _scope.T(key + ".One") : _scope.T(key, count.ToString(HomeCulture)), count));
+            }
+        }
+    }
+
+    private CultureInfo HomeCulture => Kernel.Home.HomeClock.CultureOf(_scope.Language);
+
+    private List<VatFieldDto> FieldDtos(VatReturnForm form, IReadOnlyList<VatFigure> figures, bool onlyGiven = false)
+    {
+        var byKey = figures.ToDictionary(f => f.Field, StringComparer.Ordinal);
+        return
+        [
+            .. form.Groups.SelectMany(g => g.Fields.Select(f => (Group: g.Key, Field: f)))
+                .Where(f => !onlyGiven || byKey.ContainsKey(f.Field.Key))
+                .Select(f => (f.Group, f.Field, Figure: byKey.GetValueOrDefault(f.Field.Key)))
+                .Select(f => new VatFieldDto(f.Field.Key, f.Field.Number, f.Group, LabelOf(f.Field), f.Field.Content, f.Figure?.Documents ?? 0, f.Figure?.Base ?? 0m, f.Figure?.Tax ?? 0m)),
+        ];
+    }
+
+    private string LabelOf(VatFormField field) =>
+        TaxTexts.Get(field.LabelKey, _scope.Language) + (field.Percent is { } percent ? " \u00b7 " + percent.ToString("0.##", HomeCulture) + "\u00a0%" : string.Empty);
+
+    /// <summary>The form a kept return was made on; a version that is gone would be a mistake of the program, not of the person.</summary>
+    private static VatReturnForm FormOf(Return kept) =>
+        VatReturnForm.Find(kept.Country, kept.FormYear) ?? throw new InvalidOperationException($"There is no form {kept.Country}/{kept.FormYear}.");
+
+    private static IReadOnlyList<VatFigure> Figures(Return kept) => JsonSerializer.Deserialize<List<VatFigure>>(kept.Figures, BizJson.Options) ?? [];
+
+    /// <summary>A mark of the figures: the same figures have the same one.</summary>
+    private static string StampOf(VatReturnResult result)
+    {
+        var text = new StringBuilder(result.Form.Country).Append('/').Append(result.Form.Year);
+        foreach (var figure in result.Figures.Where(f => f.HasValue))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"|{figure.Field}:{figure.Documents}:{figure.Base:0.00}:{figure.Tax:0.00}");
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
+    }
+
+    private async Task<Return> NewReturnAsync(TaxPeriod period, int sequence, VatReturnResult now, CancellationToken ct)
+    {
+        static string? Cut(string? text, int length) => text?.Length > length ? text[..length] : text;
+        return new Return
+        {
+            Year = period.Year,
+            Period = period.Key,
+            Sequence = sequence,
+            Country = now.Form.Country!,
+            FormYear = now.Form.Year!.Value,
+            Currency = await _scope.CurrencyAsync(ct),
+            Figures = JsonSerializer.Serialize(now.Figures, BizJson.Options),
+            OutputTax = now.OutputTax,
+            InputTax = now.InputTax,
+            Payable = now.Payable,
+            FinalizedAt = _scope.Now,
+            FinalizedBy = _scope.Actor.PersonId,
+            Entries =
+            [
+                .. now.Postings.Select(p => new ReturnEntry
+                {
+                    DocumentAppId = p.Entry.DocumentId,
+                    DocumentType = p.Entry.DocumentType,
+                    DocumentNumber = p.Entry.DocumentNumber,
+                    Source = p.Entry.Source,
+                    EntryDate = p.Entry.Date,
+                    Partner = Cut(p.Entry.Partner, ReturnEntry.PartnerLength),
+                    CaseKey = p.Entry.TaxCase,
+                    Percent = p.Entry.Percent,
+                    Field = p.Field,
+                    Base = p.Base,
+                    Tax = p.Tax,
+                }),
+            ],
+        };
+    }
+
+    private static TaxReturnEvent EventOf(Return row, TaxPeriod period) => new()
+    {
+        Id = row.AppId, Period = period.ToString(), From = period.First, To = period.Last, Sequence = row.Sequence, FormYear = row.FormYear, Currency = row.Currency, OutputTax = row.OutputTax,
+        InputTax = row.InputTax, Payable = row.Payable,
+    };
+
+    /// <summary>A month and its quarter would give the tax office the same documents twice.</summary>
+    private async Task RefuseOverlapAsync(TaxPeriod period, CancellationToken ct)
+    {
+        var kept = await _scope.Db.Return.AsNoTracking().Where(r => r.Year == period.Year && r.Period != period.Key).Select(r => r.Period).Distinct().ToListAsync(ct);
+        if (kept.Select(key => TaxPeriod.FromKey(period.Year, key)).OrderBy(p => p.First).FirstOrDefault(p => p.Overlaps(period)) is { } other)
+        {
+            throw new BizException("period_overlaps", "tax.Error.PeriodOverlaps", _scope.PeriodName(other));
+        }
+    }
+
+    private static VatReturnListDto ListDto(Return row) => new()
+    {
+        Id = row.AppId, Period = TaxPeriod.FromKey(row.Year, row.Period).ToString(), Sequence = row.Sequence, State = row.State, Currency = row.Currency, OutputTax = row.OutputTax, InputTax = row.InputTax,
+        Payable = row.Payable, FinalizedAt = row.FinalizedAt, SubmittedDate = row.SubmittedDate, Reference = row.Reference,
+    };
+
+    // ------------------------------------------------------------------------------------------------------------- the check
+
+    private TaxCheckPointDto Point(string code, string key, int count, IReadOnlyList<TaxCheckItemDto> items) =>
+        new(code, count == 0, count switch { 0 => _scope.T(key + ".Ok"), 1 => _scope.T(key + ".One"), _ => _scope.T(key + ".Many", count.ToString(HomeCulture)) }, count, items);
+
+    /// <summary>The gaps in the numbers of our invoices and credit notes that end at a document of the period.</summary>
+    private async Task<List<NumberGap>> GapsAsync(TaxPeriod period, CancellationToken ct)
+    {
+        IReadOnlyList<IssuedNumberRow> numbers;
+        using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
+        {
+            // a year back and everything after: a number may stand on a document dated in another month
+            numbers = [.. (await _scope.Documents.IssuedNumbersAsync([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote], period.First.AddYears(-1), DateOnly.MaxValue, ct))
+                .Select(n => new IssuedNumberRow(n.TypeId, n.Number, n.DocumentDate))];
+        }
+
+        var gaps = new List<NumberGap>();
+        foreach (var type in numbers.GroupBy(n => n.Type, StringComparer.Ordinal))
+        {
+            var dates = type.DistinctBy(n => n.Number).ToDictionary(n => n.Number, n => n.Date, StringComparer.Ordinal);
+            gaps.AddRange(NumberGaps.Find(dates.Keys).Where(g => dates[g.Before] >= period.First && dates[g.Before] <= period.Last));
+        }
+
+        return gaps;
+    }
+
+    private sealed record IssuedNumberRow(string Type, string Number, DateOnly Date);
+
+    /// <summary>The drafts of invoices and credit notes, ours and those of suppliers, dated in the period.</summary>
+    private async Task<(int Count, IReadOnlyList<TaxCheckItemDto> Items)> DraftsAsync(TaxPeriod period, CancellationToken ct)
+    {
+        DocumentPage page;
+        using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
+        {
+            var on = (await _scope.Documents.TypesAsync(ct)).Select(t => t.Id).ToList();
+            var types = new[] { InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote, PurchasingDocuments.Invoice, PurchasingDocuments.CreditNote }.Where(t => on.Contains(t)).ToList();
+            if (types.Count == 0)
+            {
+                return (0, []);
+            }
+
+            page = await _scope.Documents.ListAsync(
+                new DocumentQuery(types[0], Phase: DocumentPhase.Draft, From: period.First, To: period.Last, Page: new PageQuery(1, MostItems), Descending: false) { AlsoTypes = [.. types.Skip(1)] }, ct);
+        }
+
+        var items = new List<TaxCheckItemDto>();
+        foreach (var draft in page.Items)
+        {
+            // without the right to the document the check says that there is one, not whose it is
+            var href = await _scope.HrefAsync(draft.TypeId, draft.Id, ct);
+            var date = draft.DocumentDate.ToString("d", HomeCulture);
+            items.Add(new TaxCheckItemDto(href is null || draft.ContactName is null ? _scope.T("tax.Check.Draft", date) : _scope.T("tax.Check.DraftOf", draft.ContactName, date), href));
+        }
+
+        return (page.Matching, items);
+    }
+
+    /// <summary>The documents of <paramref name="entries"/> by number, with the case that has no field where <paramref name="profile"/> is given.</summary>
+    private async Task<IReadOnlyList<TaxCheckItemDto>> ItemsAsync(IEnumerable<VatEntry> entries, TaxProfile? profile, CancellationToken ct)
+    {
+        var items = new List<TaxCheckItemDto>();
+        foreach (var entry in entries.Take(MostItems))
+        {
+            var name = entry.DocumentNumber ?? entry.Partner ?? string.Empty;
+            var text = profile is null
+                ? entry.Partner is { Length: > 0 } partner && partner != name ? name + " \u00b7 " + partner : name
+                : name + " \u00b7 " + _scope.CaseName(profile, entry.TaxCase) + " " + entry.Percent.ToString("0.##", HomeCulture) + "\u00a0%";
+            items.Add(new TaxCheckItemDto(text, await _scope.HrefAsync(entry.DocumentType, entry.DocumentId, ct)));
+        }
+
+        return items;
+    }
+}
