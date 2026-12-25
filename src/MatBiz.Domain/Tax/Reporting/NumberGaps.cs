@@ -20,11 +20,14 @@ public sealed record RangeNumber(string Number, DateOnly Date, string? Range, st
 
 /// <summary>
 /// Finds what is missing in the numbers of issued documents. The pattern of the range says which digits count and when the counter starts again. A number that does not fit it (the pattern was
-/// changed since) is judged by its shape: numbers of the same shape are cut at the run of digits that counts, which is the one that leaves the fewest series when it is taken out. What lies before
-/// the first number of a series is no gap: a company that came from another program starts anywhere.
+/// changed since) is judged by its shape: numbers of the same shape are cut at the run of digits that counts, which is the one that leaves the fewest series when it is taken out. Digits that are the
+/// year or the month of every document of the shape never count: they say the series. What lies before the first number of a series is no gap: a company that came from another program starts anywhere.
 /// </summary>
 public static partial class NumberGaps
 {
+    /// <summary>What a pattern can write of a date without anything between, the longest first.</summary>
+    private static readonly string[] DateForms = ["yyyyMM", "MMyyyy", "yyyy", "yyMM", "MMyy", "yy", "MM"];
+
     /// <summary>The gaps in <paramref name="numbers"/>, series by series: those that fit the pattern of their range, then the rest by its shape.</summary>
     public static IReadOnlyList<NumberGap> Find(IEnumerable<RangeNumber> numbers)
     {
@@ -47,24 +50,32 @@ public static partial class NumberGaps
             }
         }
 
-        return [.. gaps, .. Find(counted.Where(n => n.Count is null).Select(n => n.Number.Number))];
+        return [.. gaps, .. ByShape(counted.Where(n => n.Count is null).Select(n => (n.Number.Number, (DateOnly?)n.Number.Date)))];
     }
 
     /// <summary>The gaps in <paramref name="numbers"/> of which nobody knows the pattern, in the order of the numbers.</summary>
     public static IReadOnlyList<NumberGap> Find(IEnumerable<string> numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
+        return ByShape(numbers.Select(n => (n, (DateOnly?)null)));
+    }
+
+    private static List<NumberGap> ByShape(IEnumerable<(string Number, DateOnly? Date)> numbers)
+    {
         var gaps = new List<NumberGap>();
-        foreach (var shape in numbers.Distinct(StringComparer.Ordinal).Select(Cut).Where(n => n.Runs.Count > 0).GroupBy(n => n.Shape, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
+        foreach (var shape in numbers.DistinctBy(n => n.Number, StringComparer.Ordinal).Select(n => Cut(n.Number, n.Date)).Where(n => n.Runs.Count > 0).GroupBy(n => n.Shape, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var list = shape.ToList();
 
             // the last run wins when two are as good: the counter stands at the end of nearly every pattern
-            var counter = Enumerable.Range(0, list[0].Runs.Count)
-                .OrderBy(i => list.Select(n => SeriesOf(n, i)).Distinct(StringComparer.Ordinal).Count()).ThenByDescending(i => i).First();
+            var last = list[0].Runs.Count - 1;
+            var counter = Enumerable.Range(0, last + 1)
+                .Select(run => (Run: run, Date: DateDigits(list, run))).Where(c => c.Date is not null).Select(c => new Counter(c.Run, c.Date!.Value))
+                .OrderBy(c => list.Select(n => SeriesOf(n, c)).Distinct(StringComparer.Ordinal).Count()).ThenByDescending(c => c.Run)
+                .FirstOrDefault(new Counter(last, 0)); // every number counts somewhere, even where all its digits could be a date
             foreach (var series in list.GroupBy(n => SeriesOf(n, counter), StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
-                var sorted = series.Select(n => (Number: n, Value: long.Parse(n.Runs[counter].Value, NumberStyles.None, CultureInfo.InvariantCulture))).OrderBy(n => n.Value).ToList();
+                var sorted = series.Select(n => (Number: n, Value: long.Parse(n.Runs[counter.Run].ValueSpan[counter.Skip..], NumberStyles.None, CultureInfo.InvariantCulture))).OrderBy(n => n.Value).ToList();
                 for (var i = 1; i < sorted.Count; i++)
                 {
                     var (before, after) = (sorted[i - 1].Value, sorted[i].Value);
@@ -100,19 +111,48 @@ public static partial class NumberGaps
             && NumberPattern.Format(pattern, number.Date, count) == number.Number ? count : null;
     }
 
-    private static CutNumber Cut(string text)
+    /// <summary>
+    /// How many digits the run <paramref name="run"/> begins with that are year or month of the document in every number of <paramref name="shape"/>; null when the whole run is that, so it is no counter.
+    /// </summary>
+    private static int? DateDigits(List<CutNumber> shape, int run)
+    {
+        foreach (var form in DateForms)
+        {
+            if (!shape.TrueForAll(n => n.Date is { } date && n.Runs[run].ValueSpan.StartsWith(date.ToString(form, CultureInfo.InvariantCulture), StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            if (shape.TrueForAll(n => n.Runs[run].Length == form.Length))
+            {
+                return null;
+            }
+
+            if (shape.TrueForAll(n => n.Runs[run].Length > form.Length))
+            {
+                return form.Length;
+            }
+        }
+
+        return 0;
+    }
+
+    private static CutNumber Cut(string text, DateOnly? date)
     {
         // more digits than a counter has are part of the shape, not of the counting
         var runs = DigitsRegex().Matches(text).Where(m => m.Length <= 15).ToList();
-        return new CutNumber(text, DigitsRegex().Replace(text, "#") + runs.Count.ToString(CultureInfo.InvariantCulture), runs);
+        return new CutNumber(text, date, DigitsRegex().Replace(text, "#") + runs.Count.ToString(CultureInfo.InvariantCulture), runs);
     }
 
-    private static string SeriesOf(CutNumber number, int run) => number.Text[..number.Runs[run].Index] + "#" + number.Text[(number.Runs[run].Index + number.Runs[run].Length)..];
+    private static string SeriesOf(CutNumber number, Counter counter) => Put(number, counter, "#");
 
-    private static string With(CutNumber number, int run, long value)
+    private static string With(CutNumber number, Counter counter, long value) =>
+        Put(number, counter, value.ToString(new string('0', number.Runs[counter.Run].Length - counter.Skip), CultureInfo.InvariantCulture));
+
+    private static string Put(CutNumber number, Counter counter, string text)
     {
-        var match = number.Runs[run];
-        return number.Text[..match.Index] + value.ToString(new string('0', match.Length), CultureInfo.InvariantCulture) + number.Text[(match.Index + match.Length)..];
+        var match = number.Runs[counter.Run];
+        return number.Text[..(match.Index + counter.Skip)] + text + number.Text[(match.Index + match.Length)..];
     }
 
     [GeneratedRegex(@"[0-9]+", RegexOptions.CultureInvariant)]
@@ -121,5 +161,8 @@ public static partial class NumberGaps
     [GeneratedRegex(@"\{N+\}", RegexOptions.CultureInvariant)]
     private static partial Regex CounterRegex();
 
-    private sealed record CutNumber(string Text, string Shape, List<Match> Runs);
+    private sealed record CutNumber(string Text, DateOnly? Date, string Shape, List<Match> Runs);
+
+    /// <summary>The run of digits that counts, less the digits at its beginning that are a date.</summary>
+    private readonly record struct Counter(int Run, int Skip);
 }

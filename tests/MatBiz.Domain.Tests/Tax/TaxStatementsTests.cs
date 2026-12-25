@@ -181,6 +181,18 @@ public sealed class TaxStatementsTests
 
     // the pattern was changed in the year: the old numbers are judged by their shape, the new ones go on without a gap
     [InlineData("R{YYYY}-{NNNN}", "RE-2026-0001/01-05 RE-2026-0003/01-06 R2026-0004/02-01 R2026-0005/02-01", "RE-2026-0002")]
+
+    // a counter per month, few invoices in each: the month of the documents is no counter, and a number missing in a month is found
+    [InlineData("RE-{YYYY}-{NNNN}", "RE-2026-09-001/09-01 RE-2026-09-002/09-02 RE-2026-09-003/09-03 RE-2026-10-001/10-01 RE-2026-10-003/10-02 RE-2026-11-001/11-01 RE-2026-12-001/12-01 RE-2026-12-002/12-02", "RE-2026-10-002")]
+    [InlineData("RE-{YYYY}-{NNNN}", "RE-2026-11-001/11-01 RE-2026-11-003/11-02 RE-2026-12-001/12-01", "RE-2026-11-002")]
+    [InlineData("RE-{YYYY}-{NNNN}", "R11001/11-01 R11002/11-02 R12001/12-01 R12003/12-02", "R12002")] // the month in front of the counter
+    [InlineData("RE-{YYYY}-{NNNN}", "R202611-01/11-01 R202612-01/12-01 R202612-03/12-02 R202701-01/2027-01-03", "R202612-02")] // year and month in one run
+    [InlineData("RE-{YYYY}-{NNNN}", "R2611001/11-01 R2612001/12-01 R2612003/12-02 R2701001/2027-01-03", "R2612002")] // all three in one
+    [InlineData("RE-{YYYY}-{NNNN}", "001-11-2026/11-01 003-11-2026/11-02 001-12-2026/12-01", "002-11-2026")]
+
+    // a counter that looks like a date only now and then stays one
+    [InlineData("RE-{YYYY}-{NNNN}", "R1199/11-01 R1201/11-02", "R1200")]
+    [InlineData("RE-{YYYY}-{NNNN}", "R10/10-01 R12/12-01", "R11")]
     public void The_pattern_of_the_range_says_which_digits_count(string pattern, string numbers, string expected)
     {
         var list = numbers.Split(' ').Select(n =>
