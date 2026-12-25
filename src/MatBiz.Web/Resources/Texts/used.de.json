@@ -107,7 +107,7 @@
   "used.Vouchers.Edit.Sub": "Wähle den Verkäufer und füge die Artikel hinzu.",
   "used.Margins.Title": "Margen",
   "used.Margins.Rates": "Je Steuersatz",
-  "used.Margins.Entries": "Einzelne Verkäufe",
+  "used.Margins.Entries": "Verkäufe",
   "used.Margins.Empty.Title": "Keine Margen in diesem Zeitraum",
   "used.Margins.Empty.Text": "Sobald du einen Artikel mit Differenzbesteuerung berechnest, steht seine Marge hier.",
   "used.Gaps.Title": "Ankaufpreis fehlt",

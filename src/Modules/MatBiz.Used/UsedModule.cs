@@ -176,6 +176,7 @@ public sealed class UsedModule : BizModule
         HasDueDate = false,
         RecordType = UsedDocuments.Voucher,
         ReadPermission = UsedRights.Margin,
+        AuditPrices = false,
         WritePermission = UsedRights.Voucher,
         IssuePermission = UsedRights.Voucher,
         DeletePermission = UsedRights.Voucher,

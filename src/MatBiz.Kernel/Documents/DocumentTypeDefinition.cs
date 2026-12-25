@@ -71,6 +71,15 @@ public sealed record DocumentTypeDefinition
     public bool ShowPrices { get; init; } = true;
 
     /// <summary>
+    /// Whether the audit log names the prices of the type. False for a type whose prices are guarded by its own <see cref="ReadPermission"/> (a purchase voucher, E-01):
+    /// the audit log is read with a right of its own. The document itself and its hash keep them.
+    /// </summary>
+    public bool AuditPrices { get; init; } = true;
+
+    /// <summary>Whether a price of the type may stand in the audit log.</summary>
+    internal bool PricesAudited => ShowPrices && AuditPrices;
+
+    /// <summary>
     /// A setting of the module (yes or no) that puts prices on the paper of a type without <see cref="ShowPrices"/>, for customers who want them; null
     /// for none. Who does not have <see cref="PaperPricesPermission"/> gets the paper without them all the same.
     /// </summary>

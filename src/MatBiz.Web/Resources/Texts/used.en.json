@@ -107,7 +107,7 @@
   "used.Vouchers.Edit.Sub": "Choose the seller and add the items.",
   "used.Margins.Title": "Margins",
   "used.Margins.Rates": "Per rate",
-  "used.Margins.Entries": "Single sales",
+  "used.Margins.Entries": "Sales",
   "used.Margins.Empty.Title": "No margins in this period",
   "used.Margins.Empty.Text": "As soon as you invoice an item under the margin scheme, its margin stands here.",
   "used.Gaps.Title": "Purchase price missing",

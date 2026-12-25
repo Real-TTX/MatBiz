@@ -478,7 +478,7 @@ internal sealed partial class DocumentService(
     {
         AppId = id is { } given && given != Guid.Empty ? given : Guid.CreateVersion7(),
         TypeId = type.Id,
-        WithoutPrices = !type.ShowPrices,
+        WithoutPrices = !type.PricesAudited,
         Kind = DocumentKind.Regular,
         Phase = DocumentPhase.Draft,
         State = type.Flow.Initial.Key,
@@ -537,7 +537,7 @@ internal sealed partial class DocumentService(
         if (document is not null)
         {
             // the audit log of a type without prices names none
-            document.WithoutPrices = types.Find(document.TypeId)?.Definition.ShowPrices == false;
+            document.WithoutPrices = types.Find(document.TypeId)?.Definition.PricesAudited == false;
 
             // the history of a line names its document (also for lines loaded without tracking)
             foreach (var line in document.Lines)

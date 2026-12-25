@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-02, V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-01 · Gebrauchtware und Differenzbesteuerung
@@ -109,21 +109,21 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 
 ## Fertig, wenn
 
-- [ ] `MarginSchemeTests` (Domain): Verkauf 449,00, Ankauf 249,00, 19 % → Marge 200,00, Netto 168,07, Steuer 31,93; Marge ≤ 0 → 0.
-- [ ] `UsedTests.A_used_single_piece_keeps_its_condition_and_is_sold_under_the_margin_scheme` (Übernahme aus `RetailTests`, über die
+- [x] `MarginSchemeTests` (Domain): Verkauf 449,00, Ankauf 249,00, 19 % → Marge 200,00, Netto 168,07, Steuer 31,93; Marge ≤ 0 → 0.
+- [x] `UsedTests.A_used_single_piece_keeps_its_condition_and_is_sold_under_the_margin_scheme` (Übernahme aus `RetailTests`, über die
       neue API): Angebot → Auftrag → Rechnung behalten den Steuerfall `margin`; Stück 449,00 plus Versand 10,00 zu 19 % ergibt Steuer
       1,90 und brutto 460,90; ein unbekannter Zustand und § 25a an einer Leistung werden abgelehnt.
-- [ ] `UsedTests.Articles_from_a_spreadsheet_bring_their_condition_and_margin_scheme` (Übernahme aus `RetailTests`, über `used.items`).
-- [ ] `UsedTests.Issuing_the_invoice_writes_the_margin_and_the_counter_document_reverses_it`: Eintrag, Gegeneintrag, Stück wieder
+- [x] `UsedTests.Articles_from_a_spreadsheet_bring_their_condition_and_margin_scheme` (Übernahme aus `RetailTests`, über `used.items`).
+- [x] `UsedTests.Issuing_the_invoice_writes_the_margin_and_the_counter_document_reverses_it`: Eintrag, Gegeneintrag, Stück wieder
       `Available`; dasselbe Ereignis zweimal zugestellt ändert nichts.
-- [ ] `UsedTests.A_voucher_gets_its_number_on_issue_and_sets_the_purchase_price`; ohne Ankaufpreis oder (bei `used.requireVoucher`)
+- [x] `UsedTests.A_voucher_gets_its_number_on_issue_and_sets_the_purchase_price`; ohne Ankaufpreis oder (bei `used.requireVoucher`)
       ohne Ankaufbeleg wird die Rechnung nicht ausgestellt; `…A_single_piece_is_sold_once_and_only_with_quantity_one`.
-- [ ] `UsedTests.The_purchase_price_is_hidden_without_the_right`: API und Seiten ohne `used.margin` zeigen weder Ankaufpreis noch Marge.
-- [ ] Das PDF der Rechnung zeigt für die Position keine Steuer, den Hinweis des Steuerfalls und Zustand mit Seriennummer; der
+- [x] `UsedTests.The_purchase_price_is_hidden_without_the_right`: API und Seiten ohne `used.margin` zeigen weder Ankaufpreis noch Marge.
+- [x] Das PDF der Rechnung zeigt für die Position keine Steuer, den Hinweis des Steuerfalls und Zustand mit Seriennummer; der
       Ankaufpreis steht nirgends, auch nicht im XML der E-Rechnung.
-- [ ] Modul aus: Reiter, Seiten und API sind weg (404 `module_off`), `IUsedItemReader` liefert leer, die Daten bleiben; Test dazu.
-- [ ] Ende zu Ende im Rahmen aus F-06: Ankaufbeleg ausstellen, Stück als Einzelstück kennzeichnen, verkaufen, Marge prüfen; bei 390 px.
-- [ ] Texte deutsch und englisch (`Resources/Texts/used.de.json`, `used.en.json`), Vertragstest und Ereigniskatalog aktualisiert,
+- [x] Modul aus: Reiter, Seiten und API sind weg (404 `module_off`), `IUsedItemReader` liefert leer, die Daten bleiben; Test dazu.
+- [x] Ende zu Ende im Rahmen aus F-06: Ankaufbeleg ausstellen, Stück als Einzelstück kennzeichnen, verkaufen, Marge prüfen; bei 390 px.
+- [x] Texte deutsch und englisch (`Resources/Texts/used.de.json`, `used.en.json`), Vertragstest und Ereigniskatalog aktualisiert,
       Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
@@ -164,7 +164,8 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 - **Papier:** Die Zeile hat statt eines Satzes die Marke „§ 25a" (`tax.mark.margin`, je Land). Ohne andere Zeilen fällt die Steuerspalte weg, und die Marke steht unter der Position. Die Zeile „Netto" entfällt, sobald
   eine solche Position dabei ist: Sie wäre falsch und ließe rechnen. Den Hinweis bringt der Steuerfall aus V-03, in der E-Rechnung Kategorie E mit VATEX-EU-F.
 - **Ankaufpreis und Marge** stehen nur in `used.UsedItem`, `used.MarginRecord` und am Ankaufbeleg, den nur lesen darf, wer `used.margin` hat (Liste, Suche, Beleg, API). Position, Ereignis,
-  Änderungsprotokoll der Rechnung, Suche und XML kennen ihn nicht. Wer das Recht nicht hat, sieht „Ankaufpreis fehlt" als Sperre, nie den Betrag; Export und Import lassen die Spalte weg oder lehnen sie ab.
+  Suche und XML kennen ihn nicht; das Protokoll
+  nennt ihn beim Stück nur mit `used.margin` (`[AuditRight]`), beim Ankaufbeleg nie (`AuditPrices = false`). Wer das Recht nicht hat, sieht „Ankaufpreis fehlt" als Sperre, nie den Betrag; Export und Import lassen die Spalte weg oder lehnen sie ab.
 - **Modul aus und wieder ein:** `OnEnabledAsync` holt Rechnungen, Gutschriften und Skonti nach, beliebig oft. Als Einzelstück verkauft gilt dabei nur, was nach `UniqueSince` ausgestellt wurde. Zeilen, deren
   Marge nicht zu ermitteln ist (kein Ankaufpreis, kein Artikel, kein Satz, fremde Währung), stehen als Lücke auf „Margen" und unter „Zu erledigen"; ein Klick darauf trägt den Preis nach. Der
   Eintrag behält das Datum der Rechnung und kann damit in einem schon gemeldeten Zeitraum liegen.
@@ -173,7 +174,9 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
   fragt nur Verkäufer, Tag und Preis, danach öffnet der Entwurf. Positionen haben ihre eigene Seite.
 - **Abweichung Seite:** `/used/ItemEdit` neben `/used/Item`: Der Reiter zeigt, das Formular ist eine eigene Seite. `/used/Gap` trägt einen fehlenden Ankaufpreis nach.
 - **Bekannte Grenze:** Die Marge, die der Belegeditor (V-05) neben einer Position zeigt, rechnet mit dem Einkaufspreis des Artikels (V-02), nicht mit dem Ankaufpreis des Stücks.
-- **Demodaten:** vier Geräte (A-00401 bis A-00404) mit Ankaufbelegen, der Dual 1219 ist verkauft.
+- **Änderungen im Kern**, alle klein: `DocumentTypeDefinition.DefaultTaxCase` und `AuditPrices`, `ILineTaxCaseSource`, `LineContext.Language`, Zusatzfeld nur zum Lesen (`LineFieldType.Info`), lange Textfelder im
+  Belegkopf mehrzeilig, `PrintLine.TaxMark`, `PrintTotals.HasUnstatedTax`, `TaxProfile.CaseMarkKey`, leere Leser für `used`.
+- **Demodaten:** vier Geräte (A-00401 bis A-00404), drei mit Ankaufbeleg; der Technics ist verkauft, dem Dual fehlt der Ankauf noch.
 
 ### Zu prüfen (S-04, Steuerberater)
 

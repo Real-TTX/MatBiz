@@ -150,7 +150,7 @@ internal sealed class Document : CompanyEntity, IAuditSelective
     /// <summary>Whether the document is fixed: issued or cancelled.</summary>
     public bool IsFixed => Phase != DocumentPhase.Draft;
 
-    /// <summary>Whether its type shows no prices (<see cref="DocumentTypeDefinition.ShowPrices"/>); no column, the service says it when it makes or loads the document.</summary>
+    /// <summary>Whether the audit log names no prices of its type (<see cref="DocumentTypeDefinition.PricesAudited"/>); no column, the service says it when it makes or loads the document.</summary>
     internal bool WithoutPrices { get; set; }
 
     /// <summary>It went to the customer on <paramref name="day"/>: the first and the last day of it, state fields that are not in the hash.</summary>

@@ -65,6 +65,8 @@ internal sealed class UsedItemImport(UsedScope scope, UsedItemService pieces) : 
 
     private async Task<(Guid Item, UsedItemInput Input)> ReadAsync(IReadOnlyDictionary<string, string?> row, CancellationToken ct)
     {
+        // null: the file has no such column; an empty cell takes away what was there
+        bool Has(string field) => row.GetValueOrDefault(field) is not null;
         string? Cell(string field) => row.GetValueOrDefault(field) is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
         var number = Cell(Number) ?? throw UsedError.Of("required", "used.Error.NumberRequired", Number);
         var item = (await scope.Items.SearchAsync(number, 100, ct: ct)).FirstOrDefault(i => i.Number == number)
@@ -77,11 +79,11 @@ internal sealed class UsedItemImport(UsedScope scope, UsedItemService pieces) : 
         var known = await scope.Db.UsedItem.AsNoTracking().SingleOrDefaultAsync(i => i.AppId == item.AppId, ct);
         return (item.AppId, new UsedItemInput
         {
-            Condition = row.ContainsKey(Condition) ? await ConditionAsync(Cell(Condition), ct) : known?.Condition,
-            ConditionNote = row.ContainsKey(Note) ? Cell(Note) : known?.ConditionNote,
-            SerialNumber = row.ContainsKey(Serial) ? Cell(Serial) : known?.SerialNumber,
-            IsUnique = row.ContainsKey(Unique) ? YesNo(Cell(Unique), Unique) : known?.IsUnique ?? false,
-            MarginScheme = row.ContainsKey(Margin) ? YesNo(Cell(Margin), Margin) : known?.MarginScheme ?? false,
+            Condition = Has(Condition) ? await ConditionAsync(Cell(Condition), ct) : known?.Condition,
+            ConditionNote = Has(Note) ? Cell(Note) : known?.ConditionNote,
+            SerialNumber = Has(Serial) ? Cell(Serial) : known?.SerialNumber,
+            IsUnique = Has(Unique) ? YesNo(Cell(Unique), Unique) : known?.IsUnique ?? false,
+            MarginScheme = Has(Margin) ? YesNo(Cell(Margin), Margin) : known?.MarginScheme ?? false,
             PurchasePrice = !pieces.SeesPurchase ? null : Cell(Price) is { } price ? Amount(price) : known?.PurchasePrice,
             PurchaseDate = pieces.SeesPurchase ? known?.PurchaseDate : null,
         });

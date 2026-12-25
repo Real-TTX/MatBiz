@@ -86,6 +86,13 @@ public sealed class UsedAccessTests(PaymentsFactory app)
             Assert.Null(await sp.GetRequiredService<ITransfers>().SourceAsync(MarginList.Id));
         });
 
+        // the audit log has a right of its own: it names the pieces and vouchers, never what was paid
+        var auditor = TestActors.Person(company, [.. Staff, Contracts.Rights.KernelRights.AuditRead]);
+        var trail = await app.AsAsync(auditor, sp => sp.GetRequiredService<Kernel.Audit.AuditTrail>().SearchAsync(new Contracts.Audit.AuditQuery(Page: new PageQuery(1, 200))));
+        Assert.Contains(trail.Items, e => (e.Root ?? e.Record)?.Id == voucher);
+        Assert.Contains(trail.Items, e => e.Record?.Id == item);
+        AssertSilent(JsonSerializer.Serialize(trail, PageKit.Json).Replace("AK-2026-0001", string.Empty, StringComparison.Ordinal), "audit");
+
         static void AssertSilent(string text, string path)
         {
             Assert.False(text.Contains("217,43", StringComparison.Ordinal) || text.Contains("217.43", StringComparison.Ordinal), path);

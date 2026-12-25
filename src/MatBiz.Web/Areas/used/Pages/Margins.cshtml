@@ -116,7 +116,7 @@
                 @foreach (var r in sum.Rates)
                 {
                     <tr>
-                        <td class="mat-table__primary mat-nowrap" data-label="@L["used.Column.Rate"]">@UsedView.Rate(r.RatePercent)</td>
+                        <td class="mat-nowrap" data-label="@L["used.Column.Rate"]">@UsedView.Rate(r.RatePercent)</td>
                         <td class="mat-num mat-nowrap" data-label="@L["used.Column.SalePrice"]">@UsedView.Money(r.SalePrice, sum.Currency)</td>
                         <td class="mat-num mat-nowrap" data-label="@L["used.Column.PurchasePrice"]">@UsedView.Money(r.PurchasePrice, sum.Currency)</td>
                         <td class="mat-num mat-nowrap" data-label="@L["used.Column.Margin"]">@UsedView.Money(r.Margin, sum.Currency)</td>
@@ -129,7 +129,7 @@
     </div>
 }
 <div class="mat-card" id="used-entries">
-    <div class="mat-card__head">
+    <div class="mat-card__head mat-flex-wrap">
         <h2 class="mat-card__title mat-flex-grow">@L["used.Margins.Entries"]</h2>
         <nav class="mat-seg" aria-label="@L["used.Field.By"]">
             @foreach (var by in Enum.GetValues<InvoiceDateKind>())
@@ -159,7 +159,8 @@
             @foreach (var e in rows)
             {
                 <tr data-entry="@e.Kind">
-                    <td class="mat-table__primary" data-label="@L["used.Column.Document"]">
+                    @* no primary cell: on a phone every amount keeps its name *@
+                    <td class="mat-nowrap" data-label="@L["used.Column.Document"]">
                         @if (Model.OpensDocuments) { <a class="mat-mono" href="@UsedView.Document(e.DocumentType, e.DocumentId)">@e.DocumentNumber</a> } else { <span class="mat-mono">@e.DocumentNumber</span> }
                         @if (e.Kind == MarginRecordKind.CashDiscount) { <span class="mat-pill">@L["used.Kind.CashDiscount"]</span> }
                     </td>
