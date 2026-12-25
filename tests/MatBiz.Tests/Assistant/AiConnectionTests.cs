@@ -59,7 +59,7 @@ public sealed class AiConnectionTests(PurchasingFactory app)
         }
 
         // the log of the installation says that it changed, never to what
-        var audit = await app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<AuditTrail>().ListAsync(new AuditQuery(Search: "ai.address")));
+        var audit = await app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<AuditTrail>().SearchAsync(new AuditQuery("ai.address")));
         Assert.All(audit.Items, e => Assert.DoesNotContain("127.0.0.1", e.Summary, StringComparison.Ordinal));
         Assert.NotEmpty(audit.Items);
 

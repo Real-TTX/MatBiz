@@ -491,7 +491,7 @@ public sealed class AssistantTests(PurchasingFactory app)
         {
             var texts = sp.GetRequiredService<ITextSuggester>();
             Assert.False(await texts.IsAvailableAsync());
-            Assert.Equal(AssistantErrors.NotConnected, (await Assert.ThrowsAsync<BizException>(() => texts.SuggestAsync(new TextSuggestionInput(ProposalKind.DunningText)))).Code);
+            Assert.Equal("module_off", (await Assert.ThrowsAsync<BizException>(() => texts.SuggestAsync(new TextSuggestionInput(ProposalKind.DunningText)))).Code);
         });
         Assert.Null((await app.ImportAsync(admin, AssistantKit.Scan, "scan.png")).Read);
         Assert.DoesNotContain("data-suggest", await client.AssertPageAsync("/items/Edit"), StringComparison.Ordinal);
