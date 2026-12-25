@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-09]
-status: offen
+status: in-arbeit
 ---
 
 # E-05 · Projekte & Zeiten
@@ -138,3 +138,50 @@ Schema `projects`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und Bel
 - Einen Verweis vom Beleg auf einen Datensatz, der kein Beleg ist, kennt V-04 nicht; deshalb `Reference` und `BillingRun.DocumentId`.
 - Der Leistungszeitraum gehört zu den Pflichtangaben einer Rechnung (§ 14 Abs. 4 UStG; im Recherchebericht 09 als nicht nachgeprüft
   markiert) und entscheidet, ab wann die Pflicht zur E-Rechnung greift. Deshalb setzt die Abrechnung ihn immer.
+
+## Umsetzung (25.12.2026)
+
+**Jede Stunde genau einmal.** Eintrag, Lauf (`BillingRun`) und Rechnungsentwurf entstehen in einer Transaktion (`IDocuments.TogetherAsync`), während die Zeile des
+Projekts gesperrt ist. Zwei Klicks oder zwei Personen bekommen denselben Entwurf (`existing: true`), dazu lässt die Datenbank je Projekt nur einen Lauf im Stand
+`Drafted` zu. Vor jeder Abrechnung sieht der Dienst nach, wie die Rechnungen der bisherigen Läufe wirklich stehen; er wartet dafür auf keine Nachricht. Auch die
+Ereignisse (`invoicing.invoice.issued`, `.cancelled`, `kernel.document.deleted`) sagen nur, welche Rechnung er ansehen soll: doppelt, verspätet oder in anderer
+Reihenfolge ändert nichts. War das Modul oder `invoicing` aus, wird beim Einschalten nachgeholt (`CatchUpAsync`); solange `invoicing` aus ist, wird nichts frei.
+
+- Frei werden Stunden, wenn der Entwurf gelöscht oder die Rechnung ganz zurückgenommen ist, auch durch mehrere Gutschriften. Eine Teilgutschrift ist eine Frage des
+  Preises und gibt nichts frei.
+- Ohne „Bis“ gilt der heutige Tag; im Voraus gebuchte Stunden warten. Auch ein abgeschlossenes Projekt lässt sich abrechnen.
+- Der Preis steht im Projekt, sonst gilt `projects.hourlyRate`. Jede Position wird für sich gerundet, wie auf jeder Rechnung; die Vorschau rechnet genauso.
+- Steuerfall wie bei E-04: der des Kunden, sonst der Vorschlag für eine Dienstleistung. Als Leistung geht nur ein Artikel der Art Dienstleistung (Ware würde das Lager bewegen).
+
+**Stunden.** Viertelstunden von 0,25 bis 24, je Person und Tag höchstens 24; zwei Buchungen zugleich warten aufeinander. Pausierte und beendete Projekte nehmen keine an.
+Dort lässt sich ein offener Eintrag noch korrigieren, aber nicht erhöhen.
+
+**Budget** in Stunden und in Geld. Prozente werden abgeschnitten: 100 % heißt wirklich verbraucht. Gewarnt wird je Projekt und Schwelle einmal, nach einem größeren Budget wieder.
+
+**Wer was sieht.** Summen der Stunden: jeder mit `projects.read`. Geld: nur mit `projects.write` oder `projects.bill`. Einträge anderer: nur mit `projects.write`, für alle übrigen gibt es sie nicht
+(`404`). Der Filter „über Budget“ zählt ein überzogenes Geldbudget nur für den, der Geld sieht.
+
+### Entscheidungen, die vom Paket abweichen
+
+- Funktionen: `projects.projects` und `projects.billing`, denn eine Funktion heißt nie wie ihr Modul.
+- Kein Stand `Open` am Lauf: Es gibt ihn nur mit seinem Entwurf. Stände sind `Drafted`, `Issued`, `Discarded`.
+- Statt `ProjectQuery` und `TimeQuery` nimmt der Dienst `ListRequest` mit Filtern, wie jede Liste (K-12).
+- Das Recht `projects.bill` gibt es nur, solange `invoicing` an ist. Dafür kennt der Kern jetzt `Right(…, withModule: …)`.
+- Dazugekommen ist die Stoppuhr im Web (`timer`): Sie steht auf dem Server, eine je Person und Firma, zählt die wirklich vergangene Zeit (auch bei der Zeitumstellung), rundet das
+  Ganze auf die nächste Viertelstunde und verteilt es auf die Tage. Nach 16 Stunden gilt sie als vergessen und lässt sich nur verwerfen. Die Stoppuhr am Telefon bleibt X-02.
+- `GET times/week` und `times/{id}` sind dazugekommen, weil Seite und Client sie brauchen.
+- Projekte stehen nicht im Änderungsstrom der Clients (kein `IChangeRecords`), wie E-13: Es gibt dort noch keine Seiten.
+
+### Bekannte Grenzen
+
+- Ändert oder löscht jemand im Entwurf eine Position, bleiben ihre Stunden trotzdem berechnet; der Betrag im Reiter „Abrechnung“ kommt nach dem Ausstellen von der Rechnung.
+- Eine Kopie der Rechnung kennt das Projekt nicht.
+- `Wert` rechnet alle abrechenbaren Stunden mit dem heutigen Stundensatz, auch schon berechnete.
+- „Eine Position je Eintrag“ geht bis zu so vielen Einträgen, wie ein Beleg Positionen hat.
+
+### Für die nächsten Pakete
+
+- X-02 (Telefon): `timer/start`, `timer/stop`, `timer/discard` und `times/week` sind fertig. `GET timer` antwortet `204`, wenn keine läuft.
+- D-Paket (Desktop): für den Änderungsstrom fehlt `IChangeRecords`; dabei hängt die Sicht auf Geld und fremde Stunden an der Person.
+- W-05 (Auswertungen): Stunden und ihr Wert sind noch keine `FactSource`.
+- Andere Module, deren Recht nur mit einem zweiten Modul Sinn hat, nehmen `withModule`.

@@ -6,6 +6,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Projects;
 using MatBiz.Tests.Client;
+using MatBiz.Tests.Filing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;

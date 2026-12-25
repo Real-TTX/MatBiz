@@ -74,7 +74,7 @@ public sealed class ProjectsModuleTests(ProjectsFactory app)
         Assert.Contains(ProjectsModule.Bill, await RightsAsync());
         Assert.Equal(3m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
 
-        Task<List<string>> RightsAsync() => app.AsAsync(admin, sp => Task.FromResult(sp.GetRequiredService<IModules>().RightsOf(company).Select(r => r.Id).ToList()));
+        Task<List<string>> RightsAsync() => app.AsAsync(admin, sp => Task.FromResult(sp.GetRequiredService<IModules>().RightsOf(company).Select(r => r.Key).ToList()));
     }
 
     [DatabaseFact]
