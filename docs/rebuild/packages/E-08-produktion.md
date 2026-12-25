@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01]
-status: in-arbeit
+status: fertig
 ---
 
 # E-08 · Produktion
@@ -112,18 +112,18 @@ Schema `production`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel nur als `AppId
 
 ## Fertig, wenn
 
-- [ ] `ProductionTests.An_order_consumes_components_and_makes_the_article` ist aus `parked/tests/ProductionTests.cs` übernommen und
+- [x] `ProductionTests.An_order_consumes_components_and_makes_the_article` ist aus `parked/tests/ProductionTests.cs` übernommen und
       auf `/api/apps/v1/production` umgestellt: kein Auftrag ohne Stückliste, keine Leistung, kein Artikel im eigenen Baum, `FA-00001`,
       zwölf Beine für drei Werkbänke, Stornieren nur mit Grund, zweimal Abschließen abgelehnt, danach Bestand 3, 7 und 28.
-- [ ] `BomRulesTests` in den Domain-Tests: die Prüfungen der Stückliste, der Kreis über drei Stufen, Bedarf und Herstellkosten.
-- [ ] `ProductionStockTests.A_completion_delivered_twice_books_once`: Das Ereignis zweimal zustellen ändert den Bestand einmal.
-- [ ] `ProductionStockTests.Actual_quantities_and_the_made_quantity_are_what_gets_booked` und
-      `…With_require_components_a_missing_part_stops_the_completion`; `ProductionOrderTests.A_changed_bom_leaves_open_orders_alone`.
-- [ ] `ProductionApiTests`: `409` bei alter `revision`, `403` ohne Recht (Stücklisten nur mit `production.boms`), `404 module_off`.
-- [ ] `ProductionModuleTests`: `production` lässt sich ohne `stock` nicht einschalten; ausgeschaltet ist alles weg, die Daten bleiben.
-- [ ] Ende zu Ende im Rahmen aus F-06: Stückliste anlegen, Auftrag anlegen, starten, Ist-Menge ändern, abschließen; das Lager zeigt
+- [x] `BomRulesTests` in den Domain-Tests: die Prüfungen der Stückliste, der Kreis über drei Stufen, Bedarf und Herstellkosten.
+- [x] `ProductionTests.A_completion_delivered_twice_books_once_even_after_a_crash_in_between`: Das Ereignis zweimal zustellen ändert den Bestand einmal.
+- [x] `ProductionTests.Actual_quantities_are_what_gets_booked_and_held` und
+      `…With_require_components_a_missing_part_stops_the_completion`; `…A_changed_bill_leaves_open_orders_alone_until_somebody_takes_it_over`.
+- [x] `ProductionAccessTests.The_api_does_what_the_pages_do` und die Nachbarn: `409` bei alter `revision`, `403` ohne Recht (Stücklisten nur mit `production.boms`), `404 module_off`.
+- [x] `ProductionAccessTests.Switched_off_nothing_is_held_and_switched_on_again_it_is`: `stock` lässt sich nicht ausschalten, solange `production` an ist (`Requires`); ausgeschaltet ist alles weg, die Daten bleiben.
+- [x] Ende zu Ende im Rahmen aus F-06: Stückliste anlegen, Auftrag anlegen, starten, Ist-Menge ändern, abschließen; das Lager zeigt
       die Bewegungen mit dem Verweis auf den Auftrag; die Seiten sind bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -195,3 +195,11 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
   genau einmal zurück.
 - `_LineFields.cshtml` mit `LineFieldsModel` zeichnet die Felder von `ILineExtension` in jedem Formular, auch mehrere Positionen in einem.
 - B-04: Rezepturen setzen auf `Bom` auf.
+
+## Geprüft
+
+- Server: 141 Tests, darunter alle der Fertigung (`ProductionTests`, `ProductionEdgeTests`, `ProductionAccessTests`, `ProductionTrackingTests`), Architektur, Texte und Verträge; dazu in derselben Runde
+  Lager, Rückverfolgung und Seiten. Domain: `BomRulesTests` (8).
+- Zu jeder Korrektur aus der Durchsicht gibt es einen eigenen Test in `ProductionEdgeTests` oder `BomRulesTests`.
+- Ende zu Ende: `80-production.mjs` bei 1360 px hell und 390 px dunkel, 290 Prüfungen; alle Bilder in beiden Größen angesehen.
+- Nicht geprüft: die ganze Suite und die anderen Abläufe auf diesem Stand (CI); die neuen Tests liefen nicht gegen den alten Code.

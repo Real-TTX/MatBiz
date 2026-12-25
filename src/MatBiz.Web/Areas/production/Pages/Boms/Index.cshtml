@@ -22,7 +22,7 @@
             {
                 <a href="@ProductionView.Bom(item.ItemId, writes)">@item.ItemName</a>
             }</text>),
-            BizTable.Column<BomDto>("components", @<text>@item.Components</text>),
+            BizTable.Column<BomDto>("components", @<text>@item.Components</text>, keepLabel: true),
             BizTable.Column<BomDto>("updated", @<span class="mat-nowrap">@UiDates.Stamp(item.Updated)</span>, hideOnPhone: true),
         ],
         b => b.IsGone && !writes ? [] : Model.CanWrite && !b.IsGone

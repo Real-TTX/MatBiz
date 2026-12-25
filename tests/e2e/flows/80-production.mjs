@@ -20,6 +20,7 @@ export default async function production({ page, base, view, check, shot, noOver
   };
   const picture = async name => {
     check(await noOverflow(page), `${name} fits ${view.width} px`);
+    check(await rowsFit(page), `${name}: the buttons stay inside the page`);
     check(await page.locator('table input:not([type="hidden"]):not([type="checkbox"])').count() === 0, `${name}: nothing is typed inside a table`);
     await tableFits(page, 'main', view, check, name);
     await calm(page);
@@ -87,6 +88,9 @@ export default async function production({ page, base, view, check, shot, noOver
   check(await page.locator('[data-bom-line]').count() === 2, 'the bill has two components');
   check(/33,00/.test(await text('[data-bom-cost]')), `a piece costs its components (${await text('[data-bom-cost]')})`);
   await picture('bom');
+  await go('[data-bom-line] a');
+  check(await page.locator('#bom-line [data-line-remove]').count() === 1, 'a component can be taken out');
+  await picture('bom-line-edit');
 
   // the article is no component of its component
   await open(`/production/Boms/Line?id=${chassis.id}`);
@@ -217,4 +221,10 @@ async function tableFits(page, scope, view, check, name) {
     return [...(box.scrollWidth > box.clientWidth + 1 ? [`${box.scrollWidth} of ${box.clientWidth} px`] : []), ...broken.map(td => td.textContent.trim())];
   }), scope);
   check(wrong.length === 0, `${name}: no table is wider than its card, no amount breaks${wrong.length ? ` (${wrong.join(', ')})` : ''}`);
+}
+
+/** Whether every row of buttons ends where the page ends (nothing in its margin). */
+function rowsFit(page) {
+  return page.evaluate(() => [...document.querySelectorAll('main .mat-btn-row')].every(row =>
+    [...row.children].every(b => b.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1)));
 }

@@ -28,9 +28,12 @@
         </div>
     </div>
     <div class="mat-btn-row mat-btn-row--form">
-        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@UiHtml.Icon("check")<span>@L["production.Action.Save"]</span></button>
-        <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["production.Action.SaveNext"]</button>
-        @if (!isNew)
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@L["production.Action.Save"]</button>
+        @if (isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["production.Action.SaveNext"]</button>
+        }
+        else
         {
             <button type="submit" class="mat-btn mat-btn--danger" formaction="@ProductionView.BomLine(Model.Id, Model.Component)&amp;handler=Remove" data-line-remove>@UiHtml.Icon("trash")<span>@L["production.Action.Remove"]</span></button>
         }
