@@ -12,7 +12,8 @@ namespace MatBiz.Web.Api.Pos;
 
 /// <summary>
 /// The API of the tills under <c>/api/apps/v1/pos</c>. A sale needs the header <c>Idempotency-Key</c>: it is the key of the sale itself, so a client that lost the answer sends the
-/// same again, also days later, and gets the sale it made. The services check the rights; <c>RequireRight</c> only turns a caller away early.
+/// same again, also days later, and gets the sale it made. The services check the rights; <c>RequireRight</c> only turns a caller away early. Whoever looks at a till, its keys or a
+/// shift (its takings and its difference) needs <c>pos.read</c>, also a caller that sells: the answer of a sale is a sale that is read.
 /// </summary>
 public sealed class PosApi : IModuleApi
 {
@@ -30,10 +31,12 @@ public sealed class PosApi : IModuleApi
     {
         module.MapGet("/registers", (RegisterService registers, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await registers.ListAsync(ct))))
+            .RequireRight(PosRights.Read)
             .Produces<IReadOnlyList<PosRegisterDto>>();
 
         module.MapGet("/registers/{id:guid}", (Guid id, RegisterService registers, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await registers.FindAsync(id, ct) ?? throw NoRegister())))
+            .RequireRight(PosRights.Read)
             .Produces<PosRegisterDto>();
 
         // the client chooses the id: a till that is not there yet is created
@@ -46,6 +49,7 @@ public sealed class PosApi : IModuleApi
 
         module.MapGet("/registers/{id:guid}/keys", (Guid id, RegisterService registers, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await registers.KeysAsync(id, ct))))
+            .RequireRight(PosRights.Read)
             .Produces<IReadOnlyList<PosKeyDto>>();
 
         module.MapPut("/registers/{id:guid}/keys", (Guid id, PosKeysInput input, RegisterService registers, CancellationToken ct) => CompanyApi.Run(() =>
@@ -68,6 +72,7 @@ public sealed class PosApi : IModuleApi
 
         module.MapGet("/shifts/{id:guid}", (Guid id, ShiftService shifts, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await shifts.FindAsync(id, ct) ?? throw new BizException("not_found", "pos.Error.ShiftNotFound"))))
+            .RequireRight(PosRights.Read)
             .Produces<PosShiftDto>();
 
         module.MapGet("/shifts/{id:guid}/report", (Guid id, ShiftService shifts, CancellationToken ct) => CompanyApi.Run(async () =>
