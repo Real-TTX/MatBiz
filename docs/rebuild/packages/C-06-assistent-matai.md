@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-09, V-05, W-04, C-04]
-status: offen
+status: in-arbeit
 ---
 
 # C-06 · Assistent über MatAi

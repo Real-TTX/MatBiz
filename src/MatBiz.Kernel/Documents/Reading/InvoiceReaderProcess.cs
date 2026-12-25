@@ -15,7 +15,8 @@ namespace MatBiz.Kernel.Documents.Reading;
 /// </summary>
 /// <remarks>
 /// Input: four bytes (little endian) with the length of a JSON array of texts (what is the company's own), the array, the file until the end. Output: the
-/// JSON of a <see cref="ReadInvoiceDto"/>, or <c>null</c>, and the exit code 0.
+/// JSON of a <see cref="ReadInvoiceDto"/>, or <c>null</c>, and the exit code 0. A length of zero (no array) asks for the text of the first pages (C-06): then the
+/// output is that text as a JSON string, or <c>null</c>.
 /// </remarks>
 public static class InvoiceReaderProcess
 {
@@ -27,6 +28,9 @@ public static class InvoiceReaderProcess
 
     /// <summary>The longest answer that is taken: an invoice with every line it may have stays far below.</summary>
     internal const int MostAnswer = 8 * 1024 * 1024;
+
+    /// <summary>The most characters of the text of a file that is given to somebody else to read (C-06).</summary>
+    internal const int MostText = 20_000;
 
     private const int MostOwn = 1024 * 1024;
 
@@ -75,14 +79,15 @@ public static class InvoiceReaderProcess
         try
         {
             var length = new byte[sizeof(int)];
-            if (input.ReadAtLeast(length, length.Length, throwOnEndOfStream: false) < length.Length || BinaryPrimitives.ReadInt32LittleEndian(length) is <= 0 or > MostOwn)
+            if (input.ReadAtLeast(length, length.Length, throwOnEndOfStream: false) < length.Length || BinaryPrimitives.ReadInt32LittleEndian(length) is < 0 or > MostOwn)
             {
                 return 2;
             }
 
             var own = new byte[BinaryPrimitives.ReadInt32LittleEndian(length)];
             input.ReadExactly(own);
-            var options = new EInvoiceReadOptions { Own = JsonSerializer.Deserialize<string[]>(own, BizJson.Options) ?? [] };
+            var isText = own.Length == 0;
+            var options = new EInvoiceReadOptions { Own = isText ? [] : JsonSerializer.Deserialize<string[]>(own, BizJson.Options) ?? [] };
             using var content = new MemoryStream();
             var buffer = new byte[81920];
             for (int read; (read = input.Read(buffer)) > 0;)
@@ -95,7 +100,14 @@ public static class InvoiceReaderProcess
                 content.Write(buffer, 0, read);
             }
 
-            var answer = JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Read(content.ToArray(), options) is { } invoice ? InvoiceFileReader.Dto(invoice) : null, BizJson.Options);
+            if (isText && content.Length == 0)
+            {
+                return 2;
+            }
+
+            var answer = isText
+                ? JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Text(content.ToArray(), MostText), BizJson.Options)
+                : JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Read(content.ToArray(), options) is { } invoice ? InvoiceFileReader.Dto(invoice) : null, BizJson.Options);
             output.Write(answer);
             output.Flush();
             return 0;
@@ -132,7 +144,16 @@ public static class InvoiceReaderProcess
     /// </summary>
     /// <returns>The invoice, or null for none; and why the file could not be read, null when there was an answer.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> ended the reading.</exception>
-    internal static async Task<(ReadInvoiceDto? Read, string? Failure)> ReadAsync(InvoiceReaderProgram program, byte[] content, IReadOnlyList<string> own, CancellationToken ct)
+    internal static Task<(ReadInvoiceDto? Read, string? Failure)> ReadAsync(InvoiceReaderProgram program, byte[] content, IReadOnlyList<string> own, CancellationToken ct) =>
+        AnswerOfAsync<ReadInvoiceDto>(program, content, own, ct);
+
+    /// <summary>The text of the first pages of <paramref name="content"/> (C-06), under the same rules.</summary>
+    /// <exception cref="OperationCanceledException"><paramref name="ct"/> ended the reading.</exception>
+    internal static Task<(string? Read, string? Failure)> TextAsync(InvoiceReaderProgram program, byte[] content, CancellationToken ct) =>
+        AnswerOfAsync<string>(program, content, own: null, ct);
+
+    private static async Task<(T? Read, string? Failure)> AnswerOfAsync<T>(InvoiceReaderProgram program, byte[] content, IReadOnlyList<string>? own, CancellationToken ct)
+        where T : class
     {
         using var process = new Process { StartInfo = StartOf(program) };
         try
@@ -160,7 +181,7 @@ public static class InvoiceReaderProcess
             }
 
             await process.WaitForExitAsync(ct);
-            return process.ExitCode != 0 ? (null, "exit code " + process.ExitCode) : (JsonSerializer.Deserialize<ReadInvoiceDto>(bytes, BizJson.Options), null);
+            return process.ExitCode != 0 ? (null, "exit code " + process.ExitCode) : (JsonSerializer.Deserialize<T>(bytes, BizJson.Options), null);
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
@@ -199,13 +220,13 @@ public static class InvoiceReaderProcess
         return start;
     }
 
-    private static async Task AskAsync(Stream input, byte[] content, IReadOnlyList<string> own, CancellationToken ct)
+    private static async Task AskAsync(Stream input, byte[] content, IReadOnlyList<string>? own, CancellationToken ct)
     {
         try
         {
             await using (input)
             {
-                var names = JsonSerializer.SerializeToUtf8Bytes(own, BizJson.Options);
+                var names = own is null ? [] : JsonSerializer.SerializeToUtf8Bytes(own, BizJson.Options);
                 var length = new byte[sizeof(int)];
                 BinaryPrimitives.WriteInt32LittleEndian(length, names.Length);
                 await input.WriteAsync(length, ct);

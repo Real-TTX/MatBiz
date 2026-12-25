@@ -1,0 +1,1 @@
+Schreibe den Text einer Mahnung, die an offene Rechnungen erinnert und um Zahlung bittet. Beträge, Fristen und die Liste der Rechnungen setzt das Programm selbst ein: nenne keine. Keine Drohung und keine rechtliche Aussage.

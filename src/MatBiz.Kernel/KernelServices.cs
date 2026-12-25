@@ -103,6 +103,10 @@ public static class KernelServices
         // E-10: nobody signs the receipts of a till until a module brings a device (X-05)
         services.AddContractFallback<Contracts.Pos.IReceiptSigner, NullReceiptSigner>();
 
+        // C-06: no suggestions while the module assistant is off; the connection with a language model (the way to it comes with the host)
+        services.AddContractFallback<Contracts.Assistant.ITextSuggester, NullTextSuggester>();
+        Ai.AiServices.AddAi(services);
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"

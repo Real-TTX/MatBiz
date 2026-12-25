@@ -81,6 +81,11 @@ public static partial class ModuleRules
                 }
             }
 
+            foreach (var entry in module.Of<MenuEntry>().Where(e => e.Feature is { } feature && !module.Of<FeatureDefinition>().Any(f => f.Name == feature)))
+            {
+                problems.Add($"Module '{id}': the menu entry '{entry.TitleKey}' depends on the feature '{entry.Feature}', which the module does not declare.");
+            }
+
             foreach (var entry in module.Of<CreateEntry>())
             {
                 if (!PointsInto(entry.Href, id))

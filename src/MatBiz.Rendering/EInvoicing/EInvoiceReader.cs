@@ -21,6 +21,20 @@ public static class EInvoiceReader
         return InvoicePdf.IsPdf(content);
     }
 
+    /// <summary>
+    /// The text of the first pages of a PDF, line by line, for whoever reads it another way (C-06); null when there is none (a scan) or it cannot be read.
+    /// </summary>
+    /// <param name="content">The bytes of the file.</param>
+    /// <param name="maxLength">The most characters; what comes after them is left out.</param>
+    /// <param name="ct">Ends the reading between two pages.</param>
+    public static string? Text(byte[] content, int maxLength, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLength);
+        var options = new EInvoiceReadOptions();
+        return content.Length <= options.MaxBytes && InvoicePdf.IsPdf(content) ? InvoicePdf.Text(content, maxLength, options, ct) : null;
+    }
+
     /// <summary>What <paramref name="content"/> says; null when it is no invoice this can read.</summary>
     /// <param name="content">The bytes of the file; its name and type say nothing here.</param>
     /// <param name="options">The limits; null for the usual ones.</param>

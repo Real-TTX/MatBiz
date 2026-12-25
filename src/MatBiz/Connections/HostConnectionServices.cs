@@ -1,5 +1,7 @@
+using MatBiz.Host.Connections.Ai;
 using MatBiz.Host.Connections.Cards;
 using MatBiz.Host.Platform;
+using MatBiz.Kernel.Ai;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Settings;
@@ -89,6 +91,29 @@ internal static class HostConnectionServices
         services.AddConnectionCheck(NasCard.ConnectionId);
         services.AddConnectionCard<NasCard>();
         services.AddConnectionCard<DevicesCard>();
+        return services.AddLanguageModel();
+    }
+
+    /// <summary>
+    /// The way to the language model (C-06) and its card. The HTTP client has the rules of the one of MatIdentity; only the time is not its business, a model
+    /// may think longer than a page waits elsewhere (<see cref="AiRequest.Timeout"/>).
+    /// </summary>
+    private static IServiceCollection AddLanguageModel(this IServiceCollection services)
+    {
+        services.AddHttpClient(MatAiGateway.HttpClientName, c =>
+            {
+                c.Timeout = Timeout.InfiniteTimeSpan;
+                c.MaxResponseContentBufferSize = MatAiGateway.MaxAnswerBytes;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+            })
+            .RemoveAllLoggers();
+        services.AddScoped<IAiGateway, MatAiGateway>();
+        services.AddConnectionCard<MatAiCard>();
         return services;
     }
 }
