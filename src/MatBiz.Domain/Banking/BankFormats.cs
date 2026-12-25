@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
-using MatBiz.Domain.Companies;
 
 namespace MatBiz.Domain.Banking;
 
@@ -13,8 +12,20 @@ namespace MatBiz.Domain.Banking;
 /// <param name="BalanceDate">The day of the balance.</param>
 public sealed record StatementInfo(string? Iban, decimal? Balance, DateOnly? BalanceDate)
 {
-    /// <summary>Every account the file has bookings of; more than one when a bank puts several accounts into one file.</summary>
+    /// <summary>
+    /// Every account the file has bookings of, as the bank writes it (an IBAN, or bank code and account number); more than one when a bank puts several accounts
+    /// into one file.
+    /// </summary>
     public IReadOnlyList<string> Accounts { get; init; } = [];
+
+    /// <summary>The file has several accounts and none of them is known to be the one it is read for: its bookings must not go into one account.</summary>
+    public bool HasSeveral { get; init; }
+
+    /// <summary>The file belongs to another account than the one it is read for.</summary>
+    public bool IsOther { get; init; }
+
+    /// <summary>Whether the file has bookings of the account with <paramref name="iban"/>.</summary>
+    public bool Names(string? iban) => Domain.Companies.Iban.Normalize(iban) is { Length: > 0 } wanted && Accounts.Any(id => StatementAccounts.Compare(wanted, id) == AccountMatch.Same);
 }
 
 /// <summary>The kinds of statement files.</summary>
@@ -74,23 +85,31 @@ public static class CamtStatement
 {
     /// <summary>
     /// The bookings, the account and the closing balance of <paramref name="xml"/>. With <paramref name="account"/> only the statements of that account are read
-    /// when the file has any. Throws <see cref="StatementException"/> for what is no well-formed XML, has a DTD, is nested too deep or has too many bookings.
+    /// when the file has any. Booked entries that cannot be read are named in <paramref name="problems"/>. Throws <see cref="StatementException"/> for what is no
+    /// well-formed XML, has a DTD, is nested too deep or has too many bookings.
     /// </summary>
-    public static (List<StatementLine> Lines, StatementInfo Info) Read(string xml, string? account = null)
+    public static (List<StatementLine> Lines, StatementInfo Info) Read(string xml, string? account = null, List<string>? problems = null)
     {
         var doc = Load(xml);
         var lines = new List<StatementLine>();
-        var statements = doc.Descendants().Where(e => e.Name.LocalName is "Stmt" or "Rpt" or "Ntfctn").Select(e => (Element: e, Iban: Account(e))).ToList();
-        var accounts = statements.Select(s => s.Iban).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var wanted = Iban.Normalize(account);
-        if (accounts.Contains(wanted, StringComparer.Ordinal))
-        {
-            statements.RemoveAll(s => s.Iban is { } other && other != wanted);
-        }
-
+        problems ??= [];
+        var statements = doc.Descendants().Where(e => e.Name.LocalName is "Stmt" or "Rpt" or "Ntfctn").ToList();
+        var ids = statements.ConvertAll(Account);
+        var (keep, info) = StatementAccounts.Choose(ids, account);
         (decimal Amount, DateOnly? Date, bool Booked)? closing = null;
-        foreach (var (stmt, _) in statements)
+        for (var i = 0; i < statements.Count; i++)
         {
+            var stmt = statements[i];
+            if (!keep[i])
+            {
+                if (ids[i] is null && Children(stmt, "Ntry").Any())
+                {
+                    problems.Add(StatementProblem.Of(StatementProblem.NoAccount, Line(stmt)));
+                }
+
+                continue;
+            }
+
             foreach (var bal in Children(stmt, "Bal"))
             {
                 var code = Path(bal, "Tp", "CdOrPrtry", "Cd")?.Value.Trim();
@@ -109,22 +128,34 @@ public static class CamtStatement
 
             foreach (var entry in Children(stmt, "Ntry"))
             {
-                ReadEntry(entry, lines);
+                ReadEntry(entry, lines, problems);
                 StatementLimits.CheckLines(lines.Count);
             }
         }
 
-        return (lines, new StatementInfo(accounts.Contains(wanted, StringComparer.Ordinal) ? wanted : accounts.FirstOrDefault(), closing?.Amount, closing?.Date) { Accounts = accounts });
+        return (lines, info with { Balance = closing?.Amount, BalanceDate = closing?.Date });
     }
 
-    private static void ReadEntry(XElement entry, List<StatementLine> lines)
+    private static void ReadEntry(XElement entry, List<StatementLine> lines, List<string> problems)
     {
         // only what the bank has booked: PDNG is still open, INFO is no booking
         var status = (Path(entry, "Sts", "Cd") ?? Child(entry, "Sts"))?.Value.Trim();
         var sign = Child(entry, "CdtDbtInd")?.Value.Trim() == "DBIT" ? -1m : 1m;
         var booking = Date(Child(entry, "BookgDt")) ?? Date(Child(entry, "ValDt"));
-        if (status is "PDNG" or "INFO" || booking is not { } day || Amount(entry) is not { } total)
+        if (status is "PDNG" or "INFO")
         {
+            return;
+        }
+
+        if (booking is not { } day)
+        {
+            problems.Add(StatementProblem.Of(StatementProblem.BadDate, Line(entry), (Child(entry, "BookgDt") ?? Child(entry, "ValDt"))?.Value));
+            return;
+        }
+
+        if (Amount(entry) is not { } total)
+        {
+            problems.Add(StatementProblem.Of(StatementProblem.BadAmount, Line(entry), Child(entry, "Amt")?.Value));
             return;
         }
 
@@ -141,7 +172,7 @@ public static class CamtStatement
             && details.Sum(d => Sign(d) * Amount(d)!.Value) == sign * total;
         if (details.Count == 0 || (details.Count > 1 && !split))
         {
-            lines.Add(new StatementLine(day, valueDate, sign * total, currency, null, null, info is null ? null : SepaPurpose.Squeeze(info), entryRef));
+            lines.Add(new StatementLine(day, valueDate, sign * total, currency, null, null, info is null ? null : SepaPurpose.Squeeze(info), entryRef) { Line = Line(entry) });
             return;
         }
 
@@ -162,7 +193,7 @@ public static class CamtStatement
             var reference = Text(Path(tx, "Refs", "AcctSvcrRef")) ?? (entryRef is null ? null : split ? string.Create(CultureInfo.InvariantCulture, $"{entryRef}/{i + 1}") : entryRef);
             var endToEnd = Text(Path(tx, "Refs", "EndToEndId"));
             lines.Add(new StatementLine(day, valueDate, split ? txSign * Amount(tx)!.Value : sign * total, currency, name, iban,
-                string.IsNullOrWhiteSpace(purpose) ? null : SepaPurpose.Squeeze(purpose), reference, endToEnd is "NOTPROVIDED" ? null : endToEnd));
+                string.IsNullOrWhiteSpace(purpose) ? null : SepaPurpose.Squeeze(purpose), reference, StatementDedup.Reference(endToEnd)) { Line = Line(tx) });
         }
     }
 
@@ -185,7 +216,7 @@ public static class CamtStatement
             }
 
             using var reader = XmlReader.Create(new StringReader(xml), settings);
-            return XDocument.Load(reader);
+            return XDocument.Load(reader, LoadOptions.SetLineInfo);
         }
         catch (XmlException ex)
         {
@@ -193,7 +224,9 @@ public static class CamtStatement
         }
     }
 
-    private static string? Account(XElement statement) => Iban.Normalize(Path(statement, "Acct", "Id", "IBAN")?.Value) is { Length: > 0 and <= Iban.MaxLength } iban ? iban : null;
+    private static string? Account(XElement statement) => StatementAccounts.Id(Path(statement, "Acct", "Id", "IBAN")?.Value ?? Path(statement, "Acct", "Id", "Othr", "Id")?.Value);
+
+    private static int Line(XElement e) => ((IXmlLineInfo)e).LineNumber;
 
     private static string? PartyName(XElement tx, string party) =>
         Text((Path(tx, "RltdPties", party) is { } p ? Child(p, "Nm") ?? Path(p, "Pty", "Nm") : null));
@@ -228,7 +261,11 @@ public static class CamtStatement
     private static DateOnly? Date(XElement? e)
     {
         var text = (e is null ? null : (Child(e, "Dt") ?? Child(e, "DtTm"))?.Value ?? (e.HasElements ? null : e.Value))?.Trim();
-        return text is { Length: >= 10 } && DateOnly.TryParseExact(text[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day.Year is > 1990 and < 2100 ? day : null;
+        return text is { Length: >= 10 } && text[4] == '-' && text[7] == '-' && Number(text[..4]) is { } year && Number(text[5..7]) is { } month && Number(text[8..10]) is { } day
+            ? CsvStatement.BankDay(year, month, day)
+            : null;
+
+        static int? Number(string digits) => digits.All(char.IsAsciiDigit) ? int.Parse(digits, CultureInfo.InvariantCulture) : null;
     }
 }
 
@@ -249,16 +286,16 @@ public static partial class Mt940Statement
 
     /// <summary>
     /// The bookings, the account and the closing balance of <paramref name="text"/>. With <paramref name="account"/> only the statements of that account are read
-    /// when the file has any. Throws <see cref="StatementException"/> when it has too many bookings.
+    /// when the file has any. A :61: that cannot be read is named in <paramref name="problems"/>. Throws <see cref="StatementException"/> when it has too many bookings.
     /// </summary>
-    public static (List<StatementLine> Lines, StatementInfo Info) Read(string text, string? account = null)
+    public static (List<StatementLine> Lines, StatementInfo Info) Read(string text, string? account = null, List<string>? problems = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var statements = new List<Statement>();
         Statement? current = null;
-        (DateOnly Date, DateOnly? Value, decimal Amount, string? Ref)? pending = null;
-        var count = 0;
+        (DateOnly Date, DateOnly? Value, decimal Amount, string? Ref, int Line)? pending = null;
+        var (count, line, counted) = (0, 1, 0);
 
         void Flush(string? info)
         {
@@ -268,7 +305,7 @@ public static partial class Mt940Statement
             }
 
             var (name, iban, purpose, endToEnd) = Info86(info);
-            current.Lines.Add(new StatementLine(p.Date, p.Value, p.Amount, current.Currency ?? "EUR", name, iban, purpose, p.Ref, endToEnd));
+            current.Lines.Add(new StatementLine(p.Date, p.Value, p.Amount, current.Currency ?? "EUR", name, iban, purpose, p.Ref, endToEnd) { Line = p.Line });
             StatementLimits.CheckLines(++count);
             pending = null;
         }
@@ -277,27 +314,29 @@ public static partial class Mt940Statement
         {
             var tag = match.Groups["tag"].Value;
             var start = match.Index + match.Length;
+            line += normalized.AsSpan(counted, match.Index - counted).Count('\n');
+            counted = match.Index;
             match = match.NextMatch();
             var value = normalized[start..(match.Success ? match.Index : normalized.Length)].TrimEnd('\n', '-', '}', ' ');
             if (tag is "20" || current is null)
             {
                 // every message begins with :20: and has its own account
                 Flush(null);
-                statements.Add(current = new Statement());
+                statements.Add(current = new Statement { Line = line });
                 StatementLimits.CheckLines(statements.Count);
             }
 
             switch (tag)
             {
                 case "25":
-                    current.Iban ??= AccountOf(value);
+                    current.Account ??= StatementAccounts.Id(value);
                     break;
                 case "60F" or "60M":
                     current.Currency ??= BalanceField().Match(value) is { Success: true } first ? first.Groups["cur"].Value : null;
                     break;
                 case "61":
                     Flush(null);
-                    pending = Booking(value.Replace("\n", string.Empty, StringComparison.Ordinal));
+                    pending = Booking(value.Replace("\n", string.Empty, StringComparison.Ordinal), line, current.Problems);
                     break;
                 case "86":
                     Flush(value);
@@ -316,16 +355,19 @@ public static partial class Mt940Statement
         }
 
         Flush(null);
-        var accounts = statements.Select(s => s.Iban).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var wanted = Iban.Normalize(account);
-        if (accounts.Contains(wanted, StringComparer.Ordinal))
+
+        // a message without :25: goes on with the account of the one before it
+        for (var i = 1; i < statements.Count; i++)
         {
-            statements.RemoveAll(s => s.Iban is { } other && other != wanted);
+            statements[i].Account ??= statements[i - 1].Account;
         }
 
-        var last = statements.Where(s => s.Balance is not null).OrderBy(s => s.BalanceDate).LastOrDefault();
-        return ([.. statements.SelectMany(s => s.Lines)],
-            new StatementInfo(accounts.Contains(wanted, StringComparer.Ordinal) ? wanted : accounts.FirstOrDefault(), last?.Balance, last?.BalanceDate) { Accounts = accounts });
+        var (keep, about) = StatementAccounts.Choose([.. statements.Select(s => s.Account)], account);
+        var kept = statements.Where((_, i) => keep[i]).ToList();
+        problems?.AddRange(kept.SelectMany(s => s.Problems));
+        problems?.AddRange(statements.Where((s, i) => !keep[i] && s.Account is null && s.Lines.Count > 0).Select(s => StatementProblem.Of(StatementProblem.NoAccount, s.Line)));
+        var last = kept.Where(s => s.Balance is not null).OrderBy(s => s.BalanceDate).LastOrDefault();
+        return ([.. kept.SelectMany(s => s.Lines)], about with { Balance = last?.Balance, BalanceDate = last?.BalanceDate });
     }
 
     /// <summary>The field :86:: structured (German "?20" subfields) or plain text.</summary>
@@ -366,43 +408,37 @@ public static partial class Mt940Statement
         return (name.Length == 0 ? null : name, string.IsNullOrWhiteSpace(iban) ? null : iban, purpose.Length == 0 ? null : purpose, SepaPurpose.EndToEnd(raw));
     }
 
-    private static (DateOnly Date, DateOnly? Value, decimal Amount, string? Ref)? Booking(string value)
+    private static (DateOnly Date, DateOnly? Value, decimal Amount, string? Ref, int Line)? Booking(string value, int line, List<string> problems)
     {
-        var m = Line61().Match(value);
-        if (!m.Success || !TryYymmdd(m.Groups["date"].Value, out var valueDate) || !TryAmount(m.Groups["amount"].Value, out var amount))
+        // the value date may be 30 February: banks count thirty days a month
+        var date = value[..Math.Min(value.Length, 6)];
+        if (date.Length < 6 || !date.All(char.IsAsciiDigit) || BankDay(2000 + Two(date, 0), Two(date, 2), Two(date, 4)) is not { } valueDate)
         {
+            problems.Add(StatementProblem.Of(StatementProblem.BadDate, line, date));
+            return null;
+        }
+
+        var m = Line61().Match(value);
+        if (!m.Success || !TryAmount(m.Groups["amount"].Value, out var amount))
+        {
+            problems.Add(StatementProblem.Of(StatementProblem.BadAmount, line, value));
             return null;
         }
 
         var booking = valueDate;
         if (m.Groups["entry"].Success)
         {
-            var month = int.Parse(m.Groups["entry"].ValueSpan[..2], CultureInfo.InvariantCulture);
-            var day = int.Parse(m.Groups["entry"].ValueSpan[2..], CultureInfo.InvariantCulture);
+            var (month, day) = (Two(m.Groups["entry"].Value, 0), Two(m.Groups["entry"].Value, 2));
             var year = valueDate.Year + (month == 1 && valueDate.Month == 12 ? 1 : month == 12 && valueDate.Month == 1 ? -1 : 0);
-            if (month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month))
-            {
-                booking = new DateOnly(year, month, day);
-            }
+            booking = BankDay(year, month, day) ?? valueDate;
         }
 
         var rest = m.Groups["rest"].Value;
         var bankRef = rest.Contains("//", StringComparison.Ordinal) ? rest[(rest.IndexOf("//", StringComparison.Ordinal) + 2)..].Trim() : null;
-        return (booking, valueDate, m.Groups["mark"].Value is "D" or "RC" ? -amount : amount, string.IsNullOrWhiteSpace(bankRef) || bankRef is "NONREF" ? null : bankRef);
-    }
+        return (booking, valueDate, m.Groups["mark"].Value is "D" or "RC" ? -amount : amount, StatementDedup.Reference(bankRef), line);
 
-    /// <summary>The account of :25: when it is an IBAN, also with the currency behind it; bank code and account number are none.</summary>
-    private static string? AccountOf(string value)
-    {
-        var text = Iban.Normalize(value);
-        if (text.Length > Iban.MinLength + 3 && !Iban.IsValid(text) && Iban.IsValid(text[..^3]))
-        {
-            return text[..^3];
-        }
-
-        return text.Length is >= Iban.MinLength and <= Iban.MaxLength && text[..2].All(char.IsAsciiLetterUpper) && text[2..].All(char.IsAsciiLetterOrDigit) && char.IsAsciiDigit(text[2]) && char.IsAsciiDigit(text[3])
-            ? text
-            : null;
+        static int Two(string digits, int at) => ((digits[at] - '0') * 10) + (digits[at + 1] - '0');
+        static DateOnly? BankDay(int year, int month, int day) => CsvStatement.BankDay(year, month, day);
     }
 
     private static bool TryAmount(string text, out decimal amount) =>
@@ -413,7 +449,9 @@ public static partial class Mt940Statement
 
     private sealed class Statement
     {
-        public string? Iban { get; set; }
+        public string? Account { get; set; }
+
+        public int Line { get; init; }
 
         public string? Currency { get; set; }
 
@@ -422,5 +460,7 @@ public static partial class Mt940Statement
         public DateOnly? BalanceDate { get; set; }
 
         public List<StatementLine> Lines { get; } = [];
+
+        public List<string> Problems { get; } = [];
     }
 }

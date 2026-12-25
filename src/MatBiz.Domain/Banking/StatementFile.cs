@@ -58,9 +58,6 @@ public sealed record StatementFile(
     /// <summary>The longest end-to-end reference that is stored.</summary>
     public const int EndToEndLength = 100;
 
-    /// <summary>The columns in which banks write the account the export belongs to.</summary>
-    private static readonly string[] OwnAccount = ["auftragskonto", "iban auftragskonto"];
-
     /// <summary>
     /// Reads any statement file: decodes it, tells the format, takes the bookings. It never throws for the content of a file: what is no statement has no lines
     /// and a problem.
@@ -91,11 +88,11 @@ public sealed record StatementFile(
             switch (format)
             {
                 case StatementFormat.Camt:
-                    var camt = CamtStatement.Read(text, account);
-                    return Of(format, camt.Lines, camt.Info, problems);
+                    var camt = CamtStatement.Read(text, account, problems);
+                    return Of(format, camt.Lines, camt.Info, problems, account);
                 case StatementFormat.Mt940:
-                    var mt940 = Mt940Statement.Read(text, account);
-                    return Of(format, mt940.Lines, mt940.Info, problems);
+                    var mt940 = Mt940Statement.Read(text, account, problems);
+                    return Of(format, mt940.Lines, mt940.Info, problems, account);
                 default:
                     if (text.AsSpan().TrimStart().StartsWith("<"))
                     {
@@ -104,9 +101,8 @@ public sealed record StatementFile(
 
                     var table = CsvStatement.Read(text);
                     mapping ??= CsvStatement.Guess(table);
-                    var lines = CsvStatement.Lines(table, mapping, problems, currency);
-                    var own = Own(table);
-                    return Of(format, lines, new StatementInfo(own, null, null) { Accounts = own is null ? [] : [own] }, problems) with { Table = table, Mapping = mapping };
+                    var (rows, info) = OfAccount(table, account, problems);
+                    return Of(format, CsvStatement.Lines(rows, mapping, problems, currency), info, problems, account) with { Table = table, Mapping = mapping };
             }
         }
         catch (StatementException ex)
@@ -115,12 +111,13 @@ public sealed record StatementFile(
         }
     }
 
-    private static StatementFile Of(StatementFormat format, List<StatementLine> lines, StatementInfo info, List<string> problems)
+    private static StatementFile Of(StatementFormat format, List<StatementLine> lines, StatementInfo info, List<string> problems, string? account)
     {
+        // some exports write the account itself beside the counterparty: it is never the other side
+        var own = new[] { Iban.Normalize(account), info.Iban }.OfType<string>().ToHashSet(StringComparer.Ordinal);
         var good = new List<StatementLine>(lines.Count);
-        for (var i = 0; i < lines.Count; i++)
+        foreach (var line in lines)
         {
-            var line = lines[i];
             if (line.Amount == 0m)
             {
                 continue;
@@ -128,7 +125,7 @@ public sealed record StatementFile(
 
             if (!SettlementRules.IsAmount(Math.Abs(line.Amount)))
             {
-                problems.Add(StatementProblem.Of(StatementProblem.BadAmount, i + 1, line.Amount));
+                problems.Add(StatementProblem.Of(StatementProblem.BadAmount, line.Line, line.Amount));
                 continue;
             }
 
@@ -136,10 +133,10 @@ public sealed record StatementFile(
             {
                 Currency = line.Currency.Length == 3 && line.Currency.All(char.IsAsciiLetterUpper) ? line.Currency : "EUR",
                 CounterpartyName = Clean(line.CounterpartyName, NameLength),
-                CounterpartyIban = Clean(line.CounterpartyIban, IbanLength),
+                CounterpartyIban = Clean(line.CounterpartyIban, IbanLength) is { } iban && !own.Contains(Iban.Normalize(iban)) ? iban : null,
                 Purpose = Clean(line.Purpose, PurposeLength),
-                Reference = Clean(line.Reference, PurposeLength),
-                EndToEndId = Clean(line.EndToEndId, EndToEndLength),
+                Reference = StatementDedup.Reference(Clean(line.Reference, PurposeLength)),
+                EndToEndId = StatementDedup.Reference(Clean(line.EndToEndId, EndToEndLength)),
             });
         }
 
@@ -185,17 +182,22 @@ public sealed record StatementFile(
         return result.ToString().Trim() is { Length: > 0 } clean ? clean : null;
     }
 
-    private static string? Own(CsvTable table)
+    /// <summary>The rows of the table that belong to <paramref name="account"/>, by the column with the own account when the file has one.</summary>
+    private static (CsvTable Rows, StatementInfo Info) OfAccount(CsvTable table, string? account, List<string> problems)
     {
-        for (var i = 0; i < table.Headers.Count; i++)
+        if (CsvStatement.OwnAccountColumn(table.Headers) is not { } column)
         {
-            if (OwnAccount.Contains(table.Headers[i].ToLowerInvariant()))
-            {
-                var values = table.Rows.Where(r => i < r.Length && r[i].Length > 0).Select(r => Iban.Normalize(r[i])).Distinct(StringComparer.Ordinal).Take(2).ToList();
-                return values.Count == 1 && Iban.IsValid(values[0]) ? values[0] : null;
-            }
+            return (table, new StatementInfo(null, null, null));
         }
 
-        return null;
+        var ids = table.Rows.Select(r => column < r.Length ? StatementAccounts.Id(r[column]) : null).ToList();
+        var (keep, info) = StatementAccounts.Choose(ids, account);
+        var kept = Enumerable.Range(0, table.Rows.Count).Where(i => keep[i]).ToList();
+        foreach (var i in Enumerable.Range(0, table.Rows.Count).Where(i => !keep[i] && ids[i] is null && table.Rows[i].Count(f => f.Length > 0) > 2))
+        {
+            problems.Add(StatementProblem.Of(StatementProblem.NoAccount, table.LineOf(i)));
+        }
+
+        return (table with { Rows = [.. kept.Select(i => table.Rows[i])], RowLines = [.. kept.Select(table.LineOf)] }, info);
     }
 }

@@ -8,7 +8,14 @@ namespace MatBiz.Domain.Banking;
 /// <param name="Headers">The headers.</param>
 /// <param name="Rows">The rows below them, each with as many fields as the file gives it.</param>
 /// <param name="Delimiter">The separator that was found.</param>
-public sealed record CsvTable(IReadOnlyList<string> Headers, IReadOnlyList<string[]> Rows, char Delimiter);
+public sealed record CsvTable(IReadOnlyList<string> Headers, IReadOnlyList<string[]> Rows, char Delimiter)
+{
+    /// <summary>The line of the file each row begins in.</summary>
+    public IReadOnlyList<int> RowLines { get; init; } = [];
+
+    /// <summary>The line of the file the row begins in; its place among the rows when the lines are not known.</summary>
+    public int LineOf(int row) => row < RowLines.Count ? RowLines[row] : row + 1;
+}
 
 /// <summary>Which column holds what. Columns are indexes into <see cref="CsvTable.Headers"/>; null means the file has no such column.</summary>
 public sealed class CsvMapping
@@ -31,8 +38,11 @@ public sealed class CsvMapping
     /// <summary>A column that says "S"/"H" or "Soll"/"Haben" or "D"/"C" for the amount (some banks write the sign there).</summary>
     public int? DebitCreditMark { get; set; }
 
-    /// <summary>The counterparty.</summary>
+    /// <summary>The counterparty; with <see cref="Payee"/> beside it the payer.</summary>
     public int? Name { get; set; }
+
+    /// <summary>Who was paid, when the file names both sides in two columns: money that goes out has its counterparty here, money that comes in at <see cref="Name"/>.</summary>
+    public int? Payee { get; set; }
 
     /// <summary>The account of the counterparty.</summary>
     public int? Iban { get; set; }
@@ -71,11 +81,14 @@ public static class StatementProblem
     /// <summary>No column for the day or none for the amount.</summary>
     public const string MissingColumns = "bank.problem.MissingColumns";
 
-    /// <summary>{0} the row, {1} the text that is not a date.</summary>
+    /// <summary>{0} the line of the file, {1} the text that is not a date.</summary>
     public const string BadDate = "bank.problem.BadDate";
 
-    /// <summary>{0} the row, {1} the text that is not a number.</summary>
+    /// <summary>{0} the line of the file, {1} the text that is not a number.</summary>
     public const string BadAmount = "bank.problem.BadAmount";
+
+    /// <summary>{0} the line of the file: a booking without an account in a file of several.</summary>
+    public const string NoAccount = "bank.problem.NoAccount";
 
     /// <summary>The file is no statement: no text, no valid XML, or built to do harm.</summary>
     public const string Unreadable = "bank.problem.Unreadable";
@@ -147,7 +160,8 @@ public static class CsvStatement
         ArgumentNullException.ThrowIfNull(text);
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var delimiter = DetectDelimiter(lines);
-        var records = Parse(lines, delimiter);
+        var numbers = new List<int>();
+        var records = Parse(lines, delimiter, numbers);
         if (records.Count == 0)
         {
             return new CsvTable([], [], delimiter);
@@ -166,8 +180,10 @@ public static class CsvStatement
         }
 
         var headers = records[header].Select(h => h.Trim()).ToArray();
-        var rows = records.Skip(header + 1).Where(r => r.Length >= Math.Min(headers.Length, 3)).ToList();
-        return new CsvTable(headers, rows, delimiter);
+
+        // a short row is a remark of the bank, unless it begins with a day: then the file broke off in a booking, which has to be named
+        var rows = Enumerable.Range(header + 1, records.Count - header - 1).Where(i => records[i].Length >= Math.Min(headers.Length, 3) || TryDate(records[i][0], out _)).ToList();
+        return new CsvTable(headers, [.. rows.Select(i => records[i])], delimiter) { RowLines = [.. rows.Select(i => numbers[i])] };
     }
 
     private static char DetectDelimiter(string text)
@@ -215,9 +231,13 @@ public static class CsvStatement
     }
 
     /// <summary>RFC 4180 with the liberties of bank exports: quoted fields with "" for a quote and line breaks inside quotes.</summary>
-    public static List<string[]> Parse(string text, char delimiter)
+    /// <param name="text">The text, with a line feed at the end of each line.</param>
+    /// <param name="delimiter">What separates the fields.</param>
+    /// <param name="numbers">Takes the line each row begins in.</param>
+    public static List<string[]> Parse(string text, char delimiter, List<int>? numbers = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var (line, begin) = (1, 1);
         var result = new List<string[]>();
         var fields = new List<string>();
         var field = new StringBuilder();
@@ -225,6 +245,7 @@ public static class CsvStatement
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
+            line += c == '\n' ? 1 : 0;
             if (quoted)
             {
                 if (c != '"')
@@ -283,10 +304,12 @@ public static class CsvStatement
             {
                 // the lines above the header do not count
                 result.Add([.. fields]);
+                numbers?.Add(begin);
                 StatementLimits.CheckLines(result.Count - 50);
             }
 
             fields.Clear();
+            begin = line;
         }
     }
 
@@ -296,25 +319,48 @@ public static class CsvStatement
     [
         ("BookingDate", ["buchungstag", "buchungsdatum", "buchung", "datum", "date", "booking date", "transaction date", "belegdatum", "umsatzdatum", "started date", "completed date"]),
         ("ValueDate", ["valuta", "valutadatum", "wertstellung", "wert", "value date"]),
-        ("Amount", ["betrag", "betrag (eur)", "betrag in eur", "umsatz", "umsatz in eur", "amount", "amount (eur)", "betrag eur", "summe"]),
+        ("Amount", ["betrag", "betrag (\u20ac)", "betrag (eur)", "betrag in eur", "umsatz", "umsatz in eur", "amount", "amount (eur)", "betrag eur", "summe"]),
         ("Debit", ["soll", "ausgang", "lastschrift", "belastung", "debit", "abgang", "auszahlung"]),
         ("Credit", ["haben", "eingang", "gutschrift", "credit", "zugang", "einzahlung"]),
         ("DebitCreditMark", ["soll/haben", "s/h", "soll / haben", "credit/debit", "debit/credit"]),
-        ("Name", ["beguenstigter/zahlungspflichtiger", "beg\u00fcnstigter/zahlungspflichtiger", "auftraggeber/empf\u00e4nger", "auftraggeber / beg\u00fcnstigter", "zahlungsempf\u00e4nger*in", "zahlungspflichtige*r", "name zahlungsbeteiligter", "empf\u00e4nger", "auftraggeber", "zahlungsempf\u00e4nger", "name", "counterparty", "payee", "beschreibung", "description", "gegenkonto name"]),
-        ("Iban", ["kontonummer/iban", "iban zahlungsbeteiligter", "iban", "konto-nr.", "kontonummer", "iban/kontonummer", "gegenkonto iban", "account"]),
+        ("Name", ["beg\u00fcnstigter / auftraggeber", "beguenstigter/zahlungspflichtiger", "beg\u00fcnstigter/zahlungspflichtiger", "auftraggeber/empf\u00e4nger", "auftraggeber / beg\u00fcnstigter", "zahlungsempf\u00e4nger*in", "zahlungspflichtige*r", "name zahlungsbeteiligter", "empf\u00e4nger", "auftraggeber", "zahlungsempf\u00e4nger", "name", "counterparty", "payee", "beschreibung", "description", "gegenkonto name"]),
+        ("Iban", ["kontonummer/iban", "iban / kontonummer", "iban zahlungsbeteiligter", "iban", "konto-nr.", "kontonummer", "iban/kontonummer", "gegenkonto iban", "account"]),
         ("Purpose", ["verwendungszweck", "buchungstext", "zahlungsreferenz", "purpose", "reference", "referenz", "text", "vorgang/verwendungszweck", "buchungsdetails", "verwendungszweck 1", "verwendungszweck 2"]),
         ("Currency", ["w\u00e4hrung", "waehrung", "currency", "whrg"]),
         ("Reference", ["kundenreferenz", "end-to-end-referenz", "transaktions-id", "transaction id", "id", "buchungsreferenz", "primanota"]),
         ("Status", ["status", "buchungsstatus", "state", "info"]),
     ];
 
+    /// <summary>The headers of exports that name both sides of a booking: who paid, who was paid.</summary>
+    private static readonly (string Payer, string Payee)[] BothSides =
+    [
+        ("zahlungspflichtige*r", "zahlungsempf\u00e4nger*in"), ("zahlungspflichtiger", "zahlungsempf\u00e4nger"), ("zahlungspflichtiger", "beg\u00fcnstigter"),
+        ("auftraggeber", "empf\u00e4nger"), ("auftraggeber", "beg\u00fcnstigter"), ("absender", "empf\u00e4nger"), ("payer", "payee"),
+    ];
+
+    /// <summary>What the headers of the own account hold: it stands beside the counterparty in many exports and must never be taken for it.</summary>
+    private static readonly string[] OwnAccount = ["auftragskonto", "auftraggeberkonto", "kontoinhaber"];
+
+    /// <summary>The column with the account the bookings belong to, the one with the IBAN first; null when the file has none.</summary>
+    internal static int? OwnAccountColumn(IReadOnlyList<string> headers)
+    {
+        var names = headers.Select(Plain).ToList();
+        var column = names.FindIndex(n => n.Contains("iban", StringComparison.Ordinal) && IsOwnAccount(n));
+        column = column >= 0 ? column : names.FindIndex(n => n is "auftragskonto" or "auftraggeberkonto");
+        return column >= 0 ? column : null;
+    }
+
+    private static bool IsOwnAccount(string name) => OwnAccount.Any(o => name.Contains(o, StringComparison.Ordinal));
+
+    private static string Plain(string header) => header.Trim().Trim('"').ToLowerInvariant();
+
     /// <summary>A first guess of the columns from the headers (German and English names of the common banks) and from what the rows hold.</summary>
     public static CsvMapping Guess(CsvTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
         var mapping = new CsvMapping();
-        var names = table.Headers.Select(h => h.Trim().Trim('"').ToLowerInvariant()).ToArray();
-        var used = new HashSet<int>();
+        var names = table.Headers.Select(Plain).ToArray();
+        var used = Enumerable.Range(0, names.Length).Where(i => IsOwnAccount(names[i])).ToHashSet();
 
         int? Find(string field, bool exactFirst = true)
         {
@@ -349,6 +395,8 @@ public static class CsvStatement
             return null;
         }
 
+        int? Exactly(string name) => Array.IndexOf(names, name) is >= 0 and var i && !used.Contains(i) ? i : null;
+
         mapping.BookingDate = Find("BookingDate");
         mapping.ValueDate = Find("ValueDate");
         mapping.DebitCreditMark = Find("DebitCreditMark", exactFirst: false);
@@ -358,9 +406,23 @@ public static class CsvStatement
             mapping.Debit = Find("Debit");
             mapping.Credit = Find("Credit");
         }
+        else if (Exactly("soll") is { } debit && Exactly("haben") is { } credit && used.Add(debit) && used.Add(credit))
+        {
+            // the amount column beside them holds only the original amount of some bookings
+            (mapping.Debit, mapping.Credit) = (debit, credit);
+        }
 
         mapping.Iban = Find("Iban");
-        mapping.Name = Find("Name");
+        foreach (var (payer, payee) in BothSides)
+        {
+            if (Exactly(payer) is { } from && Exactly(payee) is { } to && used.Add(from) && used.Add(to))
+            {
+                (mapping.Name, mapping.Payee) = (from, to);
+                break;
+            }
+        }
+
+        mapping.Name ??= Find("Name");
         mapping.Currency = Find("Currency");
         mapping.Reference = Find("Reference", exactFirst: false);
         mapping.Status = Find("Status", exactFirst: false);
@@ -417,6 +479,7 @@ public static class CsvStatement
         for (var r = 0; r < table.Rows.Count; r++)
         {
             var row = table.Rows[r];
+            var line = table.LineOf(r);
             string? Get(int? i) => i is >= 0 and var x && x < row.Length && row[x].Length > 0 ? row[x] : null;
 
             if (Get(mapping.Status) is { } status && IsPending(status))
@@ -426,36 +489,30 @@ public static class CsvStatement
 
             if (!TryDate(Get(mapping.BookingDate), out var date))
             {
-                // the sum lines at the end of many exports have no date: no problem worth naming
-                if (row.Count(f => f.Length > 0) > 2 && Get(mapping.BookingDate) is not null)
+                // a remark of one or two cells without an amount is no booking; everything else is named, whether its day is wrong or missing
+                if (row.Count(f => f.Length > 0) > 2 || (Get(mapping.Amount) ?? Get(mapping.Debit) ?? Get(mapping.Credit)) is not null || Get(mapping.BookingDate)?.Any(char.IsAsciiDigit) == true)
                 {
-                    problems.Add(StatementProblem.Of(StatementProblem.BadDate, r + 1, Get(mapping.BookingDate)));
+                    problems.Add(StatementProblem.Of(StatementProblem.BadDate, line, Get(mapping.BookingDate)));
                 }
 
                 continue;
             }
 
-            decimal amount;
-            if (mapping.Amount is not null)
+            // one of the two is empty; a text that is no number must not become a booking over nothing
+            decimal amount, debit = 0m, credit = 0m;
+            var (paid, received) = (Get(mapping.Debit), Get(mapping.Credit));
+            var bad = paid is not null && !TryAmount(paid, out debit) ? paid : received is not null && !TryAmount(received, out credit) ? received : null;
+            if (bad is not null)
             {
-                if (!TryAmount(Get(mapping.Amount), out amount))
-                {
-                    problems.Add(StatementProblem.Of(StatementProblem.BadAmount, r + 1, Get(mapping.Amount)));
-                    continue;
-                }
+                problems.Add(StatementProblem.Of(StatementProblem.BadAmount, line, bad));
+                continue;
             }
-            else
-            {
-                // one of the two is empty; a text that is no number must not become a booking over nothing
-                decimal debit = 0m, credit = 0m;
-                var bad = Get(mapping.Debit) is { } d && !TryAmount(d, out debit) ? d : Get(mapping.Credit) is { } c && !TryAmount(c, out credit) ? c : null;
-                if (bad is not null)
-                {
-                    problems.Add(StatementProblem.Of(StatementProblem.BadAmount, r + 1, bad));
-                    continue;
-                }
 
-                amount = Math.Abs(credit) - Math.Abs(debit);
+            amount = Math.Abs(credit) - Math.Abs(debit);
+            if (amount == 0m && (mapping.Amount is not null || (paid is null && received is null)) && !TryAmount(Get(mapping.Amount), out amount))
+            {
+                problems.Add(StatementProblem.Of(StatementProblem.BadAmount, line, Get(mapping.Amount)));
+                continue;
             }
 
             if (Get(mapping.DebitCreditMark) is { } mark)
@@ -476,18 +533,17 @@ public static class CsvStatement
                 amount = -amount;
             }
 
-            TryDate(Get(mapping.ValueDate), out var valueDate);
-            var purpose = string.Join(" ", mapping.Purpose.Distinct().Take(StatementLimits.Columns).Select(i => Get(i)).Where(p => p is not null));
+            var purpose = string.Join(" ", mapping.Purpose.Distinct().Take(StatementLimits.Columns).Select(i => Get(i)).Where(p => StatementDedup.Reference(p) is not null));
             result.Add(new StatementLine(
                 date,
-                Get(mapping.ValueDate) is null ? null : valueDate,
+                ValueDate(Get(mapping.ValueDate)),
                 amount,
                 Get(mapping.Currency)?.ToUpperInvariant() is { Length: 3 } currency && currency.All(char.IsAsciiLetterUpper) ? currency : defaultCurrency,
-                Get(mapping.Name),
+                Get(mapping.Payee is not null && amount < 0m ? mapping.Payee : mapping.Name),
                 Get(mapping.Iban)?.Replace(" ", "", StringComparison.Ordinal),
                 purpose.Length == 0 ? null : SepaPurpose.Squeeze(purpose),
                 Get(mapping.Reference),
-                SepaPurpose.EndToEnd(purpose)));
+                SepaPurpose.EndToEnd(purpose)) { Line = line });
         }
 
         return result;
@@ -522,6 +578,29 @@ public static class CsvStatement
     }
 
     private static readonly string[] DateFormats = ["dd.MM.yyyy", "d.M.yyyy", "dd.MM.yy", "d.M.yy", "yyyy-MM-dd", "dd/MM/yyyy", "yyyy/MM/dd", "dd-MM-yyyy", "yyyyMMdd", "yyyy-MM-dd HH:mm:ss", "dd.MM.yyyy HH:mm", "yyyy-MM-ddTHH:mm:ss"];
+
+    /// <summary>A value date: 30.02. is the last day of February (banks count thirty days a month); null for what is no day at all.</summary>
+    private static DateOnly? ValueDate(string? text)
+    {
+        if (TryDate(text, out var day))
+        {
+            return day;
+        }
+
+        var parts = (text ?? string.Empty).Trim().Split('.', '-');
+        if (parts.Length == 3 && parts[0].Length == 4)
+        {
+            Array.Reverse(parts);
+        }
+
+        return parts.Length == 3 && parts.All(p => p.Length is 1 or 2 or 4 && p.All(char.IsAsciiDigit)) && parts[2].Length != 1
+            ? BankDay(int.Parse(parts[2], CultureInfo.InvariantCulture) + (parts[2].Length == 2 ? 2000 : 0), int.Parse(parts[1], CultureInfo.InvariantCulture), int.Parse(parts[0], CultureInfo.InvariantCulture))
+            : null;
+    }
+
+    /// <summary>The day, with the 29th to 31st of a shorter month as its last day; null for what no calendar and no bank knows.</summary>
+    internal static DateOnly? BankDay(int year, int month, int day) =>
+        year is > 1990 and < 2100 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new DateOnly(year, month, Math.Min(day, DateTime.DaysInMonth(year, month))) : null;
 
     /// <summary>A day in one of the forms banks write.</summary>
     public static bool TryDate(string? text, out DateOnly date)

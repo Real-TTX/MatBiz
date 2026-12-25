@@ -28,6 +28,9 @@ public sealed record StatementLine(
     string? Reference = null,
     string? EndToEndId = null)
 {
+    /// <summary>The line of the file the booking stands in; 0 when it is not known.</summary>
+    public int Line { get; init; }
+
     /// <summary>
     /// What identifies a booking when the source gives no id of its own: date, amount, counterparty and purpose. Two equal bookings on one day are told apart
     /// by their place among the equal ones (<see cref="StatementDedup"/>).
@@ -41,13 +44,16 @@ public sealed record StatementLine(
 /// <summary>The keys that keep a booking from being imported twice, also when the same file (or an overlapping one) comes again.</summary>
 public static class StatementDedup
 {
-    /// <summary>The longest reference that stays readable in a key; a longer one is hashed.</summary>
-    private const int LongestReference = 100;
+    /// <summary>What banks write where they have no reference, in letters and digits only.</summary>
+    private static readonly HashSet<string> NoReference = new(StringComparer.Ordinal) { "notprovided", "nonref", "nichtangegeben", "keineangabe", "notavailable", "nichtverfuegbar", "none", "na" };
+
+    /// <summary>The reference in <paramref name="text"/>, or null when the bank says in any of the usual ways that there is none.</summary>
+    public static string? Reference(string? text) => PaymentMatcher.Compact(text) is { Length: > 0 } said && !NoReference.Contains(said) ? text!.Trim() : null;
 
     /// <summary>
-    /// One key per line: the id of the bank with day and amount when there is one, otherwise the fingerprint; then its number among equal lines of this import
-    /// ("...:1", "...:2"), so that two equal coffee payments on one day stay two bookings. Day and amount belong to the key of a reference, because some banks
-    /// write the same "reference" at many bookings: none of them may be lost.
+    /// One key per line: the fingerprint, with the id of the bank before it when there is one, then its number among lines equal in all of that ("...:1", "...:2"),
+    /// so that two equal coffee payments on one day stay two bookings. The fingerprint belongs to the key of a reference, because some banks write the same
+    /// "reference" at many bookings: a number that hung on it alone would change with what else the file holds.
     /// </summary>
     public static IReadOnlyList<string> Keys(IReadOnlyList<StatementLine> lines)
     {
@@ -56,10 +62,7 @@ public static class StatementDedup
         var keys = new List<string>(lines.Count);
         foreach (var line in lines)
         {
-            var reference = line.Reference?.Trim();
-            var key = string.IsNullOrEmpty(reference)
-                ? "fp:" + line.Fingerprint()
-                : $"ref:{(reference.Length > LongestReference ? Hash(reference) : reference)}:{Day(line.BookingDate)}:{Money(line.Amount)}";
+            var key = Reference(line.Reference) is { } reference ? $"ref:{Hash(reference)}:{line.Fingerprint()}" : "fp:" + line.Fingerprint();
             var n = seen.TryGetValue(key, out var count) ? count + 1 : 1;
             seen[key] = n;
             keys.Add(key + ":" + n.ToString(CultureInfo.InvariantCulture));
@@ -100,8 +103,7 @@ public static partial class SepaPurpose
     }
 
     /// <summary>The end-to-end reference ("EREF+"), or null when there is none or it says NOTPROVIDED.</summary>
-    public static string? EndToEnd(string? text)
-        => text is not null && Split(text).TryGetValue("EREF", out var eref) && eref.Length > 0 && !eref.Equals("NOTPROVIDED", StringComparison.OrdinalIgnoreCase) ? eref : null;
+    public static string? EndToEnd(string? text) => text is not null && Split(text).TryGetValue("EREF", out var eref) ? StatementDedup.Reference(eref) : null;
 
     /// <summary>The tags of the text and what stands behind each.</summary>
     public static Dictionary<string, string> Split(string text)
