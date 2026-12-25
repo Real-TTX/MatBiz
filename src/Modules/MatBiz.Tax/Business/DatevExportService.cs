@@ -57,7 +57,8 @@ public sealed class DatevExportService
     {
         DemandExport();
         List<DatevSource> sources = [];
-        if (await _scope.ReadsAsync(InvoicingDocuments.Invoice, ct))
+        var invoices = await _scope.ReadsAsync(InvoicingDocuments.Invoice, ct);
+        if (invoices)
         {
             sources.Add(DatevSource.Invoices);
         }
@@ -68,7 +69,8 @@ public sealed class DatevExportService
             sources.Add(DatevSource.SupplierInvoices);
         }
 
-        if (_scope.Actor.Has(ReadPayments) && _scope.Services.GetRequiredService<IReceivablesReader>().Available)
+        // a payment names the documents it pays
+        if (invoices && _scope.Actor.Has(ReadPayments) && _scope.Services.GetRequiredService<IReceivablesReader>().Available)
         {
             sources.Add(DatevSource.Payments);
         }
@@ -155,12 +157,6 @@ public sealed class DatevExportService
 
     // ------------------------------------------------------------------------------------------------------------- working out
 
-    /// <summary>A line of what stays out of the file.</summary>
-    internal sealed record LeftOut(string Code, Guid RecordId, string? Number, DateOnly Date, string? Partner, decimal Amount, string Currency);
-
-    /// <summary>A paper that belongs to the file.</summary>
-    private sealed record Paper(string Name, Guid DocumentId, bool HasXml, Guid? FileId);
-
     /// <summary>Everything one export is made of.</summary>
     private sealed class Work
     {
@@ -175,7 +171,7 @@ public sealed class DatevExportService
         public required IReadOnlyList<DatevSource> Sources { get; init; }
 
         /// <summary>What the modules gave for the period.</summary>
-        public required Records Known { get; init; }
+        public required DatevRecords Known { get; init; }
 
         public List<DatevSourceDto> Counts { get; } = [];
 
@@ -183,13 +179,13 @@ public sealed class DatevExportService
 
         public List<DatevGap> Gaps { get; } = [];
 
-        public List<LeftOut> LeftOut { get; } = [];
+        public List<DatevLeftOut> LeftOut { get; } = [];
 
         public List<DatevExportItem> Items { get; } = [];
 
         public List<DatevDocument> Documents { get; } = [];
 
-        public List<Paper> Papers { get; } = [];
+        public List<DatevPaper> Papers { get; } = [];
 
         /// <summary>The documents that are booked but have no paper to go with them.</summary>
         public List<DatevDocument> WithoutPaper { get; } = [];
@@ -217,152 +213,38 @@ public sealed class DatevExportService
             work.Gaps.Add(new DatevGap(DatevGapCode.ClientMissing, null, Guid.Empty, default, null));
         }
 
-        var before = await ExportedAsync(known.Ids, ct);
-        bool Done(DatevRecordKind kind, Guid id) => before.Contains((kind, id));
-        void Note(DatevRecordKind kind, Guid id) => work.Items.Add(new DatevExportItem { Kind = kind, RecordAppId = id, Repeat = Done(kind, id) });
-        bool Own(string of) => string.Equals(of, currency, StringComparison.OrdinalIgnoreCase);
         var parties = new PartyBook(_scope, book, keep);
         await parties.LoadAsync(ct);
-
-        if (sources.Contains(DatevSource.Invoices))
+        var judge = await DatevJudge.CreateAsync(_scope, book, parties, known, again, ct);
+        foreach (var record in judge.Decide())
         {
-            foreach (var invoice in known.Invoices)
+            if (record.IsExported)
             {
-                if (!again && Done(DatevRecordKind.Invoice, invoice.Invoice.AppId))
-                {
-                    work.Exported++;
-                    continue;
-                }
-
-                if (!Own(invoice.Invoice.Currency))
-                {
-                    work.LeftOut.Add(new LeftOut("currency", invoice.Invoice.AppId, invoice.Invoice.Number, invoice.Invoice.InvoiceDate, invoice.Invoice.ContactName, invoice.Invoice.Payable, invoice.Invoice.Currency));
-                    continue;
-                }
-
-                var document = Sale(invoice, book.Setting.TaxDayColumns, parties.Of(invoice.Invoice.ContactAppId, DatevRole.Debtor, invoice.Invoice.ContactName));
-                Take(DatevSource.Invoices, document);
-                work.Papers.Add(new Paper(DatevText.Reference(document.Number), document.Id, invoice.EInvoiceFormat != EInvoiceFormat.None, null));
-                Note(DatevRecordKind.Invoice, document.Id);
+                work.Exported++;
+                continue;
             }
-        }
 
-        if (sources.Contains(DatevSource.SupplierInvoices))
-        {
-            foreach (var invoice in known.Purchases)
+            work.LeftOut.AddRange(record.LeftOut);
+            work.Bookings.AddRange(record.Outcome.Bookings);
+            work.Gaps.AddRange(record.Outcome.Gaps);
+            work.Items.AddRange(record.Takes.Select(kind => new DatevExportItem { Kind = kind, RecordAppId = record.Id, Account = record.Party, PartyDay = record.Document?.PartyDay, Repeat = judge.Has(kind, record.Id) }));
+            if (record.Document is { } document)
             {
-                if (!again && Done(DatevRecordKind.SupplierInvoice, invoice.Id))
+                work.Documents.Add(document);
+                if (record.WithoutPaper)
                 {
-                    work.Exported++;
-                    continue;
-                }
-
-                if (!Own(invoice.Currency))
-                {
-                    work.LeftOut.Add(new LeftOut("currency", invoice.Id, invoice.Number, invoice.InvoiceDate, invoice.SupplierName, invoice.Payable, invoice.Currency));
-                    continue;
-                }
-
-                if (invoice.Prepaid != 0m)
-                {
-                    work.LeftOut.Add(new LeftOut("prepaid", invoice.Id, invoice.Number, invoice.InvoiceDate, invoice.SupplierName, invoice.Prepaid, invoice.Currency));
-                }
-
-                var document = Purchase(invoice, book.Setting.TaxDayColumns, parties.Of(invoice.SupplierId, DatevRole.Creditor, invoice.SupplierName));
-                Take(DatevSource.SupplierInvoices, document);
-                if (invoice.OriginalFileId is { } original)
-                {
-                    work.Papers.Add(new Paper(DatevText.Reference(document.Number), document.Id, false, original));
-                }
-                else if (invoice.CounterOfDate is null)
-                {
-                    // written by hand; what the company itself takes back never has a paper
                     work.WithoutPaper.Add(document);
                 }
-
-                Note(DatevRecordKind.SupplierInvoice, document.Id);
             }
-        }
 
-        if (sources.Contains(DatevSource.Payments))
-        {
-            var destinations = await DestinationsAsync(known, ct);
-            foreach (var payment in known.Payments)
+            if (record.Paper is { } paper)
             {
-                var writesOff = payment.Allocations.Any(a => a.Kind == AllocationKind.WriteOff && a.Amount != 0m);
-                var (paid, wrote) = (!again && Done(DatevRecordKind.Payment, payment.Id), !again && Done(DatevRecordKind.WriteOff, payment.Id));
-                if (paid && (!writesOff || wrote))
-                {
-                    work.Exported++;
-                    continue;
-                }
-
-                var number = payment.Allocations.Select(a => a.DocumentNumber).FirstOrDefault(n => n is not null);
-                if (!Own(payment.Currency))
-                {
-                    if (payment.Amount != 0m)
-                    {
-                        work.LeftOut.Add(new LeftOut("currency", payment.Id, number, payment.Date, payment.ContactName, payment.Amount, payment.Currency));
-                    }
-
-                    continue;
-                }
-
-                // what is booked of it decides whether the customer needs a number: an offset alone moves nothing
-                var outcome = DatevRules.Payment(Received(payment, destinations, string.Empty), book.Plan);
-                var needsParty = outcome.Gaps.Any(g => g.Slot?.Purpose == DatevPurpose.DebtorCollective);
-                if (needsParty)
-                {
-                    outcome = DatevRules.Payment(Received(payment, destinations, parties.Of(payment.ContactAppId, DatevRole.Debtor, payment.ContactName)), book.Plan);
-                }
-
-                // a rest that was written off goes out when there is an account for it, maybe later than the payment itself
-                outcome = outcome with { Bookings = [.. outcome.Bookings.Where(b => b.Kind == DatevRecordKind.WriteOff ? !wrote : !paid)] };
-                foreach (var (purpose, amount) in outcome.LeftOut.Where(l => l.Purpose == DatevPurpose.Fee ? !paid : !wrote))
-                {
-                    work.LeftOut.Add(new LeftOut(purpose == DatevPurpose.Fee ? "fee" : "write_off", payment.Id, number, payment.Date, payment.ContactName, amount, payment.Currency));
-                }
-
-                Book(DatevSource.Payments, outcome, paid ? 0m : payment.Amount);
-                // whatever is in the file never goes out again; a fee nothing was booked of waits for its account
-                if (!paid && (outcome.Bookings.Any(b => b.Kind == DatevRecordKind.Payment) || outcome.LeftOut.All(l => l.Purpose != DatevPurpose.Fee)))
-                {
-                    Note(DatevRecordKind.Payment, payment.Id);
-                }
-
-                if (writesOff && !wrote && outcome.LeftOut.All(l => l.Purpose != DatevPurpose.WriteOff))
-                {
-                    Note(DatevRecordKind.WriteOff, payment.Id);
-                }
+                work.Papers.Add(paper);
             }
-        }
 
-        if (sources.Contains(DatevSource.SupplierPayments))
-        {
-            foreach (var payment in known.SupplierPayments)
+            if (record.IsWaiting)
             {
-                if (!again && Done(DatevRecordKind.SupplierPayment, payment.Id))
-                {
-                    work.Exported++;
-                    continue;
-                }
-
-                if (!Own(payment.Currency))
-                {
-                    if (payment.Amount != 0m)
-                    {
-                        work.LeftOut.Add(new LeftOut("currency", payment.Id, payment.InvoiceNumber, payment.Date, payment.SupplierName, payment.Amount, payment.Currency));
-                    }
-
-                    continue;
-                }
-
-                if (payment.Amount != 0m || payment.CashDiscount != 0m)
-                {
-                    Book(DatevSource.SupplierPayments, DatevRules.Payment(Paid(payment, parties.Of(payment.SupplierId, DatevRole.Creditor, payment.SupplierName)), book.Plan), payment.Amount);
-                }
-
-                Note(DatevRecordKind.SupplierPayment, payment.Id);
+                Count(record);
             }
         }
 
@@ -381,25 +263,12 @@ public sealed class DatevExportService
 
         return work;
 
-        void Take(DatevSource source, DatevDocument document)
+        void Count(DatevDecision record)
         {
-            work.Documents.Add(document);
-            Book(source, DatevRules.Document(document, book.Plan), document.Total);
-        }
-
-        void Book(DatevSource source, DatevOutcome outcome, decimal total)
-        {
-            work.Bookings.AddRange(outcome.Bookings);
-            work.Gaps.AddRange(outcome.Gaps);
-            if (outcome.Bookings.Count == 0 && outcome.Gaps.Count == 0)
-            {
-                return;
-            }
-
             work.Records++;
-            var at = work.Counts.FindIndex(c => c.Source == source);
-            var count = at < 0 ? new DatevSourceDto(source, 0, 0, 0m) : work.Counts[at];
-            count = count with { Records = count.Records + 1, Bookings = count.Bookings + outcome.Bookings.Count, Total = count.Total + total };
+            var at = work.Counts.FindIndex(c => c.Source == record.Source);
+            var count = at < 0 ? new DatevSourceDto(record.Source, 0, 0, 0m) : work.Counts[at];
+            count = count with { Records = count.Records + 1, Bookings = count.Bookings + record.Outcome.Bookings.Count, Total = count.Total + record.Total };
             if (at < 0)
             {
                 work.Counts.Add(count);
@@ -413,33 +282,14 @@ public sealed class DatevExportService
 
     // ------------------------------------------------------------------------------------------------------------- reading
 
-    /// <summary>The records of some days through the contracts of their modules.</summary>
-    private sealed record Records(
-        IReadOnlyList<IssuedInvoiceDto> Invoices, IReadOnlyList<ApprovedPurchaseInvoiceDto> Purchases, IReadOnlyList<ReceivedPaymentDto> Payments, IReadOnlyList<SupplierPaymentDto> SupplierPayments)
-    {
-        public IReadOnlyCollection<Guid> Ids =>
-            [.. Invoices.Select(i => i.Invoice.AppId).Concat(Purchases.Select(p => p.Id)).Concat(Payments.Select(p => p.Id)).Concat(SupplierPayments.Select(p => p.Id))];
-    }
-
-    private async Task<Records> ReadAsync(DateOnly from, DateOnly to, IReadOnlyList<DatevSource> sources, CancellationToken ct)
+    private async Task<DatevRecords> ReadAsync(DateOnly from, DateOnly to, IReadOnlyList<DatevSource> sources, CancellationToken ct)
     {
         var services = _scope.Services;
-        return new Records(
+        return new DatevRecords(
             sources.Contains(DatevSource.Invoices) ? await services.GetRequiredService<IInvoiceReader>().IssuedAsync(from, to, InvoiceDateKind.InvoiceDate, ct) : [],
             sources.Contains(DatevSource.SupplierInvoices) ? await services.GetRequiredService<IPurchaseInvoiceReader>().ApprovedAsync(from, to, PurchaseInvoiceDate.Invoice, ct) : [],
             sources.Contains(DatevSource.Payments) ? await services.GetRequiredService<IReceivablesReader>().PaymentsAsync(from, to, ct) : [],
             sources.Contains(DatevSource.SupplierPayments) ? await services.GetRequiredService<IPayablesReader>().PaymentsAsync(from, to, ct) : []);
-    }
-
-    private async Task<HashSet<(DatevRecordKind Kind, Guid Id)>> ExportedAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => ids.Count == 0
-        ? []
-        : [.. (await _scope.Db.DatevExportItem.AsNoTracking().Where(i => !i.Repeat && ids.Contains(i.RecordAppId)).Select(i => new { i.Kind, i.RecordAppId }).ToListAsync(ct)).Select(i => (i.Kind, i.RecordAppId))];
-
-    /// <summary>Where the invoices went whose cash discount belongs into the columns of the EU; the invoice itself may lie in another month.</summary>
-    private async Task<Dictionary<Guid, DatevDestination>> DestinationsAsync(Records known, CancellationToken ct)
-    {
-        var ids = known.Payments.SelectMany(p => p.Allocations).Where(a => a.Taxes.Any(t => t.TaxCase is TaxCaseKeys.IntraEuSupply or TaxCaseKeys.EuService or TaxCaseKeys.Oss)).Select(a => a.DocumentAppId).Distinct().ToList();
-        return ids.Count == 0 ? [] : (await _scope.Services.GetRequiredService<IInvoiceReader>().FindAsync(ids, ct)).ToDictionary(i => i.Invoice.AppId, i => new DatevDestination(i.CustomerCountry, i.CustomerVatId));
     }
 
     /// <summary>Takes out the papers that are not there, before anybody exports: the preview names them.</summary>
@@ -452,50 +302,6 @@ public sealed class DatevExportService
         var ids = gone.Select(p => p.DocumentId).ToHashSet();
         work.WithoutPaper.AddRange(work.Documents.Where(d => ids.Contains(d.Id)));
     }
-
-    private static DatevDocument Sale(IssuedInvoiceDto issued, bool taxDay, string party)
-    {
-        var invoice = issued.Invoice;
-        return new DatevDocument
-        {
-            Id = invoice.AppId, Kind = DatevRecordKind.Invoice, Number = invoice.Number ?? string.Empty, CounterOf = invoice.CounterOfNumber, Date = invoice.InvoiceDate,
-            TaxDay = taxDay ? issued.TaxDay : invoice.InvoiceDate, Party = party, Text = invoice.ContactName, Currency = invoice.Currency, Total = invoice.Payable, Rounding = invoice.Rounding, Tax = invoice.Tax,
-            Amounts = [.. invoice.Taxes.Select(t => new DatevAmount(t.TaxCase, t.Percent, t.Gross))], Destination = new DatevDestination(issued.CustomerCountry, issued.CustomerVatId),
-        };
-    }
-
-    private static DatevDocument Purchase(ApprovedPurchaseInvoiceDto invoice, bool taxDay, string party) => new()
-    {
-        Id = invoice.Id, Kind = DatevRecordKind.SupplierInvoice, Number = invoice.Number ?? string.Empty, CounterOf = invoice.CounterOfNumber, Date = invoice.InvoiceDate,
-        TaxDay = taxDay ? invoice.TaxDay : invoice.InvoiceDate, Party = party, Text = string.Join(' ', invoice.ExternalNumber, invoice.SupplierName), Currency = invoice.Currency,
-
-        // what was paid before the invoice came is no part of it: the invoice is owed whole
-        Total = invoice.Gross + invoice.Rounding, Rounding = invoice.Rounding, Tax = invoice.Tax,
-        Amounts = [.. invoice.Costs.Select(c => new DatevAmount(c.TaxCase, c.Percent, c.Gross, c.CostCategory ?? string.Empty))],
-    };
-
-    private static DatevPayment Received(ReceivedPaymentDto payment, Dictionary<Guid, DatevDestination> destinations, string party) => new()
-    {
-        Id = payment.Id, Kind = DatevRecordKind.Payment, Date = payment.Date, Amount = payment.Amount, Fee = payment.Fee, Method = payment.Method ?? string.Empty, Party = party,
-        Text = string.Join(' ', payment.ContactName, payment.Reference), Currency = payment.Currency,
-        Lines =
-        [
-            .. payment.Allocations.Where(a => a.Kind != AllocationKind.Offset).Select(a => new DatevPaymentLine(
-                a.Kind switch { AllocationKind.Payment => DatevPaymentPart.Money, AllocationKind.WriteOff => DatevPaymentPart.WriteOff, _ => DatevPaymentPart.Discount },
-                a.DocumentNumber, a.Amount, a.Taxes, destinations.GetValueOrDefault(a.DocumentAppId))),
-        ],
-    };
-
-    private static DatevPayment Paid(SupplierPaymentDto payment, string party) => new()
-    {
-        Id = payment.Id, Kind = DatevRecordKind.SupplierPayment, Date = payment.Date, Amount = payment.Amount, Method = payment.Method ?? string.Empty, Party = party,
-        Text = string.Join(' ', payment.ExternalNumber, payment.SupplierName), Currency = payment.Currency,
-        Lines =
-        [
-            new DatevPaymentLine(DatevPaymentPart.Money, payment.InvoiceNumber, payment.Amount, []),
-            new DatevPaymentLine(DatevPaymentPart.Discount, payment.InvoiceNumber, payment.CashDiscount, payment.DiscountTaxes),
-        ],
-    };
 
     // ------------------------------------------------------------------------------------------------------------- the file
 
@@ -558,7 +364,7 @@ public sealed class DatevExportService
             }
         }
 
-        work.LeftOut.AddRange(work.WithoutPaper.Select(d => new LeftOut("paper", d.Id, d.Number, d.Date, d.Text, d.Total, d.Currency)));
+        work.LeftOut.AddRange(work.WithoutPaper.Select(d => new DatevLeftOut("paper", d.Id, d.Number, d.Date, d.Text, d.Total, d.Currency)));
         if (work.LeftOut.Count > 0)
         {
             await zip.AddListAsync(
@@ -573,7 +379,7 @@ public sealed class DatevExportService
         return await files.SaveMadeAsync(new FileUpload(name, content.Length, content), Purpose, ct);
 
         // gone since it was looked for
-        void Missing(Paper paper) => work.WithoutPaper.Add(work.Documents.First(d => d.Id == paper.DocumentId));
+        void Missing(DatevPaper paper) => work.WithoutPaper.Add(work.Documents.First(d => d.Id == paper.DocumentId));
     }
 
     // ------------------------------------------------------------------------------------------------------------- the preview
@@ -624,14 +430,9 @@ public sealed class DatevExportService
             notices.Add(new DatevNoticeDto("accounts_to_check", _scope.T("tax.Datev.Notice.accounts_to_check"), unconfirmed, []));
         }
 
-        var profile = await _scope.ProfileAsync(ct);
-        var small = (await _scope.CompanyAsync(ct)).SmallBusiness;
-        Add("tax_differs", [.. work.Documents.Where(d => !(small && d.Kind == DatevRecordKind.SupplierInvoice) && DatevRules.TaxDifference(d, profile) != 0m).Select(d => d.Number)]);
+        Add("tax_differs", [.. work.Documents.Where(d => work.Book.Plan.TaxDifferences(d.Amounts, d.InputTax).Count > 0).Select(d => d.Number)]);
 
         Add("paper", [.. work.WithoutPaper.Select(d => d.Number)]);
-
-        // the switch has no date: whoever became a small business (or stopped being one) before exporting an older month sees it at the invoices of that month
-        Add("small_business", [.. work.Documents.Where(d => d.Kind == DatevRecordKind.Invoice && d.Amounts.Any(a => small ? a.TaxCase == TaxCaseKeys.Taxable && a.Percent != 0m : a.TaxCase == TaxCaseKeys.SmallBusiness)).Select(d => d.Number)]);
 
         static bool Elsewhere(DateOnly date, DateOnly taxDay) => (date.Year, date.Month) != (taxDay.Year, taxDay.Month);
         var taken = work.Documents.Select(d => d.Id).ToHashSet();
@@ -646,14 +447,10 @@ public sealed class DatevExportService
         {
             var since = work.From.AddMonths(-MonthsBack);
             var earlier = await ReadAsync(first > since ? first : since, work.From.AddDays(-1), work.Sources, ct);
-            var done = await ExportedAsync(earlier.Ids, ct);
-            Add("earlier",
-            [
-                .. earlier.Invoices.Where(i => i.Invoice.Currency == work.Currency && i.Invoice.Payable != 0m && !done.Contains((DatevRecordKind.Invoice, i.Invoice.AppId))).Select(i => i.Invoice.Number),
-                .. earlier.Purchases.Where(p => p.Currency == work.Currency && p.Gross != 0m && !done.Contains((DatevRecordKind.SupplierInvoice, p.Id))).Select(p => p.Number),
-                .. earlier.Payments.Where(p => p.Currency == work.Currency && p.Amount != 0m && !done.Contains((DatevRecordKind.Payment, p.Id))).Select(p => p.Allocations.Select(a => a.DocumentNumber).FirstOrDefault()),
-                .. earlier.SupplierPayments.Where(p => p.Currency == work.Currency && p.Amount != 0m && !done.Contains((DatevRecordKind.SupplierPayment, p.Id))).Select(p => p.InvoiceNumber),
-            ]);
+            var parties = new PartyBook(_scope, work.Book, keep: false);
+            await parties.LoadAsync(ct);
+            var judge = await DatevJudge.CreateAsync(_scope, work.Book, parties, earlier, again: false, ct);
+            Add("earlier", [.. judge.Decide().Where(r => r.IsWaiting).Select(r => r.Number)]);
         }
 
         return notices;
@@ -665,7 +462,7 @@ public sealed class DatevExportService
     {
         ArgumentNullException.ThrowIfNull(range);
         DemandExport();
-        if (range.From.Year < 2000 || range.To < range.From || range.To >= range.From.AddYears(1))
+        if (range.From.Year is < 2000 or > 2999 || range.To < range.From || range.To >= range.From.AddYears(1))
         {
             throw new BizException("range_invalid", "tax.Datev.Error.Period") { Field = nameof(DatevRange.To) };
         }
@@ -692,7 +489,12 @@ public sealed class DatevExportService
     {
         foreach (var source in sources)
         {
-            _scope.Demand(source switch { DatevSource.Invoices => ReadInvoices, DatevSource.Payments => ReadPayments, _ => PurchasingRights.InvoicesRead });
+            // a payment names the documents it pays; payments to suppliers are a matter of their invoices alone
+            _scope.Demand(source is DatevSource.Invoices or DatevSource.Payments ? ReadInvoices : PurchasingRights.InvoicesRead);
+            if (source == DatevSource.Payments)
+            {
+                _scope.Demand(ReadPayments);
+            }
         }
     }
 

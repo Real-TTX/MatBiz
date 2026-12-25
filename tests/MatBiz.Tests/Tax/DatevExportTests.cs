@@ -34,7 +34,7 @@ namespace MatBiz.Tests.Tax;
 
 /// <summary>The export for DATEV (S-02): no file with a gap, every record once, bookings that add up to their documents, a ZIP a tax adviser can read.</summary>
 [Collection(TaxCollection.Name)]
-public sealed class DatevExportTests(TaxFactory app)
+public sealed partial class DatevExportTests(TaxFactory app)
 {
     private static readonly DatevRange MayRange = new(new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 31));
 
@@ -119,19 +119,6 @@ public sealed class DatevExportTests(TaxFactory app)
         var rows = Rows(zip);
         Assert.Contains(rows, r => (r[0], r[7], r[8]) == ("100,00", "8192", string.Empty));
         Assert.Contains(rows, r => (r[0], r[7], r[8]) == ("238,00", "4900", string.Empty));
-    }
-
-    [DatabaseFact]
-    public async Task Whoever_changed_to_a_small_business_sees_the_invoices_from_before()
-    {
-        var (company, admin, contact) = await StartAsync();
-        var before = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
-        Assert.DoesNotContain((await PreviewAsync(admin, MayRange)).Notices, n => n.Code == "small_business");
-
-        await app.MasterAsync(company, m => m with { SmallBusiness = true });
-        await app.InvoiceOnAsync(admin, contact, InMay(5), 100m);
-        var notice = Assert.Single((await PreviewAsync(admin, MayRange)).Notices, n => n.Code == "small_business");
-        Assert.Equal((1, before.Number), (notice.Count, Assert.Single(notice.Examples)));
     }
 
     // ------------------------------------------------------------------------------------------------------------- once
@@ -456,7 +443,7 @@ public sealed class DatevExportTests(TaxFactory app)
             Assert.True(accounts.Available);
             Assert.Equal(DatevChart.Skr03, await accounts.ChartAsync());
             Assert.Equal(new DatevTarget("8400", string.Empty), await accounts.RevenueAsync("taxable", 19m));
-            Assert.Equal(new DatevTarget("3400", string.Empty), await accounts.ExpenseAsync("goods", "input", 19m));
+            Assert.Equal(new DatevTarget("3400", string.Empty), await accounts.ExpenseAsync("goods", "input", 19m, new DateOnly(2026, 5, 4)));
             Assert.Equal(("1000", "10000"), (await accounts.MoneyAsync("cash"), await accounts.PartyAsync(null, DatevRole.Debtor)));
             Assert.Null(await accounts.MoneyAsync("card"));
         });
@@ -472,9 +459,9 @@ public sealed class DatevExportTests(TaxFactory app)
         var export = await ExportAsync(admin, MayRange);
 
         // without the invoices neither their bookings nor a file that has them
-        var payer = TestActors.Person(company, TaxModule.Read, TaxModule.Export, "payments.read");
+        var payer = TestActors.Person(company, TaxModule.Read, TaxModule.Export, "purchasing.invoices.read");
         var preview = await PreviewAsync(payer, MayRange with { IncludeExported = true });
-        Assert.DoesNotContain(preview.Sources, s => s.Source == DatevSource.Invoices);
+        Assert.Equal((0, 0), (preview.Sources.Count, preview.Bookings));
         Assert.Equal("forbidden", await RefusedAsync(() => PreviewAsync(payer, MayRange with { Sources = [DatevSource.Invoices] })));
         Assert.Equal("forbidden", await RefusedAsync(() => app.AsAsync(payer, sp => sp.GetRequiredService<DatevExportService>().FileAsync(export.Id))));
         Assert.Equal("forbidden", await RefusedAsync(() => SettingsAsync(payer, s => s.SaveAsync(Numbers))));
@@ -550,13 +537,13 @@ public sealed class DatevExportTests(TaxFactory app)
             Assert.Contains("Gib ein Konto mit 4 Ziffern an.", WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()), StringComparison.Ordinal);
         }
 
-        using (var saved = await client.PostFormAsync(form, new Dictionary<string, string> { ["Account"] = "1360", ["next"] = "false" }))
+        using (var saved = await client.PostFormAsync(form, new Dictionary<string, string> { ["Account"] = "1360", ["Revision"] = "0", ["next"] = "false" }))
         {
             Assert.Equal((HttpStatusCode.Redirect, "/tax/Datev?period=2026-05"), (saved.StatusCode, saved.Headers.Location?.OriginalString));
         }
 
         // "save and next" goes to the next one nobody has filled or confirmed
-        using (var next = await client.PostFormAsync("/tax/Datev/Account?key=Revenue~taxable~19~~", new Dictionary<string, string> { ["Account"] = "8400", ["Automatic"] = "true", ["next"] = "true" }))
+        using (var next = await client.PostFormAsync("/tax/Datev/Account?key=Revenue~taxable~19~~", new Dictionary<string, string> { ["Account"] = "8400", ["Automatic"] = "true", ["next"] = "true", ["Revision"] = "" + (await SettingsAsync(admin, s => s.AccountAsync("Revenue~taxable~19~~"))).Revision }))
         {
             Assert.Equal("/tax/Datev/Account?key=" + Uri.EscapeDataString("Revenue~taxable~7~~"), next.Headers.Location?.OriginalString);
         }

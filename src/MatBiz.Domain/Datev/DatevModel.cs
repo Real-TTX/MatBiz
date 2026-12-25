@@ -4,6 +4,19 @@ using MatBiz.Domain.Payments;
 
 namespace MatBiz.Domain.Datev;
 
+/// <summary>Whether the company takes off the tax a supplier billed, on the day a record counts.</summary>
+public enum DatevInputTax
+{
+    /// <summary>It does.</summary>
+    Deducted,
+
+    /// <summary>It does not (a small business): what suppliers bill is expense with the tax in it.</summary>
+    None,
+
+    /// <summary>It does not now, and nobody kept whether it did then: a tax that would be taken off is a gap.</summary>
+    Unknown,
+}
+
 /// <summary>What an account of the assignment is for. Stored and sent as text.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DatevPurpose>))]
 public enum DatevPurpose
@@ -173,7 +186,16 @@ public sealed record DatevDestination(string? Country, string? VatId);
 /// <param name="Percent">The rate.</param>
 /// <param name="Gross">Net and tax with their sign; without the tax the company owes itself.</param>
 /// <param name="CostCategory">The cost category of a purchase; null for a sale.</param>
-public sealed record DatevAmount(string TaxCase, decimal Percent, decimal Gross, string? CostCategory = null);
+/// <param name="Tax">What of it the document states as tax; null when nobody says.</param>
+/// <param name="Lines">How many lines of the document it is made of: each may have rounded its tax.</param>
+public sealed record DatevAmount(string TaxCase, decimal Percent, decimal Gross, string? CostCategory = null, decimal? Tax = null, int Lines = 0);
+
+/// <summary>What a document states as tax against what DATEV works out of its bookings, for one tax case and rate.</summary>
+/// <param name="TaxCase">The key of the tax case.</param>
+/// <param name="Percent">The rate.</param>
+/// <param name="Difference">Stated less worked out.</param>
+/// <param name="IsRounding">Whether rounding explains it: a cent per line, two at least.</param>
+public sealed record DatevTaxDifference(string TaxCase, decimal Percent, decimal Difference, bool IsRounding);
 
 /// <summary>An issued or approved document as the rules take it.</summary>
 public sealed record DatevDocument
@@ -197,6 +219,12 @@ public sealed record DatevDocument
     /// <summary>The account of the customer or supplier; empty while it has none.</summary>
     public string Party { get; init; } = string.Empty;
 
+    /// <summary>The day of the paper whose address of the customer or supplier it has: a document that takes one back has the address of that one.</summary>
+    public DateOnly PartyDay { get; init; }
+
+    /// <summary>Whether the tax on a purchase is taken off.</summary>
+    public DatevInputTax InputTax { get; init; }
+
     /// <summary>The text of its bookings.</summary>
     public string? Text { get; init; }
 
@@ -207,9 +235,6 @@ public sealed record DatevDocument
 
     /// <summary>What of it is the rounding of the amount to pay.</summary>
     public decimal Rounding { get; init; }
-
-    /// <summary>The tax it states.</summary>
-    public decimal Tax { get; init; }
 
     public IReadOnlyList<DatevAmount> Amounts { get; init; } = [];
 
@@ -236,7 +261,8 @@ public enum DatevPaymentPart
 /// <param name="Amount">How much, with its sign.</param>
 /// <param name="Taxes">Cash discount and write-offs per tax case and rate.</param>
 /// <param name="Destination">Where the document went.</param>
-public sealed record DatevPaymentLine(DatevPaymentPart Part, string? Number, decimal Amount, IReadOnlyList<TaxPart> Taxes, DatevDestination? Destination = null);
+/// <param name="Party">The account the document was exported on; null for the one of the payment.</param>
+public sealed record DatevPaymentLine(DatevPaymentPart Part, string? Number, decimal Amount, IReadOnlyList<TaxPart> Taxes, DatevDestination? Destination = null, string? Party = null);
 
 /// <summary>A payment as the rules take it: of a customer, or to a supplier.</summary>
 public sealed record DatevPayment
@@ -257,8 +283,11 @@ public sealed record DatevPayment
     /// <summary>The method; empty for none.</summary>
     public string Method { get; init; } = string.Empty;
 
-    /// <summary>The account of the customer or supplier; empty while it has none.</summary>
+    /// <summary>The account of the customer or supplier for what belongs to no exported document; empty while it has none.</summary>
     public string Party { get; init; } = string.Empty;
+
+    /// <summary>Whether the tax in a cash discount of a supplier was taken off.</summary>
+    public DatevInputTax InputTax { get; init; }
 
     public string? Text { get; init; }
 
@@ -342,6 +371,9 @@ public enum DatevGapCode
 
     /// <summary>The range of the personal accounts is used up.</summary>
     RangeFull,
+
+    /// <summary>The company is a small business now, and nobody kept whether it took input tax off when the record counted.</summary>
+    InputTaxUnclear,
 }
 
 /// <summary>Something that is missing for a record.</summary>
@@ -355,5 +387,8 @@ public sealed record DatevGap(DatevGapCode Code, DatevSlot? Slot, Guid RecordId,
 /// <summary>What the rules made of a record.</summary>
 /// <param name="Bookings">Its bookings.</param>
 /// <param name="Gaps">What is missing.</param>
-/// <param name="LeftOut">What has no account and needs none: write-offs and fees, with their sign.</param>
+/// <param name="LeftOut">
+/// What is not booked and stops nothing: write-offs and fees without an account; a document or cash discount (<see cref="DatevPurpose.Revenue"/>, <see cref="DatevPurpose.Expense"/> and the discounts) whose
+/// tax does not fit its rate, for DATEV would work out another one. With their sign.
+/// </param>
 public sealed record DatevOutcome(IReadOnlyList<DatevBooking> Bookings, IReadOnlyList<DatevGap> Gaps, IReadOnlyList<(DatevPurpose Purpose, decimal Amount)> LeftOut);

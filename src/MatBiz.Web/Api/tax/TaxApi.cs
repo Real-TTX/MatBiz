@@ -152,7 +152,7 @@ public sealed class TaxApi : IModuleApi
             .Produces<IReadOnlyList<DatevAccountDto>>();
 
         module.MapPost("/datev/accounts/template", (DatevTemplateInput input, DatevSettingsService settings, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await settings.ApplyTemplateAsync(input.Chart, ct))))
+            Results.Ok(await settings.ApplyTemplateAsync(input.Chart, input.Revision, ct))))
             .RequireRight(TaxModule.Manage)
             .Produces<IReadOnlyList<DatevAccountDto>>();
 

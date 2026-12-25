@@ -8,6 +8,7 @@
     ViewData["Title"] = L["tax.Datev.Accounts"].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Datev.Title"].Value, Model.Has(TaxModule.Export) ? TaxView.DatevPage : null), (L["tax.Datev.Accounts"].Value, null) };
     ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["PageSub"] = L["tax.Datev.ChartIs", L["tax.Datev.Chart." + Model.Settings.Chart].Value].Value;
     var manage = Model.Has(TaxModule.Manage);
 }
 @section TopActions {
@@ -23,20 +24,23 @@
         <div class="mat-card__body mat-row mat-flex-wrap mat-gap-2">
             <span class="mat-flex-grow">@L["tax.Datev.Template"]</span>
             <div class="mat-row mat-gap-2">
-                @foreach (var chart in MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel.Templates)
-            {
-                var name = L["tax.Datev.Chart." + chart].Value;
-                <form method="post" asp-page-handler="Template" asp-route-chart="@chart">
-                    @if (Model.Settings.Accounts > 0)
-                    {
-                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-template="@chart" data-confirm="@L["tax.Datev.TemplateConfirm", name]" data-confirm-ok="@L["tax.Datev.TemplateDo"]">@name</button>
-                    }
-                    else
-                    {
-                        <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-template="@chart">@name</button>
-                    }
-                </form>
-            }
+                @foreach (var chart in Model.Templates)
+                {
+                    var name = L["tax.Datev.Chart." + chart].Value;
+                    var (question, answer) = chart == DatevChart.None
+                        ? (L["tax.Datev.TemplateNoneConfirm"].Value, L["tax.Datev.TemplateNoneDo"].Value) : (L["tax.Datev.TemplateConfirm", name].Value, L["tax.Datev.TemplateDo"].Value);
+                    <form method="post" asp-page-handler="Template" asp-route-chart="@chart">
+                        <input type="hidden" name="revision" value="@Model.Settings.AccountsRevision" />
+                        @if (Model.Settings.Accounts > 0)
+                        {
+                            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-template="@chart" data-confirm="@question" data-confirm-ok="@answer">@name</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-template="@chart">@name</button>
+                        }
+                    </form>
+                }
             </div>
         </div>
     </section>

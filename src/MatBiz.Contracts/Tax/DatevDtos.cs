@@ -17,6 +17,7 @@ public sealed record DatevSettingsDto
     /// <summary>How many digits an account has, 4 to 8; an account of a customer or supplier has one more.</summary>
     public int AccountLength { get; init; }
 
+    /// <summary>The chart the file names: that of the template the accounts were taken from (<c>POST datev/accounts/template</c>).</summary>
     public DatevChart Chart { get; init; }
 
     public DatevPartyMode PartyMode { get; init; }
@@ -41,6 +42,9 @@ public sealed record DatevSettingsDto
 
     /// <summary>The revision; 0 while nothing was ever saved.</summary>
     public long Revision { get; init; }
+
+    /// <summary>Rises with every change of an account, for <see cref="DatevTemplateInput.Revision"/>.</summary>
+    public long AccountsRevision { get; init; }
 }
 
 /// <summary>The settings of the export (<c>PUT datev/settings</c>).</summary>
@@ -57,9 +61,6 @@ public sealed record DatevSettingsInput
 
     /// <summary>4 to 8. The accounts entered already get zeros at their end, or lose them.</summary>
     public int AccountLength { get; init; } = 4;
-
-    /// <summary>The chart the file names; the accounts of its template come only when they are asked for (<c>POST datev/accounts/template</c>).</summary>
-    public DatevChart Chart { get; init; } = DatevChart.Skr03;
 
     public DatevPartyMode PartyMode { get; init; }
 
@@ -116,8 +117,8 @@ public sealed record DatevAccountDto
     /// <summary>Whether the export goes on without it: something is left out then, or a wider place has the account.</summary>
     public bool Optional { get; init; }
 
-    /// <summary>The revision; null while there is no account.</summary>
-    public long? Revision { get; init; }
+    /// <summary>The revision; 0 while there never was an account.</summary>
+    public long Revision { get; init; }
 }
 
 /// <summary>An account to save.</summary>
@@ -125,12 +126,13 @@ public sealed record DatevAccountDto
 /// <param name="Account">The account, digits only; null takes it away.</param>
 /// <param name="Automatic">DATEV works the tax out from the account itself.</param>
 /// <param name="TaxKey">The tax key instead of the one of the tax case; null for that one.</param>
-/// <param name="Revision">The revision one saw; null checks nothing.</param>
+/// <param name="Revision">The revision one saw (<see cref="DatevAccountDto.Revision"/>, 0 when there was no account); null checks nothing.</param>
 public sealed record DatevAccountInput(string Key, string? Account, bool Automatic = false, string? TaxKey = null, long? Revision = null);
 
 /// <summary>Which template to take (<c>POST datev/accounts/template</c>).</summary>
 /// <param name="Chart">The template; <see cref="DatevChart.None"/> takes every account away.</param>
-public sealed record DatevTemplateInput(DatevChart Chart);
+/// <param name="Revision">The <see cref="DatevSettingsDto.AccountsRevision"/> one saw; null checks nothing.</param>
+public sealed record DatevTemplateInput(DatevChart Chart, long? Revision = null);
 
 /// <summary>What to export (<c>POST datev/exports</c>).</summary>
 /// <param name="From">The first day.</param>
@@ -186,7 +188,7 @@ public sealed record DatevSourceDto(DatevSource Source, int Records, int Booking
 public sealed record DatevGapDto(DatevGapCode Code, string Text, string? Key, int Count, IReadOnlyList<string> Examples);
 
 /// <summary>Something that is in no file.</summary>
-/// <param name="Code"><c>currency</c>, <c>write_off</c>, <c>fee</c> or <c>prepaid</c>.</param>
+/// <param name="Code"><c>currency</c>, <c>write_off</c>, <c>fee</c>, <c>prepaid</c> or <c>tax</c> (the tax does not fit the rate).</param>
 /// <param name="Text">Why, as a sentence.</param>
 /// <param name="Count">How many records.</param>
 /// <param name="Amount">What they add up to; null for several currencies.</param>
@@ -194,7 +196,7 @@ public sealed record DatevGapDto(DatevGapCode Code, string Text, string? Key, in
 public sealed record DatevLeftOutDto(string Code, string Text, int Count, decimal? Amount, IReadOnlyList<string> Examples);
 
 /// <summary>Something one should know.</summary>
-/// <param name="Code"><c>accounts_to_check</c>, <c>tax_differs</c>, <c>paper</c>, <c>small_business</c>, <c>tax_day</c> or <c>earlier</c>.</param>
+/// <param name="Code"><c>accounts_to_check</c>, <c>tax_differs</c>, <c>paper</c>, <c>tax_day</c> or <c>earlier</c>.</param>
 /// <param name="Text">The same as a sentence.</param>
 /// <param name="Count">How many it is about.</param>
 /// <param name="Examples">The numbers of the first of them.</param>

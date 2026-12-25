@@ -26,7 +26,7 @@ public sealed class DatevAccountPlanTests
     public void The_accounts_of_generation_2_are_those_of_the_template()
     {
         var plan = DatevRulesTests.Plan();
-        string? Revenue(string taxCase, decimal percent) => plan.Find(DatevPurpose.Revenue, taxCase, percent, null, out _)?.Account;
+        string? Revenue(string taxCase, decimal percent) => plan.Find(DatevPurpose.Revenue, taxCase, percent, null, DatevInputTax.Deducted, out _)?.Account;
         Assert.Equal(("8400", "8300", "8100", "8200", "10000"),
             (Revenue(TaxCaseKeys.Taxable, 19m), Revenue(TaxCaseKeys.Taxable, 7m), Revenue(TaxCaseKeys.Exempt, 0m), Revenue(TaxCaseKeys.Margin, 0m), plan.Plain(DatevPurpose.DebtorCollective)));
     }

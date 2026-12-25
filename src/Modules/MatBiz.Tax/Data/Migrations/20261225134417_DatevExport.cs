@@ -134,6 +134,8 @@ namespace MatBiz.Tax.Data.Migrations
                     ExportId = table.Column<long>(type: "bigint", nullable: false),
                     Kind = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     RecordAppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Account = table.Column<string>(type: "character varying(9)", maxLength: 9, nullable: true),
+                    PartyDay = table.Column<DateOnly>(type: "date", nullable: true),
                     Repeat = table.Column<bool>(type: "boolean", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false),
@@ -208,6 +210,12 @@ namespace MatBiz.Tax.Data.Migrations
                 schema: "tax",
                 table: "DatevExportItem",
                 column: "CompanyId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DatevExportItem_CompanyId_Account",
+                schema: "tax",
+                table: "DatevExportItem",
+                columns: new[] { "CompanyId", "Account" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_DatevExportItem_CompanyId_Kind_RecordAppId",

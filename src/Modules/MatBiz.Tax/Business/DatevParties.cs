@@ -45,6 +45,12 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
                 _used.Add(shared);
             }
         }
+
+        // nor one documents were booked on, of a collective account the company had before
+        foreach (var account in await scope.Db.DatevExportItem.AsNoTracking().Where(i => i.Account != null).Select(i => i.Account).Distinct().ToListAsync(ct))
+        {
+            _used.Add(int.Parse(account!, NumberStyles.None, CultureInfo.InvariantCulture));
+        }
     }
 
     /// <summary>The account of a contact; empty when nobody assigned a collective one.</summary>
@@ -59,10 +65,11 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
         {
             var from = role == DatevRole.Debtor ? book.Setting.DebtorFrom : book.Setting.CreditorFrom;
             var last = DatevCharts.RangeOf(role, book.Setting.AccountLength).Last;
-            account = Math.Max(from, _known.Where(k => k.Key.Role == role).Select(k => k.Value + 1).DefaultIfEmpty(0).Max());
-            while (_used.Contains(account))
+            account = Free(Math.Max(from, _known.Where(k => k.Key.Role == role).Select(k => k.Value + 1).DefaultIfEmpty(0).Max()));
+            if (account > last)
             {
-                account++;
+                // at the end of the range: what is free from the first number on, which may have been lowered since
+                account = Free(from);
             }
 
             if (account > last)
@@ -83,9 +90,20 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
         return account.ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The first number nobody has from <paramref name="account"/> on.</summary>
+    private int Free(int account)
+    {
+        while (_used.Contains(account))
+        {
+            account++;
+        }
+
+        return account;
+    }
+
     /// <summary>
     /// The master data for the file: of everybody with a number of its own and a document in this export, as the newest of these documents names it, and the name alone of a new one that only paid.
-    /// Whoever only paid and is known already is left out, for an empty address would take the one away the tax adviser has.
+    /// Left out is whoever would take the address away the tax adviser has: a known one who only paid, and one of whom an earlier export had a newer document.
     /// </summary>
     public async Task<IReadOnlyList<DatevPartyRow>> RowsAsync(IReadOnlyList<DatevDocument> documents, CancellationToken ct)
     {
@@ -95,7 +113,11 @@ internal sealed class PartyBook(TaxScope scope, DatevBook book, bool keep)
         }
 
         var own = _known.Values.Select(a => a.ToString(CultureInfo.InvariantCulture)).ToHashSet(StringComparer.Ordinal);
-        var newest = documents.Where(d => own.Contains(d.Party)).GroupBy(d => d.Party, StringComparer.Ordinal).ToDictionary(g => g.MaxBy(d => d.Date)!.Id, g => g.Key);
+        var parties = documents.Where(d => own.Contains(d.Party)).GroupBy(d => d.Party, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.OrderBy(d => d.PartyDay).Last(), StringComparer.Ordinal);
+        var accounts = parties.Keys.ToList();
+        var sent = await scope.Db.DatevExportItem.AsNoTracking().Where(i => i.PartyDay != null && accounts.Contains(i.Account!)).GroupBy(i => i.Account!)
+            .Select(g => new { Account = g.Key, Day = g.Max(i => i.PartyDay)!.Value }).ToDictionaryAsync(g => g.Account, g => g.Day, StringComparer.Ordinal, ct);
+        var newest = parties.Where(p => !(sent.TryGetValue(p.Key, out var day) && day > p.Value.PartyDay)).ToDictionary(p => p.Value.Id, p => p.Key);
         var rows = new SortedDictionary<int, DatevPartyRow>();
         if (newest.Count > 0)
         {

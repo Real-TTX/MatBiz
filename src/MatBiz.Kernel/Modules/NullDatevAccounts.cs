@@ -12,7 +12,7 @@ public sealed class NullDatevAccounts : IDatevAccounts
 
     public Task<DatevTarget?> RevenueAsync(string caseKey, decimal percent, CancellationToken ct = default) => Task.FromResult<DatevTarget?>(null);
 
-    public Task<DatevTarget?> ExpenseAsync(string? costCategory, string caseKey, decimal percent, CancellationToken ct = default) => Task.FromResult<DatevTarget?>(null);
+    public Task<DatevTarget?> ExpenseAsync(string? costCategory, string caseKey, decimal percent, DateOnly taxDay, CancellationToken ct = default) => Task.FromResult<DatevTarget?>(null);
 
     public Task<string?> MoneyAsync(string? paymentMethod, CancellationToken ct = default) => Task.FromResult<string?>(null);
 

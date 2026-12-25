@@ -49,6 +49,13 @@ public static class TaxView
 
     private static string Language => BizLanguages.Current;
 
+    /// <summary>Where the export begins for whoever has these rights: one who may only manage it goes to the accounts; null for one who may do neither.</summary>
+    public static string? DatevHome(Func<string, bool> has)
+    {
+        ArgumentNullException.ThrowIfNull(has);
+        return has(TaxModule.Export) ? DatevPage : has(TaxModule.Manage) ? DatevAccountsPage : null;
+    }
+
     /// <summary>The page of the return of a period.</summary>
     public static string Return(TaxPeriod period, string? show = null, bool check = false) => Of(TaxModule.Pages, period) + (show is null ? null : "&show=" + show) + (check ? "&check=true#tax-check" : null);
 

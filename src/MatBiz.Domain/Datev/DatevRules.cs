@@ -26,15 +26,21 @@ public static class DatevRules
         List<DatevGap> gaps = [];
         void Gap(DatevGapCode code, DatevSlot? slot) => gaps.Add(new DatevGap(code, slot, document.Id, document.Kind, document.Number));
 
-        if (document.Party.Length == 0)
+        var purpose = purchase ? DatevPurpose.Expense : DatevPurpose.Revenue;
+        if (plan.TaxDifferences(document.Amounts, document.InputTax).Any(d => !d.IsRounding))
+        {
+            // an account or key would take another tax out of the amount than the document states: somebody has to book it by hand
+            return new DatevOutcome([], [], [(purpose, document.Total)]);
+        }
+
+        if (document.Party.Length == 0 && (document.Rounding != 0m || document.Amounts.Any(a => a.Gross != 0m)))
         {
             Gap(DatevGapCode.AccountMissing, new DatevSlot(purchase ? DatevPurpose.CreditorCollective : DatevPurpose.DebtorCollective));
         }
 
-        var purpose = purchase ? DatevPurpose.Expense : DatevPurpose.Revenue;
         foreach (var amount in document.Amounts.Where(a => a.Gross != 0m))
         {
-            if (plan.Find(purpose, amount.TaxCase, amount.Percent, amount.CostCategory, out var gap) is { } target)
+            if (plan.Find(purpose, amount.TaxCase, amount.Percent, amount.CostCategory, document.InputTax, out var gap) is { } target)
             {
                 Add(purpose, amount.Gross, target, amount.TaxCase, amount.Percent);
             }
@@ -98,11 +104,11 @@ public static class DatevRules
                 var allocated = payment.Lines.Where(l => l.Part == DatevPaymentPart.Money).ToList();
                 foreach (var line in allocated.Where(l => l.Amount != 0m))
                 {
-                    Money(money, line.Amount, line.Number);
+                    Money(money, line.Amount, line.Number, line.Party);
                 }
 
                 // money that belongs to no document yet, or came back from it
-                Money(money, payment.Amount - allocated.Sum(l => l.Amount), null);
+                Money(money, payment.Amount - allocated.Sum(l => l.Amount), null, null);
                 if (bookings.Sum(b => b.Signed) != (supplier ? -payment.Amount : payment.Amount))
                 {
                     Gap(DatevGapCode.SumDiffers, null);
@@ -123,12 +129,19 @@ public static class DatevRules
             }
 
             var purpose = line.Part == DatevPaymentPart.WriteOff ? DatevPurpose.WriteOff : supplier ? DatevPurpose.DiscountReceived : DatevPurpose.DiscountGranted;
+            if (purpose != DatevPurpose.WriteOff && plan.TaxDifferences(line.Taxes.Select(t => new DatevAmount(t.TaxCase, t.Percent, t.Gross, Tax: t.Tax)), payment.InputTax).Any(d => !d.IsRounding))
+            {
+                // the cash discount of a document whose tax does not fit its rate
+                left.Add((purpose, line.Amount));
+                continue;
+            }
+
             foreach (var part in line.Taxes.Where(t => t.Gross != 0m))
             {
-                if (plan.Find(purpose, part.TaxCase, part.Percent, null, out var gap) is { } target)
+                if (plan.Find(purpose, part.TaxCase, part.Percent, null, payment.InputTax, out var gap) is { } target)
                 {
                     var (destination, rate) = supplier ? (string.Empty, null) : DestinationOf(line.Destination, part.TaxCase, part.Percent);
-                    Add(purpose, payment.Party, target.Account, part.Gross > 0m == supplier, part.Gross, line.Number, target.TaxKey, destination, rate);
+                    Add(purpose, line.Party ?? payment.Party, target.Account, part.Gross > 0m == supplier, part.Gross, line.Number, target.TaxKey, destination, rate);
                 }
                 else if (purpose == DatevPurpose.WriteOff && gap.Code == DatevGapCode.AccountMissing)
                 {
@@ -141,11 +154,11 @@ public static class DatevRules
             }
         }
 
-        if (left.Count > 0)
+        if (left.Any(l => l.Item1 == DatevPurpose.WriteOff))
         {
             // a write-off goes out whole or not at all: it is exported once
             bookings.RemoveAll(b => b.Kind == DatevRecordKind.WriteOff);
-            left = [(DatevPurpose.WriteOff, payment.Lines.Where(l => l.Part == DatevPaymentPart.WriteOff).Sum(l => l.Amount))];
+            left = [.. left.Where(l => l.Item1 != DatevPurpose.WriteOff), (DatevPurpose.WriteOff, payment.Lines.Where(l => l.Part == DatevPaymentPart.WriteOff).Sum(l => l.Amount))];
         }
 
         if (payment.Fee != 0m)
@@ -161,7 +174,7 @@ public static class DatevRules
             }
         }
 
-        if (payment.Party.Length == 0 && bookings.Count > 0)
+        if (bookings.Any(b => b.Account.Length == 0 || b.Contra.Length == 0))
         {
             Gap(DatevGapCode.AccountMissing, new DatevSlot(supplier ? DatevPurpose.CreditorCollective : DatevPurpose.DebtorCollective));
         }
@@ -173,11 +186,11 @@ public static class DatevRules
 
         return new DatevOutcome(gaps.Count == 0 ? bookings : [], gaps, left);
 
-        void Money(string account, decimal amount, string? number)
+        void Money(string account, decimal amount, string? number, string? party)
         {
             if (amount != 0m)
             {
-                Add(DatevPurpose.Money, account, payment.Party, amount > 0m != supplier, amount, number, string.Empty, string.Empty, null);
+                Add(DatevPurpose.Money, account, party ?? payment.Party, amount > 0m != supplier, amount, number, string.Empty, string.Empty, null);
             }
         }
 
@@ -187,18 +200,6 @@ public static class DatevRules
             Account = account, Contra = contra, TaxKey = key, Date = payment.Date, Reference = DatevText.Reference(number), Text = DatevText.Fit(payment.Text, DatevText.BookingTextLength),
             Destination = destination, DestinationPercent = rate,
         });
-    }
-
-    /// <summary>
-    /// How far the tax a document states is from the one DATEV works out of its bookings (amount and rate): not zero for a document whose tax was rounded per line. The tax adviser then sees
-    /// another tax by that much.
-    /// </summary>
-    public static decimal TaxDifference(DatevDocument document, TaxProfile profile)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-        ArgumentNullException.ThrowIfNull(profile);
-        var computed = document.Amounts.Where(a => a.Percent != 0m && profile.Case(a.TaxCase)?.SelfAssessed != true).Sum(a => Rounding.Commercial(a.Gross * a.Percent / (100m + a.Percent)));
-        return document.Tax - computed;
     }
 
     /// <summary>The documents that would have the same number in the file as another one although their own differ.</summary>

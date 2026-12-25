@@ -16,7 +16,8 @@ internal sealed class DatevSetting : CompanyEntity
 
     public int AccountLength { get; set; } = 4;
 
-    public DatevChart Chart { get; set; } = DatevChart.Skr03;
+    /// <summary>The chart whose template the accounts were taken from; only taking one over changes it, so the file never names another chart than its accounts.</summary>
+    public DatevChart Chart { get; set; }
 
     public DatevPartyMode PartyMode { get; set; } = DatevPartyMode.Collective;
 
@@ -28,7 +29,10 @@ internal sealed class DatevSetting : CompanyEntity
     public bool TaxDayColumns { get; set; }
 }
 
-/// <summary>An account of the assignment (table <c>tax.DatevAccount</c>), once per place.</summary>
+/// <summary>
+/// An account of the assignment (table <c>tax.DatevAccount</c>), once per place. The row of a place stays when its account is taken away: its revision only ever rises, so an old form never fits by
+/// chance.
+/// </summary>
 internal sealed class DatevAccount : CompanyEntity
 {
     public const int SlotLength = 160;
@@ -38,7 +42,7 @@ internal sealed class DatevAccount : CompanyEntity
     /// <summary>The place: purpose, tax case, rate, cost category and method of payment (<see cref="DatevSlot.Key"/>).</summary>
     public string Slot { get; set; } = string.Empty;
 
-    /// <summary>Digits only, as long as the accounts of the company.</summary>
+    /// <summary>Digits only, as long as the accounts of the company; empty when it was taken away.</summary>
     public string Account { get; set; } = string.Empty;
 
     /// <summary>DATEV works the tax out from the account itself.</summary>
@@ -49,6 +53,8 @@ internal sealed class DatevAccount : CompanyEntity
 
     /// <summary>Whether a person saved it; false for one of a template.</summary>
     public bool Confirmed { get; set; }
+
+    public void Clear() => (Account, Automatic, TaxKey, Confirmed) = (string.Empty, false, null, false);
 }
 
 /// <summary>The account of a customer or supplier (table <c>tax.DatevParty</c>): given with its first export, never changed or taken away, for the tax adviser has it.</summary>
@@ -110,6 +116,12 @@ internal sealed class DatevExportItem : CompanyEntity, INotAudited, INotInChange
     public DatevRecordKind Kind { get; set; }
 
     public Guid RecordAppId { get; set; }
+
+    /// <summary>The personal account it was booked on; null for a payment that stands on those of its documents. What belongs to the record later goes to the same one.</summary>
+    public string? Account { get; set; }
+
+    /// <summary>Of a document: the day of the paper whose address of the contact it has (<see cref="DatevDocument.PartyDay"/>).</summary>
+    public DateOnly? PartyDay { get; set; }
 
     /// <summary>Whether an earlier export has it already and somebody asked for it once more.</summary>
     public bool Repeat { get; set; }

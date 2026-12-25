@@ -48,9 +48,9 @@
         <p class="mat-page__sub" id="tax-period" data-period="@period">@name</p>
     </div>
     <partial name="_TaxPeriod" model="new TaxPeriodSwitch(TaxModule.Pages, period)" />
-    @if (Model.Has(TaxModule.Export))
+    @if (TaxView.DatevHome(Model.Has) is { } datev)
     {
-        <a class="mat-btn mat-btn--secondary" href="@TaxView.Of(TaxView.DatevPage, period)" id="tax-datev">@UiHtml.Icon("download")<span>@L["tax.Tabs.Datev"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@TaxView.Of(datev, period)" id="tax-datev">@UiHtml.Icon("download")<span>@L["tax.Tabs.Datev"]</span></a>
     }
     @if (Model.Has(TaxModule.Returns) && Model.Points is null)
     {

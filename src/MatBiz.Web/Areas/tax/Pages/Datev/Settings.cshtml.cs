@@ -30,8 +30,8 @@ public sealed class SettingsModel(DatevSettingsService settings, IBizHost host) 
     [BindProperty]
     public int AccountLength { get; set; } = 4;
 
-    [BindProperty]
-    public DatevChart Chart { get; set; }
+    /// <summary>The chart of the template the accounts were taken from: it changes only there.</summary>
+    public DatevChart Chart { get; private set; }
 
     [BindProperty]
     public DatevPartyMode PartyMode { get; set; }
@@ -54,9 +54,6 @@ public sealed class SettingsModel(DatevSettingsService settings, IBizHost host) 
     /// <summary>The lengths of an account.</summary>
     public IReadOnlyList<Choice> Lengths { get; } = [.. Enumerable.Range(4, 5).Select(Number)];
 
-    /// <summary>The charts.</summary>
-    public IReadOnlyList<Choice> Charts { get; } = [.. Enum.GetValues<DatevChart>().Select(c => new Choice(c.ToString(), Text.T("tax.Datev.Chart." + c)))];
-
     /// <summary>One account for everybody, or one each.</summary>
     public IReadOnlyList<Choice> Modes { get; } = [.. Enum.GetValues<DatevPartyMode>().Select(m => new Choice(m.ToString(), Text.T("tax.Datev.PartyMode." + m)))];
 
@@ -66,7 +63,7 @@ public sealed class SettingsModel(DatevSettingsService settings, IBizHost host) 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(async () =>
     {
         var known = await LoadAsync(ct);
-        (Consultant, Client, FiscalYearStartMonth, AccountLength, Chart) = (known.Consultant, known.Client, known.FiscalYearStartMonth, known.AccountLength, known.Chart);
+        (Consultant, Client, FiscalYearStartMonth, AccountLength) = (known.Consultant, known.Client, known.FiscalYearStartMonth, known.AccountLength);
         (PartyMode, DebtorFrom, CreditorFrom, TaxDayColumns, Revision) = (known.PartyMode, known.DebtorFrom, known.CreditorFrom, known.TaxDayColumns, known.Revision);
         return Page();
     });
@@ -82,7 +79,7 @@ public sealed class SettingsModel(DatevSettingsService settings, IBizHost host) 
 
             var input = new DatevSettingsInput
             {
-                Consultant = Consultant, Client = Client, FiscalYearStartMonth = FiscalYearStartMonth, AccountLength = AccountLength, Chart = Chart, PartyMode = PartyMode, DebtorFrom = DebtorFrom,
+                Consultant = Consultant, Client = Client, FiscalYearStartMonth = FiscalYearStartMonth, AccountLength = AccountLength, PartyMode = PartyMode, DebtorFrom = DebtorFrom,
                 CreditorFrom = CreditorFrom, TaxDayColumns = TaxDayColumns,
             };
             await settings.SaveAsync(input, Revision, ct);
@@ -100,7 +97,7 @@ public sealed class SettingsModel(DatevSettingsService settings, IBizHost host) 
     private async Task<DatevSettingsDto> LoadAsync(CancellationToken ct)
     {
         var known = await settings.GetAsync(ct);
-        HasParties = known.Parties > 0;
+        (HasParties, Chart) = (known.Parties > 0, known.Chart);
         Months = [.. Enumerable.Range(1, 12).Select(m => new Choice(Number(m).Value, HomeClock.CultureOf(Language).DateTimeFormat.GetMonthName(m)))];
         return known;
     }

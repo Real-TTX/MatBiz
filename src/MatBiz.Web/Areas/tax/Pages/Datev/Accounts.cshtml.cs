@@ -19,8 +19,8 @@ public sealed class AccountsModel(DatevSettingsService settings, IBizHost host) 
     /// <summary>The settings.</summary>
     public DatevSettingsDto Settings { get; private set; } = null!;
 
-    /// <summary>The templates there are.</summary>
-    public static IReadOnlyList<DatevChart> Templates { get; } = [DatevChart.Skr03, DatevChart.Skr04];
+    /// <summary>What can be taken over: the templates, and none of them for whoever has an own chart.</summary>
+    public IReadOnlyList<DatevChart> Templates => Settings.Accounts > 0 || Settings.Chart != DatevChart.None ? [DatevChart.Skr03, DatevChart.Skr04, DatevChart.None] : [DatevChart.Skr03, DatevChart.Skr04];
 
     /// <summary>The purposes with a single place stand together at the end.</summary>
     public static DatevPurpose GroupOf(DatevPurpose purpose) =>
@@ -28,17 +28,17 @@ public sealed class AccountsModel(DatevSettingsService settings, IBizHost host) 
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(() => ShowAsync(ct));
 
-    /// <summary>Takes the accounts of a template in place of all there are.</summary>
-    public Task<IActionResult> OnPostTemplateAsync(DatevChart chart, CancellationToken ct) => RunAsync(
+    /// <summary>Takes the accounts of a template in place of all there are, or takes them all away.</summary>
+    public Task<IActionResult> OnPostTemplateAsync(DatevChart chart, long revision, CancellationToken ct) => RunAsync(
         async () =>
         {
-            if (!ModelState.IsValid || !Templates.Contains(chart))
+            if (!ModelState.IsValid || !Enum.IsDefined(chart))
             {
                 return BadRequest();
             }
 
-            await settings.ApplyTemplateAsync(chart, ct);
-            Flash(Text.T("tax.Flash.DatevTemplate", Text.T("tax.Datev.Chart." + chart)));
+            await settings.ApplyTemplateAsync(chart, revision, ct);
+            Flash(chart == DatevChart.None ? Text.T("tax.Flash.DatevNoTemplate") : Text.T("tax.Flash.DatevTemplate", Text.T("tax.Datev.Chart." + chart)));
             return Redirect(TaxView.DatevAccountsPage);
         },
         () => ShowAsync(ct));

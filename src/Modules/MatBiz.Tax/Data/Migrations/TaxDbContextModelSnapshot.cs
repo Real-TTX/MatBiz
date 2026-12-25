@@ -374,6 +374,10 @@ namespace MatBiz.Tax.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Account")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -394,6 +398,9 @@ namespace MatBiz.Tax.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly?>("PartyDay")
+                        .HasColumnType("date");
 
                     b.Property<Guid>("RecordAppId")
                         .HasColumnType("uuid");
@@ -422,6 +429,8 @@ namespace MatBiz.Tax.Data.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("ExportId");
+
+                    b.HasIndex("CompanyId", "Account");
 
                     b.HasIndex("CompanyId", "Kind", "RecordAppId")
                         .IsUnique()

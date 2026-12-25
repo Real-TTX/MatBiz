@@ -36,18 +36,15 @@ public sealed class DatevAccountPlan
 {
     private readonly Dictionary<DatevSlot, DatevAccountRow> _rows;
     private readonly TaxProfile _profile;
-    private readonly bool _noInputTax;
 
     /// <param name="rows">The accounts.</param>
     /// <param name="profile">The tax cases of the company.</param>
-    /// <param name="noInputTax">The company takes no input tax off (a small business): what suppliers bill is expense with the tax in it.</param>
-    public DatevAccountPlan(IEnumerable<DatevAccountRow> rows, TaxProfile profile, bool noInputTax = false)
+    public DatevAccountPlan(IEnumerable<DatevAccountRow> rows, TaxProfile profile)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(profile);
         _rows = rows.ToDictionary(r => r.Slot);
         _profile = profile;
-        _noInputTax = noInputTax;
     }
 
     /// <summary>The account of a place that knows no tax: money, collective accounts, rounding, fees; null for none.</summary>
@@ -59,12 +56,20 @@ public sealed class DatevAccountPlan
     /// <param name="caseKey">The tax case.</param>
     /// <param name="percent">The rate.</param>
     /// <param name="category">The cost category at a purchase; empty for none.</param>
+    /// <param name="inputTax">Whether the company took the tax of a supplier off when the record counted.</param>
     /// <param name="gap">What is missing when there is no target.</param>
-    public DatevTarget? Find(DatevPurpose purpose, string caseKey, decimal percent, string? category, out (DatevGapCode Code, DatevSlot Slot) gap)
+    public DatevTarget? Find(DatevPurpose purpose, string caseKey, decimal percent, string? category, DatevInputTax inputTax, out (DatevGapCode Code, DatevSlot? Slot) gap)
     {
         ArgumentNullException.ThrowIfNull(caseKey);
         var taxCase = _profile.Case(caseKey);
-        if (_noInputTax && taxCase is { Direction: TaxDirection.Input, SelfAssessed: false } && caseKey != TaxCaseKeys.InputNone)
+        if (inputTax == DatevInputTax.Unknown && percent != 0m && IsDeductible(caseKey))
+        {
+            gap = (DatevGapCode.InputTaxUnclear, null);
+            return null;
+        }
+
+        var noInputTax = inputTax != DatevInputTax.Deducted;
+        if (noInputTax && IsDeductible(caseKey))
         {
             // the tax on the invoice is part of the price: an account or key that takes it off would be wrong
             (caseKey, percent, taxCase) = (TaxCaseKeys.InputNone, 0m, _profile.Case(TaxCaseKeys.InputNone));
@@ -83,7 +88,7 @@ public sealed class DatevAccountPlan
         }
 
         var key = KeyOf(row, taxCase, percent);
-        if (key is not null && !(_noInputTax && taxCase?.SelfAssessed == true && !row.Confirmed))
+        if (key is not null && !(noInputTax && taxCase?.SelfAssessed == true && !row.Confirmed))
         {
             return new DatevTarget(row.Account, key);
         }
@@ -91,6 +96,26 @@ public sealed class DatevAccountPlan
         // a row of its own for the case and rate can say it; for a category the row that names all three
         gap = (DatevGapCode.KeyMissing, isExpense && taxCase?.SelfAssessed != true ? new DatevSlot(purpose, caseKey, named, category) : new DatevSlot(purpose, caseKey, named));
         return null;
+    }
+
+    /// <summary>Whether a supplier billed the tax of <paramref name="caseKey"/> and a company that is no small business takes it off.</summary>
+    public bool IsDeductible(string caseKey) => _profile.Case(caseKey) is { Direction: TaxDirection.Input, SelfAssessed: false } && caseKey != TaxCaseKeys.InputNone;
+
+    /// <summary>
+    /// The tax a document states against the one DATEV works out of its bookings (amount and rate), per tax case and rate, where the two are not the same. Rounding per line gives a few cents; more
+    /// means that the tax does not fit the rate.
+    /// </summary>
+    public IReadOnlyList<DatevTaxDifference> TaxDifferences(IEnumerable<DatevAmount> amounts, DatevInputTax inputTax)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        return
+        [
+            .. amounts.Where(a => a.Tax is not null && a.Percent != 0m && _profile.Case(a.TaxCase)?.SelfAssessed != true && (inputTax == DatevInputTax.Deducted || !IsDeductible(a.TaxCase)))
+                .GroupBy(a => (a.TaxCase, a.Percent))
+                .Select(g => (g.Key.TaxCase, g.Key.Percent, Lines: g.Sum(a => a.Lines), Difference: g.Sum(a => a.Tax!.Value - Rounding.Commercial(a.Gross * a.Percent / (100m + a.Percent)))))
+                .Where(g => g.Difference != 0m)
+                .Select(g => new DatevTaxDifference(g.TaxCase, g.Percent, g.Difference, Math.Abs(g.Difference) <= Math.Max(0.02m, 0.01m * g.Lines))),
+        ];
     }
 
     /// <summary>What is wrong with <paramref name="row"/> for accounts of <paramref name="length"/> digits.</summary>

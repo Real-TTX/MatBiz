@@ -9,7 +9,7 @@ public sealed class DatevRulesTests
 {
     internal static readonly DateOnly October30 = new(2026, 10, 30);
 
-    internal static DatevAccountPlan Plan(DatevChart chart = DatevChart.Skr03, IEnumerable<DatevAccountRow>? more = null, bool noInputTax = false)
+    internal static DatevAccountPlan Plan(DatevChart chart = DatevChart.Skr03, IEnumerable<DatevAccountRow>? more = null)
     {
         var rows = DatevCharts.Of(chart).ToDictionary(a => a.Slot, a => new DatevAccountRow(a.Slot, a.Account, a.Automatic));
         foreach (var row in more ?? [])
@@ -17,7 +17,7 @@ public sealed class DatevRulesTests
             rows[row.Slot] = row;
         }
 
-        return new DatevAccountPlan(rows.Values, TaxProfiles.Germany, noInputTax);
+        return new DatevAccountPlan(rows.Values, TaxProfiles.Germany);
     }
 
     internal static DatevDocument Sale(string number, params DatevAmount[] amounts) => new()
@@ -121,15 +121,40 @@ public sealed class DatevRulesTests
     [Fact]
     public void A_small_business_takes_no_input_tax_off()
     {
-        var paper = Purchase("ER-1", new(TaxCaseKeys.Input, 19m, 119m, "goods"), new(TaxCaseKeys.Input, 7m, 10.70m, "rent"));
-        Assert.Equal(["119.00 H 70000/3200 ER-1", "10.70 H 70000/4210 ER-1"], Read(DatevRules.Document(paper, Plan(noInputTax: true))));
+        var paper = Purchase("ER-1", new(TaxCaseKeys.Input, 19m, 119m, "goods"), new(TaxCaseKeys.Input, 7m, 10.70m, "rent")) with { InputTax = DatevInputTax.None };
+        Assert.Equal(["119.00 H 70000/3200 ER-1", "10.70 H 70000/4210 ER-1"], Read(DatevRules.Document(paper, Plan())));
 
         // the account of the template would take the tax off that the company owes itself: a person has to say another one
         var acquired = Purchase("ER-2", new DatevAmount(TaxCaseKeys.InputIntraEu, 19m, 100m, "goods"));
-        Assert.Single(DatevRules.Document(acquired, Plan(noInputTax: true)).Gaps);
+        Assert.Single(DatevRules.Document(acquired with { InputTax = DatevInputTax.None }, Plan()).Gaps);
         Assert.Equal(["100.00 H 70000/3425 ER-2"], Read(DatevRules.Document(acquired, Plan())));
         var sale = Sale("RE-1", new DatevAmount(TaxCaseKeys.SmallBusiness, 0m, 80m));
-        Assert.Equal(["80.00 S 10000/8192 RE-1"], Read(DatevRules.Document(sale, Plan(noInputTax: true))));
+        Assert.Equal(["80.00 S 10000/8192 RE-1"], Read(DatevRules.Document(sale, Plan())));
+    }
+
+    [Fact]
+    public void An_input_tax_nobody_kept_is_a_gap_that_names_the_document()
+    {
+        var paper = Purchase("ER-1", new(TaxCaseKeys.Input, 19m, 119m, "goods"), new(TaxCaseKeys.InputNone, 0m, 5m, "rent")) with { InputTax = DatevInputTax.Unknown };
+        var gap = DatevRules.Document(paper, Plan()).Gaps.Single();
+        Assert.Equal((DatevGapCode.InputTaxUnclear, null, "ER-1"), (gap.Code, gap.Slot, gap.Number));
+
+        // a document without such a tax is booked, and so is the money for one that has it
+        Assert.Single(Read(DatevRules.Document(Purchase("ER-2", new DatevAmount(TaxCaseKeys.InputNone, 0m, 119m, "goods")) with { InputTax = DatevInputTax.Unknown }, Plan())));
+        var discount = Discount("ER-1", new TaxPart(TaxCaseKeys.Input, 19m, 2m, 0.38m, 2.38m));
+        Assert.Single(Read(DatevRules.Payment(Paid(119m, Money("ER-1", 119m)) with { InputTax = DatevInputTax.Unknown }, Plan())));
+        Assert.Equal(DatevGapCode.InputTaxUnclear, DatevRules.Payment(Paid(116.62m, Money("ER-1", 116.62m), discount) with { InputTax = DatevInputTax.Unknown }, Plan()).Gaps.Single().Code);
+        Assert.Equal(["116.62 H 1200/70000 ER-1", "2.38 S 70000/3730 ER-1"], Read(DatevRules.Payment(Paid(116.62m, Money("ER-1", 116.62m), discount) with { InputTax = DatevInputTax.None }, Plan())));
+    }
+
+    [Fact]
+    public void Each_document_of_a_payment_stands_on_its_own_account()
+    {
+        // the invoice was exported while everybody shared one account; the rest belongs to no document and goes to the customer
+        var payment = Received(130m, Money("RE-1", 100m) with { Party = "10000" }, Discount("RE-1", new TaxPart(TaxCaseKeys.Taxable, 19m, 2m, 0.38m, 2.38m)) with { Party = "10000" }) with { Party = "10007" };
+        Assert.Equal(["100.00 S 1200/10000 RE-1", "30.00 S 1200/10007", "2.38 H 10000/8736 RE-1"], Read(DatevRules.Payment(payment, Plan())));
+        Assert.Equal(DatevPurpose.DebtorCollective, DatevRules.Payment(payment with { Party = "" }, Plan()).Gaps.Single().Slot!.Purpose);
+        Assert.Empty(DatevRules.Payment(payment with { Party = "", Amount = 100m }, Plan()).Gaps);
     }
 
     [Fact]
@@ -181,12 +206,49 @@ public sealed class DatevRulesTests
     }
 
     [Fact]
-    public void A_tax_rounded_per_line_is_told()
+    public void A_tax_rounded_per_line_is_told_and_one_that_does_not_fit_the_rate_is_not_booked()
     {
-        var sale = Sale("RE-1", new DatevAmount(TaxCaseKeys.Taxable, 19m, 119m)) with { Tax = 19m };
-        Assert.Equal(0m, DatevRules.TaxDifference(sale, TaxProfiles.Germany));
-        Assert.Equal(-0.02m, DatevRules.TaxDifference(sale with { Tax = 18.98m }, TaxProfiles.Germany));
-        Assert.Equal(0m, DatevRules.TaxDifference(Purchase("ER-1", new DatevAmount(TaxCaseKeys.InputReverseCharge, 19m, 100m, "goods")), TaxProfiles.Germany));
+        static DatevAmount Taxed(decimal percent, decimal gross, decimal tax, int lines = 1) => new(TaxCaseKeys.Taxable, percent, gross, Tax: tax, Lines: lines);
+        DatevTaxDifference[] Of(DatevInputTax inputTax, params DatevAmount[] amounts) => [.. Plan().TaxDifferences(amounts, inputTax)];
+        Assert.Empty(Of(DatevInputTax.Deducted, Taxed(19m, 119m, 19m)));
+        Assert.Equal((-0.02m, true), (Of(DatevInputTax.Deducted, Taxed(19m, 119m, 18.98m)).Single().Difference, Of(DatevInputTax.Deducted, Taxed(19m, 119m, 18.98m)).Single().IsRounding));
+        Assert.Single(Read(DatevRules.Document(Sale("RE-1", Taxed(19m, 119m, 18.98m)), Plan())));
+
+        // a cent per line, not more
+        Assert.True(Of(DatevInputTax.Deducted, Taxed(19m, 119m, 19.08m, 8)).Single().IsRounding);
+        Assert.False(Of(DatevInputTax.Deducted, Taxed(19m, 119m, 19.08m, 7)).Single().IsRounding);
+
+        // two rates do not make up for each other
+        var both = Sale("RE-2", Taxed(19m, 119m, 24m), Taxed(7m, 107m, 2m));
+        Assert.Equal([5m, -5m], Of(DatevInputTax.Deducted, [.. both.Amounts]).Select(d => d.Difference));
+        var outcome = DatevRules.Document(both, Plan());
+        Assert.Equal((0, 0, 226m), (outcome.Bookings.Count, outcome.Gaps.Count, outcome.LeftOut.Single().Amount));
+
+        // no tax is taken out of what one owes oneself, nor by who takes none off
+        var wrong = new DatevAmount(TaxCaseKeys.Input, 19m, 110m, "goods", 10m, 1);
+        Assert.Empty(Of(DatevInputTax.Deducted, new DatevAmount(TaxCaseKeys.InputReverseCharge, 19m, 100m, "goods", 0m, 1)));
+        Assert.Empty(Of(DatevInputTax.None, wrong));
+        Assert.Equal((DatevPurpose.Expense, 110m), DatevRules.Document(Purchase("ER-1", wrong), Plan()).LeftOut.Single());
+
+        // the cash discount of such a document neither; the money is booked
+        var paid = DatevRules.Payment(Paid(107.8m, Money("ER-1", 107.8m), Discount("ER-1", new TaxPart(TaxCaseKeys.Input, 19m, 20m, 2m, 22m))), Plan());
+        Assert.Equal((1, (DatevPurpose.DiscountReceived, 22m)), (paid.Bookings.Count, paid.LeftOut.Single()));
+    }
+
+    [Theory]
+    [InlineData("DE 123456789", "DE123456789")]
+    [InlineData("GR123456789", "EL123456789")]
+    [InlineData("EL123456789", "EL123456789")]
+    [InlineData("XI123456789", "XI123456789")]
+    [InlineData("CHE-123.456.789", null)]
+    [InlineData("GB123456789", null)]
+    [InlineData("NO123456789MVA", null)]
+    public void The_columns_of_the_eu_hold_no_vat_id_of_another_country(string entered, string? expected)
+    {
+        var written = ExtfWriter.VatIdOf(entered);
+        Assert.Equal(expected, written is { } id ? id.Country + id.Number : null);
+        var supply = Sale("RE-1", new DatevAmount(TaxCaseKeys.EuService, 0m, 100m)) with { Destination = new DatevDestination("FR", entered) };
+        Assert.Equal(expected ?? string.Empty, DatevRules.Document(supply, Plan()).Bookings.Single().Destination);
     }
 
     [Fact]

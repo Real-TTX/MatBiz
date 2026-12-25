@@ -18,8 +18,8 @@
     }
     <mat-tab href="@TaxView.RatesPage" active="@(Model.Active == "Rates")">@L["tax.Tabs.Rates"]</mat-tab>
     <mat-tab href="@TaxView.CasesPage" active="@(Model.Active == "Cases")">@L["tax.Tabs.Cases"]</mat-tab>
-    @if (Host.Actor.Has(TaxModule.Export))
+    @if (TaxView.DatevHome(Host.Actor.Has) is { } datev)
     {
-        <mat-tab href="@With(TaxView.DatevPage)" active="@(Model.Active == "Datev")">@L["tax.Tabs.Datev"]</mat-tab>
+        <mat-tab href="@With(datev)" active="@(Model.Active == "Datev")">@L["tax.Tabs.Datev"]</mat-tab>
     }
 </mat-tabs>

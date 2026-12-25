@@ -131,6 +131,8 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
 
             // two who export at once: the lock lets one wait, the index holds whatever happens
             e.HasIndex(x => new { x.CompanyId, x.Kind, x.RecordAppId }).IsUnique().HasFilter("NOT \"Repeat\"");
+            e.HasIndex(x => new { x.CompanyId, x.Account });
+            e.Property(x => x.Account).HasMaxLength(Models.DatevAccount.AccountLength);
         });
     }
 }

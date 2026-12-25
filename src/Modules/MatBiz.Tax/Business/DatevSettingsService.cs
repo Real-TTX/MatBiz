@@ -4,6 +4,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Datev;
 using MatBiz.Domain.Tax;
+using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Fields;
 using MatBiz.Tax.Data;
 using MatBiz.Tax.Models;
@@ -14,9 +15,14 @@ namespace MatBiz.Tax.Business;
 
 /// <summary>The settings and accounts of a company as the export and other modules use them, read once per call.</summary>
 /// <param name="Setting">The settings; the defaults when nothing was saved.</param>
-/// <param name="Accounts">The accounts.</param>
+/// <param name="Rows">Every place that ever had an account.</param>
 /// <param name="Plan">Where an amount goes.</param>
-internal sealed record DatevBook(DatevSetting Setting, IReadOnlyList<DatevAccount> Accounts, DatevAccountPlan Plan);
+/// <param name="InputTax">Whether the tax of a supplier was taken off on a day.</param>
+internal sealed record DatevBook(DatevSetting Setting, IReadOnlyList<DatevAccount> Rows, DatevAccountPlan Plan, Func<DateOnly, DatevInputTax> InputTax)
+{
+    /// <summary>The accounts there are.</summary>
+    public IEnumerable<DatevAccount> Accounts => Rows.Where(r => r.Account.Length > 0);
+}
 
 /// <summary>
 /// The numbers of the tax adviser and the accounts of the company (S-02). The list has a place for everything the company can meet now (its tax cases and rates, cost categories, methods of payment);
@@ -51,7 +57,8 @@ public sealed class DatevSettingsService
         {
             Consultant = book.Setting.Consultant, Client = book.Setting.Client, FiscalYearStartMonth = book.Setting.FiscalYearStartMonth, AccountLength = book.Setting.AccountLength,
             Chart = book.Setting.Chart, PartyMode = book.Setting.PartyMode, DebtorFrom = book.Setting.DebtorFrom, CreditorFrom = book.Setting.CreditorFrom, TaxDayColumns = book.Setting.TaxDayColumns,
-            Accounts = book.Accounts.Count, ToCheck = book.Accounts.Count(a => !a.Confirmed), Parties = await _scope.Db.DatevParty.CountAsync(ct), Revision = book.Setting.Revision,
+            Accounts = book.Accounts.Count(), ToCheck = book.Accounts.Count(a => !a.Confirmed), Parties = await _scope.Db.DatevParty.CountAsync(ct), Revision = book.Setting.Revision,
+            AccountsRevision = book.Rows.Sum(r => r.Revision),
         };
     }
 
@@ -101,7 +108,7 @@ public sealed class DatevSettingsService
             }
 
             (row.Consultant, row.Client, row.FiscalYearStartMonth, row.AccountLength) = (input.Consultant, input.Client, input.FiscalYearStartMonth, input.AccountLength);
-            (row.Chart, row.PartyMode, row.DebtorFrom, row.CreditorFrom, row.TaxDayColumns) = (input.Chart, input.PartyMode, debtor, creditor, input.TaxDayColumns);
+            (row.PartyMode, row.DebtorFrom, row.CreditorFrom, row.TaxDayColumns) = (input.PartyMode, debtor, creditor, input.TaxDayColumns);
             await _scope.Db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -118,11 +125,11 @@ public sealed class DatevSettingsService
         DemandReading();
         var book = await BookAsync(ct);
         var names = await NamesAsync(ct);
-        var rows = book.Accounts.Select(a => (Slot: DatevSlot.Parse(a.Slot), Row: a)).Where(a => a.Slot is not null).ToDictionary(a => a.Slot!, a => a.Row);
+        var rows = book.Rows.Select(a => (Slot: DatevSlot.Parse(a.Slot), Row: a)).Where(a => a.Slot is not null).ToDictionary(a => a.Slot!, a => a.Row);
         var places = await PlacesAsync(names, ct);
         return
         [
-            .. places.Union(rows.Keys).Order(Comparer<DatevSlot>.Create((a, b) => Compare(names, a, b)))
+            .. places.Union(rows.Where(r => r.Value.Account.Length > 0).Select(r => r.Key)).Order(Comparer<DatevSlot>.Create((a, b) => Compare(names, a, b)))
                 .Select(slot => Dto(names, book.Setting, slot, rows.GetValueOrDefault(slot))),
         ];
     }
@@ -135,13 +142,13 @@ public sealed class DatevSettingsService
         var book = await BookAsync(ct);
         var names = await NamesAsync(ct);
         var slot = SlotOf(names, key) ?? throw TaxScope.NotFound();
-        return Dto(names, book.Setting, slot, book.Accounts.FirstOrDefault(a => a.Slot == slot.Key));
+        return Dto(names, book.Setting, slot, book.Rows.FirstOrDefault(a => a.Slot == slot.Key));
     }
 
     /// <summary>Saves accounts, each as confirmed by the one who saves it; one without a number is taken away. All of them or none.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>too_many</c>, at their fields <c>place_unknown</c>, <c>account_invalid</c>, <c>key_invalid</c>, <c>key_and_automatic</c>, <c>rate_missing</c> (an automatic account or a key
-    /// holds for one rate only), <c>conflict</c>.
+    /// <c>forbidden</c>, <c>too_many</c>, at their fields <c>place_unknown</c>, <c>account_invalid</c>, <c>account_taken</c> (a customer or supplier has the number of a collective account),
+    /// <c>key_invalid</c>, <c>key_and_automatic</c>, <c>rate_missing</c> (an automatic account or a key holds for one rate only), <c>conflict</c>.
     /// </exception>
     public async Task<IReadOnlyList<DatevAccountDto>> SaveAccountsAsync(IReadOnlyList<DatevAccountInput> accounts, CancellationToken ct = default)
     {
@@ -158,10 +165,16 @@ public sealed class DatevSettingsService
         {
             var setting = await HoldAsync(ct);
             var rows = await _scope.Db.DatevAccount.ToDictionaryAsync(a => a.Slot, StringComparer.Ordinal, ct);
+            var taken = await TakenAsync(ct);
             foreach (var input in accounts)
             {
                 var slot = SlotOf(names, input?.Key) ?? throw Error("place_unknown", "tax.Datev.Error.Place", nameof(input.Key));
                 var row = rows.GetValueOrDefault(slot.Key);
+                if (row is null && input!.Revision > 0)
+                {
+                    throw new BizConflictException(null);
+                }
+
                 if (row is not null && _scope.Db.Entry(row).State != EntityState.Added)
                 {
                     _scope.Db.ExpectRevision(row, input!.Revision);
@@ -170,17 +183,17 @@ public sealed class DatevSettingsService
                 var number = input!.Account?.Trim();
                 if (string.IsNullOrEmpty(number))
                 {
-                    if (row is not null)
-                    {
-                        _scope.Db.Remove(row);
-                        rows.Remove(slot.Key);
-                    }
-
+                    row?.Clear();
                     continue;
                 }
 
                 var key = input.TaxKey?.Trim() is { Length: > 0 } entered ? entered : null;
                 Check(new DatevAccountRow(slot, number, input.Automatic, key), names.Profile, setting.AccountLength);
+                if (IsTaken(slot, number, taken))
+                {
+                    throw Error("account_taken", "tax.Datev.Error.Taken", nameof(input.Account), number);
+                }
+
                 if (row is null)
                 {
                     rows[slot.Key] = row = new DatevAccount { Slot = slot.Key };
@@ -198,10 +211,14 @@ public sealed class DatevSettingsService
     }
 
     /// <summary>
-    /// Takes the accounts of a template in place of all there are, and its chart into the settings. None of them is confirmed. <see cref="DatevChart.None"/> takes every account away.
+    /// Takes the accounts of a template in place of all there are, and its chart into the settings: nothing else changes the chart. None of them is confirmed. <see cref="DatevChart.None"/> takes every
+    /// account away. A collective account whose number a customer or supplier has is left out.
     /// </summary>
-    /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public async Task<IReadOnlyList<DatevAccountDto>> ApplyTemplateAsync(DatevChart chart, CancellationToken ct = default)
+    /// <param name="chart">The template.</param>
+    /// <param name="revision">What <see cref="DatevSettingsDto.AccountsRevision"/> was when one saw the accounts; null checks nothing.</param>
+    /// <param name="ct">The cancellation.</param>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>conflict</c>.</exception>
+    public async Task<IReadOnlyList<DatevAccountDto>> ApplyTemplateAsync(DatevChart chart, long? revision = null, CancellationToken ct = default)
     {
         _scope.Demand(TaxModule.Read);
         _scope.Demand(TaxModule.Manage);
@@ -209,15 +226,34 @@ public sealed class DatevSettingsService
         await using (var transaction = await _scope.Db.Database.BeginTransactionAsync(ct))
         {
             var setting = await HoldAsync(ct);
-            _scope.Db.RemoveRange(await _scope.Db.DatevAccount.ToListAsync(ct));
-            await _scope.Db.SaveChangesAsync(ct);
+            var rows = await _scope.Db.DatevAccount.ToDictionaryAsync(a => a.Slot, StringComparer.Ordinal, ct);
+            if (revision is { } seen && rows.Values.Sum(r => r.Revision) is var now && now != seen)
+            {
+                throw new BizConflictException(now);
+            }
+
+            // in place, so that the revision of a place rises and a form from before does not fit any more
+            foreach (var row in rows.Values)
+            {
+                row.Clear();
+            }
+
+            var taken = await TakenAsync(ct);
             foreach (var account in DatevCharts.Of(chart))
             {
                 var number = DatevAccountPlan.Fit(account.Account, setting.AccountLength + (DatevAccountPlan.IsPersonal(account.Slot.Purpose) ? 1 : 0))!;
-                if (DatevAccountPlan.Check(new DatevAccountRow(account.Slot, number, account.Automatic), profile, setting.AccountLength) == DatevAccountError.None)
+                if (DatevAccountPlan.Check(new DatevAccountRow(account.Slot, number, account.Automatic), profile, setting.AccountLength) != DatevAccountError.None || IsTaken(account.Slot, number, taken))
                 {
-                    _scope.Db.Add(new DatevAccount { Slot = account.Slot.Key, Account = number, Automatic = account.Automatic });
+                    continue;
                 }
+
+                if (!rows.TryGetValue(account.Slot.Key, out var row))
+                {
+                    row = new DatevAccount { Slot = account.Slot.Key };
+                    _scope.Db.Add(row);
+                }
+
+                (row.Account, row.Automatic) = (number, account.Automatic);
             }
 
             setting.Chart = chart;
@@ -236,9 +272,32 @@ public sealed class DatevSettingsService
         _scope.RequireCompany();
         var setting = await _scope.Db.DatevSetting.AsNoTracking().FirstOrDefaultAsync(ct) ?? new DatevSetting();
         var accounts = await _scope.Db.DatevAccount.AsNoTracking().ToListAsync(ct);
-        var rows = accounts.Select(a => (Slot: DatevSlot.Parse(a.Slot), Row: a)).Where(a => a.Slot is not null)
+        var rows = accounts.Where(a => a.Account.Length > 0).Select(a => (Slot: DatevSlot.Parse(a.Slot), Row: a)).Where(a => a.Slot is not null)
             .Select(a => new DatevAccountRow(a.Slot!, a.Row.Account, a.Row.Automatic, a.Row.TaxKey, a.Row.Confirmed));
-        return new DatevBook(setting, accounts, new DatevAccountPlan(rows, await _scope.ProfileAsync(ct), (await _scope.CompanyAsync(ct)).SmallBusiness));
+        return new DatevBook(setting, accounts, new DatevAccountPlan(rows, await _scope.ProfileAsync(ct)), await InputTaxAsync(ct));
+    }
+
+    /// <summary>
+    /// Whether the tax of a supplier was taken off on a day. The switch "small business" of the company has no date (S-04): a period whose return was kept goes by what it was kept with, as the return
+    /// itself does. For the others a company that is no small business now takes it off; one that is may have done so before.
+    /// </summary>
+    private async Task<Func<DateOnly, DatevInputTax>> InputTaxAsync(CancellationToken ct)
+    {
+        var small = (await _scope.CompanyAsync(ct)).SmallBusiness;
+        var kept = (await _scope.Db.Return.AsNoTracking().Select(r => new { r.Year, r.Period, r.Sequence, r.NoInputTax }).ToListAsync(ct))
+            .GroupBy(r => (r.Year, r.Period)).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Sequence)!.NoInputTax);
+        return day =>
+        {
+            foreach (var kind in day.Year is < 2000 or > 2999 ? [] : Enum.GetValues<TaxPeriodKind>())
+            {
+                if (kept.TryGetValue((day.Year, TaxPeriod.Of(day, kind).Key), out var none))
+                {
+                    return none ? DatevInputTax.None : DatevInputTax.Deducted;
+                }
+            }
+
+            return small ? DatevInputTax.Unknown : DatevInputTax.Deducted;
+        };
     }
 
     /// <summary>What a place is called: "Erloese: Steuerpflichtig, 19 %".</summary>
@@ -297,12 +356,12 @@ public sealed class DatevSettingsService
         return new DatevAccountDto
         {
             Key = slot.Key, Purpose = slot.Purpose, Name = NameOf(names, slot), CaseKey = slot.CaseKey, Percent = slot.Percent, CostCategory = slot.CostCategory, PaymentMethod = slot.PaymentMethod,
-            Account = row?.Account, Automatic = row?.Automatic ?? false, TaxKey = row?.TaxKey, UsualTaxKey = usual, Confirmed = row?.Confirmed ?? false,
-            Source = row is { Confirmed: false } ? DatevCharts.Of(setting.Chart).FirstOrDefault(a => a.Slot == slot)?.Source : null,
+            Account = row is { Account.Length: > 0 } ? row.Account : null, Automatic = row?.Automatic ?? false, TaxKey = row?.TaxKey, UsualTaxKey = usual, Confirmed = row?.Confirmed ?? false,
+            Source = row is { Confirmed: false, Account.Length: > 0 } ? DatevCharts.Of(setting.Chart).FirstOrDefault(a => a.Slot == slot)?.Source : null,
 
             // without the first two something is left out; the others only say more exactly what a wider place says already
             Optional = slot.Purpose is DatevPurpose.WriteOff or DatevPurpose.Fee || (slot.CaseKey is not null && (slot.CostCategory is not null || slot.Purpose is DatevPurpose.DiscountGranted or DatevPurpose.DiscountReceived)),
-            Revision = row?.Revision,
+            Revision = row?.Revision ?? 0,
         };
     }
 
@@ -425,6 +484,12 @@ public sealed class DatevSettingsService
         return row;
     }
 
+    /// <summary>The numbers customers and suppliers have for good.</summary>
+    private async Task<HashSet<int>> TakenAsync(CancellationToken ct) => [.. await _scope.Db.DatevParty.AsNoTracking().Select(p => p.Account).ToListAsync(ct)];
+
+    /// <summary>Whether a collective account would be the account of one customer or supplier: everybody without a contact would be booked on it.</summary>
+    private static bool IsTaken(DatevSlot slot, string number, HashSet<int> taken) => DatevAccountPlan.IsPersonal(slot.Purpose) && taken.Contains(int.Parse(number, NumberStyles.None, CultureInfo.InvariantCulture));
+
     private async Task RefitAsync(int length, CancellationToken ct)
     {
         if (await _scope.Db.DatevParty.AnyAsync(ct))
@@ -432,7 +497,7 @@ public sealed class DatevSettingsService
             throw Error("length_fixed", "tax.Datev.Error.LengthFixed", nameof(DatevSettingsInput.AccountLength));
         }
 
-        foreach (var row in await _scope.Db.DatevAccount.ToListAsync(ct))
+        foreach (var row in await _scope.Db.DatevAccount.Where(a => a.Account != string.Empty).ToListAsync(ct))
         {
             var digits = length + (DatevSlot.Parse(row.Slot) is { } slot && DatevAccountPlan.IsPersonal(slot.Purpose) ? 1 : 0);
             row.Account = DatevAccountPlan.Fit(row.Account, digits) ?? throw Error("length_too_short", "tax.Datev.Error.LengthShort", nameof(DatevSettingsInput.AccountLength), row.Account);

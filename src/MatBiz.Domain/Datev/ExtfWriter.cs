@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MatBiz.Domain.Tax;
 
 namespace MatBiz.Domain.Datev;
 
@@ -174,11 +175,11 @@ public static class ExtfWriter
         return text.ToString();
     }
 
-    /// <summary>A VAT ID as country and number: Greece as EL and Northern Ireland as XI, as the file wants it; null for none.</summary>
+    /// <summary>A VAT ID of the EU as country and number: Greece as EL and Northern Ireland as XI, as the file wants it; null for none and for a number of another country (CHE, GB).</summary>
     public static (string Country, string Number)? VatIdOf(string? vatId)
     {
         var text = string.Concat((vatId ?? string.Empty).ToUpperInvariant().Where(char.IsAsciiLetterOrDigit));
-        if (text.Length < 3 || !char.IsAsciiLetterUpper(text[0]) || !char.IsAsciiLetterUpper(text[1]))
+        if (text.Length < 3 || !(EuCountries.Contains(text[..2]) || text.StartsWith("XI", StringComparison.Ordinal)))
         {
             return null;
         }

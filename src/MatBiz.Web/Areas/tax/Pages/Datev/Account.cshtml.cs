@@ -16,7 +16,7 @@ public sealed class AccountModel(DatevSettingsService settings, IBizHost host) :
     [BindProperty(SupportsGet = true)]
     public string? Key { get; set; }
 
-    /// <summary>The revision of the account when the form was drawn; 0 for none.</summary>
+    /// <summary>The revision of the account when the form was drawn; 0 when there never was one.</summary>
     [BindProperty]
     public long Revision { get; set; }
 
@@ -44,7 +44,7 @@ public sealed class AccountModel(DatevSettingsService settings, IBizHost host) :
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(async () =>
     {
         await LoadAsync(ct);
-        (Account, Automatic, TaxKey, Revision) = (Place.Account, Place.Automatic, Place.TaxKey, Place.Revision ?? 0);
+        (Account, Automatic, TaxKey, Revision) = (Place.Account, Place.Automatic, Place.TaxKey, Place.Revision);
         return Page();
     });
 
@@ -57,7 +57,7 @@ public sealed class AccountModel(DatevSettingsService settings, IBizHost host) :
                 return Page();
             }
 
-            var accounts = await settings.SaveAccountsAsync([new DatevAccountInput(Place.Key, Account, IsTaxed && Automatic, IsTaxed ? TaxKey : null, Revision == 0 ? null : Revision)], ct);
+            var accounts = await settings.SaveAccountsAsync([new DatevAccountInput(Place.Key, Account, IsTaxed && Automatic, IsTaxed ? TaxKey : null, Revision)], ct);
             if (next)
             {
                 // on from here; what was passed over is not offered again

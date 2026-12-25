@@ -16,7 +16,6 @@
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Consultant" label="@L["tax.Datev.Consultant"]" hint="@L["tax.Datev.Consultant.Hint"]" value="@Model.Consultant" inputmode="numeric" maxlength="7" autocomplete="off" />
             <mat-field name="Client" label="@L["tax.Datev.Client"]" value="@Model.Client" inputmode="numeric" maxlength="5" autocomplete="off" />
-            <mat-field name="Chart" kind="select" label="@L["tax.Datev.Chart"]" value="@Model.Chart" options="Model.Charts" />
             <mat-field name="FiscalYearStartMonth" kind="select" label="@L["tax.Datev.FiscalYear"]" value="@Model.FiscalYearStartMonth" options="Model.Months" />
             @if (Model.HasParties)
             {
@@ -30,6 +29,12 @@
             <mat-field name="DebtorFrom" label="@L["tax.Datev.DebtorFrom"]" value="@Model.DebtorFrom" inputmode="numeric" maxlength="9" autocomplete="off" />
             <mat-field name="CreditorFrom" label="@L["tax.Datev.CreditorFrom"]" value="@Model.CreditorFrom" inputmode="numeric" maxlength="9" autocomplete="off" />
             <mat-field name="TaxDayColumns" kind="switch" label="@L["tax.Datev.TaxDayColumns"]" hint="@L["tax.Datev.TaxDayColumns.Hint"]" value="@(Model.TaxDayColumns ? "true" : "false")" full />
+        </div>
+    </div>
+    <div class="mat-card" id="datev-chart" data-chart="@Model.Chart">
+        <div class="mat-card__body mat-row mat-flex-wrap mat-gap-2">
+            <span class="mat-flex-grow">@L["tax.Datev.ChartIs", L["tax.Datev.Chart." + Model.Chart].Value]</span>
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.DatevAccountsPage">@L["tax.Datev.Accounts"]</a>
         </div>
     </div>
     <mat-buttons save="@L["tax.Datev.Save"].Value" back="@Model.BackHref" />

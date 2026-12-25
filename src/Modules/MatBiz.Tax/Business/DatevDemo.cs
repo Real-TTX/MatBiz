@@ -22,8 +22,8 @@ public sealed class DatevDemo(DatevSettingsService settings) : IDemoData
             return;
         }
 
-        await settings.SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1, Chart = DatevChart.Skr03 }, ct: ct);
-        await settings.ApplyTemplateAsync(DatevChart.Skr03, ct);
+        await settings.SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1 }, ct: ct);
+        await settings.ApplyTemplateAsync(DatevChart.Skr03, ct: ct);
 
         // money that is on its way (1360 "Geldtransit" of the list the template comes from), the bank account for a payment without a method, goods for a cost without a category
         await settings.SaveAccountsAsync(

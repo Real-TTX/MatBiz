@@ -15,10 +15,10 @@ internal sealed class DatevAccounts(TaxScope scope, DatevSettingsService setting
     public async Task<DatevChart> ChartAsync(CancellationToken ct = default) => (await BookAsync(ct)).Setting.Chart;
 
     public async Task<DatevTarget?> RevenueAsync(string caseKey, decimal percent, CancellationToken ct = default) =>
-        (await BookAsync(ct)).Plan.Find(DatevPurpose.Revenue, caseKey, percent, null, out _);
+        (await BookAsync(ct)).Plan.Find(DatevPurpose.Revenue, caseKey, percent, null, DatevInputTax.Deducted, out _);
 
-    public async Task<DatevTarget?> ExpenseAsync(string? costCategory, string caseKey, decimal percent, CancellationToken ct = default) =>
-        (await BookAsync(ct)).Plan.Find(DatevPurpose.Expense, caseKey, percent, costCategory, out _);
+    public async Task<DatevTarget?> ExpenseAsync(string? costCategory, string caseKey, decimal percent, DateOnly taxDay, CancellationToken ct = default) =>
+        await BookAsync(ct) is var book ? book.Plan.Find(DatevPurpose.Expense, caseKey, percent, costCategory, book.InputTax(taxDay), out _) : null;
 
     public async Task<string?> MoneyAsync(string? paymentMethod, CancellationToken ct = default) => (await BookAsync(ct)).Plan.Plain(DatevPurpose.Money, paymentMethod);
 

@@ -624,18 +624,21 @@ Codes: `period_invalid`, `no_form`, `period_not_over`, `period_overlaps` (Monat 
 
 DATEV-Export (S-02), alles unter `tax/datev`. Einstellungen und Konten liest, wer `tax.export` oder `tax.manage` hat; ändern braucht `tax.manage`, Vorschau und Export `tax.export`.
 
-- `GET/PUT settings` (`DatevSettingsDto`, `DatevSettingsInput`, `revision`): Berater- und Mandantennummer, Kontenrahmen, Beginn des Wirtschaftsjahres, Stellen der Sachkonten, `partyMode`
+- `GET/PUT settings` (`DatevSettingsDto`, `DatevSettingsInput`, `revision`): Berater- und Mandantennummer, Beginn des Wirtschaftsjahres, Stellen der Sachkonten, `partyMode`
   (`Collective`: ein Sammelkonto, `Individual`: je Kontakt eine Nummer, vergeben beim ersten Export, danach fest). Andere Stellen ziehen die Konten mit; sobald es eigene Nummern gibt, bleiben sie.
+  `chart` steht nur in der Antwort: der Kontenrahmen kommt allein mit einer Vorlage.
 - `GET/PUT accounts` (`DatevAccountDto`, Liste von `DatevAccountInput`): die Zuordnung. `key` nennt die Stelle (`Revenue~taxable~19~~`, `Money~~~~card`; `-` heißt „ohne"), `account: null` nimmt das
-  Konto weg. Was gespeichert wird, ist `confirmed`. `POST accounts/template` ersetzt alle durch `Skr03`, `Skr04` oder `None`; `source` nennt, woher die Nummer stammt.
+  Konto weg. `revision` ist die gelesene, `0` ohne Konto; ohne `revision` wird nichts verglichen. Was gespeichert wird, ist `confirmed`. Ein Sammelkonto darf nicht die Nummer eines Kunden oder
+  Lieferanten haben. `POST accounts/template` (`chart`, `revision` = `accountsRevision` der Einstellungen) ersetzt alle durch `Skr03`, `Skr04` oder `None` und setzt den Kontenrahmen;
+  `source` nennt, woher die Nummer stammt.
 - `GET preview?from=&to=&sources=&includeExported=` (`DatevPreviewDto`): höchstens ein Jahr, nach dem Datum der Belege. `gaps` verhindern den Export (`key` nennt das fehlende Konto), `leftOut` steht
-  nicht in der Datei (`currency`, `write_off`, `fee`, `prepaid`), `notices` halten nichts an (`accounts_to_check`, `tax_differs`, `paper`: Belegdatei fehlt, `small_business`, `tax_day`, `earlier`). Eine Quelle braucht das Recht, ihre Belege zu
-  lesen; ohne `sources` sind es alle erlaubten.
+  nicht in der Datei (`currency`, `write_off`, `fee`, `prepaid`, `tax`: die Steuer passt nicht zum Satz), `notices` halten nichts an (`accounts_to_check`, `tax_differs`: um Cent, `paper`: Belegdatei
+  fehlt, `tax_day`, `earlier`). Eine Quelle braucht das Recht, ihre Belege zu lesen, `Payments` auch `invoicing.read`; ohne `sources` sind es alle erlaubten.
 - `GET/POST exports` (`DatevRange`, `DatevExportDto`), `GET exports/{id}/file` (ZIP: je Monat ein Buchungsstapel, Debitoren und Kreditoren, `Belege/`, eine Liste dessen, was fehlt). Ein Vorgang wird
   einmal exportiert, mit `includeExported` noch einmal.
 
 Codes dazu: `gaps`, `nothing_to_export`, `range_invalid`, `sources_missing`, `consultant_invalid`, `client_invalid`, `month_invalid`, `length_invalid`, `length_fixed`, `length_too_short`,
-`number_out_of_range`, `place_unknown`, `account_invalid`, `key_invalid`, `key_and_automatic`, `rate_missing`, `too_many`.
+`number_out_of_range`, `place_unknown`, `account_invalid`, `account_taken`, `key_invalid`, `key_and_automatic`, `rate_missing`, `too_many`.
 
 ### `staff` (Personal, E-13)
 
