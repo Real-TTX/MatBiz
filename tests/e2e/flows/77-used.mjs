@@ -30,6 +30,19 @@ export default async function used({ page, base, view, check, shot, noOverflow, 
     await page.waitForSelector('dialog[open] button[value="ok"]');
     await go('dialog[open] button[value="ok"]');
   };
+  // what of the month is margin in the return: the entries below its fields, over every page
+  const taxed = async month => {
+    const rows = new Map();
+    for (let number = 1, before = -1; rows.size > before; number++) {
+      before = rows.size;
+      await page.goto(`${base}/tax/Fields?period=${month}&field=81&current=true&page=${number}`, { waitUntil: 'networkidle' });
+      for (const row of await page.$$eval('#tax-field tr[data-document]', all => all.map(r => ({ ...r.dataset, text: r.textContent.replace(/\s+/g, ' ') })))) {
+        rows.set(row.document + row.case + row.text, row);
+      }
+    }
+
+    return [...rows.values()].filter(r => r.case === 'margin');
+  };
   const state = () => page.getAttribute('[data-doc-state]', 'data-doc-state');
 
   // the module is an extension: the demo switched it on beside the running app, which may not know it yet
@@ -131,9 +144,28 @@ export default async function used({ page, base, view, check, shot, noOverflow, 
   const entry = page.locator('#used-entries tbody tr', { hasText: billed });
   check(await entry.locator('[data-entry-margin="200.00"]').count() === 1 && (await entry.textContent()).includes('31,93'), 'the margin is 200,00 € with 31,93 € tax');
   await picture('used-margins');
+
+  // the same tax stands in the return of the month: the other view sells beside this one, so both are read until nothing came in between
+  const month = (await page.getAttribute('#used-period', 'data-from')).slice(0, 7);
+  let [shown, returned] = ['', []];
+  for (let round = 0; round < 5; round++) {
+    const before = await page.getAttribute('[data-total="vat"]', 'data-value');
+    returned = await taxed(month);
+    await page.goto(`${base}${list}/Margins`, { waitUntil: 'networkidle' });
+    shown = await page.getAttribute('[data-total="vat"]', 'data-value');
+    if (shown === before) break;
+  }
+
+  const owed = returned.reduce((sum, r) => sum + Number(r.tax), 0).toFixed(2);
+  check(owed === shown, `the return of ${month} has the tax of the margins (${owed}, ${shown})`);
+  check(returned.some(r => r.text.includes(billed) && r.base === '168.07' && r.tax === '31.93'), `the invoice counts there with 168,07 € and 31,93 €`);
+  await open(`/tax/Fields?period=${month}&field=81&current=true`);
+  check(await page.locator('[data-case="margin"]').count() > 0, 'the field shows the margins');
+  await picture('used-return');
+  await open(`${list}/Margins`);
   const csv = await page.request.get(base + await page.getAttribute('[data-used-export]', 'href'));
   check(csv.status() === 200 && (await csv.text()).includes(billed), `the CSV names the invoice (${csv.status()})`);
-  check(await page.locator('[data-by]').count() === 2, 'by supply or by document date');
+  check(await page.locator('[data-by]').count() === 3 && await page.locator('[data-by].is-active').getAttribute('data-by') === 'TaxDay', 'by the day of the return, by supply or by document date');
   await open(`${list}/Margins?period=quarter`);
   await go('#used-previous');
   check(await noOverflow(page), `an earlier quarter fits ${view.width} px`);
