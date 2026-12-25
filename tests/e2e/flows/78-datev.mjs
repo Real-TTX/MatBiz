@@ -61,9 +61,9 @@ export default async function datev({ page, base, view, check, shot, noOverflow,
     await fits('an account');
     await page.fill('[name="Account"]', '1360');
     await go('[data-save-next]');
-    check(new URL(page.url()).searchParams.get('key') === 'Money~~~~cash', `"save and next" goes on to the next one to check (${page.url()})`);
+    check(new URL(page.url()).searchParams.get('key') === 'Money~~~~direct-debit', `"save and next" goes on to the next one to check (${page.url()})`);
     await go('[data-save]');
-    check(await page.getAttribute('[data-slot="Money~~~~cash"]', 'data-confirmed') === 'true', 'saving confirms an account of the template');
+    check(await page.getAttribute('[data-slot="Money~~~~direct-debit"]', 'data-confirmed') === 'true', 'saving confirms an account of the template');
     await open('/tax/Datev/Account?key=Revenue~export~~~');
     await picture('datev-account');
     for (const [key, account] of [['Money~~~~-', '1200'], ['Expense~~~-~', '3200'], ['Money~~~~transfer', '']]) {

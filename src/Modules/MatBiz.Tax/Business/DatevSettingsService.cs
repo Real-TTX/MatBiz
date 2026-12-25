@@ -250,20 +250,18 @@ public sealed class DatevSettingsService
 
     // ------------------------------------------------------------------------------------------------------------- helpers
 
-    /// <summary>The words for the parts of a place.</summary>
+    /// <summary>The words for the parts of a place, and the order the company gave its lists; values switched off are among them, for old documents have them.</summary>
     private sealed record SlotNames(TaxProfile Profile, IReadOnlyDictionary<string, string> Categories, IReadOnlyList<string> CategoryOrder, IReadOnlyDictionary<string, string> Methods, IReadOnlyList<string> MethodOrder);
 
     private async Task<SlotNames> NamesAsync(CancellationToken ct)
     {
         var lookups = _scope.Services.GetRequiredService<ILookups>();
-        var categories = await lookups.LabelsAsync(CostCategories, ct);
-        var methods = new Dictionary<string, string>(await lookups.LabelsAsync(PaymentsNames.MethodLookup, ct), StringComparer.Ordinal);
-        foreach (var (key, label) in await lookups.LabelsAsync(SupplierMethods, ct))
-        {
-            methods.TryAdd(key, label);
-        }
+        var categories = await lookups.ValuesAsync(CostCategories, true, ct);
 
-        return new SlotNames(await _scope.ProfileAsync(ct), categories, [.. categories.Keys], methods, [.. methods.Keys]);
+        // the ways to pay suppliers are a list of their own: what both call the same is one place
+        var methods = (await lookups.ValuesAsync(PaymentsNames.MethodLookup, true, ct)).Concat(await lookups.ValuesAsync(SupplierMethods, true, ct)).DistinctBy(m => m.Key).ToList();
+        return new SlotNames(await _scope.ProfileAsync(ct), categories.ToDictionary(c => c.Key, c => c.Label, StringComparer.Ordinal), [.. categories.Select(c => c.Key)],
+            methods.ToDictionary(m => m.Key, m => m.Label, StringComparer.Ordinal), [.. methods.Select(m => m.Key)]);
     }
 
     /// <summary>The places the company can meet now: its active tax cases with the rates of today, its cost categories and its methods of payment.</summary>

@@ -355,6 +355,10 @@ public sealed class DatevExportTests(TaxFactory app)
             Assert.Equal((key, code), (key, await RefusedAsync(() => SettingsAsync(admin, s => s.SaveAccountsAsync([new DatevAccountInput(key, account, automatic, taxKey)])))));
         }
 
+        // in the order of the value list
+        Assert.Equal(
+            ["transfer", "cash", "card", "direct-debit", "online"],
+            (await SettingsAsync(admin, s => s.AccountsAsync())).Where(a => a.Purpose == DatevPurpose.Money && a.PaymentMethod!.Length > 0).Select(a => a.PaymentMethod));
         var known = await SettingsAsync(admin, s => s.AccountAsync(revenue));
         Assert.Equal(("8400", true, false), (known.Account, known.Automatic, known.Confirmed));
         Assert.StartsWith("https://", (await SettingsAsync(admin, s => s.AccountAsync("Revenue~export~~~"))).Source, StringComparison.Ordinal);
