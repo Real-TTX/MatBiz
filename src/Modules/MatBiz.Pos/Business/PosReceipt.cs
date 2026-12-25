@@ -1,4 +1,3 @@
-using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Pos;
@@ -6,6 +5,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Pos;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Texts;
 using MatBiz.Rendering;
 
@@ -120,7 +120,7 @@ internal sealed class PosReceiptPrint(SaleWork work) : IPrintCustomizer
 
         string Money(decimal amount) => PosScope.Money(amount, document.Currency, language);
         var facts = print.Facts.ToList();
-        facts.Add(new PrintFact(T("pos.Receipt.Time"), paper.At.ToString("t", CultureInfo.GetCultureInfo(PrintDocumentBuilder.CultureOf(language)))));
+        facts.Add(new PrintFact(T("pos.Receipt.Time"), paper.At.ToString("t", HomeClock.CultureOf(language))));
         facts.Add(new PrintFact(T("pos.Receipt.Register"), paper.Register));
         if (paper.Reason is { } reason)
         {

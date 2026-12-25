@@ -83,7 +83,7 @@ public sealed class KeyModel(RegisterService registers, SaleService sales, IBizH
             var mine = new PosKeyInput(item, Label, Group, Stored?.SortOrder ?? last + 10, EveryRegister) { Id = Stored?.Id };
             await SaveAsync(Stored is null ? [.. Keys.Select(Same), mine] : [.. Keys.Select(k => k.Id == Stored.Id ? mine : Same(k))], ct);
             Flash(Text.T("pos.Flash.KeySaved"));
-            return Redirect(Back);
+            return Redirect(TillPage);
         },
         async () => await LoadAsync(ct) ? Page() : NotFound());
 
@@ -98,11 +98,11 @@ public sealed class KeyModel(RegisterService registers, SaleService sales, IBizH
 
             await SaveAsync([.. Keys.Where(k => k.Id != Id).Select(Same)], ct);
             Flash(Text.T("pos.Flash.KeyRemoved"));
-            return Redirect(Back);
+            return Redirect(TillPage);
         },
         async () => await LoadAsync(ct) ? Page() : NotFound());
 
-    private string Back => PosModule.RegisterPage + "?id=" + Register.ToString("D");
+    private string TillPage => PosModule.RegisterPage + "?id=" + Register.ToString("D");
 
     private static PosKeyInput Same(PosKeyDto key) => new(key.ItemId, key.OwnLabel, key.Group, key.SortOrder, key.EveryRegister) { Id = key.Id };
 

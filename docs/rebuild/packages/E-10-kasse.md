@@ -137,3 +137,52 @@ Schema `pos`, Standardspalten aus `BizDbContext`.
   Umsatzquellen; fehlt sie, entsteht ein Vorschlagspaket, und bis dahin liefert der Tagesabschluss die Summen je Steuersatz als CSV.
 - Steuersätze kommen über die Satzklasse des Artikels aus der Steuer-Engine (`restaurant-food`, `standard`: Daten, kein Code).
   `SalePayment.Kind` ist eine feste Liste (Wechselgeld, Kassenbestand); `Method` nennt dazu einen Wert der Werteliste `payments.method`.
+
+## Umsetzung
+
+Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `MatBiz.Contracts/Pos` (0.64.0, Domain 0.37.0, Rendering 0.11.0), Seiten `Areas/pos`, API `Api/pos` (Beschreibung in `docs/API.md`).
+
+### Ein Verkauf, ein Bon
+
+- `SaleService.CompleteAsync` schreibt Bon, `Sale`, `SalePayment` und Ereignis in **einer** Transaktion (`IDocuments.TogetherAsync`, das Modul tritt der Verbindung bei). Bricht etwas ab, ist auch die Nummer
+  nicht verbraucht, und es bleibt kein Entwurf liegen; das Aufräumen beim Abschluss entfällt deshalb.
+- Der Schlüssel des Verkaufs (`Idempotency-Key`, auf der Seite der Schlüssel des Warenkorbs) ist je Firma eindeutig und trägt den Fingerabdruck des Warenkorbs. Derselbe Schlüssel mit demselben Korb antwortet mit
+  dem Verkauf, der schon da ist, mit einem anderen mit `key_reused`.
+- Die Zeile der offenen Schicht ist gesperrt, solange ein Verkauf geschrieben wird: Verkauf, Einlage und Abschluss derselben Kasse kommen nacheinander. Zwei Kassen teilen nur den Nummernkreis.
+- `total` ist der Betrag, den der Kunde gesehen hat. Hat sich ein Preis geändert, wird nichts verkauft (`total_changed`).
+- Einen Kassenbon legt nur die Kasse an (`PosReceiptHandler`): Der Belegkern lehnt Anlegen, Ausstellen und Stornieren außerhalb eines Verkaufs ab.
+- `Sale.AppId` ist die Id des Belegs; eine eigene Spalte `DocumentId` gibt es nicht. Verkauf, Zahlung, Bewegung und abgeschlossene Schicht lassen sich auch im Code nicht ändern (`PosDbContext`), nur der Stand der
+  Lagerbuchung.
+
+### Entscheidungen
+
+- **Zahlungen** stehen in `pos.SalePayment`, nicht in `payments`: Dort würde Geld ohne offenen Posten zum Guthaben des Kunden. Das Feld `Method` entfiel, `Kind` genügt.
+- **Rückgeld** nur aus Bargeld. In der Schweiz rundet der Belegkern den Bon auf 5 Rappen, Bargeld geht nur in diesen Schritten; auch wer mit Karte zahlt, zahlt den gerundeten Betrag.
+- **Steuer** immer der Fall des Inlands, Preise brutto, Sprache der Firma. Kleinunternehmer: der Bon weist keine Steuer aus und nennt den Grund.
+- **Gebrauchtware** (`used`) lehnt die Kasse ab („geht nur mit Rechnung“): Differenzbesteuerung und Verkäuferdaten kennt der Bon nicht.
+- **Seriennummern und Chargen** (`tracking`) fragt die Kasse beim Hinzufügen ab; ohne sie lässt sich nicht bezahlen, eine Nummer, die nicht da ist, lehnt die Ausstellung ab. Zwei Kassen können dasselbe Stück nicht
+  verkaufen: Der Artikel ist während des Verkaufs gesperrt, und wartet noch eine Buchung, wird sie zuerst nachgeholt (`busy`, wenn das nicht geht).
+- **Bestand** bucht `PosStock` nach der Transaktion über `IStockBooking` (Quelle: der Verkauf, Schlüssel `goods`). Der Verkauf merkt sich, dass seine Ware wartet; nachgeholt wird beim nächsten Verkauf, beim Öffnen und
+  Schließen, beim Einschalten und alle 5 Minuten. Ein eigener Ereignis-Handler, wie im Plan, hätte die Zusage „genau einmal“ nicht verbessert. Der Lagerort steht am Verkauf, damit ein Storno dorthin zurückgeht.
+- **Storno** nur ganz, mit Grund, in der Schicht, die an derselben Kasse gerade offen ist; das Geld geht zurück, wie es kam, und nur, wenn so viel Bargeld da ist. Zweimal gerufen gibt es einen Gegenbon.
+- **Abschluss**: Die Seite sagt beim Zählen nicht, was da sein sollte. `entries` schützt vor einem Verkauf, der während des Zählens dazukam. Die Nummer zählt die Kasse selbst (`Register.LastClosing`, in der
+  Transaktion des Abschlusses) statt eines Nummernkreises, weil sie je Kasse läuft. Der Bericht liegt fertig in der Schicht.
+- **TSE (X-05)**: `IReceiptSigner` wird vor dem Ausstellen gefragt, die Antwort steht in `Sale.SignatureData`, ihre Zeilen auf dem Bon. Ohne Gerät ist in DE jeder Bon Übung; ein Storno dazu bleibt es auch, wenn später eines da ist.
+- **Bon**: 80 mm breit und so lang wie sein Text (`PrintDocument.Receipt`). Er wird beim Ausstellen gezeichnet und abgelegt. „Druckansicht“ ist das PDF im Browser.
+- Neu im Kern: `DocumentTypeDefinition.NeedsContact` (Vorgabe `true`); nur der Kassenbon kommt ohne Kontakt aus.
+- Tasten einer Kasse speichert der Dienst als Ganzes, auch die für alle Kassen. Beim Einschalten entsteht „Kasse 1“. Kassen werden abgeschaltet, nie gelöscht.
+- Der Lagerort heißt `LocationId` (nicht `WarehouseId`), die Wege und DTOs tragen `Pos` vor dem Namen, weil kurze Namen in den Verträgen nur einmal vorkommen dürfen.
+
+### Grenzen
+
+- **Nicht für den echten Betrieb in Deutschland**, bis X-05 fertig ist. Österreich (RKSV) hat keinen Hinweis; das gehört zu X-04.
+- Die Umsatzsteuer (S-01, S-02) kennt die Bons nicht. Bis zu einem eigenen Paket liefert der Abschluss die Summen je Satz als CSV.
+- Unterschreibt ein Gerät und bricht der Verkauf danach ab, gibt es eine Signatur ohne Bon; X-05 muss solche Vorgänge als abgebrochen melden.
+- Zwischen Verkauf und Lagerbuchung liegt ein Augenblick: Ein Lieferschein kann in ihm dieselbe Seriennummer nehmen. Die Buchung wartet dann im Modul `tracking` als offen.
+- Lehnt der Server einen Verkauf über die API ab, bleibt diese Antwort unter dem Schlüssel stehen; der nächste Versuch braucht einen neuen. Die Seite `/pos` ist davon nicht betroffen.
+
+### Für spätere Pakete
+
+- X-05: `IReceiptSigner` umsetzen; `PosShiftDto`, `PosShiftReportDto` und `Sale.SignatureData` sind die Quelle für DSFinV-K. `SaleService.IsPracticeAsync` und das Merkmal `pos.signed` schalten den Hinweis ab.
+- Vorschlag: eine Naht „weitere Umsatzquellen“ in S-01/S-02, die `pos.receipt` je Satz und Monat liest. E-11 kann `pos.shift.closed` buchen.
+- Vorschläge: Kartenterminal, Rechnung zum Bon, Teilrückgabe, Gutscheine mit Guthaben (heute hält „Gutschein“ nur Betrag und Nummer fest).
