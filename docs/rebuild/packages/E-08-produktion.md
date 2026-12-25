@@ -146,7 +146,8 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
 
 - **Stückliste** je Artikel, jede Komponente auf eigener Seite („Speichern und nächste"). Kein Kreis über alle Stufen, auch nicht, wenn zwei gleichzeitig speichern (Sperre je Firma).
 - **Auftrag** `Planned` → `Started` → `Completed`, daneben `Cancelled` mit Grund. Er kopiert die Komponenten. Ändert sich die Stückliste danach, sagt es ein geplanter Auftrag, und ein Knopf übernimmt sie.
-- **Fertig melden** ganz oder in Teilen (`ProductionOutput`), **Zurücknehmen** mit Grund, **Rest nicht mehr fertigen**.
+- **Fertig melden** ganz oder in Teilen (`ProductionOutput`), **Zurücknehmen** mit Grund. Die Seite nennt das Material, bevor sie bucht.
+- **Rest nicht mehr fertigen** fragt nach dem restlichen Material: zurück ins Lager (Vorgabe) oder verbraucht.
 - Reiter „Stückliste" und „Fertigung" am Artikel, Kachel, Suche, CSV, `GET changes`, Demo (Aktiv-Subwoofer).
 
 ### Wie gebucht wird
@@ -156,6 +157,10 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
 - Eine Meldung ist **eine** Buchung: alle Komponenten hinaus, der Artikel herein. Schlüssel im Lager ist die Id der Meldung. Ein Absturz zwischen Buchung und Vermerk bucht deshalb nichts zweimal.
 - Die Kosten je Stück werden **vor** dem ersten Versuch festgeschrieben, damit ein zweiter Versuch dieselben nimmt. Komponente: Durchschnittspreis, sonst Einkaufspreis. Fehlt einer, bleiben sie leer.
 - Ein Teil nimmt seinen Anteil an der tatsächlichen Menge; was gerundet wurde, gleicht der nächste aus, der letzte nimmt den Rest. Komponenten mit Seriennummern gehen in ganzen Stücken.
+- Mehr als bestellt nimmt entsprechend mehr. Hat jemand die tatsächliche Menge gesetzt, gilt die.
+- Verbrauchtes Material ist eine Meldung mit 0 Stück. Sie bucht nur Komponenten; ihr `UnitCost` ist, was sie zusammen kosten, und geht in die Kosten je Stück des Auftrags ein.
+- Reservierung und Buchung sind im Lager **eine** Transaktion (`StockSource.Holds`), deshalb stimmt „verfügbar" in jedem Ereignis des Lagers.
+- Scheitert ein Auftrag beim stündlichen Lauf oder beim Einschalten, steht es im Protokoll, und die anderen laufen weiter.
 - Doppelklick: `RequestId`. Zwei Personen: Zeilensperre und `revision`.
 
 ### Entscheidungen
@@ -164,11 +169,16 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
 - **Das Lager wurde doch etwas geändert** (der Auftrag verlangt Reservierung und Rücknahme): `IStockBooking.ReverseAsync` und `ReserveAsync`, `IStockReader.HeldByAsync`, `StockBooking.ReversalOf`,
   `StockReservation.ReferenceType` (Migration `StockHolds`, bisherige Zeilen gelten als Kundenauftrag). Die Reservierungen eines ausgeschalteten Moduls gibt das Lager frei.
 - Die Karte „Letzte Bewegungen" gibt Reservierungen höchstens die Hälfte der Plätze, solange es genug Buchungen gibt (`StockService.LatestAsync`). Ein Auftrag hält je Komponente eine Zeile und verdrängte sonst alle Buchungen.
-- Eine Rücknahme bringt genau die Nummern zurück, die hinausgingen (`StockJournalEntry.Reverses`), und nimmt den Artikel zu den Kosten heraus, mit denen er kam.
+- Eine Rücknahme bringt genau die Nummern zurück, die hinausgingen (`StockJournalEntry.Reverses`), und nimmt den Artikel zu den Kosten heraus, mit denen er kam. Auch die Komponenten kommen mit den Kosten
+  zurück, mit denen sie gingen: Der Abgang merkt sie sich in der Bewegung. Sonst bleibt die Regel aus W-01, ein Zugang ohne Kosten lässt den Durchschnitt stehen.
+- Mehr als 10.000.000 von einer Komponente kann das Lager nicht buchen. Ein solcher Auftrag wird beim Anlegen abgelehnt, mit dem Namen der Komponente.
+- Ein Artikel, der gelöscht ist oder für den kein Bestand geführt wird, lässt sich weder anlegen noch fertig melden. Geschieht es erst zwischen Meldung und Buchung, wartet die Meldung, denn Komponenten gehen nie allein.
+- Nummern von Aufträgen nennen Lagerjournal und Rückverfolgung nur dem, der `production.read` hat, auch bei ausgeschaltetem Modul.
+- Die Stückliste eines gelöschten Artikels bleibt in der Liste und lässt sich dort löschen (`BomDto.IsGone`).
 - `UnitCost` steht an der Meldung, der Auftrag zeigt den Durchschnitt seiner Meldungen. Verbrauchte Mengen werden gerechnet, nicht gespeichert.
 - Rezeptwechsel mitten im Auftrag gibt es nicht: Läuft er, ändert man die tatsächliche Menge. Eine neue Komponente braucht einen neuen Auftrag.
 - Das Feature heißt `production.orders` (nie die bloße Modul-Id). Symbol `wrench`; `layers` gehört den Chargen.
-- `production.requireComponents` prüft den Bestand am Standardlagerort, denn dort wird gebucht, und lässt je Firma nur eine Meldung zur Zeit durch.
+- `production.requireComponents` prüft den Bestand am Standardlagerort, denn dort wird gebucht, und lässt je Firma nur eine Meldung oder Buchung zur Zeit durch.
 - Meldungen ohne Lagerbuchung (`production.bookStock` aus) bleiben für immer ohne, auch wenn die Einstellung wieder an ist.
 
 ### Bekannte Grenzen
@@ -176,10 +186,12 @@ MatBiz.Contracts 0.62.0, MatBiz.Domain 0.35.0, Ablauf `tests/e2e/flows/80-produc
 - Gebucht wird nur am Standardlagerort. Mehrstufig fertigt man mit einem Auftrag je Stufe.
 - Zurückgenommen wird mit dem heutigen Tag. Ist der Artikel schon verkauft, geht der Bestand ins Minus wie überall im Lager.
 - Eine Stückliste ist kein Treffer der Suche; man findet sie über den Artikel.
+- Verbrauchtes Material ändert den Durchschnittspreis der schon gebuchten Stücke nicht, nur die Kosten am Auftrag.
+- Ist gar nichts gelungen, meldet man 0 Stück mit „Auftrag damit abschließen"; einen eigenen Knopf gibt es dafür nicht.
 
 ### Für spätere Pakete
 
-- E-09, E-10, E-12: `ReserveAsync(source, lines)` setzt, was ein Vorgang hält (leer gibt frei); `ReferenceType` muss mit `<modul>.` beginnen. `ReverseAsync(source, key)` nimmt die Buchung mit diesem Schlüssel
+- E-09, E-10, E-12: Wer reserviert und bucht, gibt der Buchung mit `StockSource.Holds` mit, was der Vorgang danach noch hält. `ReserveAsync(source, lines)` setzt, was ein Vorgang hält (leer gibt frei); `ReferenceType` muss mit `<modul>.` beginnen. `ReverseAsync(source, key)` nimmt die Buchung mit diesem Schlüssel
   genau einmal zurück.
 - `_LineFields.cshtml` mit `LineFieldsModel` zeichnet die Felder von `ILineExtension` in jedem Formular, auch mehrere Positionen in einem.
 - B-04: Rezepturen setzen auf `Bom` auf.

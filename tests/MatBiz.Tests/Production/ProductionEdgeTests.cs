@@ -9,6 +9,7 @@ using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
 using MatBiz.Domain.Production;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Production;
 using MatBiz.Production.Business;
 using MatBiz.Production.Models;
@@ -89,7 +90,7 @@ public sealed class ProductionEdgeTests(ProductionFactory app)
 
         using var client = app.ClientAs(admin);
         var page = $"/production/Close?id={order.Id}";
-        await client.AssertPageAsync(page, part.Name);
+        Assert.Contains(part.Name, await client.AssertPageAsync(page), StringComparison.Ordinal);
         using (var closed = await client.PostFormAsync(page, new Dictionary<string, string>
                {
                    ["Id"] = order.Id.ToString(), ["Key"] = Guid.CreateVersion7().ToString(), ["Revision"] = order.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), ["Material"] = "used",
@@ -126,10 +127,10 @@ public sealed class ProductionEdgeTests(ProductionFactory app)
         using (var closed = await client.PostFormAsync($"/production/Close?id={order.Id}", new Dictionary<string, string> { ["Id"] = order.Id.ToString(), ["Key"] = Guid.CreateVersion7().ToString(), ["Material"] = "used" }))
         {
             Assert.Equal(HttpStatusCode.Redirect, closed.StatusCode);
-            Assert.Equal($"/production/Complete?id={order.Id}&quantity=0", closed.Headers.Location?.ToString());
+            Assert.Equal($"/production/Complete?id={order.Id}&used=true", closed.Headers.Location?.ToString());
         }
 
-        Assert.Contains($"data-part=\"{part.Id}\"", await client.AssertPageAsync($"/production/Complete?id={order.Id}&quantity=0"), StringComparison.Ordinal);
+        Assert.Contains($"data-part=\"{part.Id}\"", await client.AssertPageAsync($"/production/Complete?id={order.Id}&used=true"), StringComparison.Ordinal);
         order = await app.CompleteAsync(admin, order, new CompleteInput { Quantity = 0m, Components = [ProductionFactory.Part(part, Serials("U-2"))] });
         Assert.Equal(ProductionStatus.Completed, order.Status);
         Assert.Contains("U-2", order.Outputs[1].Consumed[0].Numbers, StringComparison.Ordinal);
@@ -286,7 +287,8 @@ public sealed class ProductionEdgeTests(ProductionFactory app)
         Assert.Contains($"/production/Boms/Edit?id={made.Id}", await client.AssertPageAsync("/production/Boms"), StringComparison.Ordinal);
         Assert.Empty((await app.BomsAsync(admin, s => s.OrderableAsync(ListRequest.Default))).Items);
         var page = $"/production/Boms/Edit?id={made.Id}";
-        var html = await client.AssertPageAsync(page, part.Name);
+        var html = await client.AssertPageAsync(page);
+        Assert.Contains(part.Name, html, StringComparison.Ordinal);
         Assert.Contains("data-bom-gone", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-bom-add", html, StringComparison.Ordinal);
         using (var gone = await client.PostFormAsync(page, new Dictionary<string, string> { ["Id"] = made.Id.ToString() }, page + "&handler=Delete"))

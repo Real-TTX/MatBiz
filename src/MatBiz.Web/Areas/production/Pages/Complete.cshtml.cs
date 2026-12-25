@@ -29,8 +29,7 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
     [BindProperty]
     public long? Revision { get; set; }
 
-    /// <summary>How many; 0 in the address asks for the numbers of what was used up without another piece.</summary>
-    [BindProperty(SupportsGet = true)]
+    [BindProperty]
     public string? Quantity { get; set; }
 
     /// <summary>For how many pieces the page showed what they take.</summary>
@@ -57,13 +56,13 @@ public sealed class CompleteModel(ProductionOrderService orders, IBizHost host) 
     /// <summary>What stands before the names of the fields of a component.</summary>
     public static string PrefixOf(Guid component) => component.ToString("D") + "/";
 
-    public Task<IActionResult> OnGetAsync(CancellationToken ct) => TryAsync(
+    /// <summary>The form for the rest of the order, or for what was <paramref name="used"/> up without another piece (from the page <c>Close</c>, when it needs numbers).</summary>
+    public Task<IActionResult> OnGetAsync(bool used, CancellationToken ct) => TryAsync(
         async () =>
         {
             Key = Guid.CreateVersion7();
-            var asked = ProductionView.Read(Quantity, out _);
-            IsFinal = asked == 0m;
-            if (!await LoadAsync(asked, ct))
+            IsFinal = used;
+            if (!await LoadAsync(used ? 0m : null, ct))
             {
                 return NotFound();
             }

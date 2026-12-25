@@ -21038,6 +21038,10 @@
             "description": "How many components it has; the list has no IReadOnlyList\u0026lt;BomLineDto\u0026gt; BomDto.Lines.",
             "format": "int32"
           },
+          "isGone": {
+            "type": "boolean",
+            "description": "Whether the article was deleted or is no goods any more: nothing can be made of the bill, only deleting it is left."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -21785,7 +21789,7 @@
               "number",
               "string"
             ],
-            "description": "How many; null for what is still open.",
+            "description": "How many; null for what is still open. More than that takes more of the components, as much for each piece. 0 with bool CompleteInput.IsFinal ends the order without another\r\npiece: what is left of its components was used up.",
             "format": "double"
           },
           "isFinal": {
@@ -22715,7 +22719,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060 or \u0060tax\u0060 (the tax does not fit the rate)."
+            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060, \u0060tax\u0060 (the tax does not fit the rate) or \u0060transfer\u0060 (an offset or an allocation joins two personal accounts; the list in the ZIP names both)."
           },
           "text": {
             "type": "string",
@@ -22761,7 +22765,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060 or \u0060earlier\u0060."
+            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060, \u0060earlier\u0060 or \u0060earlier_by_hand\u0060."
           },
           "text": {
             "type": "string",
@@ -33780,6 +33784,7 @@
               "number",
               "string"
             ],
+            "description": "How many pieces; 0 when the order ended and the rest of its components was used up.",
             "format": "double"
           },
           "date": {
@@ -33797,7 +33802,7 @@
               "number",
               "string"
             ],
-            "description": "What a piece cost by its components when it was booked; null when nobody knows, and for whoever may not see purchase prices.",
+            "description": "What a piece cost by its components when it was booked, and without a piece what was used up altogether; null when nobody knows, and for whoever may not see\r\npurchase prices.",
             "format": "double"
           },
           "booksStock": {
@@ -33837,7 +33842,7 @@
             "description": "What it took of each component."
           }
         },
-        "description": "Pieces of an order that were reported as done."
+        "description": "Pieces of an order that were reported as done, or what was used up without one."
       },
       "ProductionReasonInput": {
         "required": [

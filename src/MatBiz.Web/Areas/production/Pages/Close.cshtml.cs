@@ -14,7 +14,7 @@ namespace MatBiz.Web.Areas.Production.Pages;
 public sealed class CloseModel(ProductionOrderService orders, IBizHost host) : ProductionPage(host)
 {
     /// <summary>The rest of the components stays in the stock.</summary>
-    public const string Back = "back";
+    public const string Keep = "back";
 
     /// <summary>The rest of the components was used up.</summary>
     public const string Used = "used";
@@ -29,9 +29,9 @@ public sealed class CloseModel(ProductionOrderService orders, IBizHost host) : P
     [BindProperty]
     public long? Revision { get; set; }
 
-    /// <summary><see cref="Back"/> or <see cref="Used"/>.</summary>
+    /// <summary><see cref="Keep"/> or <see cref="Used"/>.</summary>
     [BindProperty]
-    public string? Material { get; set; } = Back;
+    public string? Material { get; set; } = Keep;
 
     public ProductionOrderDto Order { get; private set; } = null!;
 
@@ -64,7 +64,7 @@ public sealed class CloseModel(ProductionOrderService orders, IBizHost host) : P
         ex => ex.Field?.StartsWith("components[", StringComparison.Ordinal) == true
 
             // which numbers were used up is asked where numbers are asked for
-            ? Task.FromResult<IActionResult>(Redirect(ProductionView.Complete(Id) + "&quantity=0"))
+            ? Task.FromResult<IActionResult>(Redirect(ProductionView.Complete(Id) + "&used=true"))
             : BackTo(ProductionView.Order(Id))(ex));
 
     private async Task<bool> LoadAsync(CancellationToken ct)
