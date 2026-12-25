@@ -163,7 +163,7 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
     Moduls, frühestens mit dem ersten Beleg.
   - Das laufende Jahr hat die Länge aus der Einstellung, ein vergangenes die seiner jüngsten Voranmeldung. Wer im Januar umstellt, schuldet das 4. Quartal also weiter als Quartal (oder die Monate als Monate).
   - Hat ein Monat eines Quartals seine Voranmeldung, sind die übrigen Monate einzeln fällig, auch im laufenden Quartal.
-  - Ein Kleinunternehmer schuldet nur Zeiträume mit selbst geschuldeter Steuer aus einer Eingangsrechnung, die noch gilt, oder mit Steuer in den Umsätzen (ohne OSS).
+  - Ein Kleinunternehmer schuldet nur Zeiträume mit selbst geschuldeter Steuer aus einer Eingangsrechnung, die noch gilt, oder mit Steuer in den Umsätzen (ohne OSS), auch in einer Marge.
   - `/tax` öffnet den ältesten fälligen Zeitraum.
   - **Bekannte Grenzen:** Die Einstellung gilt ab sofort, auch für das laufende Jahr: Wer schon im Dezember umstellt, sieht bis Neujahr die neuen Zeiträume. Ohne eine Voranmeldung im alten Jahr gilt
     auch dort die Einstellung. Wer kein Kleinunternehmer mehr ist, wird nach allen Zeiträumen seit der ältesten Voranmeldung gefragt, weil der Schalter kein Datum hat.
@@ -177,7 +177,8 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 - **Belegzahl im Kopf:** die Belege, aus denen die Zahlen bestehen, bei einer abgeschlossenen also die abgelegten.
 - **Vordruck:** `VatReturnForm` für Deutschland, Fassung 2026; spätere Jahre nehmen die neueste. Er enthält genau die Kennzahlen der Steuerfälle aus V-03 und die 83. `ToCheck` nennt, was zu prüfen ist.
 - **Österreich, Schweiz und jedes Land ohne Vordruck:** dieselben Summen je Steuerfall und Satz, ohne Kennzahlen, mit einem Satz als Hinweis. Prüfen, CSV und Blatt gehen, Abschließen nicht (`no_form`).
-- **Was fehlt, wird genannt** und nie still weggelassen: Belege nach § 25a, Belege in fremder Währung (nie umgerechnet), Ausbuchungen mit Steuer, Belege ohne Kennzahl, ein ausgeschaltetes Modul, alles,
+- **Differenzbesteuerung (§ 25a, E-01):** Statt der Zeilen der Belege zählen die Einträge aus `IMarginReader`, je Satz in den Kennzahlen der steuerpflichtigen Umsätze (`TaxReader`; Einzelheiten bei E-01).
+- **Was fehlt, wird genannt** und nie still weggelassen: Verkäufe nach § 25a ohne bekannte Marge, Belege in fremder Währung (nie umgerechnet), Ausbuchungen mit Steuer, Belege ohne Kennzahl, ein ausgeschaltetes Modul, alles,
   was nie ein Beleg war. Die ersten vier hält auch die Prüfung an; abschließen kann man dann nur mit einer Bestätigung.
 
 ### Abweichungen
@@ -201,7 +202,7 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
 3. Volle Euro: Die Bemessungsgrundlagen behalten hier ihre Cent.
 4. Vorsteuer nach Eingangsdatum; innergemeinschaftlicher Erwerb und § 13b haben eigene Regeln für den Zeitpunkt.
 5. Anzahlungen und Abschlagsrechnungen zählen nach Leistungsdatum, nicht nach Geldeingang. Istversteuerung gibt es nicht.
-6. Ausbuchungen (uneinbringliche Forderungen) mindern nichts, sie werden nur genannt.
+6. Ausbuchungen (uneinbringliche Forderungen) mindern nichts, auch keine Marge, sie werden nur genannt.
 7. Kleinunternehmer: gerechnet nach Leistungsdatum; das Gesetz zählt vereinnahmtes Geld. Welche steuerfreien Umsätze zählen (§ 19 Abs. 2 UStG), sagt der Beleg nicht: Sie stehen als eigener Betrag da.
    Der Schalter an der Firma hat kein Datum: Nach einem Wechsel rechnet auch ein alter, nicht abgeschlossener Zeitraum mit ihm; ein abgeschlossener behält seinen Stand.
 8. Schwelle der Fernverkäufe: Auch Leistungen an Verbraucher im EU-Ausland zählen mit. Die Summe kann zu hoch sein, nie zu niedrig.
@@ -223,8 +224,6 @@ Quartal nach Kennzahlen, jede Zahl bis zum Beleg aufklappbar, dazu die Zusammenf
      Wortlaut speichern; ein Gegenbeleg übernimmt ihn, die Prüfsummen alter Belege bleiben gültig.
 - **S-03 (Festschreiben):** ein weiterer Punkt in der Karte „Prüfung" (`#tax-check`). Der Abschluss sperrt keine Belege, er legt Zahlen ab. `period_overlaps` verhindert Monat und Quartal zugleich.
 - **S-04:** `VatReturnForm.ToCheck` und die Liste oben. Ein neues Jahr ist ein neuer Eintrag in `VatReturnForm`, abgelegte behalten ihr `FormYear`.
-- **E-01 (§ 25a):** Belege mit dem Fall `margin` haben keine Kennzahl und stehen als Hinweis da (`VatReturnService.Margin`). E-01 gibt `TaxReader.LoadAsync` je Beleg einen Eintrag mit der Marge und
-  braucht dafür eine Kennzahl am Fall; dann entfallen Hinweis und Prüfpunkt.
 - **X-03 (ELSTER):** liest eine abgelegte Voranmeldung (`Return.Figures`, `FormYear`), nie einen Entwurf, und vermerkt die Abgabe mit `MarkSubmittedAsync`. Volle Euro rundet erst X-03.
 - **X-04:** Ein Vordruck für Österreich oder die Schweiz ist ein `VatReturnForm` und die Kennzahlen an den Steuerfällen; die Seite braucht nichts Neues.
 - **D-Pakete:** `GET tax/vat-returns/{period}` hat fertige Namen und Hinweise in der Sprache der Person. `Stamp` beim Abschließen mitgeben.

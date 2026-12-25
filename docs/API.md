@@ -563,12 +563,15 @@ vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle), `tax.export` (CSV; d
 
 - `GET tax/vat-returns/{period}` (`VatReturnDto`): die Kennzahlen in der Reihenfolge des Vordrucks (`groups`, `fields`), `outputTax`, `inputTax`, `payable` (unter null: Erstattung),
   `dueDate`. Gutschriften zählen am eigenen Tag, ein Storno am Tag des Belegs, den es zurücknimmt. `state` ist `Draft` mit den Zahlen von jetzt, oder `Final`/`Submitted` mit denen des Abschlusses; was sich seither geändert hat, steht in `difference`. `documents` zählt
-  die Belege, aus denen die Zahlen bestehen. `notices` nennt, was fehlt (`margin`, `currency`, `unassigned`, `write_off`, `write_off_taken_back`, `purchasing_off`, `payments_off`, `only_documents`).
+  die Belege, aus denen die Zahlen bestehen. `notices` nennt, was fehlt (`margin`: Verkäufe nach § 25a, deren Ankaufpreis fehlt, mit `href` zu den Margen für jemanden, der sie sehen darf;
+  `used_off`: dasselbe, solange das Modul Gebrauchtware aus ist; `currency`, `unassigned`, `write_off`, `write_off_taken_back`, `purchasing_off`, `payments_off`, `only_documents`).
+  Bei Differenzbesteuerung (§ 25a) zählt nie der Preis des Belegs, sondern die Marge ohne ihre Steuer und die Steuer darin, dieselben Summen wie `used/margins/totals` mit `by=TaxDay`.
   In einem Land ohne Vordruck ist `isOfficial` falsch, `number` leer, und die Zahlen stehen je Steuerfall und Satz (`no_form`).
 - `GET …/{period}/fields/{field}/documents?page=&pageSize=&current=` (`VatDocumentsDto`): die Einträge einer Kennzahl; über alle Seiten ergeben sie die Kennzahl. Bei einer
   abgeschlossenen Voranmeldung sind es die abgelegten, mit `current=true` die von jetzt. `href` nur für jemanden, der den Beleg öffnen darf; `documentNumber` und
-  `partner` sind leer für jemanden, der ihn weder lesen noch Voranmeldungen erstellen darf.
-- `POST …/{period}/check` (`TaxCheckDto`): `numbers`, `cases`, `drafts`, `vat_ids`, `complete`, `write_off` (ausgebuchte Rechnungen); ändert nichts.
+  `partner` sind leer für jemanden, der ihn weder lesen noch Voranmeldungen erstellen darf. Margen stehen nur mit `used.margin` je Beleg da, sonst je Satz in einer Zeile vor den anderen:
+  `summed` ist die Zahl ihrer Belege, `documentId` leer (`00000000-…`).
+- `POST …/{period}/check` (`TaxCheckDto`): `numbers`, `cases`, `drafts`, `vat_ids`, `complete` (fremde Währung, fehlende Margen), `write_off` (ausgebuchte Rechnungen); ändert nichts.
 - `POST …/{period}/finalize` (`VatFinalizeInput`): `stamp` aus `VatReturnDto` lehnt ab, wenn sich die Zahlen seither geändert haben (`figures_changed`); `acceptOpen` schließt trotz
   offener Punkte ab, sonst `check_open`. Ist schon abgeschlossen und nichts anders, kommt dieselbe Voranmeldung zurück; sonst entsteht eine berichtigte (`sequence` + 1).
 - `POST tax/vat-returns/{id}/submitted` (`VatSubmittedInput`): Tag und Referenz der Abgabe, auch zum Verbessern. `GET tax/vat-returns?year=2026`: was abgelegt ist.
@@ -656,8 +659,8 @@ am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.vo
 | `GET items` | die Stücke (Liste, K-12) → `PageResult<UsedItemDto>` |
 | `GET items/{itemId}` | ein Stück; `itemId` ist die Id des Artikels, ein Artikel ohne Angaben kommt mit `revision` 0 |
 | `PUT items/{itemId}` | alle Angaben setzen (`UsedItemInput` mit `revision`) → `UsedItemDto` |
-| `GET margins?from=&to=&by=&page=&pageSize=` | die Einträge; `by` ist `SupplyDate` (Vorgabe) oder `InvoiceDate` |
-| `GET margins/totals?from=&to=&by=` | Marge, Netto und Steuer je Satz, dazu `missing`: Verkäufe, deren Marge fehlt |
+| `GET margins?from=&to=&by=&page=&pageSize=` | die Einträge; `by` ist `TaxDay` (Vorgabe, der Tag der Voranmeldung), `SupplyDate` oder `InvoiceDate` |
+| `GET margins/totals?from=&to=&by=` | Marge, Netto und Steuer je Satz, dazu `missing`: Verkäufe, deren Marge fehlt; mit `TaxDay` auch ältere, zu denen im Zeitraum eine Gutschrift oder ein Skonto gehört |
 | `PUT margins/gaps/{id}` | `{ "purchasePrice" }` für ein Stück nachtragen, wo `missing` den Grund `PurchasePrice` oder `Item` nennt |
 | `vouchers` | Ankaufbelege mit den Wegen aus „Belege“; Aktionen `issue` und `cancel` (mit `reason`), kein Gegenbeleg |
 
@@ -665,7 +668,8 @@ am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.vo
   gesperrter Preis (aus einem Ankaufbeleg, oder das Stück ist verkauft) bleibt stehen, wenn `purchasePrice` und `purchaseDate` beide fehlen; ohne `used.margin` bleibt
   er immer, und wer einen schickt, bekommt `403 forbidden`.
 - Ein Ankaufbeleg hat keine Zahlungsbedingung: Was ein Client dazu schickt, speichert der Server als sofort.
-- Codes der Stücke: `used_unknown_condition`, `used_goods_only`, `used_margin_unknown` (die Firma kennt keine Differenzbesteuerung), `used_price_locked`, `invalid_price`,
+- Codes der Stücke: `used_unknown_condition`, `used_goods_only`, `used_margin_unknown` (die Firma kennt keine Differenzbesteuerung),
+  `used_other_price` (Mengenware, die zu verschiedenen Preisen angekauft wurde, geht nicht nachträglich in die Differenzbesteuerung), `used_price_locked`, `invalid_price`,
   `used_piece_sold`; der Margen: `invalid_period`, `used_gap_closed` (hier hilft kein Ankaufpreis).
 - Codes am Verkaufsbeleg, sperrend: `used_unique_quantity`, `used_piece_sold`, `used_not_margin_item`, `used_purchase_price_missing`, `used_voucher_missing`,
   `used_margin_currency`, `used_margin_negative`, `used_part_of_piece`; als Hinweis `used_margin_expected` und `used_margin_export` (§ 25a auf einer Ausfuhr).

@@ -160,7 +160,8 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 - **Skonto** auf eine Rechnung mit § 25a mindert den Verkaufspreis und damit die Marge, am Tag der Zahlung, verteilt auf alle dann noch verkauften Zeilen nach ihrem Preis, auch auf solche, deren Marge
   noch fehlt. Wird der Preis nachgetragen, kommt nur deren Anteil dazu. Die Rücknahme der Zahlung bucht genau die gebuchten Anteile zurück. **Zu prüfen.**
 - **Ankaufbeleg und Verkauf:** Der Eintrag merkt sich den Beleg, dessen Preis er nahm (`MarginRecord.VoucherAppId`). Solange ein stehender Verkauf darauf beruht, lässt sich der Beleg nicht stornieren, auch
-  bei Mengenware. Mengenware mit § 25a hat **einen** Ankaufpreis: Ein Beleg mit einem anderen wird gesperrt (`used_other_price`), dafür legt man einen eigenen Artikel an.
+  bei Mengenware. Mengenware mit § 25a hat **einen** Ankaufpreis: Ein Beleg mit einem anderen wird gesperrt (`used_other_price`), dafür legt man einen eigenen Artikel an. Dasselbe gilt andersherum: Ein
+  Artikel, dessen stehende Belege verschiedene Preise brachten, lässt sich nicht nachträglich markieren, auch nicht über den Import (`VoucherHandler.OnePriceAsync`; `VoucherLine` kennt Menge und Betrag).
 - **Ausfuhr:** Auf einem Beleg mit dem Steuerfall `export`, oder an einer Position, die jemand so stellt, wird `margin` nicht vorgeschlagen; es entsteht keine Marge. **Zu prüfen.**
 - **Fremde Währung:** Eine Rechnung mit § 25a gibt es nur in der Währung der Firma; ein Ankaufbeleg ebenso.
 - **Angebote, Aufträge, Abos** reservieren nichts. Wer zuerst berechnet, hat verkauft; das zweite Abo oder der zweite Auftrag bekommt beim Ausstellen „schon verkauft". Fehlende Ankaufpreise und
@@ -174,11 +175,24 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
   nennt ihn beim Stück nur mit `used.margin` (`[AuditRight]`), beim Ankaufbeleg nie (`AuditPrices = false`). Wer das Recht nicht hat, sieht „Ankaufpreis fehlt" als Sperre, nie den Betrag; Export und Import lassen die Spalte weg oder lehnen sie ab.
 - **Modul aus und wieder ein:** `OnEnabledAsync` holt Rechnungen, Gutschriften und Skonti nach, beliebig oft. Als Einzelstück verkauft gilt dabei nur, was nach `UniqueSince` ausgestellt wurde. Zeilen, deren
   Marge nicht zu ermitteln ist (kein Ankaufpreis, kein Artikel, kein Satz, fremde Währung), stehen als Lücke auf „Margen"; wo ein Ankaufpreis hilft, auch unter „Zu erledigen", ein Klick trägt ihn nach. Ist
-  die Zeile ganz zurückgenommen, geht die Lücke: bei fremder Währung und fehlendem Satz immer, bei fehlendem Preis nur, wenn die Rücknahme im selben Monat liegt (sonst fehlt der Betrag in beiden). Der
+  die Zeile ganz zurückgenommen, geht die Lücke: bei fremder Währung und fehlendem Satz immer, bei fehlendem Preis nur, wenn die Rücknahme nach Belegdatum, Leistungsdatum und Steuertag im selben Monat
+  liegt (sonst fehlt der Betrag in beiden). „Zu erledigen" zählt nur, was der Voranmeldung fehlt. Der
   Satz ist der bei Ausstellung, auch wenn die Firma inzwischen Kleinunternehmer ist. Der Eintrag behält das Datum der Rechnung und kann damit in einem schon gemeldeten Zeitraum liegen.
+- **Steuertag:** Jeder Eintrag und jede Lücke trägt den Tag, an dem seine Steuer zählt (`MarginRecord.TaxDay`, dieselbe Regel `TaxDay.OfSale` wie bei den Belegen): die Rechnung nach dem letzten Leistungstag,
+  die Gutschrift nach ihrem Datum, der Storno nach der Rechnung, das Skonto nach der Zahlung. Er ist die Vorgabe der Seite „Margen", der API und des Exports; Leistungs- und Belegdatum bleiben wählbar. Nach
+  dem Steuertag nennt `Missing` auch ältere Verkäufe ohne Marge, zu denen im Zeitraum eine Gutschrift oder ein Skonto gehört, und keinen, der im selben Zeitraum ganz zurückgenommen ist.
+- **In der Voranmeldung (S-01)** stehen je Satz die Marge ohne ihre Steuer und die Steuer darin in den Kennzahlen der steuerpflichtigen Umsätze: 19 % in 81, 7 % in 86, jeder andere Satz in 35 und 36.
+  Österreich und die Schweiz haben noch keinen Vordruck, dort steht je Satz eine eigene Zeile, die in der Summe der Steuer mitzählt. Die Zeilen der Belege selbst und ihr Skonto zählen nicht mit. Gerundet
+  wird einmal je verkaufter Zeile, wie im Eintrag; alles Weitere sind Summen, deshalb stimmen Voranmeldung und Seite „Margen" auf den Cent. Eine Marge mit Satz 0 steht nirgends.
+- **Was fehlt, sagt die Voranmeldung:** Verkäufe ohne Marge (mit Link auf „Margen" für alle, die `used.margin` haben) oder alle Belege nach § 25a, solange das Modul aus ist. Beides hält die Prüfung an wie
+  Belege in fremder Währung. Ein nachgetragener Preis zählt am Steuertag der Rechnung; ist der Zeitraum abgeschlossen, erscheint er als Abweichung und führt zu einer berichtigten Voranmeldung.
+- **Ausbuchung** einer Rechnung nach § 25a mindert die Marge nicht. Sie wird wie jede andere genannt, wenn Steuer in ihrer Marge steckt oder ihre Marge nicht bekannt ist (`IMarginReader.TaxesOfAsync`).
+- **Einzelne Margen in der Voranmeldung** sieht nur, wer `used.margin` hat. Alle anderen sehen unter einer Kennzahl je Satz eine Zeile „n Belege" ohne Nummer, Partner und Link, auch bei abgelegten: Aus Preis
+  und Marge ließe sich der Ankaufpreis errechnen. **Bekannte Grenze:** Gibt es im Zeitraum nur einen solchen Verkauf, verrät ihn die Summe.
 - **Papier des Ankaufbelegs:** Zustand und Seriennummer an jeder Position, eine einzige Summe ohne Netto und Steuer, Erklärung in der Sprache des Verkäufers (Naht `DocumentFieldDefinition.TextKey`; ein eigener
   Text aus den Einstellungen bleibt, wie er ist). Bezahlt wird sofort: keine Zahlungsbedingung (`DocumentTypeDefinition.HasPaymentTerm`).
 - **Export und Import** lesen einander: drei Nachkommastellen schreibt der Export als vier, weil „1.125" sonst tausend hieße; der Import findet einen Artikel in jedem Status (`IItemReader.FindByNumberAsync`).
+  Der gemeinsame Leser (`Csv.Parse`) nimmt den Apostroph wieder weg, den der Export vor `-`, `+`, `=` und `@` setzt; das gilt für jeden Import.
 - **Abweichung Liste:** `ListAsync(ListRequest)` wie in allen Listen (K-12) statt `UsedItemQuery`.
 - **Abweichung Ankaufbeleg:** Kein Gegenbeleg; ein Ankaufbeleg wird storniert und stellt den vorigen Stand des Stücks wieder her, solange es nicht verkauft ist. Der erste Schritt `/used/Vouchers/New`
   fragt nur Verkäufer, Tag und Preis, danach öffnet der Entwurf. Positionen haben ihre eigene Seite.
@@ -193,7 +207,10 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 
 - Einzeldifferenz je Stück, keine Verrechnung negativer Margen, Satz der Satzklasse zum Leistungstag.
 - Ob § 25a einen Ankaufbeleg verlangt (`used.requireVoucher`, Vorgabe an) und welche Angaben er braucht; der Text der Erklärung ist ein Vorschlag.
-- Skonto als Minderung der Marge am Tag der Zahlung; Forderungsausfall mindert die Marge heute nicht.
+- Skonto als Minderung der Marge am Tag der Zahlung; Forderungsausfall mindert die Marge heute nicht, die Voranmeldung nennt ihn nur.
+- Marge und ihre Steuer in den Kennzahlen der steuerpflichtigen Umsätze (81, 86, 35/36), auch ein ermäßigter Satz auf die Marge.
+- Österreich: Marge in der Kennzahl der Umsätze ihres Satzes (hinterlegt: 022, 029, 006, 124). Schweiz: Ob das Formular die Marge will oder den ganzen Preis mit dem Ankauf als Abzug.
+- Kleinunternehmergrenze: Es zählt, was die Kunden zahlen, nicht die Marge.
 - Ausfuhr: Die Steuerbefreiung geht der Differenzbesteuerung vor (§ 25a Abs. 5 UStG nimmt nur die innergemeinschaftliche Lieferung aus); so rechnet das Modul.
 - Skonto vor einer Gutschrift: Der Anteil einer später zurückgenommenen Zeile geht mit ihr zurück und wird nicht auf die übrigen verteilt.
 - Kleinunternehmer: kein Vorschlag, im Eintrag Satz 0.
@@ -201,10 +218,8 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 
 ### Für die nächsten Pakete
 
-- **S-01:** `IMarginReader` (`MatBiz.Contracts/Used/UsedReaders.cs`) kommt aus dem Kern und ist immer da; `Available` ist aus, solange das Modul aus ist. `TotalsAsync(from, to, by)` liefert je Satz
-  Verkaufspreis, Ankaufpreis, Marge, Netto (Bemessungsgrundlage) und Steuer. `by` ist dieselbe `InvoiceDateKind` wie bei `IInvoiceReader.IssuedAsync`; mit demselben Wert liegen Rechnung und Marge im selben
-  Zeitraum. In den Steuerzeilen der Belege steht der volle Verkaufspreis unter `margin` mit Steuer 0: **diese Zeilen auslassen und dafür die Summen des Lesers nehmen**, nicht beides zählen. Ist
-  `Missing` nicht leer, ist der Zeitraum unvollständig: Die Voranmeldung sagt es und verweist auf `/used/Margins`. Ist `Available` aus und gibt es trotzdem Zeilen mit `margin`, fehlt ihre Marge ganz.
-  Skonto auf `margin`-Zeilen ist in den Summen schon enthalten.
-- **S-02:** `EntriesAsync` liefert dieselben Einträge einzeln mit Belegart, Nummer und `DocumentAppId`, ihre Summe ist genau `TotalsAsync`. Der Leser prüft kein Recht: Einzelne Ankaufpreise zeigt nur, wer `used.margin` hat.
+- **S-02:** `IMarginReader` (`MatBiz.Contracts/Used/UsedReaders.cs`) kommt aus dem Kern und ist immer da; `Available` ist aus, solange das Modul aus ist. In den Steuerzeilen der Belege steht der volle
+  Verkaufspreis unter `margin` mit Steuer 0. `EntriesAsync(from, to, TaxDay)` liefert Marge, Netto und Steuer je Vorgang mit Belegart, Nummer und Beleg, genau die Einträge der Voranmeldung; ihre Summe ist
+  `TotalsAsync`. Ist `Missing` nicht leer oder `Available` aus, ist der Zeitraum unvollständig. Der Leser prüft kein Recht: Einzelne Ankaufpreise zeigt nur, wer `used.margin` hat.
+- **X-04:** Die Kennzahlen für Österreich stehen am Steuerfall `margin`, sobald es einen Vordruck gibt; für die Schweiz fehlen sie.
 - **E-03, B-01:** `IUsedItemReader.FindManyAsync` sagt Zustand, Seriennummer und ob ein Stück verkauft ist, nie den Preis; `used.item.sold` meldet den Verkauf. B-01 schaltet `used` ein und setzt `used.requireVoucher`.
