@@ -31,7 +31,7 @@ public sealed class BankModule : BizModule
     public const string StatementsFeature = "bank.statements";
 
     /// <summary>The icon of the module and of a movement.</summary>
-    public const string BankIcon = "sort";
+    public const string BankIcon = "book";
 
     /// <summary>The start page: accounts and movements; the other pages lie under it.</summary>
     public const string Pages = "/bank";

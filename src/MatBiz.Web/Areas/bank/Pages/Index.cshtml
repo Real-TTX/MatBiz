@@ -63,9 +63,9 @@ else
                                 <span class="mat-pill">@L["bank.Account.Off"]</span>
                             }
                         </td>
-                        <td class="mat-mono mat-nowrap" data-label="@L["bank.Column.Iban"]">@(a.Iban is null ? "\u2013" : MatBiz.Domain.Companies.Iban.Format(a.Iban))</td>
-                        <td class="mat-nowrap" data-label="@L["bank.Column.BalanceDate"]">@BankView.Day(a.BalanceDate)</td>
-                        <td class="mat-num mat-nowrap" data-label="@L["bank.Column.Balance"]" data-balance>@(a.Balance is { } balance ? BankView.Money(balance, a.Currency) : "\u2013")</td>
+                        <td class="mat-mono mat-nowrap" data-label="@L["bank.Column.Iban"]">@(a.Iban is null ? null : MatBiz.Domain.Companies.Iban.Format(a.Iban))</td>
+                        <td class="mat-nowrap" data-label="@L["bank.Column.BalanceDate"]">@(a.BalanceDate is null ? null : BankView.Day(a.BalanceDate))</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["bank.Column.Balance"]" data-balance>@(a.Balance is { } balance ? BankView.Money(balance, a.Currency) : null)</td>
                     </tr>
                 }
             </tbody>

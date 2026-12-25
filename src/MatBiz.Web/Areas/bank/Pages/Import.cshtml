@@ -6,6 +6,7 @@
 @{
     Layout = "_BizLayout";
     var preview = Model.Preview;
+    var other = BankModule.ImportPage + "?account=" + Model.Account;
     ViewData["Title"] = L["bank.Import.Title"].Value;
     ViewData["PageSub"] = preview is null ? L["bank.Import.Sub"].Value : string.Join(" \u00b7 ", new[] { Model.AccountName, preview.FileName }.Where(t => !string.IsNullOrEmpty(t)));
     ViewData["Crumbs"] = new List<(string, string?)> { (L["bank.Transactions.Title"].Value, BankModule.Pages), (L["bank.Import.Title"].Value, null) };
@@ -76,6 +77,15 @@ else
                         <p class="mat-text-warning mat-mt-4" data-import="similar">@L["bank.Import.Similar", preview.Similar]</p>
                     }
                 </div>
+                @if (preview.CanImport)
+                {
+                    <div class="mat-card__foot">
+                        <div class="mat-btn-row mat-btn-row--plain">
+                            <button type="submit" class="mat-btn mat-btn--primary" id="bank-import-do">@UiHtml.Icon("check")<span>@L["bank.Import.Do"]</span></button>
+                            <a class="mat-btn mat-btn--secondary" href="@other">@UiHtml.Icon("back")<span>@L["bank.Import.Other"]</span></a>
+                        </div>
+                    </div>
+                }
             </div>
             <div class="mat-card" data-import-lines>
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["bank.Import.First"]</h2></div>
@@ -120,18 +130,16 @@ else
                     }
                     <mat-field name="InvertSign" kind="switch" label="@L["bank.Map.InvertSign"]" value="@(preview.Mapping?.InvertSign == true ? "true" : "false")" full />
                 </div>
+                <div class="mat-card__foot">
+                    <button type="submit" class="mat-btn @(preview.CanImport ? "mat-btn--secondary" : "mat-btn--primary")" asp-page-handler="Columns" id="bank-import-columns">@L["bank.Import.Again"]</button>
+                </div>
             </div>
         }
-        <div class="mat-btn-row">
-            @if (preview.CanImport)
-            {
-                <button type="submit" class="mat-btn mat-btn--primary" id="bank-import-do">@UiHtml.Icon("check")<span>@L["bank.Import.Do"]</span></button>
-            }
-            @if (preview.Headers.Count > 0)
-            {
-                <button type="submit" class="mat-btn @(preview.CanImport ? "mat-btn--secondary" : "mat-btn--primary")" asp-page-handler="Columns" id="bank-import-columns">@L["bank.Import.Again"]</button>
-            }
-            <a class="mat-btn mat-btn--secondary" href="@BankModule.ImportPage?account=@Model.Account">@UiHtml.Icon("back")<span>@L["bank.Import.Other"]</span></a>
-        </div>
+        @if (!preview.CanImport)
+        {
+            <div class="mat-btn-row">
+                <a class="mat-btn mat-btn--secondary" href="@other">@UiHtml.Icon("back")<span>@L["bank.Import.Other"]</span></a>
+            </div>
+        }
     </form>
 }
