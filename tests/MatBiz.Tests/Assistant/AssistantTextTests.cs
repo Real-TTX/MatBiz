@@ -37,6 +37,15 @@ public sealed class AssistantTextTests
         Assert.EndsWith("Satz.", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Markup_that_is_made_to_be_endless_is_not_followed()
+    {
+        var text = ModelText.Plain("Danke. " + string.Concat(Enumerable.Repeat("<a", 100)) + new string('>', 100) + " Bis bald.")!;
+        Assert.StartsWith("Danke.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain('<', text);
+        Assert.Null(ModelText.Plain(string.Concat(Enumerable.Repeat("<a", 500_000)) + new string('>', 500_000)));
+    }
+
     [Theory]
     [InlineData("""{"a":1}""", 1)]
     [InlineData("""Gern! ```json {"a":2,} ``` Noch etwas?""", 2)]

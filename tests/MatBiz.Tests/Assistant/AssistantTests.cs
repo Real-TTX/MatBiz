@@ -286,7 +286,8 @@ public sealed class AssistantTests(PurchasingFactory app)
         foreach (var says in new[] { "Ich kann das nicht lesen.", "{ \"number\": ", "[1,2]", "{}", "{\"lines\":\"viele\",\"totals\":7,\"seller\":[]}", new string('{', 3000) })
         {
             ai.Says = says;
-            var import = await app.ImportAsync(admin, AssistantKit.Scan, "scan.png");
+            // another file every time: the same one again is the same invoice
+            var import = await app.ImportAsync(admin, [.. AssistantKit.Scan, (byte)says.Length, (byte)says[^1]], "scan.png");
             Assert.Null(import.Read);
             Assert.DoesNotContain(InvoiceCheckCodes.RecognizerSilent, (await app.ChecksAsync(admin, import.Document.Id)).Keys);
         }
