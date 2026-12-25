@@ -10,7 +10,7 @@
     var form = Model.Form;
     var href = Model.Href;
     var gross = string.Equals(form.PriceMode, "Gross", StringComparison.OrdinalIgnoreCase);
-    var typed = Model.Type.Fields.Where(f => !f.Fixed && !(Model.FieldChoices.TryGetValue(f.Key, out var none) && none.Count == 0)).ToList();
+    var typed = Model.Type.Fields.Where(f => !f.Fixed && !f.Hidden && !(Model.FieldChoices.TryGetValue(f.Key, out var none) && none.Count == 0)).ToList();
     var first = typed.FirstOrDefault(f => f.Type == DocumentFieldType.Text);
 }
 <div class="mat-card" data-doc-head>

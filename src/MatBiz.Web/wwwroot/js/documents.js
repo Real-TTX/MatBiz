@@ -363,7 +363,7 @@
                     return;
                 }
 
-                for (const name of ['ItemOf', 'ItemNumber', 'AutoPrice', 'PriceSource', ...names]) {
+                for (const name of ['ItemOf', 'FilledBy', 'ItemNumber', 'AutoPrice', 'PriceSource', ...names]) {
                     const el = field(name);
                     const key = name.charAt(0).toLowerCase() + name.slice(1);
                     if (el && (!(name in sent) || el.value === sent[name])) {

@@ -178,7 +178,7 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 - **Der Name eines Kunden** in Ranglisten, Ansichten, CSV und Filtern ist der, den er heute in den Kontakten hat (`IContactReader`). Nur wen es dort nicht mehr gibt, oder solange das Modul Kontakte aus
   ist, der heißt wie auf seiner jüngsten Rechnung oder seinem jüngsten Auftrag. Zahlung, Gutschrift und Storno tragen den Namen eines älteren Belegs und zählen nur, wenn es sonst nichts gibt. Die Liste
   der Einzelwerte zeigt den Namen, der auf dem Beleg steht.
-- **Der Name eines Artikels** kommt von der jüngsten Rechnung oder dem jüngsten Auftrag, nicht aus dem Artikelstamm: Er soll sagen, was verkauft wurde. Eine Rechnung aus einem Auftrag oder Lieferschein
+- **Der Name eines Artikels** kommt von der jüngsten Rechnung oder dem jüngsten Auftrag, nicht aus dem Artikelstamm: Er soll sagen, was verkauft wurde. Der Wortlaut einer Eingangsrechnung (Aufwand) zählt nur für einen Artikel, der nie verkauft wurde. Eine Rechnung aus einem Auftrag oder Lieferschein
   übernimmt dessen Positionen und bringt darum den Namen mit, den der Artikel im Auftrag hatte, auch wenn er seither anders heißt. Übernommene Positionen hinter alle anderen zu stellen hilft nicht: Wo aus
   Angeboten Aufträge und aus Aufträgen Rechnungen werden, gewänne dann eine Jahre alte, von Hand geschriebene Rechnung gegen jede neuere.
 - **Freier Zeitraum** auf `/reports` nur über die Adresse (`?period=custom&from=…&to=…`), ohne Formular; im Formular einer Ansicht gibt es „Von – bis".

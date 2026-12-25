@@ -430,7 +430,14 @@ public sealed partial class IncomingInvoiceService
             bare = await _context.Editor.ApplyContactAsync(type, bare, supplier, null, ct);
         }
 
-        bare = bare with { Fields = FieldsOf(import, read, await _context.TodayAsync(ct)) };
+        // beside what the file brought: the mark of the days agreed with the supplier, so that another one can replace them
+        var fields = FieldsOf(import, read, await _context.TodayAsync(ct));
+        if (bare.Fields?.TryGetValue(PurchasingDocuments.TermsFrom, out var terms) == true)
+        {
+            fields[PurchasingDocuments.TermsFrom] = terms;
+        }
+
+        bare = bare with { Fields = fields };
         if (read is null)
         {
             return await _context.Documents.CreateAsync(type, bare, ct);
@@ -513,8 +520,8 @@ public sealed partial class IncomingInvoiceService
 
     /// <summary>Whether the paper and the contact both have a VAT id, and not the same one.</summary>
     private async Task<bool> IsOtherAsync(Guid contact, ReadPartyDto seller, CancellationToken ct) =>
-        VatId.IsPlausible(seller.VatId) && VatId.Normalize((await _context.Contacts.SnapshotAsync(contact, null, ct))?.VatId) is { Length: > 0 } known
-        && known != VatId.Normalize(seller.VatId);
+        VatId.IsPlausible(seller.VatId) && (await _context.Contacts.SnapshotAsync(contact, null, ct))?.VatId is { } known
+        && VatId.Normalize(known).Length > 0 && !VatId.Same(known, seller.VatId);
 
     /// <summary>Our items of the lines of a paper: by the supplier's number in its conditions, by the barcode, by our own number, by what was ordered.</summary>
     private async Task<IReadOnlyDictionary<int, PaperItem>> ItemsAsync(ReadInvoiceDto read, Guid? supplier, CancellationToken ct)

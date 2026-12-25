@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -217,6 +219,12 @@ public static class DocumentFormBinder
                 CashDiscountPercent = basis.CashDiscountPercent,
                 CashDiscountDays = basis.CashDiscountDays,
             };
+        }
+
+        if (type.Fields.Any(f => f.Key == PurchasingDocuments.TermsFrom))
+        {
+            // another term in the list is a person's word, also one of as many days as the supplier's
+            input = termChanged ? ReceivedTerms.AsStated(input) : ReceivedTerms.Marked(input);
         }
 
         return new DocumentBinding(input, errors.List)
@@ -449,6 +457,7 @@ public static class DocumentFormBinder
             Kind = line.Kind.ToString(),
             ItemId = line.ItemId?.ToString("D"),
             ItemOf = line.ItemId?.ToString("D") ?? NoItem,
+            FilledBy = line.ItemId?.ToString("D"),
             ItemNumber = line.ItemNumber,
             Name = line.Name,
             Description = line.Description,

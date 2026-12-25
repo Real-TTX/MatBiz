@@ -127,9 +127,9 @@ internal sealed class ContactReader(IBizHost host, ContactsDbContext db) : ICont
             }
         }
 
-        if (VatId.Normalize(vatId) is { Length: > 0 } vat)
+        if (VatId.Spellings(vatId) is { Count: > 0 } vat)
         {
-            await AddAsync(all.Where(c => c.VatId == vat), ContactMatch.ByVatId);
+            await AddAsync(all.Where(c => c.VatId != null && vat.Contains(c.VatId)), ContactMatch.ByVatId);
         }
 
         if (Iban.Normalize(iban) is { Length: > 0 } account)

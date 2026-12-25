@@ -777,7 +777,8 @@ public sealed record DocumentStateDto(string Key, DocumentPhase Phase, string La
 /// <param name="Label">Its name.</param>
 /// <param name="Fixed">Whether its value stays what it was when the document was made: no form asks for it.</param>
 /// <param name="Lookup">The value list (K-10) whose keys the field takes; null for a field that is typed.</param>
-public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false, string? Lookup = null);
+/// <param name="Hidden">Whether MatBiz keeps it for itself: it goes along with the document, no page shows it or asks for it.</param>
+public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false, string? Lookup = null, bool Hidden = false);
 
 /// <summary>A document type of a module that is on, as pages and clients see it.</summary>
 public sealed record DocumentTypeDto

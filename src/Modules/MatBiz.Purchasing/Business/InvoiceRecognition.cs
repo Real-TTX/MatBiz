@@ -26,7 +26,7 @@ internal sealed class InvoiceRecognition(
     public async Task<RecognizedInvoice> ReadAsync(byte[] content, string fileName, string contentType, CancellationToken ct)
     {
         var company = await context.CompanyAsync(ct);
-        string?[] own = [company.VatId, company.TaxNumber, company.Name, company.NameLine2, .. company.BankAccounts.Select(b => b.Iban)];
+        string?[] own = [.. MatBiz.Domain.Tax.VatId.Spellings(company.VatId), company.VatId, company.TaxNumber, company.Name, company.NameLine2, .. company.BankAccounts.Select(b => b.Iban)];
         var file = new RecognizerFile(fileName, contentType, content) { Own = [.. own.OfType<string>().Where(o => !string.IsNullOrWhiteSpace(o))] };
         var result = await builtIn.RecognizeAsync(file, ct) ?? new RecognizedInvoice();
         if (result.Read is { Exact: true })

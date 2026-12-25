@@ -19,7 +19,7 @@ public interface IInvoiceFileReader
 
 /// <summary>
 /// <see cref="IInvoiceFileReader"/>. A PDF is read in a process of its own (<see cref="InvoiceReaderProcess"/>), for a harmful one ends the process it is read
-/// in; an XML, whose reader has limits on everything, on a thread of its own. Two of each kind at a time, all with a time limit: a PDF that takes long keeps
+/// in; an XML, whose reader has limits on size, depth, elements and attributes, on a thread of its own. Two of each kind at a time, all with a time limit: a PDF that takes long keeps
 /// nobody from an XML.
 /// </summary>
 /// <param name="logger">Hears of files that could not be read, never what is in them.</param>

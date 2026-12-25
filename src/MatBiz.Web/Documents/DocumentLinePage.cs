@@ -512,7 +512,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var taken = DocumentFormBinder.Line(resolved, Language);
         if (type.IsReceived)
         {
-            return (OnPaper(line, taken), unknown);
+            return (OnPaper(line, taken, await FilledAsync(document, line, ct)), unknown);
         }
 
         taken.Drawn = line.Drawn;
@@ -529,11 +529,14 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
     /// <summary>
     /// The item on a line of a paper of a partner (W-04): it only says what the line is about, so what the paper states stays and the item fills what is empty.
-    /// Otherwise the agreed price would take the place of the billed one, and nobody would see the difference.
+    /// Otherwise the agreed price would take the place of the billed one, and nobody would see the difference. On a new line nobody stated what the empty line
+    /// began with, nor what the item chosen before (<paramref name="before"/>) filled in: that follows the item.
     /// </summary>
-    private DocumentLineForm OnPaper(DocumentLineForm line, DocumentLineForm item)
+    private DocumentLineForm OnPaper(DocumentLineForm line, DocumentLineForm item, DocumentLineForm? before)
     {
-        static string? Stated(string? stated, string? other) => string.IsNullOrWhiteSpace(stated) ? other : stated;
+        static string Plain(string? text) => (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        string? Stated(string? stated, string? other, string? filled) =>
+            string.IsNullOrWhiteSpace(stated) || (before is not null && Plain(stated) == Plain(filled)) ? other : stated;
 
         // the price MatBiz proposed before is no stated one, and a new line begins with 0
         var priced = !string.IsNullOrWhiteSpace(line.UnitPrice) && !(line.AutoPrice is { Length: > 0 } auto && auto == line.UnitPrice)
@@ -541,11 +544,13 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var fields = new Dictionary<string, string?>(line.Fields, StringComparer.Ordinal);
         foreach (var (key, value) in item.Fields)
         {
-            fields[key] = Stated(fields.GetValueOrDefault(key), value);
+            fields[key] = Stated(fields.GetValueOrDefault(key), value, before?.Fields.GetValueOrDefault(key));
         }
 
-        (item.Drawn, item.Quantity, item.DiscountPercent, item.RateClass, item.TaxCase) = (line.Drawn, line.Quantity, line.DiscountPercent, line.RateClass, line.TaxCase);
-        (item.Name, item.Description, item.Unit) = (Stated(line.Name, item.Name), Stated(line.Description, item.Description), Stated(line.Unit, item.Unit));
+        var rated = LineId is not null || (line.RateClass != NewLine().RateClass && !string.IsNullOrEmpty(Stated(line.RateClass, null, before?.RateClass)));
+        (item.Drawn, item.Quantity, item.DiscountPercent, item.RateClass, item.TaxCase) = (line.Drawn, line.Quantity, line.DiscountPercent, rated ? line.RateClass : item.RateClass, line.TaxCase);
+        (item.Name, item.Description, item.Unit) =
+            (Stated(line.Name, item.Name, before?.Name), Stated(line.Description, item.Description, before?.Description), Stated(line.Unit, item.Unit, before?.Unit));
         if (priced)
         {
             (item.UnitPrice, item.AutoPrice, item.PriceSource, item.PriceMissing) = (line.UnitPrice, null, null, false);
@@ -553,6 +558,27 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         (item.Fields, item.Ext, item.SourceLineId) = (fields, line.Ext, line.SourceLineId);
         return item;
+    }
+
+    /// <summary>
+    /// What the item chosen before wrote into a new line; null for a stored one: there the same words can stand on the paper itself, however the item was found.
+    /// </summary>
+    private async Task<DocumentLineForm?> FilledAsync(DocumentDto document, DocumentLineForm line, CancellationToken ct)
+    {
+        if (LineId is not null || !Guid.TryParse(line.FilledBy, out var before))
+        {
+            return null;
+        }
+
+        try
+        {
+            return DocumentFormBinder.Line(await Editor.ResolveLineAsync(TypeId, DocumentInputs.From(document), before, 1m, null, ct), Language);
+        }
+        catch (BizException ex) when (ex.Code == "not_found" || ex.Code == TaxProblems.RateMissing)
+        {
+            // deleted meanwhile: what it wrote cannot be told from what a person typed, and stays
+            return null;
+        }
     }
 
     /// <summary>Where the price came from: nothing for the sales price, the special price or the source; "eigener Preis" for a typed one.</summary>

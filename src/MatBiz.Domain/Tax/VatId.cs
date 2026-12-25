@@ -34,6 +34,24 @@ public static class VatId
     /// </summary>
     private static readonly (string Country, string Letters, int Digits)[] Forms = [("DE", "", 9), ("AT", "U", 8), ("CH", "E", 9)];
 
+    /// <summary>
+    /// Whether both are the same number: a Swiss UID with and without its suffix, a Greek one with <c>EL</c> and <c>GR</c> (W-04). Two empty ones are not.
+    /// </summary>
+    public static bool Same(string? a, string? b) => Spellings(a) is { Count: > 0 } spellings && spellings.Contains(Normalize(b));
+
+    /// <summary>Every normalized spelling of the number (<see cref="Same"/>), its own first; empty for none. To search among stored numbers.</summary>
+    public static IReadOnlyList<string> Spellings(string? vatId)
+    {
+        var normalized = Normalize(vatId);
+        var bare = WithoutSwissSuffix(normalized);
+        IEnumerable<string> others = normalized.Length < 3 ? []
+            : normalized.StartsWith(SwissPrefix, StringComparison.Ordinal) ? [bare, .. SwissSuffixes.Select(s => bare + s)]
+            : normalized.StartsWith("EL", StringComparison.Ordinal) ? ["GR" + normalized[2..]]
+            : normalized.StartsWith("GR", StringComparison.Ordinal) ? ["EL" + normalized[2..]]
+            : [];
+        return normalized.Length == 0 ? [] : [.. others.Prepend(normalized).Distinct(StringComparer.Ordinal)];
+    }
+
     /// <summary>The ISO code of the country of the number (its first two characters; <c>EL</c> is Greece, <c>GR</c>); null when it is too short.</summary>
     public static string? Country(string? vatId)
     {

@@ -104,6 +104,7 @@ public static class SupplierInvoiceTypes
             new(PurchasingDocuments.OrderReference, DocumentFieldType.Text, false, "purchasing.Field.OrderReference", OnlyThisDocument: true),
             new(PurchasingDocuments.InvoiceReference, DocumentFieldType.Text, false, "purchasing.Field.InvoiceReference", OnlyThisDocument: true),
             new(PurchasingDocuments.Iban, DocumentFieldType.Text, false, "purchasing.Field.Iban"),
+            new(PurchasingDocuments.TermsFrom, DocumentFieldType.Text, false, "purchasing.Field.TermsFrom", Hidden: true),
             new(PurchasingDocuments.SourceFormat, DocumentFieldType.Text, false, "purchasing.Field.SourceFormat", OnlyThisDocument: true, Fixed: true),
             new(PurchasingDocuments.OriginalFileId, DocumentFieldType.Text, false, "purchasing.Field.OriginalFileId", OnlyThisDocument: true, Fixed: true),
             new(PurchasingDocuments.OriginalHash, DocumentFieldType.Text, false, "purchasing.Field.OriginalHash", OnlyThisDocument: true, Fixed: true),

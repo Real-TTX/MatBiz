@@ -34,7 +34,7 @@
     var problems = d.Phase == DocumentPhase.Draft && Model.Type.CanWrite && Model.Lead is null ? d.Problems : [];
     var received = Model.Type.IsReceived;
     var chainBelowHead = received && Model.Panel is not null;
-    var fields = Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key) && (!f.Fixed || Model.FieldChoices.ContainsKey(f.Key))).ToList();
+    var fields = Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key) && !f.Hidden && (!f.Fixed || Model.FieldChoices.ContainsKey(f.Key))).ToList();
 }
 <div class="mat-cols" data-doc-view>
     @if (problems.Count > 0)

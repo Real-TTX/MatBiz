@@ -127,7 +127,8 @@ internal sealed partial class DocumentService
         document.IntroText = Clean(input.IntroText);
         document.ClosingText = Clean(input.ClosingText);
         document.Language = Clean(input.Language) is { } language ? Texts.BizLanguages.Normalize(language) : Texts.BizLanguages.Normalize(party?.Language ?? company.Language);
-        document.Fields = FieldsJson(WithFixed(document, input.Fields, type), type.Fields, problems, null, "Fields");
+        var marked = document.Kind == DocumentKind.Regular && type.Fields.Any(f => f.Key == Contracts.Purchasing.PurchasingDocuments.TermsFrom) ? Editing.ReceivedTerms.Marked(input) : input;
+        document.Fields = FieldsJson(WithFixed(document, marked.Fields, type), type.Fields, problems, null, "Fields");
         if (document.Kind == DocumentKind.Regular)
         {
             document.Stated = Json(StatedOf(input.Stated));
@@ -689,7 +690,7 @@ internal sealed partial class DocumentService
         States = [.. d.States.Select(s => new DocumentStateDto(s.Key, s.Phase, T(s.LabelKey), s.Tone))],
         Predecessors = d.Predecessors,
         CounterTypeId = d.CounterTypeId,
-        Fields = [.. d.Fields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey), f.Fixed, f.Lookup))],
+        Fields = [.. d.Fields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey), f.Fixed, f.Lookup, f.Hidden))],
         LineFields = [.. d.LineFields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey), f.Fixed, f.Lookup))],
         Facts = d.Facts,
         CanWrite = Actor.Has(d.WritePermission),

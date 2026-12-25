@@ -157,7 +157,7 @@ public sealed record EInvoiceReadOptions
     /// <summary>The deepest nesting of an XML; an invoice has about ten levels.</summary>
     public int MaxDepth { get; init; } = 64;
 
-    /// <summary>The most elements of an XML.</summary>
+    /// <summary>The most elements of an XML, its attributes counted like them.</summary>
     public int MaxElements { get; init; } = 500_000;
 
     /// <summary>The most lines that are read one by one; an invoice with more has only its amounts per tax.</summary>

@@ -53,6 +53,13 @@ internal static partial class InvoiceXml
     /// </summary>
     private static XDocument? Load(byte[] xml, EInvoiceReadOptions options, CancellationToken ct)
     {
+        // a start tag is taken in whole before anything of it can be counted, and an attribute has two quotation marks: a file with more of them than all
+        // attributes it may have is not opened (W-04)
+        if (xml.AsSpan().Count((byte)'"') + xml.AsSpan().Count((byte)'\'') > 2L * options.MaxElements)
+        {
+            return null;
+        }
+
         var settings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit,
@@ -70,15 +77,16 @@ internal static partial class InvoiceXml
         {
             using (var walk = Open())
             {
-                var elements = 0;
+                var (elements, nodes) = (0, 0);
                 while (walk.Read())
                 {
-                    if (walk.Depth > options.MaxDepth || (walk.NodeType == XmlNodeType.Element && ++elements > options.MaxElements))
+                    elements += walk.NodeType == XmlNodeType.Element ? 1 + walk.AttributeCount : 0;
+                    if (walk.Depth > options.MaxDepth || elements > options.MaxElements)
                     {
                         return null;
                     }
 
-                    if ((elements & 0x3FF) == 0)
+                    if ((++nodes & 0x3FF) == 0)
                     {
                         ct.ThrowIfCancellationRequested();
                     }

@@ -185,8 +185,10 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 - **Schon berechnete Ware** findet der Abgleich auch, wenn das Papier keine Bestellung nennt: Er schlägt die zuletzt berechnete Bestellposition vor, und die Menge weicht ab. Was nie
   bestellt wurde (Miete), bleibt ohne Bestellung.
 - **Was auf dem Papier steht, bleibt:** Einen Artikel wählen verknüpft ihn nur; Preis, Menge, Text, Einheit und Lieferantennummer kommen nur dorthin, wo nichts steht. Ein anderer
-  Lieferant ändert weder Fälligkeit noch Skonto. Eine Kostenposition auf einer Gutschrift behält ihr Vorzeichen; ein Rabatt als Betrag mindert auch dort.
-- **Lieferant erkennen:** USt-IdNr., dann IBAN, dann Name. Nennt das Papier eine andere USt-IdNr. als der Kontakt, wird er nicht vorgeschlagen; passt nur die IBAN und der Name ist ein
+  Lieferant ändert weder Fälligkeit noch Skonto. Nur ein Zahlungsziel, das MatBiz selbst aus der Vereinbarung mit dem Lieferanten vorgeschlagen hat, geht mit ihm: Das hält das verborgene
+  Belegfeld `termsFrom` fest (`paper` = steht auf dem Papier oder ist getippt, eine Zahl = so viele Tage wurden vorgeschlagen, leer = niemand hat etwas genannt; Regeln in `ReceivedTerms`).
+  Auf einer neuen Position gilt nichts als genannt, was MatBiz selbst eingetragen hat (Steuersatz der leeren Zeile, Werte des zuerst gewählten Artikels): Es folgt dem Artikel. Eine Kostenposition auf einer Gutschrift behält ihr Vorzeichen; ein Rabatt als Betrag mindert auch dort.
+- **Lieferant erkennen:** USt-IdNr. (auch mit oder ohne MWST/TVA/IVA, `EL` wie `GR`: `VatId.Same`), dann IBAN, dann Name. Nennt das Papier eine andere USt-IdNr. als der Kontakt, wird er nicht vorgeschlagen; passt nur die IBAN und der Name ist ein
   anderer, steht das als Hinweis in der Prüfung (`supplier_differs`).
 - **PDFs liest ein eigener Prozess:** Eine fremde PDF kann ihren Leser beenden (endlose Verschachtelung, Speicher). Deshalb startet der Server dasselbe Programm noch einmal mit
   `--read-invoice` (`InvoiceReaderProgram`, `InvoiceReaderProcess`): Bytes auf stdin, gelesene Werte als JSON auf stdout, ohne Webserver, Datenbank, Datenordner und Geheimnisse, mit

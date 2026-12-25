@@ -258,6 +258,7 @@
   "purchasing.Field.SourceFormat": "Format",
   "purchasing.Field.OriginalFileId": "Original file",
   "purchasing.Field.OriginalHash": "Checksum of the original file",
+  "purchasing.Field.TermsFrom": "Source of the days to pay",
   "purchasing.Column.CostCategory": "Cost category",
   "purchasing.Column.ExternalNumber": "Invoice number",
   "purchasing.Column.OwnNumber": "Our number",

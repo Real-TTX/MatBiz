@@ -734,18 +734,15 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         {
             // as if no contact had been chosen: the company's default term, no due date and no Leitweg-ID of the contact before
             var standard = (await Terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
-            if (!type.IsReceived)
-            {
-                input = input with
-                {
-                    PaymentTermDays = standard?.NetDays ?? 0,
-                    CashDiscountPercent = standard?.CashDiscountPercent ?? 0m,
-                    CashDiscountDays = standard?.CashDiscountDays ?? 0,
-                    DueDate = null,
-                };
-            }
 
-            // the paper of a partner keeps its terms (W-04)
+            // the paper of a partner keeps its terms (W-04): only the days proposed from the supplier before go with it
+            input = type.IsReceived ? ReceivedTerms.Propose(input, null) : input with
+            {
+                PaymentTermDays = standard?.NetDays ?? 0,
+                CashDiscountPercent = standard?.CashDiscountPercent ?? 0m,
+                CashDiscountDays = standard?.CashDiscountDays ?? 0,
+                DueDate = null,
+            };
             input = input with
             {
                 ContactId = null,

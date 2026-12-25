@@ -62,6 +62,12 @@ public static class PurchasingDocuments
     /// <summary>The field of an invoice and a credit note: the SHA-256 of that file (64 hexadecimal digits, lower case).</summary>
     public const string OriginalHash = "originalHash";
 
+    /// <summary>
+    /// The field of an invoice and a credit note: whose its days to pay are. <c>paper</c>: they stand on the paper or were typed; a number: so many days were
+    /// proposed from what is agreed with the supplier, another supplier replaces them; empty: nobody named any.
+    /// </summary>
+    public const string TermsFrom = "termsFrom";
+
     /// <summary>The field of a line of an invoice and a credit note: what the money was spent on, a key of the value list <c>purchasing.costCategory</c>.</summary>
     public const string CostCategory = "costCategory";
 }

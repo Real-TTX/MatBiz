@@ -273,6 +273,7 @@ internal sealed class FactQueries(ReportScope scope)
 
     /// <summary>
     /// The newest number and name of each of these items: those of its latest invoice or order the one who acts may see. One made from another document has the names of that one.
+    /// An expense has the words of the supplier: they count only for an item that was never sold.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, (string? Number, string? Name)>> ItemNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
@@ -287,9 +288,9 @@ internal sealed class FactQueries(ReportScope scope)
             .Select(g => new
             {
                 Id = g.Key,
-                Number = g.OrderByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
+                Number = g.OrderByDescending(f => f.Kind != FactKind.Expense).ThenByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
                     .ThenByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemNumber).First(),
-                Name = g.OrderByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
+                Name = g.OrderByDescending(f => f.Kind != FactKind.Expense).ThenByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
                     .ThenByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemName).First(),
             })
             .ToListAsync(ct);

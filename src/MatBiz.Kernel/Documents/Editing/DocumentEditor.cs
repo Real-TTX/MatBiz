@@ -162,19 +162,18 @@ internal sealed class DocumentEditor(
         var term = ownDays is { } days
             ? list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault()
             : standard;
-        if (type.IsReceived)
-        {
-            // the paper of a supplier has its own terms, whoever it turns out to be from: only where it names none the days agreed with the supplier are
-            // proposed, never a cash discount it did not name (W-04)
-            (term, untouched) = (null, input is { PaymentTermDays: 0, CashDiscountPercent: 0m, CashDiscountDays: 0, DueDate: null });
-        }
 
-        return result with
+        // the paper of a supplier has its own terms, whoever it turns out to be from: only where nobody stated any the days agreed with the supplier are
+        // proposed (W-04)
+        result = type.IsReceived ? ReceivedTerms.Propose(result, ownDays) : result with
         {
             PaymentTermDays = untouched ? ownDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
             CashDiscountPercent = untouched ? term?.CashDiscountPercent ?? 0m : input.CashDiscountPercent,
             CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
-            DueDate = first || type.IsReceived ? input.DueDate : null,
+            DueDate = first ? input.DueDate : null,
+        };
+        return result with
+        {
             BuyerReference = first ? input.BuyerReference : null,
 
             // another buyer gets the e-invoice this one can take (V-09)

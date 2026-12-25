@@ -16,8 +16,12 @@ namespace MatBiz.Kernel.Documents;
 /// form asks for it, and a copy starts without it.
 /// </param>
 /// <param name="Lookup">The value list (K-10) a text field takes one key of; the form offers its values instead of a line to type in.</param>
+/// <param name="Hidden">
+/// Whether MatBiz keeps it for itself (W-04: where the days to pay come from): the form carries it, no page shows it. Only for the head of a type that is
+/// received (<see cref="DocumentTypeDefinition.IsReceived"/>).
+/// </param>
 public sealed record DocumentFieldDefinition(
-    string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false, bool Fixed = false, string? Lookup = null);
+    string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false, bool Fixed = false, string? Lookup = null, bool Hidden = false);
 
 /// <summary>
 /// A document type (V-04): a module declares it in its manifest with <see cref="DocumentManifest.DocumentType"/> and gets the document core

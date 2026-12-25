@@ -258,6 +258,7 @@
   "purchasing.Field.SourceFormat": "Format",
   "purchasing.Field.OriginalFileId": "Originaldatei",
   "purchasing.Field.OriginalHash": "Prüfsumme der Originaldatei",
+  "purchasing.Field.TermsFrom": "Herkunft des Zahlungsziels",
   "purchasing.Column.CostCategory": "Kostenart",
   "purchasing.Column.ExternalNumber": "Rechnungsnummer",
   "purchasing.Column.OwnNumber": "Eigene Nummer",

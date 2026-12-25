@@ -219,6 +219,12 @@ public sealed class DocumentLineForm
     /// <summary>The item the text, unit, number and price of the line belong to: when <see cref="ItemId"/> differs, the page takes the item first.</summary>
     public string? ItemOf { get; set; }
 
+    /// <summary>
+    /// The item whose text, unit, rate and fields MatBiz wrote into the form last, also after the picker was cleared: on a new line of a paper of a partner they
+    /// are not what the paper says, and another item replaces them (W-04).
+    /// </summary>
+    public string? FilledBy { get; set; }
+
     public string? ItemNumber { get; set; }
 
     /// <summary>The text of the line (free text is allowed); the text of a line of text.</summary>

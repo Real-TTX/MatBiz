@@ -277,7 +277,7 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
     {
         if (VatId.IsPlausible(buyer.VatId) && VatId.IsPlausible(company.VatId))
         {
-            return VatId.Normalize(buyer.VatId) == VatId.Normalize(company.VatId);
+            return VatId.Same(buyer.VatId, company.VatId);
         }
 
         var (theirs, ours) = (NameKey(buyer.Name), NameKey(company.Name));
