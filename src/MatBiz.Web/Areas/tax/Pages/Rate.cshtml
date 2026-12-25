@@ -1,0 +1,28 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.RateModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var title = L[Model.Id is null ? "tax.Rate.New" : "tax.Rate.Title"].Value;
+    ViewData["Title"] = title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Tabs.Rates"].Value, TaxView.RatesPage), (title, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="tax-rate">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Country" kind="picker" label="@L["tax.Column.Country"]" value="@Model.Country" options="Model.Countries" required />
+            <mat-field name="RateClass" kind="select" label="@L["tax.Column.Class"]" value="@Model.RateClass" options="Model.Classes" required />
+            <mat-field name="Percent" label="@L["tax.Rate.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" required full />
+            <mat-field name="ValidFrom" kind="date" label="@L["tax.Column.From"]" value="@DocumentFormat.Iso(Model.ValidFrom)" required />
+            <mat-field name="ValidTo" kind="date" label="@L["tax.Column.To"]" value="@DocumentFormat.Iso(Model.ValidTo)" />
+        </div>
+    </div>
+    <mat-buttons save="@L["tax.Rate.Save"].Value" back="@TaxView.RatesPage" delete-handler="@(Model.Id is null ? null : "Delete")" delete-confirm="@L["tax.Rate.DeleteConfirm"]" />
+</form>

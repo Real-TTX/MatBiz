@@ -1,0 +1,78 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.OssModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Oss.Title"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxView.Return(Model.Period)), (L["tax.Tabs.Oss"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var o = Model.Oss;
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Oss.Title"]</h1>
+        <p class="mat-page__sub" id="tax-period" data-period="@Model.Period">@TaxView.Period(Model.Period)</p>
+    </div>
+    <partial name="_TaxPeriod" model="new TaxPeriodSwitch(TaxView.OssPage, Model.Period, Kinds: false)" />
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Oss", Model.Period)' />
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8">
+        <div class="mat-list" id="tax-oss" data-enabled="@(o.Enabled ? "true" : "false")">
+            @if (o.Rows.Count == 0)
+            {
+                <div class="mat-empty">
+                    <span class="mat-empty__icon">@UiHtml.Icon(TaxModule.TaxIcon)</span>
+                    <div class="mat-empty__title">@L["tax.Oss.Empty"]</div>
+                </div>
+            }
+            else
+            {
+                <mat-table caption="@L["tax.Oss.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["tax.Column.Country"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Column.Rate"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Column.Documents"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Column.Base"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Column.Tax"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in o.Rows)
+                        {
+                            <tr data-country="@row.Country" data-percent="@HomeView.Invariant(row.Percent)">
+                                <td class="mat-table__primary" data-label="@L["tax.Column.Country"]">@row.CountryName</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["tax.Column.Rate"]">@TaxView.Percent(row.Percent)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["tax.Column.Documents"]">@row.Documents</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]">@TaxView.Money(row.Net, o.Currency)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]">@TaxView.Money(row.Tax, o.Currency)</td>
+                            </tr>
+                        }
+                        <tr data-oss-sum>
+                            <td class="mat-table__primary" colspan="3"><strong>@L["tax.Sum.All"]</strong></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]"><strong>@TaxView.Money(o.Net, o.Currency)</strong></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]"><strong>@TaxView.Money(o.Tax, o.Currency)</strong></td>
+                        </tr>
+                    </tbody>
+                </mat-table>
+            }
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-4">
+        <section class="mat-card" id="tax-oss-limit">
+            <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Oss.Limit"]</h2></div>
+            <ul class="mat-itemlist">
+                <partial name="_TaxLimit" model='new TaxLimitRow(L["tax.Oss.Year", o.CurrentYear.Year].Value, o.CurrentYear, o.Currency)' />
+                <partial name="_TaxLimit" model='new TaxLimitRow(L["tax.Oss.Year", o.PreviousYear.Year].Value, o.PreviousYear, o.Currency)' />
+            </ul>
+            @if (!o.Enabled)
+            {
+                <div class="mat-card__body"><p class="mat-muted" id="tax-oss-off">@L["tax.Oss.Off"]</p></div>
+            }
+        </section>
+    </div>
+</div>

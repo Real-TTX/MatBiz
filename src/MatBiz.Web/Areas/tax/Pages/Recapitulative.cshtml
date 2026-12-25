@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.RecapitulativeModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Tabs.Recapitulative"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxView.Return(Model.Period)), (L["tax.Tabs.Recapitulative"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var s = Model.Statement;
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Tabs.Recapitulative"]</h1>
+        <p class="mat-page__sub" id="tax-period" data-period="@Model.Period">@TaxView.Period(Model.Period)</p>
+    </div>
+    <partial name="_TaxPeriod" model="new TaxPeriodSwitch(TaxView.RecapitulativePage, Model.Period)" />
+    @if (Model.Has(TaxModule.Export) && s.Rows.Count > 0)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@TaxView.Of(TaxView.RecapitulativePage, Model.Period)&amp;handler=Csv" id="tax-recapitulative-csv">@UiHtml.Icon("download")<span>CSV</span></a>
+    }
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Recapitulative", Model.Period)' />
+<div class="mat-list" id="tax-recapitulative">
+    @if (s.Rows.Count == 0)
+    {
+        <div class="mat-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(TaxModule.TaxIcon)</span>
+            <div class="mat-empty__title">@L["tax.Recapitulative.Empty"]</div>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["tax.Tabs.Recapitulative"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["tax.Column.VatId"]</th>
+                    <th scope="col">@L["tax.Column.Partner"]</th>
+                    <th scope="col">@L["tax.Column.Kind"]</th>
+                    <th scope="col" class="mat-num">@L["tax.Column.Documents"]</th>
+                    <th scope="col" class="mat-num">@L["tax.Column.Base"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in s.Rows)
+                {
+                    <tr data-vat-id="@row.VatId" data-kind="@row.Kind" data-net="@HomeView.Invariant(row.Net)">
+                        <td class="mat-table__primary" data-label="@L["tax.Column.VatId"]">@(row.VatId.Length == 0 ? L["tax.Recapitulative.NoVatId"].Value : row.VatId)@if (!row.Plausible) { <text> </text><span class="mat-pill mat-pill--warn">@L["tax.Recapitulative.Check"]</span> }</td>
+                        <td data-label="@L["tax.Column.Partner"]">@(row.Partner ?? "\u2013")</td>
+                        <td data-label="@L["tax.Column.Kind"]">@L["tax.Recapitulative.Kind." + row.Kind]</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["tax.Column.Documents"]">@row.Documents</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]">@TaxView.Money(row.Net, s.Currency)</td>
+                    </tr>
+                }
+                <tr data-recapitulative-sum>
+                    <td class="mat-table__primary" colspan="4"><strong>@L["tax.Recapitulative.Sum", TaxView.Money(s.Goods, s.Currency), TaxView.Money(s.Services, s.Currency)]</strong></td>
+                    <td class="mat-num mat-nowrap" data-label="@L["tax.Column.Base"]"><strong>@TaxView.Money(s.Goods + s.Services, s.Currency)</strong></td>
+                </tr>
+            </tbody>
+        </mat-table>
+    }
+</div>

@@ -1,0 +1,17 @@
+@model MatBiz.Web.Areas.Tax.TaxPeriodSwitch
+@using MatBiz.Domain.Tax.Reporting
+@using MatBiz.Web.Areas.Tax
+<div class="mat-row mat-row--nowrap mat-gap-2">
+    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@TaxView.Of(Model.Page, TaxView.Before(Model.Period))" aria-label="@L["tax.Period.Previous"]" data-tip="@L["tax.Period.Previous"]" id="tax-previous">@UiHtml.Icon("chevron-left")</a>
+    @if (Model.Kinds)
+    {
+        <nav class="mat-seg" aria-label="@L["tax.Period.Label"]" id="tax-kinds">
+            @foreach (var kind in Enum.GetValues<TaxPeriodKind>())
+            {
+                var on = kind == Model.Period.Kind;
+                <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@TaxView.Of(Model.Page, TaxView.As(Model.Period, kind))" aria-current="@(on ? "page" : null)" data-kind="@kind">@L["tax.Kind." + kind]</a>
+            }
+        </nav>
+    }
+    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@TaxView.Of(Model.Page, Model.Period.Next)" aria-label="@L["tax.Period.Next"]" data-tip="@L["tax.Period.Next"]" id="tax-next">@UiHtml.Icon("chevron-right")</a>
+</div>

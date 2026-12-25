@@ -218,7 +218,10 @@ public static partial class ArchitectureRules
     /// Every folder <c>Areas/&lt;id&gt;</c> and <c>Api/&lt;id&gt;</c> of <paramref name="webFolder"/> (except <c>Api/kernel</c>) belongs to one of
     /// <paramref name="moduleIds"/> (exactly, lower case), and the module has its texts <c>Resources/Texts/&lt;id&gt;.&lt;language&gt;.json</c>.
     /// </summary>
-    public static IReadOnlyList<string> AreaAndApiFolders(string webFolder, IReadOnlyCollection<string> moduleIds)
+    /// <param name="webFolder">The folder of the pages.</param>
+    /// <param name="moduleIds">The ids of the modules.</param>
+    /// <param name="domainTexts">Modules whose texts stand in <c>MatBiz.Domain</c>, because the rules there need a part of them and a key stands in one file only.</param>
+    public static IReadOnlyList<string> AreaAndApiFolders(string webFolder, IReadOnlyCollection<string> moduleIds, IReadOnlyCollection<string>? domainTexts = null)
     {
         var folders = new[] { "Areas", "Api" }
             .Select(f => Path.Combine(webFolder, f))
@@ -238,7 +241,7 @@ public static partial class ArchitectureRules
             }
 
             violations.AddRange(BizLanguages.Codes
-                .Select(language => Path.Combine(webFolder, "Resources", "Texts", $"{id}.{language}.json"))
+                .Select(language => Path.Combine(domainTexts?.Contains(id) == true ? Path.Combine(Repo.Root, "src", "MatBiz.Domain") : webFolder, "Resources", "Texts", $"{id}.{language}.json"))
                 .Where(file => !File.Exists(file))
                 .Select(file => $"{Repo.Relative(folder)}: the texts {Repo.Relative(file)} are missing"));
         }

@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.SubmittedModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Submitted.Title"].Value;
+    ViewData["PageSub"] = L["tax.Return.Title", TaxView.Period(Model.Period)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxView.Return(Model.Period)), (L["tax.Submitted.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-period="@Model.Period" novalidate id="tax-submitted-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Date" kind="date" label="@L["tax.Submitted.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+            <mat-field name="Reference" label="@L["tax.Submitted.Reference"]" value="@Model.Reference" maxlength="100" autocomplete="off" />
+        </div>
+    </div>
+    <mat-buttons save="@L["tax.Submitted.Save"].Value" back="@TaxView.Return(Model.Period)" />
+</form>

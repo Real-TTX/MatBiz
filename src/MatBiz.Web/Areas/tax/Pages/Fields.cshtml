@@ -1,0 +1,89 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.FieldsModel
+@using MatBiz.Domain.Tax.Reporting
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    var field = Model.Documents.Field;
+    var title = field.Number is null ? field.Label : L["tax.Field.Number", field.Number].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = (field.Number is null ? null : field.Label + " \u00b7 ") + TaxView.Period(Model.Period);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxView.Return(Model.Period)), (title, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var hasBase = field.Content != VatFieldContent.Tax;
+    var hasTax = field.Content != VatFieldContent.Base;
+}
+@if (Model.IsKept && Model.IsChanged)
+{
+    <nav class="mat-tabs mat-tabs--pills" aria-label="@L["tax.Fields.Which"]" id="tax-fields-which">
+        <a class="mat-tab@(Model.Current ? null : " is-active")" href="@TaxView.Field(Model.Documents.Period, field.Key)" aria-current="@(Model.Current ? null : "page")">@L["tax.Fields.Kept"]</a>
+        <a class="mat-tab@(Model.Current ? " is-active" : null)" href="@TaxView.Field(Model.Documents.Period, field.Key, current: true)" aria-current="@(Model.Current ? "page" : null)">@L["tax.Fields.Now"]</a>
+    </nav>
+}
+<div class="mat-list" id="tax-field" data-field="@field.Key" data-base="@HomeView.Invariant(field.Base)" data-tax="@HomeView.Invariant(field.Tax)">
+    @if (Model.Documents.Documents.Items.Count == 0)
+    {
+        <div class="mat-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(TaxModule.TaxIcon)</span>
+            <div class="mat-empty__title">@L["tax.Fields.Empty"]</div>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@title">
+            <thead>
+                <tr>
+                    <th scope="col">@L["tax.Column.Document"]</th>
+                    <th scope="col">@L["tax.Column.Date"]</th>
+                    <th scope="col">@L["tax.Column.Partner"]</th>
+                    <th scope="col">@L["tax.Column.Case"]</th>
+                    @if (hasBase)
+                    {
+                        <th scope="col" class="mat-num">@L["tax.Column.Base"]</th>
+                    }
+                    @if (hasTax)
+                    {
+                        <th scope="col" class="mat-num">@L["tax.Column.Tax"]</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model.Documents.Documents.Items)
+                {
+                    <tr data-document="@d.DocumentId">
+                        <td class="mat-table__primary" data-label="@L["tax.Column.Document"]">
+                            @{ var number = d.DocumentNumber ?? L["tax.Source." + d.Source].Value; }
+                            @if (d.Href is { } href) { <a href="@href">@number</a> } else { @number }
+                            <span class="mat-hint mat-d-block">@L["tax.Source." + d.Source]</span>
+                        </td>
+                        <td class="mat-nowrap" data-label="@L["tax.Column.Date"]">@TaxView.Day(d.Date)</td>
+                        <td data-label="@L["tax.Column.Partner"]">@(d.Partner ?? "\u2013")</td>
+                        <td data-label="@L["tax.Column.Case"]">@d.TaxCaseName@(d.Percent > 0m ? " " + TaxView.Percent(d.Percent) : null)</td>
+                        @if (hasBase)
+                        {
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]">@TaxView.Money(d.Base, Model.Currency)</td>
+                        }
+                        @if (hasTax)
+                        {
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]">@TaxView.Money(d.Tax, Model.Currency)</td>
+                        }
+                    </tr>
+                }
+                <tr data-field-sum>
+                    <td class="mat-table__primary" colspan="4"><strong>@L["tax.Fields.Sum", TaxView.Documents(field.Documents)]</strong></td>
+                    @if (hasBase)
+                    {
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Base"]"><strong>@TaxView.Money(field.Base, Model.Currency)</strong></td>
+                    }
+                    @if (hasTax)
+                    {
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.Tax"]"><strong>@TaxView.Money(field.Tax, Model.Currency)</strong></td>
+                    }
+                </tr>
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>

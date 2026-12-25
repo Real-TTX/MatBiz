@@ -1,0 +1,20 @@
+@model MatBiz.Web.Areas.Tax.TaxTabs
+@inject MatBiz.Contracts.Companies.ICompanyReader Companies
+@using MatBiz.Domain.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    var inEu = EuCountries.Contains((await Companies.CurrentAsync(Context.RequestAborted)).Country);
+    string With(string page) => Model.Period is { } period ? TaxView.Of(page, period) : page;
+}
+@* The tabs of the module: each one a page of its own. S-02 (DATEV) and S-03 (closing a period) add theirs here. *@
+<mat-tabs label="@L["tax.Tabs.Label"]">
+    <mat-tab href="@With(TaxModule.Pages)" active="@(Model.Active == "Return")">@L["tax.Tabs.Return"]</mat-tab>
+    @if (inEu)
+    {
+        <mat-tab href="@With(TaxView.RecapitulativePage)" active="@(Model.Active == "Recapitulative")">@L["tax.Tabs.Recapitulative"]</mat-tab>
+        <mat-tab href="@With(TaxView.OssPage)" active="@(Model.Active == "Oss")">@L["tax.Tabs.Oss"]</mat-tab>
+    }
+    <mat-tab href="@TaxView.RatesPage" active="@(Model.Active == "Rates")">@L["tax.Tabs.Rates"]</mat-tab>
+    <mat-tab href="@TaxView.CasesPage" active="@(Model.Active == "Cases")">@L["tax.Tabs.Cases"]</mat-tab>
+</mat-tabs>

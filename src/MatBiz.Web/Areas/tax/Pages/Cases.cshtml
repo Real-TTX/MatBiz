@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.CasesModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Tabs.Cases"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Tabs.Cases"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var manage = Model.Has(TaxModule.Manage);
+}
+<partial name="_TaxTabs" model='new TaxTabs("Cases")' />
+@foreach (var group in Model.Groups)
+{
+    var form = group.Any(c => c.Fields.Count > 0);
+    <section class="mat-section" data-direction="@group.Key">
+        <div class="mat-section__head"><h2>@L["tax.Direction." + group.Key]</h2></div>
+        <div class="mat-list">
+            <mat-table caption="@L["tax.Direction." + group.Key]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tax.Column.Case"]</th>
+                        <th scope="col">@L["tax.Column.Category"]</th>
+                        @if (form)
+                        {
+                            <th scope="col">@L["tax.Column.Fields"]</th>
+                        }
+                        <th scope="col">@L["tax.Column.Offered"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in group)
+                    {
+                        <tr data-case="@c.Key" data-active="@(c.Active ? "true" : "false")">
+                            <td class="mat-table__primary" data-label="@L["tax.Column.Case"]">@if (manage) { <a href="@TaxView.CasePage?key=@c.Key">@c.Name</a> } else { @c.Name }</td>
+                            <td data-label="@L["tax.Column.Category"]"><span class="mat-pill mat-pill--info">@c.Category</span></td>
+                            @if (form)
+                            {
+                                var numbers = MatBiz.Web.Areas.Tax.Pages.CasesModel.Fields(c);
+                                <td class="mat-table__keep-label@(c.Fields.Count == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Fields"]">@numbers</td>
+                            }
+                            <td data-label="@L["tax.Column.Offered"]"><span class="mat-pill mat-pill--@(c.Active ? "ok" : "plain")">@L[c.Active ? "tax.Case.On" : "tax.Case.Off"]</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    </section>
+}

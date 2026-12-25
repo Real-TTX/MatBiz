@@ -196,6 +196,12 @@ public sealed class TaxSettingsService
         }
     }
 
+    /// <summary>The fields of the form of this year a case can go to; none where the country has no form.</summary>
+    public async Task<IReadOnlyList<(string Key, string Label, VatFieldSide Side, VatFieldContent Content)>> FormFieldsAsync(CancellationToken ct = default) =>
+        await _scope.FormAsync((await _scope.TodayAsync(ct)).Year, ct) is not { } form
+            ? []
+            : [.. form.Groups.SelectMany(g => g.Fields.Select(f => (f.Key, f.Number + " \u00b7 " + TaxTexts.Get(f.LabelKey, _scope.Language), g.Side, f.Content)))];
+
     /// <summary>What an edition says about cases nobody touched yet: only those without a row are switched, the others stay (<see cref="TaxEditionStep"/>).</summary>
     internal async Task<HashSet<string>> ChosenCasesAsync(CancellationToken ct) =>
         [.. await _scope.Db.CaseSetting.AsNoTracking().Select(c => c.CaseKey).ToListAsync(ct)];

@@ -12,9 +12,11 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Domain.Transfer;
+using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Tax.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tax.Business;
 
@@ -243,6 +245,55 @@ public sealed class VatReturnService
             .Append([dto.PayableNumber, _scope.T(dto.Payable < 0m ? "tax.Refund" : "tax.Payable"), null, null, Amount(dto.Payable, true)]);
         var name = _scope.T("tax.File.VatReturn") + "-" + period + (dto.Sequence > 0 ? "-" + dto.Sequence.ToString(CultureInfo.InvariantCulture) : string.Empty) + ".csv";
         return (name, Csv.Write([_scope.T("tax.Column.Field"), _scope.T("tax.Column.Label"), _scope.T("tax.Column.Documents"), _scope.T("tax.Column.Base"), _scope.T("tax.Column.Tax")], rows));
+    }
+
+    /// <summary>
+    /// The figures of <paramref name="period"/> as a PDF on the paper of the company, as <see cref="ComputeAsync"/> shows them: the fields that have a value, the two sums and the amount to pay. It is for
+    /// the files of the company, not the form of the tax office. Needs <see cref="TaxModule.Export"/>.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<(string Name, byte[] Content)> PdfAsync(TaxPeriod period, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        _scope.Demand(TaxModule.Export);
+        var dto = await ComputeAsync(period, ct);
+        string Money(decimal value) => _scope.Money(value, dto.Currency);
+        string Day(DateOnly day) => day.ToString("d", HomeCulture);
+        List<LetterFact> facts =
+        [
+            new(_scope.T("tax.Sheet.Period"), _scope.PeriodName(period)),
+            new(_scope.T("tax.Sheet.State"), _scope.T("tax.State." + dto.State)),
+        ];
+        if (dto.SubmittedDate is { } submitted)
+        {
+            facts.Add(new LetterFact(_scope.T("tax.Sheet.Submitted"), Day(submitted)));
+        }
+
+        if (dto.Reference is { } reference)
+        {
+            facts.Add(new LetterFact(_scope.T("tax.Sheet.Reference"), reference));
+        }
+
+        var letter = new LetterInput
+        {
+            Title = _scope.T(dto.Sequence > 0 ? "tax.Return.TitleCorrected" : "tax.Return.Title", _scope.PeriodName(period)),
+            Language = _scope.Language,
+            Facts = facts,
+            Columns =
+            [
+                new LetterColumn(_scope.T("tax.Column.Field"), 1.2f), new LetterColumn(_scope.T("tax.Column.Label"), 5f), new LetterColumn(_scope.T("tax.Column.Base"), 2f, Right: true),
+                new LetterColumn(_scope.T("tax.Column.Tax"), 2f, Right: true),
+            ],
+            Rows =
+            [
+                .. dto.Fields.Where(f => f.Documents > 0).Select(f => (IReadOnlyList<string>)
+                    [f.Number ?? "\u2013", f.Label, f.Content == VatFieldContent.Tax ? "\u2013" : Money(f.Base), f.Content == VatFieldContent.Base ? "\u2013" : Money(f.Tax)]),
+            ],
+            Sums = [new LetterFact(_scope.T("tax.Sum.Output"), Money(dto.OutputTax)), new LetterFact(_scope.T("tax.Sum.Input"), Money(-dto.InputTax))],
+            Total = new LetterFact(_scope.T(dto.Payable < 0m ? "tax.Refund" : "tax.Payable"), Money(Math.Abs(dto.Payable))),
+        };
+        var name = _scope.T("tax.File.VatReturn") + "-" + period + (dto.Sequence > 0 ? "-" + dto.Sequence.ToString(CultureInfo.InvariantCulture) : string.Empty) + ".pdf";
+        return (name, await _scope.Services.GetRequiredService<ILetterOutput>().RenderAsync(letter, ct));
     }
 
     // ------------------------------------------------------------------------------------------------------------- for the module

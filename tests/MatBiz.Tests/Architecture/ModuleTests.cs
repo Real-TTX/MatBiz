@@ -19,7 +19,8 @@ public sealed class ModuleTests
 
     [Fact]
     public void Every_area_and_api_folder_belongs_to_a_module() =>
-        Expect.None(ArchitectureRules.AreaAndApiFolders(Repo.Web, [.. ArchitectureRules.ModulesOf(Layers.Modules).Select(m => m.Id)]));
+        // tax: the notes and the names of the cases and rates are printed by the rules of the domain (V-03), the rest of its texts joined them (S-01)
+        Expect.None(ArchitectureRules.AreaAndApiFolders(Repo.Web, [.. ArchitectureRules.ModulesOf(Layers.Modules).Select(m => m.Id)], [MatBiz.Contracts.Modules.ModuleIds.Tax]));
 
     [Fact]
     public void Every_module_id_is_in_ModuleIds_and_its_text_keys_exist()

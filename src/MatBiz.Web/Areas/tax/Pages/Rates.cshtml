@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.RatesModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Tabs.Rates"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Tabs.Rates"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var manage = Model.Has(TaxModule.Manage);
+}
+@section TopActions {
+    @if (manage)
+    {
+        <a class="mat-btn mat-btn--primary" href="@TaxView.RatePage" id="tax-rate-new">@UiHtml.Icon("plus")<span>@L["tax.Rate.New"]</span></a>
+    }
+}
+<partial name="_TaxTabs" model='new TaxTabs("Rates")' />
+<div class="mat-list" id="tax-rates">
+    <mat-table caption="@L["tax.Tabs.Rates"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["tax.Column.Class"]</th>
+                <th scope="col">@L["tax.Column.Country"]</th>
+                <th scope="col" class="mat-num">@L["tax.Column.Rate"]</th>
+                <th scope="col">@L["tax.Column.From"]</th>
+                <th scope="col">@L["tax.Column.To"]</th>
+                <th scope="col">@L["tax.Column.Origin"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var rate in Model.Rates)
+            {
+                <tr data-rate="@(rate.Country)-@(rate.RateClass)-@(rate.ValidFrom.ToString("yyyy-MM-dd"))" data-own="@(rate.Id is null ? "false" : "true")">
+                    <td class="mat-table__primary" data-label="@L["tax.Column.Class"]">@if (manage && rate.Id is { } id) { <a href="@TaxView.RatePage?id=@id">@rate.RateClassName</a> } else { @rate.RateClassName }</td>
+                    <td data-label="@L["tax.Column.Country"]">@rate.CountryName</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["tax.Column.Rate"]">@TaxView.Percent(rate.Percent)</td>
+                    <td class="mat-nowrap mat-table__keep-label" data-label="@L["tax.Column.From"]">@TaxView.Day(rate.ValidFrom)</td>
+                    <td class="mat-nowrap mat-table__keep-label@(rate.ValidTo is null ? " mat-hide-sm" : null)" data-label="@L["tax.Column.To"]">@TaxView.Day(rate.ValidTo)</td>
+                    <td data-label="@L["tax.Column.Origin"]">@if (rate.Id is null) { <text>@L["tax.Origin.Profile"]</text> } else { <span class="mat-pill mat-pill--info">@L["tax.Origin.Own"]</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>

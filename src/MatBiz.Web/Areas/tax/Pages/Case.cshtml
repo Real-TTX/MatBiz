@@ -1,0 +1,52 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.CaseModel
+@using MatBiz.Domain.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    var c = Model.Case;
+    ViewData["Title"] = c.Name;
+    ViewData["PageSub"] = L["tax.Direction." + c.Direction].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Tabs.Cases"].Value, TaxView.CasesPage), (c.Name, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-key="@Model.Key" novalidate id="tax-case">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Active" kind="switch" label="@L["tax.Case.Active"]" value="@(Model.Active ? "true" : "false")" full />
+            @if (c.HasNote)
+            {
+                <mat-field name="NoteDe" kind="textarea" label="@L["tax.Case.NoteDe"]" hint="@L["tax.Case.Note.Hint"]" value="@Model.NoteDe" maxlength="500" rows="3" full />
+                <mat-field name="NoteEn" kind="textarea" label="@L["tax.Case.NoteEn"]" value="@Model.NoteEn" maxlength="500" rows="3" full />
+            }
+        </div>
+    </div>
+    @if (c.CanChangeFields && Model.Rows.Count == c.Fields.Count)
+    {
+        <div class="mat-card" id="tax-case-fields">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Case.Fields"]</h2></div>
+            @for (var i = 0; i < c.Fields.Count; i++)
+            {
+                var row = Model.Rows[i];
+                var rate = c.Fields[i].Percent is { } percent ? TaxView.Percent(percent) : c.Fields.Count > 1 ? L["tax.Case.OtherRates"].Value : null;
+                string Label(string key) => rate is null ? L[key].Value : L[key].Value + " \u00b7 " + rate;
+                <div class="mat-card__body mat-form__grid">
+                    @if (Model.Owes)
+                    {
+                        <mat-field name="@($"Rows[{i}].Base")" kind="select" label="@Label("tax.Column.Base")" value="@row.Base" options="Model.BaseFields" />
+                        <mat-field name="@($"Rows[{i}].Tax")" kind="select" label="@Label("tax.Column.Tax")" value="@row.Tax" options="Model.TaxFields" />
+                    }
+                    @if (c.Direction == TaxDirection.Input)
+                    {
+                        <mat-field name="@($"Rows[{i}].InputTax")" kind="select" label="@Label("tax.Column.InputTax")" value="@row.InputTax" options="Model.InputFields" />
+                    }
+                </div>
+            }
+        </div>
+    }
+    <mat-buttons save="@L["tax.Case.Save"].Value" back="@TaxView.CasesPage" />
+</form>
