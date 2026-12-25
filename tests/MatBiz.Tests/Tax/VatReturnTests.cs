@@ -318,8 +318,8 @@ public sealed class VatReturnTests(TaxFactory app)
         });
         async Task<TaxCheckPointDto> PointAsync() => (await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Points.Single(p => p.Code == TaxCheckCodes.Numbers);
 
-        // a counter per month, with another number of invoices in each and none in March
-        await RangeAsync(new NumberRangeInput("RE-{YYYY}-{MM}-{NNN}"));
+        // a counter per month right behind the month (only the pattern tells them apart), with another number of invoices in each and none in March
+        await RangeAsync(new NumberRangeInput("RE-{YYYY}{MM}{NNN}"));
         foreach (var (month, count) in new[] { (1, 3), (2, 1), (4, 2), (5, 2) })
         {
             for (var i = 1; i <= count; i++)
@@ -333,9 +333,9 @@ public sealed class VatReturnTests(TaxFactory app)
         // one that is really missing, in the month itself
         await app.InvoiceOnAsync(admin, contact, InMay(20), 10m);
         await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Kernel.Data.KernelDbContext>().Database.ExecuteSqlAsync(
-            $"""UPDATE kernel."Document" SET "Number" = 'RE-2026-05-005' WHERE "Number" = 'RE-2026-05-003' AND "CompanyId" = {admin.CompanyId}"""));
+            $"""UPDATE kernel."Document" SET "Number" = 'RE-202605005' WHERE "Number" = 'RE-202605003' AND "CompanyId" = {admin.CompanyId}"""));
         var point = await PointAsync();
-        Assert.Equal((1, "RE-2026-05-003 \u2013 RE-2026-05-004"), (point.Count, point.Items.Single().Text));
+        Assert.Equal((1, "RE-202605003 \u2013 RE-202605004"), (point.Count, point.Items.Single().Text));
     }
 
     [DatabaseFact]
