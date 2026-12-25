@@ -85,7 +85,7 @@ public sealed class IndexModel(IBizHost host, AssistantService assistant, IPeopl
 
         var gross = item.Invoice?.Totals?.Gross;
         string?[] parts = item.Invoice is { } invoice
-            ? [invoice.Seller.Name, invoice.Number, gross is { } sum ? DocumentFormat.Money(sum, invoice.Currency ?? "EUR", BizLanguages.Normalize(host.Actor.Language)) : null]
+            ? [invoice.Seller?.Name, invoice.Number, gross is { } sum ? DocumentFormat.Money(sum, invoice.Currency ?? "EUR", BizLanguages.Normalize(host.Actor.Language)) : null]
             : [];
         return string.Join(" \u00b7 ", parts.Where(p => !string.IsNullOrWhiteSpace(p))) is { Length: > 0 } shown ? shown : Text.T("assistant.Nothing");
     }
