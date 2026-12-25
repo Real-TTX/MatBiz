@@ -1,5 +1,5 @@
 // The bank (E-06): an account of its own, a statement as CSV with its columns confirmed; one transfer names its invoice and is assigned by itself, one is assigned by hand from a suggestion
-// and taken back again, the rent is set aside; the invoice shows its movement; then the page of the account. In 1360 px and in 390 px; each run writes an account and invoices of its own.
+// and taken back again, the rent is set aside, and a second export with the same rent is pointed out; the invoice shows its movement; then the page of the account. In 1360 px and in 390 px; each run writes an account and invoices of its own.
 
 import { Buffer } from 'node:buffer';
 
@@ -100,14 +100,35 @@ export default async function bank({ page, base, view, check, shot, noOverflow, 
   await go('[data-movement-assign]');
   await page.locator(`[data-choice="${hand.number}"] input`).check();
   await picture('bank-choose');
-  await go('#bank-assign-choose button[type="submit"]');
+
+  // another search keeps what is ticked
+  await page.fill('#bank-assign-choose [name="q"]', clear.number);
+  await go('#bank-assign-search');
+  check(await page.locator(`[data-choice="${hand.number}"] input`).isChecked(), 'the ticked invoice stays while another one is searched');
+  check(await page.inputValue('#bank-assign-choose [name="q"]') === clear.number, 'the search stays in its field');
+  await picture('bank-choose-search');
+  await go('#bank-assign-choose .mat-btn--primary');
   await go('#bank-assign-do');
   check(await page.getAttribute('[data-movement] [data-movement-state]', 'data-movement-state') === 'Matched', 'the movement is assigned again');
   check(movement === page.url(), 'the movement shows itself');
 
+  // the same bank writes the rent differently in another export: it is there twice perhaps, and the page says so
+  await open('/bank/Import?account=' + account);
+  const again = statement.split('\r\n').filter((_, i) => i === 0 || i === 3).join('\r\n').replace('Miete Lager', 'SEPA Miete Lager') + '\r\n';
+  await page.setInputFiles('input[type="file"][name="file"]', { name: 'umsaetze-2.csv', mimeType: 'text/csv', buffer: Buffer.from(again, 'utf8') });
+  await go('#bank-import button[type="submit"]');
+  await picture('bank-import-similar');
+  await go('#bank-import-do');
+  await go('[data-movements] tbody tr:has-text("SEPA Miete Lager") a');
+  check(await page.locator('[data-maybe-duplicate]').count() === 1, 'the movement says that it may be there twice');
+  await picture('bank-maybe-twice');
+  await go('[data-movement-ignore]');
+  await page.fill('[name="Note"]', 'Doppelt');
+  await go('#bank-ignore button[type="submit"]');
+
   // the rent belongs to no invoice
   await open('/bank' + mine);
-  await go('[data-movements] tbody tr:has-text("Kontor Immobilien") a');
+  await go('[data-movements] tbody tr:has-text("Kontor Immobilien"):not(:has-text("SEPA")) a');
   await go('[data-movement-ignore]');
   await page.fill('[name="Note"]', 'Miete Lager');
   await picture('bank-ignore');

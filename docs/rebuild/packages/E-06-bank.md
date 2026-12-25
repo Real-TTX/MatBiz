@@ -142,7 +142,8 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 ### Anders als geplant
 
 - **Stand von MatBill:** Die vier Dateien kommen aus `origin/main` (dort läuft MatBill). `OpenItem.Id` ist ein `Guid`; die Punkte sind dieselben. Neu ist nur, dass ein Partner mehrere
-  bekannte IBANs haben kann (`PartyIbans`) und dass die offenen Posten einmal aufbereitet werden (`OpenItemSet`), damit 10 000 Umsätze gegen 10 000 Rechnungen in Sekunden durch sind.
+  bekannte IBANs haben kann (`PartyIbans`), dass die offenen Posten einmal aufbereitet werden (`OpenItemSet`), damit 10 000 Umsätze gegen 10 000 Rechnungen in Sekunden durch sind, und dass Zweifel
+  zurückhalten (siehe „Im Zweifel entscheidet eine Person“).
 - **Fehler, die beim Übernehmen auffielen** und hier behoben sind (in MatBill nicht): Der Saldo einer CAMT-Datei verlor sein Minus; eine Sammelbuchung wurde auch dann in ihre Teile zerlegt, wenn
   sie zusammen nicht den Betrag ergaben; zwei Umsätze mit derselben Bankreferenz wurden zu einem; ein unlesbarer Betrag in einer Soll-/Haben-Spalte wurde ein Umsatz über 0; ein sehr langer
   Betrag in einer MT940-Datei brach das Lesen ab.
@@ -160,8 +161,21 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 - **Ausgangsrechnungen** laufen über `IPaymentBooking` (Quelle `bank`, Schlüssel = `AppId` der Zuordnung), **Eingangsrechnungen** über `IPayablesBooking.PayAsync` mit derselben `AppId` als eigener Id.
 - **Zugeordnet** ist ein Umsatz erst, wenn die Teile genau seinen Betrag ergeben. Ein Rest bleibt offen, oder er wird mit einem Schalter Guthaben des Kunden (nur bei Rechnungen eines Kunden).
 - **Von selbst** wird nur gebucht, was mindestens 80 Punkte und 20 Abstand hat **und** genau den offenen Betrag trifft, in derselben Währung. Skonto, Teilbeträge, Gutschriften von Lieferanten, ein Umsatz,
-  den jemand schon einmal gelöst hat, und einer, der aus einer Datei anderer Art noch einmal da sein könnte, warten auf eine Person.
-- **Storno an der Rechnung:** Wird eine Zahlung in `payments` zurückgenommen, ist auch der Umsatz wieder offen (`payments.payment.reversed`).
+  den jemand schon einmal gelöst hat, und die Fälle im nächsten Abschnitt warten auf eine Person.
+- **Storno an der Rechnung:** Wird eine Zahlung in `payments` oder `purchasing` zurückgenommen, ist auch der Umsatz wieder offen (`payments.payment.reversed`, neu `purchasing.payment.reversed` mit
+  dem Recht `purchasing.invoices.read`). War das Modul in der Zeit aus, holt es das beim Einschalten nach (`MatchingService.CatchUpAsync`).
+
+### Im Zweifel entscheidet eine Person
+
+Eine falsche Buchung ist schlimmer als eine fehlende. Diese Fälle sind deshalb nur ein Vorschlag:
+
+- **Der Zweck nennt einen anderen Beleg** (`DocumentNumbers.NamesAnother`, Grund `bank.reason.OtherNumber`): eine Nummer derselben Art, eine Nummer hinter „Rechnung“, „Rg.“, „RE“ oder eine Aufzählung hinter der
+  eigenen. Auch eine abgekürzte eigene Nummer („Rechnung 0042“) wartet.
+- **Das Geld kam vor dem Datum der Rechnung** und der Zweck nennt ihre Nummer nicht.
+- **Die IBAN ist nur gelernt:** Was Zuordnungen von Hand über ein Konto verraten, gibt Punkte im Vorschlag, bucht aber nie. Führt eine IBAN zu mehreren Kontakten (PayPal, Klarna) oder gehört sie der Firma
+  selbst, zählt sie gar nicht. Von selbst zählt nur die IBAN am Kontakt oder auf der Eingangsrechnung.
+- **Der Umsatz ist wohl schon da** (`MaybeTwice`, `maybeDuplicate`): Tag und Betrag stehen schon aus einer anderen Datei da, und diese Datei enthält jenen Umsatz nicht. Banken schreiben denselben Umsatz je nach
+  Export anders. Die Vorschau zählt sie, die Seite des Umsatzes sagt es.
 
 ### Fremde Dateien
 
@@ -169,11 +183,19 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
   nie ein Fehler 500.
 - Zwischen Vorschau und Übernahme liegt die Datei höchstens eine Stunde unter einem zufälligen Namen im Ordner der Firma. Danach ist sie Anhang des Imports. Eine CSV in
   Windows-1252 wird als UTF-8 abgelegt, eine MT940 als `.txt`.
-- Dieselbe Datei zweimal, auch im selben Moment: ein eindeutiger Index je Konto über `ImportKey`, dazu eine Sperre je Konto.
+- Dieselbe Datei zweimal, auch im selben Moment: ein eindeutiger Index je Konto über `ImportKey`, dazu eine Sperre je Konto. Der Schlüssel enthält Referenz **und** Tag, Betrag, Name und Zweck, damit zwei
+  Zahlungen unter einer Sammelreferenz ihre Schlüssel behalten; Platzhalter wie `NOTPROVIDED` sind keine Referenz.
+- **Wessen Umsätze:** Dateien mit mehreren Konten geben nur die des gewählten her (`StatementAccounts`: IBAN, BLZ und Konto, bloße Nummer; CSV über die Spalte des eigenen Kontos). Passt keines, kommt
+  `several_accounts` oder `wrong_account`; auch dann, wenn das gewählte Konto noch keine IBAN hat und die Datei einem anderen Konto der Firma gehört.
+- **Nichts fällt still weg:** Eine Zeile mit Inhalt, deren Tag oder Betrag nicht zu lesen ist, wird mit ihrer Zeile in der Datei genannt. Der 30. Februar mancher Banken ist der letzte Tag des Monats, ein
+  unlesbarer Wertstellungstag fehlt.
+- **CSV der Banken:** Sparkasse, DKB, Commerzbank, Deutsche Bank, Postbank, ING und Volksbank stehen mit ihren Kopfzeilen in `BankExportTests`. Die Kopfzeilen sind aus dem Gedächtnis nachgebaut und an
+  keinem echten Export geprüft. Hat eine Bank zwei Namensspalten (DKB), gilt bei Eingängen der Zahler, bei Ausgängen der Empfänger.
+- Wartende Dateien räumt alle 15 Minuten ein Job weg (`StatementCleanup`), auch die einer Firma, die das Modul ausgeschaltet hat.
 
 ### Offen für später
 
-- Eine Zahlung an einen Lieferanten, die in `purchasing` zurückgenommen wird, öffnet den Umsatz nicht: `purchasing` veröffentlicht dafür kein Ereignis. Auf der Seite des Umsatzes lässt sie sich lösen.
+- Die IBAN über der Kopfzeile einer CSV (DKB, ING, alte Postbank) wird nicht gelesen: Eine solche Datei im falschen Konto fällt nicht auf.
 - Erstattungen an Kunden und Anzahlungen ohne Rechnung lassen sich nur beiseitelegen.
 - MatBill hat die oben genannten Fehler noch; das ist ein Vorschlag für das Repo MatBill.
 
@@ -182,12 +204,13 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 - Ereignisse `bank.statement.imported`, `bank.transaction.matched` und `.unmatched` (mit Zuordnungen, `paymentId` und Restbetrag) in `MatBiz.Contracts/Bank`; Buchungssätze (E-11) folgen den Ereignissen von
   `payments` und `purchasing`, nicht diesen.
 - Ein Abruf bei der Bank (PSD2, FinTS) kann seine Umsätze als `StatementLine` über denselben Weg einlesen; `StatementImportService` prüft Dubletten und ordnet zu.
-- Das Modul ist eine Erweiterung: Ein laufender Server erfährt nicht, dass `--demo` in einem anderen Prozess es eingeschaltet hat. Der Ablauf `73-bank` schaltet es deshalb selbst ein, wie `65-automation`.
+- Das Modul ist eine Erweiterung: Ein laufender Server erfährt nicht, dass `--demo` in einem anderen Prozess es eingeschaltet hat. Der Ablauf `74-bank` schaltet es deshalb selbst ein, wie `65-automation`.
 
 ### Geprüft
 
 - Gegen PostgreSQL: `BankImportTests`, `BankMatchingTests` (gleichzeitig, wiederholt, Abbruch dazwischen, aufgeteilt, Skonto, zu viel, zu wenig, zurück, gesperrter Monat), `BankApiTests` (Rechte, fremde Firma, Modul
-  aus, kaputte Dateien) und `BankPageTests`; ohne Datenbank `BankingTests` und `HostileStatementTests`.
+  aus, kaputte Dateien) und `BankPageTests`; ohne Datenbank `BankingTests`, `HostileStatementTests`, `BankExportTests` und `MatchDoubtTests`.
 - `BankFactory.AgreeAsync` vergleicht nach jedem Schritt Umsatz, Zuordnungen und Zahlungen auf den Cent.
-- Ende zu Ende `73-bank` bei 1360 px hell und 390 px dunkel, jedes Bild angesehen.
+- `BankDoubtTests`, `BankExportTests` und `MatchDoubtTests` halten jeden Befund der Durchsicht fest.
+- Ende zu Ende `74-bank` bei 1360 px hell und 390 px dunkel, jedes Bild angesehen.
 - Die Demodaten haben jetzt sechs Zahlungen und vier bezahlte Rechnungen (eine über die Bank).
