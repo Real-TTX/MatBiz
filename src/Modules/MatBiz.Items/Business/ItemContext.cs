@@ -94,18 +94,8 @@ internal sealed class ItemContext(IServiceProvider services)
     public async Task<TaxProfile> ProfileAsync(CancellationToken ct) =>
         _profile ??= await services.GetRequiredService<ITaxProfiles>().ForCompanyAsync(ct);
 
-    /// <summary>The percent of every rate class on <paramref name="day"/> in the country of the company's profile.</summary>
-    public async Task<IReadOnlyDictionary<string, decimal>> RatesAsync(DateOnly day, CancellationToken ct)
-    {
-        var profile = await ProfileAsync(ct);
-        var rates = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        foreach (var rate in profile.Rates.Where(r => r.Country == profile.Country && r.Applies(day)))
-        {
-            rates[rate.RateClass] = rate.Percent;
-        }
-
-        return rates;
-    }
+    /// <summary>The rates a price of an item is turned with between net and gross on <paramref name="day"/> (0 for a small business).</summary>
+    public Task<PriceRates> RatesAsync(DateOnly day, CancellationToken ct) => services.GetRequiredService<ITaxProfiles>().PriceRatesAsync(day, ct);
 
     /// <summary>
     /// The rate class of a new item as the country knows it: the setting when the profile has that class, else <c>standard</c> (X-04: a company in

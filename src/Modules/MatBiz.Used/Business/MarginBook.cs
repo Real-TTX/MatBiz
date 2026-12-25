@@ -161,7 +161,7 @@ internal sealed class MarginBook(UsedScope scope)
         var profile = await scope.Taxes.ForCompanyAsync(ct);
 
         // what the company was on the day of the invoice, as the invoice has it: it may have changed since
-        var smallBusiness = invoice.Seller?.SmallBusiness ?? await scope.IsSmallBusinessAsync(ct);
+        var rates = new PriceRates(profile, invoice.Seller?.SmallBusiness ?? await scope.IsSmallBusinessAsync(ct), SupplyOf(invoice));
         var currency = await scope.CurrencyAsync(ct);
         foreach (var line in lines.Where(l => !known.Contains(l.Id)))
         {
@@ -171,7 +171,7 @@ internal sealed class MarginBook(UsedScope scope)
             // afterwards a price from after the sale is that of another purchase of the piece
             var own = item is { PurchasePrice: not null } && (issuing || !(item.PurchaseDate > invoice.DocumentDate)) ? item : null;
             var piece = gap?.PurchasePrice ?? own?.PurchasePrice;
-            decimal? rate = smallBusiness ? 0m : line.RateClass is { } rateClass ? profile.Rate(rateClass, invoice.SupplyDate ?? invoice.DocumentDate)?.Percent : null;
+            var rate = rates.Of(line.RateClass);
             MarginGapReason? missing = invoice.Currency != currency ? MarginGapReason.Currency
                 : piece is null ? line.ItemId is null ? MarginGapReason.Item : MarginGapReason.PurchasePrice
                 : rate is null ? MarginGapReason.Rate
@@ -441,7 +441,7 @@ internal sealed class MarginBook(UsedScope scope)
     public static IEnumerable<DocumentLineDto> Items(DocumentDto document) => document.Lines.Where(l => l.Kind == DocumentLineKind.Item);
 
     /// <summary>The day that puts a document into a period by its supply, as the readers of the core have it.</summary>
-    public static DateOnly SupplyOf(DocumentDto document) => document.SupplyDateTo ?? document.SupplyDate ?? document.DocumentDate;
+    public static DateOnly SupplyOf(DocumentDto document) => SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo);
 
     /// <summary>The day the tax of a credit note counts; <paramref name="invoice"/> is that of its invoice.</summary>
     private static DateOnly TaxDayOf(DocumentDto note, DateOnly invoice) => TaxDay.OfSale(note.Kind, note.DocumentDate, note.SupplyDate, note.SupplyDateTo, invoice);

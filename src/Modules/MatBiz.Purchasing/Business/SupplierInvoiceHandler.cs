@@ -5,6 +5,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Payments;
 using MatBiz.Domain.Purchasing;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Documents;
 using MatBiz.Purchasing.Data;
 using MatBiz.Purchasing.Models;
@@ -390,7 +391,7 @@ internal sealed class SupplierInvoiceHandler(PurchasingContext context, InvoiceM
         SupplierName = document.Contact?.Name is { Length: > SupplierInvoice.NameLength } name ? name[..SupplierInvoice.NameLength] : document.Contact?.Name,
         InvoiceDate = document.DocumentDate,
         ReceivedDate = PurchaseReader.Day(document.Fields, PurchasingDocuments.ReceivedDate),
-        SupplyDay = document.SupplyDateTo ?? document.SupplyDate ?? document.DocumentDate,
+        SupplyDay = SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo),
         DueDate = document.DueDate,
         Currency = document.Currency,
         Payable = document.Totals.Payable,

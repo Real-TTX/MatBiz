@@ -86,13 +86,9 @@ internal sealed class ItemReader : IItemReader
         var (price, tier) = PriceRules.Choose(item.SalesPrice, tiers, request.Quantity, groups ? request.PriceGroup : null, request.Day);
         if (price is { } amount && item.PriceMode != request.PriceMode)
         {
-            var rates = await _context.RatesAsync(request.Day, ct);
-            if (!rates.TryGetValue(item.RateClass, out var percent))
-            {
-                throw new BizException("tax_rate_missing", "items.Error.RateMissing", item.RateClass, request.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            price = ItemMath.Convert(amount, item.PriceMode, request.PriceMode, percent);
+            var day = request.SupplyDay ?? request.Day;
+            price = (await _context.RatesAsync(day, ct)).Convert(amount, item.PriceMode, request.PriceMode, item.RateClass)
+                ?? throw new BizException("tax_rate_missing", "items.Error.RateMissing", item.RateClass, day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         return new ItemLine(item.Number, item.Name, item.ShortDescription, item.Unit, price, item.RateClass, item.TracksStock, tier is not null)

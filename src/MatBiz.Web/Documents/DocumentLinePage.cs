@@ -456,7 +456,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var taxes = Service<ITaxProfiles>();
         var profile = await taxes.ForCompanyAsync(ct);
         var cases = profile.Offered(type.Direction, line.TaxCase);
-        var day = document.SupplyDate ?? document.DocumentDate;
+        var day = SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo);
         var classes = profile.Rates.Where(r => r.Country == profile.Country).Select(r => r.RateClass).Distinct(StringComparer.Ordinal).ToList();
         if (line.RateClass is { } own && !classes.Contains(own))
         {

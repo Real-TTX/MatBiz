@@ -50,7 +50,8 @@ internal static class InvoiceMapping
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(profile);
         var date = read.InvoiceDate ?? input.DocumentDate;
-        var supply = read.SupplyDate ?? date ?? DateOnly.MinValue;
+        DateOnly? supplyTo = read.SupplyDateTo is { } to && read.SupplyDate is { } from && to > from ? to : null;
+        var supply = SupplyDay.Of(date ?? DateOnly.MinValue, read.SupplyDate, supplyTo);
         var noInputTax = smallBusiness || IsForeign(read.Seller, profile);
         PaperTax TaxOf(string? category, decimal percent) => InvoiceMapping.TaxOf(category, percent, profile, supply, noInputTax);
 
@@ -59,7 +60,7 @@ internal static class InvoiceMapping
         {
             DocumentDate = date,
             SupplyDate = read.SupplyDate,
-            SupplyDateTo = read.SupplyDateTo is { } to && read.SupplyDate is { } from && to > from ? to : null,
+            SupplyDateTo = supplyTo,
             DueDate = read.DueDate,
             PaymentTermDays = read.DueDate is { } due && date is { } start ? Math.Clamp(due.DayNumber - start.DayNumber, 0, 3650) : input.PaymentTermDays,
             CashDiscountPercent = read.CashDiscountPercent,

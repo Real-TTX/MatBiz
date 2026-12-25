@@ -152,9 +152,9 @@ public sealed class ItemsApi : IModuleApi
             Results.Ok(await variants.GenerateAsync(id, ct))).RequireRight(ItemsModule.Write);
 
         // ------------------------------------------------------------------------------------------------- the price of a document line
-        module.MapGet("/{id:guid}/line", async (Guid id, decimal? quantity, string? priceGroup, DateOnly? day, PriceMode? priceMode, IItemReader reader, ItemService items, CancellationToken ct) =>
+        module.MapGet("/{id:guid}/line", async (Guid id, decimal? quantity, string? priceGroup, DateOnly? day, DateOnly? supplyDay, PriceMode? priceMode, IItemReader reader, ItemService items, CancellationToken ct) =>
         {
-            var request = new ItemLineRequest(id, quantity ?? 1m, string.IsNullOrWhiteSpace(priceGroup) ? null : priceGroup.Trim(), day ?? await items.TodayAsync(ct), priceMode ?? PriceMode.Net);
+            var request = new ItemLineRequest(id, quantity ?? 1m, string.IsNullOrWhiteSpace(priceGroup) ? null : priceGroup.Trim(), day ?? await items.TodayAsync(ct), priceMode ?? PriceMode.Net) { SupplyDay = supplyDay };
             return await reader.LineAsync(request, ct) is { } line ? Results.Ok(line) : NotFound();
         }).RequireRight(ItemsModule.Read);
     }

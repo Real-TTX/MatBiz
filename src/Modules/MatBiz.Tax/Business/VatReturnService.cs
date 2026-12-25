@@ -578,7 +578,7 @@ public sealed class VatReturnService
         foreach (var type in numbers.GroupBy(n => n.TypeId, StringComparer.Ordinal))
         {
             var dates = type.DistinctBy(n => n.Number).ToDictionary(n => n.Number, n => n.DocumentDate, StringComparer.Ordinal);
-            gaps.AddRange(NumberGaps.Find(type.Select(n => new RangeNumber(n.Number, n.DocumentDate, n.NumberRange, n.Pattern))).Where(g => dates[g.Before] >= period.First && dates[g.Before] <= period.Last));
+            gaps.AddRange(NumberGaps.Find(type.Select(n => new RangeNumber(n.Number, n.DocumentDate, n.NumberRange, n.Pattern) { Counter = n.Counter, Period = n.Period })).Where(g => dates[g.Before] >= period.First && dates[g.Before] <= period.Last));
         }
 
         return gaps;

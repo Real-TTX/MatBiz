@@ -5,6 +5,7 @@ using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain;
 using MatBiz.Domain.Items;
+using MatBiz.Domain.Tax;
 using MatBiz.Items.Models;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Lists;
@@ -112,7 +113,7 @@ public sealed partial class ItemService
         Revision = i.Revision,
     };
 
-    private static ItemListItem Finish(ItemListItem row, IReadOnlyDictionary<string, decimal> rates) => row with
+    private static ItemListItem Finish(ItemListItem row, PriceRates rates) => row with
     {
         Margin = row.PurchasePrice is null ? null : ItemMath.Margin(Net(row.SalesPrice, row.PriceMode, row.RateClass, rates), row.PurchasePrice),
         Variant = row.Variant is null ? null : VariantJson.Label(VariantJson.Values(row.Variant), []),
@@ -571,10 +572,8 @@ public sealed partial class ItemService
     }
 
     /// <summary>The net sales price: a gross price taken net at the rate of its class today; null without a price or a rate.</summary>
-    internal static decimal? Net(decimal? sales, PriceMode mode, string rateClass, IReadOnlyDictionary<string, decimal> rates) =>
-        sales is not { } price ? null
-        : mode == PriceMode.Net ? price
-        : rates.TryGetValue(rateClass, out var percent) ? ItemMath.Convert(price, PriceMode.Gross, PriceMode.Net, percent) : null;
+    internal static decimal? Net(decimal? sales, PriceMode mode, string rateClass, PriceRates rates) =>
+        sales is { } price ? rates.Convert(price, mode, PriceMode.Net, rateClass) : null;
 
     internal static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
