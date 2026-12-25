@@ -171,6 +171,7 @@ Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `M
 - **Bon**: 80 mm breit und so lang wie sein Text (`PrintDocument.Receipt`). Er wird beim Ausstellen gezeichnet und abgelegt. „Druckansicht“ ist das PDF im Browser.
 - Neu im Kern: `DocumentTypeDefinition.NeedsContact` (Vorgabe `true`); nur der Kassenbon kommt ohne Kontakt aus.
 - Tasten einer Kasse speichert der Dienst als Ganzes, auch die für alle Kassen. Beim Einschalten entsteht „Kasse 1“. Kassen werden abgeschaltet, nie gelöscht.
+- Über die API braucht jedes `GET` das Recht `pos.read`, auch Kassen, Tasten und eine einzelne Schicht (Umsatz, Differenz). Die Seite `/pos` geht weiter mit `pos.sell` allein.
 - Der Lagerort heißt `LocationId` (nicht `WarehouseId`), die Wege und DTOs tragen `Pos` vor dem Namen, weil kurze Namen in den Verträgen nur einmal vorkommen dürfen.
 
 ### Grenzen

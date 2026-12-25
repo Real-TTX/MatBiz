@@ -96,6 +96,16 @@ public sealed class PosApiTests(PosFactory app)
             }
         }
 
+        // tills and what a shift took in are for whoever may read, not for everybody who sells
+        using (var seller = app.ClientAs(TestActors.Person(company, PosRights.Sell)))
+        {
+            foreach (var address in new[] { "registers", $"registers/{till.Id}", $"registers/{till.Id}/keys", $"shifts/{shift.Id}" })
+            {
+                using var response = await seller.GetAsync(At(PosApi + address));
+                await response.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
+            }
+        }
+
         // who cancels has to sell as well: the money goes out of a drawer
         using var half = app.ClientAs(TestActors.Person(company, PosRights.Read, PosRights.Cancel));
         using var refused = await half.PostJsonAsync($"{PosApi}sales/{sale.Id}/cancel", new PosCancelInput("x"));

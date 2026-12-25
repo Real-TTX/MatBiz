@@ -26,6 +26,12 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
     await page.waitForFunction(w => document.querySelector('[data-till-total]').textContent.replace(/\s/g, ' ').startsWith(w), wanted, { timeout: 10000 }).catch(() => {});
     check((await text('[data-till-total]')).startsWith(wanted), `the basket costs ${wanted} (${await text('[data-till-total]')})`);
   };
+  // the figures of a line are drawn anew with every answer of the server: only then the next one is opened
+  const amount = async (index, wanted) => {
+    const cell = `[data-till-line-open="${index}"] strong`;
+    await page.waitForFunction(([sel, w]) => document.querySelector(sel)?.textContent.startsWith(w), [cell, wanted], { timeout: 10000 }).catch(() => {});
+    check((await text(cell)).startsWith(wanted), `line ${index + 1} costs ${wanted} (${await text(cell)})`);
+  };
   const ready = selector => page.waitForSelector(`${selector}:not([disabled])`, { timeout: 10000 });
 
   // the module is an extension: the demo switched it on beside the running app, which may not know it yet
@@ -91,6 +97,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
     }
 
     await page.click('[data-line-apply]');
+    await amount(index, ['20,00', '25,50'][index]);
   }
 
   await total('45,50');
@@ -141,11 +148,13 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   await page.locator('.biz-till__kind', { hasText: 'Karte' }).click();
   await ready('[data-pay-finish]');
   await shot('pos-pay-mixed');
-  let lost = 0;
-  await page.route(url => url.searchParams.get('handler') === 'Pay', async route => {
-    if (lost++ === 0) {
+  // the server sells, then something on the way answers with a page of its own
+  let sent = 0;
+  const paying = url => url.searchParams.get('handler') === 'Pay';
+  await page.route(paying, async route => {
+    if (sent++ === 0) {
       await route.fetch();
-      await route.abort();
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>gateway</p>' });
     } else {
       await route.continue();
     }
@@ -156,7 +165,8 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   await page.click('[data-lost-again]');
   await page.waitForSelector('[data-till-done][open]');
   const second = await text('[data-done-number]');
-  await page.unroute(() => true).catch(() => {});
+  await page.unroute(paying);
+  check(sent === 2 && second !== first, `the same sale was sent twice (${sent}) and has a number of its own (${second})`);
   await page.click('[data-done-next]');
 
   // the list: two sales of this till
@@ -169,9 +179,8 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
 
   // taken back by a counter receipt
   await go('[data-sale-cancel]');
-  await go('#sale-cancel button[type="submit"]').catch(() => {});
-  await page.waitForLoadState('networkidle');
-  check((await text('#sale-cancel')).includes('warum du stornierst'), 'the page asks for the reason');
+  await page.click('#sale-cancel button[type="submit"]');
+  check((await text('#Reason-error')) !== '' && new URL(page.url()).pathname === '/pos/Sales/Cancel', 'without a reason nothing is taken back');
   await page.fill('[name="Reason"]', 'Falscher Artikel');
   await picture('pos-cancel');
   await go('#sale-cancel button[type="submit"]');

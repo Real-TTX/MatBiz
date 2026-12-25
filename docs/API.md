@@ -449,7 +449,8 @@ Vorzeichen: Eingang positiv.
 ### `pos` (Kasse, E-10)
 
 Unter `/api/apps/v1/pos` (Modul `pos`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `pos.read`, `.sell` (Schicht öffnen, verkaufen), `.cancel` (stornieren, dazu
-`.sell`), `.close` (Einlage, Entnahme, Abschluss), `.manage` (Kassen und Tasten).
+`.sell`), `.close` (Einlage, Entnahme, Abschluss), `.manage` (Kassen und Tasten). Jedes `GET` braucht `pos.read`, auch bei einem Client, der verkauft: Eine Schicht zeigt
+Umsatz und Differenz.
 
 Ein Verkauf ist genau ein ausgestellter Kassenbon mit eigener, lückenloser Nummer. Er wird nie geändert; zurück geht er nur ganz und durch einen Gegenbon. Preise sind brutto,
 der Steuerfall ist immer der des Inlands. `isTraining` sagt, dass der Bon nur zur Übung ist: In Deutschland fehlt dazu noch die technische Sicherheitseinrichtung.
