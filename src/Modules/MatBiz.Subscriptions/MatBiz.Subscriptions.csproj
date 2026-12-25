@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Abos" (id "subscriptions", E-04): templates that make an invoice on each of their dates, and the contracts behind them. -->
+
+</Project>
