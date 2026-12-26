@@ -88,10 +88,10 @@ export default async function assistant({ page, base, view, check, shot, noOverf
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.evaluate(value => window.MatUi.picker.set(document.querySelector('#doc-form [name="Input.ContactId"]'), value), contacts.items[0].value)]);
     const subject = `Beschallung ${view.name} ${Date.now() % 100000}`;
     await page.fill('#doc-form [name="Input.Subject"]', subject);
-    model.says = `<p>vielen Dank für Ihre Anfrage zu „${subject}“.</p>\n\n<p>Gern bieten wir Ihnen <b>folgende Leistungen</b> an.</p>`;
+    model.says = `<p>Vielen Dank für Ihre Anfrage zu „${subject}“.</p>\n\n<p>Gern bieten wir Ihnen <b>folgende Leistungen</b> an.</p>`;
     await page.locator(`${intro} [data-suggest-button]`).click();
     await page.waitForSelector(`${intro} [data-suggest-box]:not([hidden])`);
-    const wanted = `vielen Dank für Ihre Anfrage zu „${subject}“.\n\nGern bieten wir Ihnen folgende Leistungen an.`;
+    const wanted = `Vielen Dank für Ihre Anfrage zu „${subject}“.\n\nGern bieten wir Ihnen folgende Leistungen an.`;
     check(await page.inputValue(`${intro} [data-suggest-text]`) === wanted, `the suggestion is plain text (${await page.inputValue(`${intro} [data-suggest-text]`)})`);
     check(await page.inputValue('#Input_IntroText') !== wanted, 'the field keeps what it had');
     const sent = model.asked.at(-1).body;
