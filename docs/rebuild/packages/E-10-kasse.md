@@ -140,7 +140,7 @@ Schema `pos`, Standardspalten aus `BizDbContext`.
 
 ## Umsetzung
 
-Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `MatBiz.Contracts/Pos` (0.64.0, Domain 0.37.0, Rendering 0.11.0), Seiten `Areas/pos`, API `Api/pos` (Beschreibung in `docs/API.md`).
+Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `MatBiz.Contracts/Pos` (0.67.0, Domain 0.39.0, Rendering 0.12.0), Seiten `Areas/pos`, API `Api/pos` (Beschreibung in `docs/API.md`).
 
 ### Ein Verkauf, ein Bon
 
