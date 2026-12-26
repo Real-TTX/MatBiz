@@ -181,8 +181,9 @@ nimmt die Art in jedem Aufruf, weil alle Arten sich `DocumentDto` teilen.
 - Das Detail nennt Seitenzahl und E-Rechnung, aber keine Dateigröße und kein „PDF/A-3“.
 - Die Pille mit dem Status steht rechts oben statt neben dem Titel (`MatPage` hat dort keinen Platz dafür).
 - „Senden“ öffnet die Seite im Browser.
-- Zwei Fehler des Servers, die R-07 behebt, stecken auch im Client und folgen dort nach R-07: Der Preis eines Artikels wird bei Kleinunternehmern mit dem
-  Inlandssatz umgerechnet (`DocumentService.PriceFor`, `ItemService.NetPriceOf`), und der Satz richtet sich nach dem ersten statt dem letzten Tag der Leistung.
+- Zwei Fehler des Servers, die R-07 behoben hat, sind seit dem 26.12.2026 auch im Client behoben (`d9f4198`, Domain 0.38.0, Contracts 0.66.0): Ein
+  Kleinunternehmer hat netto und brutto denselben Artikelpreis (`ItemService.RatesOf`), und den Satz bestimmt der letzte Tag der Leistung
+  (`DocumentService.SupplyDayOf`).
 
 **Für D-07.** Lieferschein und Bestellung sind je ein Eintrag in `DocumentKinds` samt Beispielen; Liste, Formular und Positionen sind dann da. Bestellungen
 brauchen Einkaufspreise: `DocumentLineForm` nimmt heute immer den Verkaufspreis. Teilmengen: `DocumentPartsForm` mit einem anderen Ziel.
