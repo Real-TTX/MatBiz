@@ -141,7 +141,7 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
 
 ## Umsetzung (25.12.2026)
 
-- **Contracts** 0.65.0: Ordner `Assistant` (`ITextSuggester` mit `SuggestAsync`, `AcceptAsync`, `DiscardAsync`, DTOs, Rechte, Features, Fehler), `AiConnectionDto`,
+- **Contracts** 0.68.0: Ordner `Assistant` (`ITextSuggester` mit `SuggestAsync`, `AcceptAsync`, `DiscardAsync`, DTOs, Rechte, Features, Fehler), `AiConnectionDto`,
   `MenuEntry.Feature` (Eintrag nur, solange das Feature da ist).
 - **Kern**, Ordner `Ai`: `IAiGateway` (dazu `ServiceAsync`: Host und Modell für Karte und Einstellungen), `AiConnectionService` mit den Einstellungen `ai.address`,
   `ai.key` (Geheimnis), `ai.model` je Installation, `NullTextSuggester`. `IInvoiceFileReader.TextAsync` liest den Text der ersten Seiten eines PDF im selben Kindprozess
