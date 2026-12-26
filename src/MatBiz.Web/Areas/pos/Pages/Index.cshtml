@@ -206,8 +206,10 @@ else
             <p class="mat-muted"><span class="mat-mono" data-done-number></span> · <span class="mat-nowrap" data-done-total></span></p>
         </div>
         <div class="mat-dialog__foot">
-            <a class="mat-btn mat-btn--secondary" target="_blank" rel="noopener" href="@PosModule.SalesPage" data-done-receipt>@UiHtml.Icon("print")<span>@L["pos.Action.PrintReceipt"]</span></a>
-            <button type="button" class="mat-btn mat-btn--primary" data-done-next>@L["pos.Action.Next"]</button>
+            <div class="mat-btn-row">
+                <button type="button" class="mat-btn mat-btn--primary" data-done-next>@L["pos.Action.Next"]</button>
+                <a class="mat-btn mat-btn--secondary" target="_blank" rel="noopener" href="@PosModule.SalesPage" data-done-receipt>@UiHtml.Icon("print")<span>@L["pos.Action.PrintReceipt"]</span></a>
+            </div>
         </div>
     </dialog>
 }
