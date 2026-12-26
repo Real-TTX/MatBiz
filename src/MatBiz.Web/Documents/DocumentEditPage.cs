@@ -334,7 +334,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             errors.AddModelError(field, text);
         }
 
-        DocumentFormBinder.AddProblems(errors, document.Problems);
+        DocumentFormBinder.AddProblems(errors, HeadProblems(document.Problems, Id is null));
         var totals = DocumentTotalsView.Of(document, Language);
         var margin = await MarginSafelyAsync(input, ct);
         var profile = await Service<ITaxProfiles>().ForCompanyAsync(ct);
@@ -924,6 +924,10 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         _ => T("doc.Side.MarginMissing", missing),
     };
 
+    /// <summary>A new document has no lines because nobody could add one yet: that is said once the draft is stored, not while its head is filled in.</summary>
+    private static IEnumerable<DocumentProblemDto> HeadProblems(IEnumerable<DocumentProblemDto> problems, bool isNew) =>
+        problems.Where(p => !isNew || p.Code != "lines_missing");
+
     /// <summary>Fills <see cref="View"/>: the amounts of the core, the choices of the head, the lines to read, contact, margin, side.</summary>
     private async Task ShowAsync(DocumentTypeDto type, DocumentInput input, DocumentDto? stored, bool showProblems, CancellationToken ct, IReadOnlyList<DocumentProblemDto>? extra = null)
     {
@@ -931,7 +935,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var calculated = await CalculateSafelyAsync(input, ex => AddError(DocumentFormBinder.FieldName(ex.Field), T(ex.TextKey, [.. ex.Args])), ct);
         if (showProblems)
         {
-            DocumentFormBinder.AddProblems(ModelState, calculated.Problems);
+            DocumentFormBinder.AddProblems(ModelState, HeadProblems(calculated.Problems, stored is null));
         }
 
         var profile = await taxes.ForCompanyAsync(ct);

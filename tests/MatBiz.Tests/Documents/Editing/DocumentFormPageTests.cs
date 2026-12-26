@@ -105,6 +105,32 @@ public sealed class DocumentFormPageTests(EditorFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_new_document_is_not_blamed_for_having_no_lines_yet()
+    {
+        // choosing the contact of a new document said at once that it has no item line; nobody could have added one
+        const string missing = "Der Beleg hat noch keine Artikelposition.";
+        var company = await app.CompanyAsync();
+        var (contact, _, _) = Dealer();
+        using var client = app.ClientAs(TestActors.Admin(company));
+
+        var fields = EditorForms.FormOf(await PageAsync(client, Edit));
+        fields["Input.ContactId"] = contact.ToString("D");
+        var chosen = await PostAsync(client, Edit, fields, Edit + "?handler=Contact");
+        Assert.DoesNotContain(missing, WebUtility.HtmlDecode(chosen), StringComparison.Ordinal);
+        var drawn = EditorForms.FormOf(chosen);
+        var (_, answer) = await client.PostForJsonAsync(Edit, drawn, Edit + "?handler=Calculate");
+        Assert.False(answer.GetProperty("errors").TryGetProperty("Input.Lines", out _), answer.GetProperty("errors").ToString());
+
+        // the stored draft says it
+        using var saved = await client.PostFormAsync(Edit, drawn, Edit + "?handler=Save");
+        var url = Edit + "?id=" + EditorForms.IdOf(saved);
+        var stored = await PageAsync(client, url);
+        Assert.Contains(missing, WebUtility.HtmlDecode(stored), StringComparison.Ordinal);
+        (_, answer) = await client.PostForJsonAsync(url, EditorForms.FormOf(stored), url + "&handler=Calculate");
+        Assert.True(answer.GetProperty("errors").TryGetProperty("Input.Lines", out _), answer.GetProperty("errors").ToString());
+    }
+
+    [DatabaseFact]
     public async Task Another_contact_brings_its_own_terms()
     {
         // V-05-logic-8: the 30 days of the first contact stayed with the second one, which has none

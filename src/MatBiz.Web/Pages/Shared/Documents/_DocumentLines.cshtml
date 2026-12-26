@@ -25,7 +25,7 @@
         <h2 class="mat-card__title">@L["doc.Lines.Title"]</h2>
         <span class="mat-pill mat-pill--plain" data-doc-lines-count>@count</span>
     </div>
-    <div class="mat-card__body" hidden="@(linesError is null)">
+    <div class="mat-card__body mat-mx-5 mat-my-3" hidden="@(linesError is null)">
         <span class="mat-error" id="Input_Lines-error" aria-live="polite">@linesError</span>
     </div>
     @if (lines.Count > 0)
