@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-09 · Service & Wartung
@@ -107,22 +107,22 @@ Regeln aus Generation 2, die bleiben: Eine Wartung gehört zu einer Anlage und �
 
 ## Fertig, wenn
 
-- [ ] `ServiceRulesTests.Statuses_follow_the_flow` ist aus `parked/tests/ServiceTests.cs` übernommen und grün, einschließlich
+- [x] `ServiceRulesTests.Statuses_follow_the_flow` ist aus `parked/tests/ServiceTests.cs` übernommen und grün, einschließlich
       `NextAfter(31.08.2026, 6) = 28.02.2027`.
-- [ ] `ServiceTests.Maintenance_and_orders_follow_the_rules` (in der Vorlage `Maintenance_and_tickets_follow_the_rules`) ist auf
+- [x] `ServiceTests.Maintenance_and_orders_follow_the_rules` (in der Vorlage `Maintenance_and_tickets_follow_the_rules`) ist auf
       `/api/apps/v1/service` umgestellt und grün: Nummern `A-00001` und `S-00001`, Liste der fälligen Anlagen, nur eine offene Wartung je Anlage, Viertelstunden, Abschluss nur mit Beschreibung, Betrag
       249,80, nächster Termin um das Intervall verschoben, `service.order.completed` in der Outbox.
-- [ ] `ServiceBillingTests.A_done_order_becomes_one_invoice_draft`: Der Entwurf hat alle Positionen und die Auftragsnummer als Bezug; ein
+- [x] `ServiceBillingTests.A_done_order_becomes_one_invoice_draft`: Der Entwurf hat alle Positionen und die Auftragsnummer als Bezug; ein
       zweiter Aufruf liefert denselben Entwurf; ein Auftrag ohne Positionen oder ohne Kontakt wird mit einer Meldung am Feld abgelehnt.
-- [ ] `ServiceApiTests`: `PUT` mit alter `revision` gibt `409` mit dem aktuellen Stand, ohne Recht `403`, bei ausgeschaltetem Modul
+- [x] `ServiceApiTests`: `PUT` mit alter `revision` gibt `409` mit dem aktuellen Stand, ohne Recht `403`, bei ausgeschaltetem Modul
       `404 module_off`.
-- [ ] `ServiceModuleTests.Switching_off_hides_everything_and_keeps_the_data`: Menü, Seiten, Kachel, Suche und Features sind weg, nach dem
+- [x] `ServiceModuleTests.Switching_off_hides_everything_and_keeps_the_data`: Menü, Seiten, Kachel, Suche und Features sind weg, nach dem
       Einschalten sind Anlagen und Aufträge wieder da.
-- [ ] `ServiceAutoPlanTests`: Der Hintergrunddienst legt für eine fällige Anlage genau einen Wartungsauftrag an, auch bei zwei Läufen.
-- [ ] Durchlauf von Ende zu Ende mit Playwright (eigene Headless-Shell): Anlage anlegen, Wartung einplanen, Stunden und Material buchen,
+- [x] `ServiceAutoPlanTests`: Der Hintergrunddienst legt für eine fällige Anlage genau einen Wartungsauftrag an, auch bei zwei Läufen.
+- [x] Durchlauf von Ende zu Ende mit Playwright (eigene Headless-Shell): Anlage anlegen, Wartung einplanen, Stunden und Material buchen,
       abschließen, abrechnen, der Rechnungsentwurf öffnet sich; geprüft auch bei 390 px.
-- [ ] OpenAPI und Ereigniskatalog in `tests/contracts` sind um `service` erweitert, der Vertragstest ist grün.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] OpenAPI und Ereigniskatalog in `tests/contracts` sind um `service` erweitert, der Vertragstest ist grün.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -173,3 +173,14 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 - Material mit Serien- oder Chargennummern: Der Auftrag fragt nicht nach ihnen. Verlangt der Artikel sie, lehnt das Lager die Buchung ab, sie wartet und steht im Protokoll (E-02 nennt es „nicht im Umfang").
 - Kein CSV, keine Anhänge, kein `GET changes` für Aufträge und Anlagen. Für ein Telefon ohne Netz (X-02) muss `GET changes` dazukommen.
 - Gebucht wird am Standardlagerort.
+- Der Reiter „Serviceaufträge" ist am Kontakt der achte und bei 1360 px abgeschnitten; das trifft jede Firma mit vielen Modulen und gehört in den Rahmen (K-13).
+
+### Wünsche für CLAUDE.md
+
+- Heißt eine Entität anders als ihre Datensatzart (`ServiceOrder` und `service.order`), braucht sie `[RecordType(…)]`. Sonst fehlt der Datensatz selbst im Verlauf, und nur seine Kinder stehen darin.
+- `MATBIZ_UPDATE_CONTRACTS=1` schreibt `openapi-v1.json` und `events.json` in zwei Testklassen: `--filter "FullyQualifiedName~Contract|FullyQualifiedName~EventCatalog"`.
+
+### Geprüft
+
+Build ohne Warnung. `MatBiz.Domain.Tests` vollständig, die Tests des Moduls, Vertrag, Katalog, Türen, Architektur, Migration, Module, Start, Texte, Verlauf. Ablauf 85 in 1360 und 390 px.
+Die Vertragsdateien enthalten auch die Kasse (E-10), deren Stand sie noch nicht hatten; es sind nur Ergänzungen.

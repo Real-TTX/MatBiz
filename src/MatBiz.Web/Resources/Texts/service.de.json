@@ -113,7 +113,7 @@
   "service.Todo.Due.Own.Line": "Auftrag einplanen",
   "service.Todo.Plan": "Einplanen",
   "service.Maintenance.Of": "Wartung {0}",
-  "service.Section.Items": "Stunden und Material",
+  "service.Section.Items": "Leistungen",
   "service.Section.Work": "Auftrag",
   "service.Section.Description": "Was zu tun ist",
   "service.Section.Resolution": "Was gemacht wurde",

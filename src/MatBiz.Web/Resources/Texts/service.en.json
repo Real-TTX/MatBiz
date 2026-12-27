@@ -113,7 +113,7 @@
   "service.Todo.Due.Own.Line": "Plan an order",
   "service.Todo.Plan": "Plan",
   "service.Maintenance.Of": "Maintenance {0}",
-  "service.Section.Items": "Hours and material",
+  "service.Section.Items": "Items",
   "service.Section.Work": "Order",
   "service.Section.Description": "What is to be done",
   "service.Section.Resolution": "What was done",
