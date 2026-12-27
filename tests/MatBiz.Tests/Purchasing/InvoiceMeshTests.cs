@@ -196,7 +196,7 @@ public sealed class InvoiceMeshTests(PurchasingFactory app)
     [Fact]
     public void A_line_without_a_rate_gets_a_hint_and_keeps_its_tax()
     {
-        var read = Read("""{ "corrected": { "groups": { "BG-25": [ { "fields": { "BT-153": { "value": "Kabel" }, "BT-131": { "value": "100.00" } } } ] } } }""")!;
+        var read = Read("""{ "corrected": { "fields": { "BT-2": { "value": "2026-06-10" } }, "groups": { "BG-25": [ { "fields": { "BT-153": { "value": "Kabel" }, "BT-131": { "value": "100.00" } } } ] } } }""")!;
         Assert.True(InvoiceMapping.HasUnknownTax(read));
         Assert.False(read.IsTaxOpen);
         var draft = InvoiceMapping.Onto(new DocumentInput(), read, TaxProfiles.Germany, false, new Dictionary<int, PaperItem>(), "de");
