@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-09, K-15, V-09, V-13, C-04]
-status: in-arbeit
+status: fertig
 ---
 
 # C-07 · Ablage in MatPaper
@@ -113,20 +113,20 @@ Schema `kernel`, beide Entitäten `internal`, Spalten nach ARCHITECTURE 5.1.
 
 ## Fertig, wenn
 
-- [ ] Test `An_issued_invoice_is_filed_once_with_title_correspondent_type_and_tag`: der Fake sieht genau einen Upload je Artefakt; ein
+- [x] Test `An_issued_invoice_is_filed_once_with_title_correspondent_type_and_tag`: der Fake sieht genau einen Upload je Artefakt; ein
       zweimal zugestelltes Ereignis und ein `duplicate` von MatPaper legen nichts doppelt ab.
-- [ ] Test `A_zugferd_invoice_files_the_pdf_and_an_xrechnung_files_xml_and_pdf`; die Bytes sind die abgelegten (gleicher Hash wie
+- [x] Test `A_zugferd_invoice_files_the_pdf_and_an_xrechnung_files_xml_and_pdf`; die Bytes sind die abgelegten (gleicher Hash wie
       `ArtifactsAsync`).
-- [ ] Test `MatPaper_down_keeps_the_job_and_tries_again_and_the_invoice_is_issued_anyway` (Ausstellen hängt nie an MatPaper).
-- [ ] Test `A_read_only_key_connects_but_files_nothing_and_says_so` und `The_key_is_never_shown_logged_or_answered`.
-- [ ] Übernommen aus MatBill (`PaperSyncTests`), auf `PaperReceipt` umgeschrieben: `A_new_document_becomes_a_receipt_with_its_file_once`,
+- [x] Test `MatPaper_down_keeps_the_job_and_tries_again_and_the_invoice_is_issued_anyway` (Ausstellen hängt nie an MatPaper).
+- [x] Test `A_read_only_key_connects_but_files_nothing_and_says_so` und `The_key_is_never_shown_logged_or_answered`.
+- [x] Übernommen aus MatBill (`PaperSyncTests`), auf `PaperReceipt` umgeschrieben: `A_new_document_becomes_a_receipt_with_its_file_once`,
       `A_change_marks_the_receipt_again`, `A_document_that_loses_its_tag_is_marked_gone_and_nothing_is_deleted`,
       `A_run_that_cannot_read_the_list_changes_nothing`, `The_settings_page_shows_and_saves_the_connection`.
-- [ ] Test `Without_a_binding_no_handler_runs_no_page_links_and_the_api_says_not_connected` (`409`, `code` `archive_not_connected`);
+- [x] Test `Without_a_binding_no_handler_runs_no_page_links_and_the_api_says_not_connected` (`409`, `code` `archive_not_connected`);
       Vertragstest: die Endpunkte unter `/api/apps/v1/archive` stehen in `tests/contracts`.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06, gegen einen kleinen Fake-Dienst des Testrahmens): Bindung eintragen, „Prüfen", Rechnung
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06, gegen einen kleinen Fake-Dienst des Testrahmens): Bindung eintragen, „Prüfen", Rechnung
       ausstellen, der Auftrag steht auf „abgelegt"; die Seiten sind bei 390 px bedienbar.
-- [ ] `docs/proposals/capability-documents-archive.md` liegt vor. Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] `docs/proposals/capability-documents-archive.md` liegt vor. Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -165,9 +165,11 @@ ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert h
 - „Bisherige Belege ablegen" hat eine kleine eigene Seite (`…/MatPaper/Backfill`) für den Zeitraum, höchstens ein Jahr auf einmal.
 - Der Test-MatPaper ist ein kleiner Webserver im Testprozess statt eines `HttpMessageHandler`: So gelten auch die Regeln des echten Clients (Umleitung, Zeit, Größe).
 - `purchasing` setzt `IReceiptTaker` um (`ReceiptTaker`, über `IncomingInvoiceService.ImportAsync`). Die Fakten aus MatPaper gehen nicht in den Entwurf, der eigene Leser entscheidet.
+- „Jetzt holen" bleibt auch über der leeren Liste oben an der Seite: Es ist eine Aktion, und die leere Liste kann nur einen Link anbieten.
 - Fehlt die Dokumentart und ist der Schlüssel nicht der eines Administrators, sagt das die Seite schon nach „Prüfen".
 
 **Offen.** MatPaper legt jeden Upload in den Eingang der Person des Schlüssels; das lässt sich nur dort ändern (`docs/proposals/capability-documents-archive.md`). An einer echten
 MatPaper ist nichts geprüft. Der Eintrag im Verlauf wird nach dem Abschluss des Auftrags geschrieben (`IAuditLog` hat eine eigene Verbindung): Stirbt der Prozess genau dazwischen, fehlt er.
 
-**Wunsch für CLAUDE.md.** „Eine Verbindung je Firma: `AddConnectionCheck(id, perCompany: true)`, eigene Seite mit `[RequireRight]`, Eintrag in `FormCompanyGuard.WithCompany`."
+**Wunsch für CLAUDE.md.** „Eine Verbindung je Firma: `AddConnectionCheck(id, perCompany: true)`, eigene Seite mit `[RequireRight]`, Eintrag in `FormCompanyGuard.WithCompany`." und
+„Eine Zahl am Menü (`IMenuBadge`) nimmt keinen Dienst, der beim Anlegen Einstellungen liest: Sie entsteht auf jeder Seite, auch ohne Datenbank."

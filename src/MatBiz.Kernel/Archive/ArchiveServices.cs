@@ -122,13 +122,16 @@ internal sealed class PaperConnected(PaperConnectionService connection) : IMenuC
     public Task<bool> IsVisibleAsync(BizActor actor, CancellationToken ct) => connection.IsConnectedAsync(ct);
 }
 
-/// <summary>The count at the menu entry: the receipts nobody has decided about.</summary>
-internal sealed class ReceiptsBadge(PaperReceiptService receipts, IBizHost host) : IMenuBadge
+/// <summary>
+/// The count at the menu entry (which only a connected company has): the receipts nobody has decided about. It is made for every page, also while the database answers
+/// nobody, so it takes no service that reads settings when it is made.
+/// </summary>
+internal sealed class ReceiptsBadge(KernelDbContext db, IBizHost host) : IMenuBadge
 {
     public string Href => ArchiveServices.ReceiptsEntry.Href;
 
     public async Task<MenuBadge?> GetAsync(CancellationToken ct) =>
-        host.Actor.CompanyId is not null && host.Actor.Has(KernelRights.ArchiveRead) && await receipts.OpenCountAsync(ct) is > 0 and var open
+        host.Actor.CompanyId is not null && host.Actor.Has(KernelRights.ArchiveRead) && await PaperReceiptService.CountOpenAsync(db, ct) is > 0 and var open
             ? MenuBadge.Count(open, label: Text.In(host.Actor.Language, "archive.Badge.New")) : null;
 }
 

@@ -159,7 +159,11 @@ public sealed class PaperReceiptService
 
     /// <summary>How many wait for a decision; 0 while the company is not connected.</summary>
     internal async Task<int> OpenCountAsync(CancellationToken ct) =>
-        await _connection.IsConnectedAsync(ct) ? await _db.Set<PaperReceipt>().CountAsync(r => r.Status == PaperReceiptStatus.New || r.Status == PaperReceiptStatus.Changed, ct) : 0;
+        await _connection.IsConnectedAsync(ct) ? await CountOpenAsync(_db, ct) : 0;
+
+    /// <summary>How many receipts of the company wait for a decision.</summary>
+    internal static Task<int> CountOpenAsync(KernelDbContext db, CancellationToken ct) =>
+        db.Set<PaperReceipt>().CountAsync(r => r.Status == PaperReceiptStatus.New || r.Status == PaperReceiptStatus.Changed, ct);
 
     // ------------------------------------------------------------------------------------------------------------- fetching
 

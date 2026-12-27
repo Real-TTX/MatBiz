@@ -53,7 +53,7 @@ public sealed class PaperConnectionTests(InvoicingFactory app)
         // connecting changed none of the choices
         var status = await app.PaperStatusAsync(admin);
         Assert.Equal(["Lokal", "NAS"], status.Locations.Select(l => l.Name));
-        Assert.Matches("<option[^>]*value=\"3\"[^>]*>\\s*NAS\\s*</option>", html);
+        Assert.Matches("data-value=\"3\"[^>]*>(\\s*<[^>]+>)*\\s*NAS\\s*<", html);
         Assert.Equal((true, true, "Rechnung", "MatBiz", "MatBiz", 0, false), (status.Connected, status.IsFiling, status.Type, status.Tag, status.PullTag, status.PullHours, status.Common));
 
         await PostAsync(client, new()
