@@ -199,7 +199,8 @@ public sealed class IntegrityService
             }
 
             var flaw = flaws.FirstOrDefault(f => f.Detail == item.Detail && (f.Detail != PeriodPass.NoScan || f.File == item.First)) ?? throw Unknown();
-            row.File = flaw.File;
+            // the unique index knows no file: a document can lose several, and each one has its own reason
+            (row.File, row.First) = (flaw.File, flaw.File ?? "");
             return row;
         }
     }
