@@ -339,7 +339,9 @@ internal sealed class TaskSync(
             return await TroubleAsync(link, binding, ex, ct);
         }
 
+        // the state goes with the lease: in between another worker would take the row again
         (link.Attempts, link.Error, link.ErrorDetail) = (0, null, null);
+        Note(link, fate, wish, retry: false, Now);
         await ReleaseAsync(link, ct);
         return true;
     }

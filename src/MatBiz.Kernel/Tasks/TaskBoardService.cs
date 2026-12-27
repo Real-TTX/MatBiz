@@ -103,7 +103,7 @@ public sealed class TaskBoardService
             LastCheck = check,
             Problem = ended ?? (binding.IsRefused ? Text.T(TaskBoardException.KeyOf(TaskBoardProblem.Unauthorized))
                 : !isHere ? Text.T("tasks.Problem.PersonGone")
-                : binding.ProjectProblem is { } project ? Text.T("tasks.Problem.Project" + project, binding.Project)
+                : binding.ProjectProblem is { } project ? Text.T(project == TaskSettings.ProjectTaken ? "tasks.Problem.ProjectTaken" : "tasks.Problem.ProjectGone", binding.Project)
                 : check?.MessageKey is { } message ? Text.T(message)
                 : trouble is not null ? Text.T(trouble.Error!, trouble.ErrorDetail ?? string.Empty) : null),
         };

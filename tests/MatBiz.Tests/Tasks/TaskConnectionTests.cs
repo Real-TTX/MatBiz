@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Rights;
@@ -268,7 +269,7 @@ public sealed class TaskConnectionTests(BizFactory app)
         Assert.Empty(matDo.Tasks);
         using var client = app.ClientAs(office.Admin);
         var html = await client.AssertPageAsync(TaskKit.Page);
-        Assert.Matches($"<option value=\"{mine.Id}\"[^>]*selected", html);
+        Assert.Contains($"value=\"{mine.Id}\"", Assert.Single(Regex.Matches(html, "<option[^>]*>"), o => o.Value.Contains("selected", StringComparison.Ordinal)).Value, StringComparison.Ordinal);
         Assert.Contains("Büro (Team Klang)", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Altes", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Eingang", html, StringComparison.Ordinal);

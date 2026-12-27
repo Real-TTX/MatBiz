@@ -38,7 +38,7 @@ public sealed class TaskSyncTests(BizFactory app)
         // a title, a day, a priority and a link; nothing else leaves
         Assert.Equal(["clientId", "content", "description", "dueDate", "priority", "projectId"], body.AsObject().Select(f => f.Key).Order());
         var second = matDo.Live.Single(t => t.ClientId == points[late].Id.ToString());
-        Assert.Equal((1, null, TaskKit.PublicUrl + "/Todos/Index"), (second.Priority, second.DueDate, second.Description));
+        Assert.Equal((1, null, TaskKit.PublicUrl + "/Todos"), (second.Priority, second.DueDate, second.Description));
 
         // the same report again, the same events again, another look through everything: nothing goes out
         var calls = matDo.Asked.Count;
