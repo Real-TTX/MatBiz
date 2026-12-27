@@ -157,7 +157,7 @@ public interface IDocuments
 
     /// <summary>
     /// Makes and issues documents together with what a module writes itself (E-04: the invoice of a date and the step of its subscription): while
-    /// <paramref name="work"/> runs, <see cref="CreateAsync"/> and <see cref="TransitionAsync"/> of this service save in one transaction, which
+    /// <paramref name="work"/> runs, <see cref="CreateAsync"/>, <see cref="CreateSuccessorAsync"/>, <see cref="UpdateAsync"/> (E-07) and <see cref="TransitionAsync"/> of this service save in one transaction, which
     /// <paramref name="work"/> gets for the tables of the module (<c>JoinAsync</c>). It is committed when <paramref name="work"/> returned; else nothing is there
     /// and no number is used. A refusal of a call inside ends it: <paramref name="work"/> passes it on. Everything else of this service that writes has a
     /// transaction of its own and is not called inside. Hold the rows of the module first, then make the document.

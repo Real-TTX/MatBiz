@@ -365,7 +365,7 @@ internal sealed partial class DocumentService(
 
     private async Task<DocumentDto> ReplaceAsync(Guid appId, DocumentInput input, long? revision, CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await BeginAsync(ct);
         await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Write(document.TypeId);

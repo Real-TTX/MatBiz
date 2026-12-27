@@ -125,7 +125,7 @@ internal sealed partial class DocumentService
         }
 
         // the ledger is read and the successor saved while its chain is locked: the next one that takes from it sees what this one took
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await BeginAsync(ct);
         await LockAsync(input.Sources, ct);
         var sources = new List<Document>();
         foreach (var id in input.Sources.Distinct())
