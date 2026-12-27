@@ -17516,203 +17516,6 @@
         }
       }
     },
-    "/api/apps/v1/assistant/status": {
-      "get": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.getAssistantStatus",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssistantStatusDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/assistant/suggestions/text": {
-      "post": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.postAssistantSuggestionsText",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TextSuggestionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TextSuggestionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/assistant/suggestions/document": {
-      "post": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.postAssistantSuggestionsDocument",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentSuggestionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/assistant/proposals": {
-      "get": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.getAssistantProposals",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/ProposalKind"
-            }
-          },
-          {
-            "name": "person",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/assistant/proposals/{id}/accept": {
-      "post": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.postAssistantProposalsByIdAccept",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/assistant/proposals/{id}/discard": {
-      "post": {
-        "tags": [
-          "assistant"
-        ],
-        "operationId": "assistant.postAssistantProposalsByIdDiscard",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/apps/v1/tax/datev/settings": {
       "get": {
         "tags": [
@@ -18016,6 +17819,203 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/status": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.getAssistantStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/suggestions/text": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.postAssistantSuggestionsText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextSuggestionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextSuggestionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/suggestions/document": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.postAssistantSuggestionsDocument",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSuggestionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/proposals": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.getAssistantProposals",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProposalKind"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/proposals/{id}/accept": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.postAssistantProposalsByIdAccept",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/assistant/proposals/{id}/discard": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "operationId": "assistant.postAssistantProposalsByIdDiscard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDto"
+                }
+              }
+            }
           }
         }
       }
@@ -23381,199 +23381,6 @@
         },
         "description": "What is there of a batch at a location."
       },
-      "BomDto": {
-        "required": [
-          "itemId"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "description": "The article; the bill is found by it.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "itemNumber": {
-            "type": "string"
-          },
-          "itemName": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string",
-            "description": "The label of the unit of the article."
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "components": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many components it has; the list has no IReadOnlyList\u0026lt;BomLineDto\u0026gt; BomDto.Lines.",
-            "format": "int32"
-          },
-          "isGone": {
-            "type": "boolean",
-            "description": "Whether the article was deleted or is no goods any more: nothing can be made of the bill, only deleting it is left."
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BomLineDto"
-            },
-            "description": "The components, for one piece of the article."
-          },
-          "unitCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What a piece costs now by its components; null when the cost of one is not known, in the list, and for whoever may not see purchase prices.",
-            "format": "double"
-          },
-          "updated": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "What an article is made of (E-08): one bill of materials for each article."
-      },
-      "BomInput": {
-        "type": "object",
-        "properties": {
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BomLineInput"
-            }
-          }
-        },
-        "description": "A bill of materials as it is saved, all of it."
-      },
-      "BomLineDto": {
-        "required": [
-          "componentId"
-        ],
-        "type": "object",
-        "properties": {
-          "componentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "componentNumber": {
-            "type": "string"
-          },
-          "componentName": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "How much one piece of the article needs.",
-            "format": "double"
-          },
-          "hasBom": {
-            "type": "boolean",
-            "description": "Whether the component has a bill itself: it is made with an order of its own."
-          },
-          "unitCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What a unit costs now; null when nobody knows, and for whoever may not see purchase prices.",
-            "format": "double"
-          }
-        },
-        "description": "A component of a bill of materials."
-      },
-      "BomLineInput": {
-        "required": [
-          "componentId",
-          "quantity"
-        ],
-        "type": "object",
-        "properties": {
-          "componentId": {
-            "type": "string",
-            "description": "The article.",
-            "format": "uuid"
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "How much one piece needs: more than 0, at most 1,000,000.",
-            "format": "double"
-          }
-        },
-        "description": "A component of BomInput."
-      },
-      "BomUseDto": {
-        "required": [
-          "itemId",
-          "itemNumber",
-          "itemName",
-          "unit",
-          "quantity"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "itemNumber": {
-            "type": "string"
-          },
-          "itemName": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        },
-        "description": "An article a component goes into."
-      },
       "BillingInput": {
         "type": "object",
         "properties": {
@@ -23842,6 +23649,199 @@
           "Discarded"
         ],
         "description": "Where a run stands."
+      },
+      "BomDto": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "The article; the bill is found by it.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The label of the unit of the article."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "components": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many components it has; the list has no IReadOnlyList\u0026lt;BomLineDto\u0026gt; BomDto.Lines.",
+            "format": "int32"
+          },
+          "isGone": {
+            "type": "boolean",
+            "description": "Whether the article was deleted or is no goods any more: nothing can be made of the bill, only deleting it is left."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BomLineDto"
+            },
+            "description": "The components, for one piece of the article."
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a piece costs now by its components; null when the cost of one is not known, in the list, and for whoever may not see purchase prices.",
+            "format": "double"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "What an article is made of (E-08): one bill of materials for each article."
+      },
+      "BomInput": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BomLineInput"
+            }
+          }
+        },
+        "description": "A bill of materials as it is saved, all of it."
+      },
+      "BomLineDto": {
+        "required": [
+          "componentId"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "componentNumber": {
+            "type": "string"
+          },
+          "componentName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much one piece of the article needs.",
+            "format": "double"
+          },
+          "hasBom": {
+            "type": "boolean",
+            "description": "Whether the component has a bill itself: it is made with an order of its own."
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a unit costs now; null when nobody knows, and for whoever may not see purchase prices.",
+            "format": "double"
+          }
+        },
+        "description": "A component of a bill of materials."
+      },
+      "BomLineInput": {
+        "required": [
+          "componentId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "description": "The article.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much one piece needs: more than 0, at most 1,000,000.",
+            "format": "double"
+          }
+        },
+        "description": "A component of BomInput."
+      },
+      "BomUseDto": {
+        "required": [
+          "itemId",
+          "itemNumber",
+          "itemName",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "An article a component goes into."
       },
       "BookingInput": {
         "type": "object",
@@ -35069,71 +35069,6 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfProposalDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProposalDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
       "PageResultOfProductionOrderDto": {
         "required": [
           "items",
@@ -35213,6 +35148,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfProposalDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalDto"
             },
             "description": "The rows of this page."
           },
@@ -38656,126 +38656,6 @@
         },
         "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
       },
-      "ProposalDto": {
-        "required": [
-          "id",
-          "model"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ProposalKind"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ProposalStatus"
-          },
-          "targetType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The kind of record it was made for; null for none."
-          },
-          "targetId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The record it was made for; it may not have been saved.",
-            "format": "uuid"
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The person who asked.",
-            "format": "int64"
-          },
-          "personName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the person; null when it is no member any more."
-          },
-          "model": {
-            "type": "string",
-            "description": "The model that answered."
-          },
-          "tokensIn": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "tokensOut": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The text; null for an invoice."
-          },
-          "invoice": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What was read in an invoice; null for a text, and when nothing could be read.",
-                "$ref": "#/components/schemas/ReadInvoiceDto"
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decidedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it was accepted or discarded.",
-            "format": "date-time"
-          }
-        },
-        "description": "A proposal in the history of the company."
-      },
-      "ProposalKind": {
-        "enum": [
-          "DocumentIntro",
-          "DocumentClosing",
-          "LineText",
-          "ItemDescription",
-          "DunningText",
-          "IncomingInvoice"
-        ],
-        "description": "What a proposal of the assistant is for (C-06)."
-      },
-      "ProposalStatus": {
-        "enum": [
-          "Proposed",
-          "Accepted",
-          "Discarded"
-        ],
-        "description": "Where a proposal stands. Decided once, it does not change any more."
-      },
       "ProjectChoiceDto": {
         "required": [
           "id",
@@ -39208,6 +39088,126 @@
           "Cancelled"
         ],
         "description": "Where a project stands."
+      },
+      "ProposalDto": {
+        "required": [
+          "id",
+          "model"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "targetType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The kind of record it was made for; null for none."
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The record it was made for; it may not have been saved.",
+            "format": "uuid"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The person who asked.",
+            "format": "int64"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the person; null when it is no member any more."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model that answered."
+          },
+          "tokensIn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tokensOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text; null for an invoice."
+          },
+          "invoice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was read in an invoice; null for a text, and when nothing could be read.",
+                "$ref": "#/components/schemas/ReadInvoiceDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was accepted or discarded.",
+            "format": "date-time"
+          }
+        },
+        "description": "A proposal in the history of the company."
+      },
+      "ProposalKind": {
+        "enum": [
+          "DocumentIntro",
+          "DocumentClosing",
+          "LineText",
+          "ItemDescription",
+          "DunningText",
+          "IncomingInvoice"
+        ],
+        "description": "What a proposal of the assistant is for (C-06)."
+      },
+      "ProposalStatus": {
+        "enum": [
+          "Proposed",
+          "Accepted",
+          "Discarded"
+        ],
+        "description": "Where a proposal stands. Decided once, it does not change any more."
       },
       "ProposedAllocationDto": {
         "required": [
@@ -39903,6 +39903,14 @@
               "string"
             ],
             "description": "The notes of the supplier."
+          },
+          "isPartial": {
+            "type": "boolean",
+            "description": "Only the first pages of the file were looked at: lines and totals may be missing (C-06)."
+          },
+          "isTaxOpen": {
+            "type": "boolean",
+            "description": "A line or an amount at 0 % is one whose tax the reader does not know: the invoice names neither a tax nor a reason (C-06)."
           }
         },
         "description": "What was read of an invoice of a supplier (W-04): of its XML, of the text of a PDF, or by a recogniser (\u0060IInvoiceRecognizer\u0060). Everything may be\r\nmissing but the source; nothing is checked, nothing is worked out. The amounts are those of the file, those of a credit note negative."
@@ -42306,7 +42314,7 @@
               "null",
               "string"
             ],
-            "description": "The day that is taken when the order is done and nobody names one: the day it was done before it was taken up again, else the last day something was booked for, else today.\r\nNull once it is not open any more, and in a list.",
+            "description": "The day that is taken when the order is done and nobody names one: the last day with hours (without hours, of material that was not booked before the appointment), or the day it was\r\ndone before it was taken up again when that is later, else today.\r\nNull once it is not open any more, and in a list.",
             "format": "date"
           },
           "description": {
@@ -46257,20 +46265,6 @@
         ],
         "description": "How a part of a sale is paid. A fixed list: change and the money in the drawer hang on it. Stored and sent as text."
       },
-      "TillSaleKind": {
-        "enum": [
-          "Sale",
-          "Cancellation"
-        ],
-        "description": "What a row of the sales is. Stored and sent as text."
-      },
-      "TillShiftState": {
-        "enum": [
-          "Open",
-          "Closed"
-        ],
-        "description": "Where a shift stands. Stored and sent as text."
-      },
       "TextSuggestionDto": {
         "required": [
           "id",
@@ -46315,7 +46309,7 @@
               "null",
               "string"
             ],
-            "description": "The language of the text (\u0060de\u0060, \u0060en\u0060); null for the language of the one who asks."
+            "description": "The language of the text (\u0060de\u0060, \u0060en\u0060); null for the language of the company."
           },
           "documentType": {
             "type": [
@@ -46392,6 +46386,20 @@
           }
         },
         "description": "A line of a document as the assistant sees it."
+      },
+      "TillSaleKind": {
+        "enum": [
+          "Sale",
+          "Cancellation"
+        ],
+        "description": "What a row of the sales is. Stored and sent as text."
+      },
+      "TillShiftState": {
+        "enum": [
+          "Open",
+          "Closed"
+        ],
+        "description": "Where a shift stands. Stored and sent as text."
       },
       "TimeDayDto": {
         "required": [
