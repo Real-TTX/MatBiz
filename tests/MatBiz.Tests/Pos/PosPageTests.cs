@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MatBiz.Contracts.Pos;
+using MatBiz.Pos;
 using MatBiz.Tests.Support;
 using static MatBiz.Tests.Pos.PosFactory;
 
@@ -174,6 +175,92 @@ public sealed class PosPageTests(PosFactory app)
         }
 
         Assert.Empty(await app.RegistersAsync(admin, r => r.KeysAsync(till.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task Who_may_only_sell_sells_and_prints_the_own_receipts()
+    {
+        var (admin, till, _) = await app.OpenAsync(stock: true);
+        var item = await app.SerialItemAsync(admin, 499m, "SN-A", "SN-B");
+        var others = await app.SalesAsync(admin, s => s.CompleteAsync(Basket(till, [Line(item) with { Extensions = Serials("SN-B") }], Cash(499m)), NewKey()));
+        var seller = TestActors.Person(admin.CompanyId!.Value, PosRights.Sell);
+        using var client = app.ClientAs(seller);
+        await client.AssertPageAsync("/pos");
+        var cart = JsonSerializer.Serialize(new
+        {
+            registerId = till.Id, total = 499m, payments = new[] { new { kind = "Cash", amount = "500" } },
+            lines = new[] { new { itemId = item.Id, quantity = "1", fields = Array.Empty<object>() } },
+        });
+        string fields;
+        using (var quoted = await client.PostFormAsync("/pos", new Dictionary<string, string> { ["Cart"] = cart }, "/pos?handler=Quote"))
+        {
+            Assert.Equal(HttpStatusCode.OK, quoted.StatusCode);
+            using var quote = JsonDocument.Parse(await quoted.Content.ReadAsStringAsync());
+            fields = JsonSerializer.Serialize(quote.RootElement.GetProperty("lines")[0].GetProperty("fields").EnumerateArray()
+                .Where(f => f.GetProperty("required").GetBoolean()).Select(f => new { key = f.GetProperty("key").GetString(), type = f.GetProperty("type").GetString(), value = "SN-A" }));
+        }
+
+        Guid sale;
+        using (var paid = await client.PostFormAsync("/pos", new Dictionary<string, string> { ["Cart"] = cart.Replace("\"fields\":[]", "\"fields\":" + fields, StringComparison.Ordinal), ["Key"] = NewKey() }, "/pos?handler=Pay"))
+        {
+            var said = await paid.Content.ReadAsStringAsync();
+            Assert.True(paid.StatusCode == HttpStatusCode.OK, said);
+            using var answer = JsonDocument.Parse(said);
+            sale = answer.RootElement.GetProperty("id").GetGuid();
+            using var receipt = await client.GetAsync(new Uri(answer.RootElement.GetProperty("receipt").GetString()!, UriKind.Relative));
+            Assert.Equal((HttpStatusCode.OK, "application/pdf"), (receipt.StatusCode, receipt.Content.Headers.ContentType?.MediaType));
+        }
+
+        // its goods left, and what others sold stays closed, like the lists and the page of a sale
+        Assert.Equal(0m, await app.OnHandAsync(admin, item));
+        foreach (var address in new[] { "/pos?handler=Receipt&id=" + others.Id, "/pos/Sales", "/pos/Sales/Details?id=" + sale, "/pos/Sales/Details?handler=Receipt&id=" + sale, "/pos/Shifts" })
+        {
+            using var closed = await client.GetAsync(new Uri(address, UriKind.Relative));
+            Assert.True(closed.StatusCode == HttpStatusCode.Forbidden, address);
+        }
+
+        Assert.Equal("forbidden", await Invoicing.InvoicingFactory.CodeAsync(() => app.SalesAsync(seller, s => s.FindAsync(sale))));
+        Assert.Equal("forbidden", await Invoicing.InvoicingFactory.CodeAsync(() => app.SalesAsync(seller, s => s.ReceiptPdfAsync(others.Id))));
+    }
+
+    [DatabaseFact]
+    public async Task The_customer_at_the_till_can_be_taken_away_again()
+    {
+        var (admin, _, _) = await app.OpenAsync();
+        await app.PosSettingAsync(admin, PosModule.AskCustomerKey, "true");
+        using var client = app.ClientAs(admin);
+        var page = await client.AssertPageAsync("/pos");
+        Assert.Contains("data-clearable", page, StringComparison.Ordinal);
+        Assert.Contains($"data-person=\"{admin.PersonId}\"", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_closing_with_a_typing_error_says_that_something_came_in_between()
+    {
+        var (admin, till, shift) = await app.OpenAsync();
+        var item = await app.ItemAsync(admin, "Kabel", 11.90m);
+        using var client = app.ClientAs(admin);
+        var close = "/pos/Shifts/Close?id=" + shift.Id;
+        Dictionary<string, string> Form(string entries, string counted) => new() { ["Id"] = shift.Id.ToString(), ["Entries"] = entries, ["CountedCash"] = counted };
+        static string Entries(string html) => Regex.Match(html, "name=\"Entries\" value=\"(\\d+)\"").Groups[1].Value;
+        var seen = Entries(await client.AssertPageAsync(close));
+        const string Moved = "Inzwischen kam etwas dazu";
+        using (var typo = await client.PostFormAsync(close, Form(seen, "abc")))
+        {
+            Assert.DoesNotContain(Moved, WebUtility.HtmlDecode(await typo.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
+        await app.SellAsync(admin, till, item, 11.90m);
+        using (var typo = await client.PostFormAsync(close, Form(seen, "abc")))
+        {
+            var html = WebUtility.HtmlDecode(await typo.Content.ReadAsStringAsync());
+            Assert.Contains(Moved, html, StringComparison.Ordinal);
+            Assert.NotEqual(seen, Entries(html));
+        }
+
+        // the amount was right, the number old: said once
+        using var old = await client.PostFormAsync(close, Form(seen, "100"));
+        Assert.Single(Regex.Matches(WebUtility.HtmlDecode(await old.Content.ReadAsStringAsync()), Moved));
     }
 
     [DatabaseFact]

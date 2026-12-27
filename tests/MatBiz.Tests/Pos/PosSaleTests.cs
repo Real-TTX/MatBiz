@@ -150,6 +150,43 @@ public sealed class PosSaleTests(PosFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_smallest_coin_is_the_one_of_the_currency()
+    {
+        var (admin, till) = await app.TillAsync("CH");
+        await app.CompanyAsAsync(admin, c => c with { Currency = "EUR" });
+        await app.ShiftsAsync(admin, s => s.OpenAsync(till.Id, new PosOpenInput(100m)));
+        var item = await app.ItemAsync(admin, "Kabel", 9.99m);
+        var basket = Basket(till, [Line(item)], Cash(9.99m));
+        Assert.Null((await app.SalesAsync(admin, s => s.QuoteAsync(basket))).PaymentProblem);
+        var sale = await app.SalesAsync(admin, s => s.CompleteAsync(basket, NewKey()));
+        Assert.Equal(("EUR", 9.99m, 0m), (sale.Currency, sale.Total, sale.Change));
+    }
+
+    [DatabaseFact]
+    public async Task Money_still_typed_counts_for_the_change_and_not_for_the_suggestions()
+    {
+        var (admin, till, _) = await app.OpenAsync();
+        var basket = Basket(till, [Line(await app.ItemAsync(admin, "Kabel", 47m))], Cash(20m));
+        var quote = await app.SalesAsync(admin, s => s.QuoteAsync(basket, Cash(30m)));
+        Assert.Equal(3m, quote.Change);
+        Assert.Equal(27m, quote.Suggestions[0]);
+        Assert.Contains(30m, quote.Suggestions);
+        Assert.DoesNotContain(quote.Suggestions, s => s >= 47m && s != 50m);
+        Assert.Equal(quote.Suggestions, (await app.SalesAsync(admin, s => s.QuoteAsync(basket))).Suggestions);
+    }
+
+    [DatabaseFact]
+    public async Task The_tile_of_today_does_not_count_what_was_taken_back()
+    {
+        var (admin, till, _) = await app.OpenAsync();
+        var item = await app.ItemAsync(admin, "Kabel", 11.90m);
+        await app.SellAsync(admin, till, item, 11.90m);
+        var wrong = await app.SellAsync(admin, till, item, 11.90m);
+        await app.SalesAsync(admin, s => s.CancelAsync(wrong.Id, new PosCancelInput("Falsch")));
+        Assert.Equal((11.90m, 1), await app.SalesAsync(admin, s => s.DayAsync(Invoicing.InvoicingFactory.Today, "EUR", CancellationToken.None)));
+    }
+
+    [DatabaseFact]
     public async Task A_small_business_shows_no_tax_and_says_why()
     {
         var (admin, till, _) = await app.OpenAsync();

@@ -104,6 +104,70 @@ public sealed class PosStockTests(PosFactory app)
         Assert.NotEqual(Contracts.Tracking.SerialStatus.InStock, serial.Status);
     }
 
+    [DatabaseFact]
+    public async Task Goods_of_a_closed_location_come_back_to_the_till_and_can_be_sold_again()
+    {
+        var (admin, till, _) = await app.OpenAsync(stock: true);
+        var item = await app.SerialItemAsync(admin, 499m, "SN-Z");
+        var plain = await app.ItemAsync(admin, "Kabel", 11.90m, counted: true);
+        var fair = await LocationAsync(admin, "MESSE");
+        var shop = await LocationAsync(admin, "LADEN");
+        await app.AsAsync(admin, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = item.Id, Quantity = 1m, LocationId = fair.Id, Extensions = Serials("SN-F") }));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = plain.Id, Quantity = 1m, LocationId = fair.Id }));
+        await MoveAsync(admin, till, fair.Id);
+        PosSaleInput piece = Basket(till, [Line(item) with { Extensions = Serials("SN-F") }], Cash(499m));
+        var sale = await app.SalesAsync(admin, s => s.CompleteAsync(piece, NewKey()));
+
+        // the other one is sold as well, but its goods still wait when the location closes
+        app.Stopped[admin.CompanyId!.Value] = true;
+        var late = await app.SellAsync(admin, till, plain, 11.90m);
+        Assert.True(late.StockPending);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = plain.Id, Quantity = -1m, LocationId = fair.Id }));
+        await MoveAsync(admin, till, shop.Id);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(new LocationInput { Id = fair.Id, Code = fair.Code, Name = fair.Name, IsActive = false }));
+        app.Stopped.Clear();
+        await CatchUpAsync(admin);
+        Assert.False((await app.SalesAsync(admin, s => s.FindAsync(late.Id)))!.StockPending);
+        Assert.Equal(-1m, await AtAsync(admin, plain.Id, shop.Id));
+
+        // taken back: into the shop, where the till stands now, and from there it is sold again
+        Assert.False((await app.SalesAsync(admin, s => s.CancelAsync(sale.Id, new PosCancelInput("Defekt")))).StockPending);
+        Assert.Equal(1m, await AtAsync(admin, item.Id, shop.Id));
+        Assert.False((await app.SalesAsync(admin, s => s.CompleteAsync(piece, NewKey()))).StockPending);
+        Assert.Equal((0m, 1m), (await AtAsync(admin, item.Id, shop.Id), await app.OnHandAsync(admin, item)));
+    }
+
+    [DatabaseFact]
+    public async Task A_piece_whose_goods_still_wait_can_be_taken_back()
+    {
+        var (admin, till, _) = await app.OpenAsync(stock: true);
+        var item = await app.SerialItemAsync(admin, 499m, "SN-A");
+        var basket = Basket(till, [Line(item) with { Extensions = Serials("SN-A") }], Cash(499m));
+        app.Stopped[admin.CompanyId!.Value] = true;
+        var key = NewKey();
+        var sale = await app.SalesAsync(admin, s => s.CompleteAsync(basket, key));
+        Assert.True(sale.StockPending);
+        Assert.Equal("busy", await CodeAsync(() => app.SalesAsync(admin, s => s.CancelAsync(sale.Id, new PosCancelInput("Defekt")))));
+
+        app.Stopped.Clear();
+        Assert.False((await app.SalesAsync(admin, s => s.CancelAsync(sale.Id, new PosCancelInput("Defekt")))).StockPending);
+        Assert.Equal(1m, await app.OnHandAsync(admin, item));
+
+        // the same words again, as after an answer that got lost: they catch up as well
+        app.Stopped[admin.CompanyId!.Value] = true;
+        key = NewKey();
+        Assert.True((await app.SalesAsync(admin, s => s.CompleteAsync(basket, key))).StockPending);
+        app.Stopped.Clear();
+        Assert.False((await app.SalesAsync(admin, s => s.CompleteAsync(basket, key))).StockPending);
+        Assert.Equal(0m, await app.OnHandAsync(admin, item));
+    }
+
+    private Task<LocationDto> LocationAsync(Kernel.Hosting.BizActor admin, string code) =>
+        app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(new LocationInput { Code = code, Name = code }));
+
+    private Task MoveAsync(Kernel.Hosting.BizActor admin, PosRegisterDto till, Guid location) =>
+        app.RegistersAsync(admin, r => r.SaveAsync(new PosRegisterInput { Id = till.Id, Name = till.Name, Code = till.Code, LocationId = location }));
+
     private Task CatchUpAsync(Kernel.Hosting.BizActor admin) => app.AsAsync(admin, sp => sp.GetRequiredService<PosStock>().CatchUpAsync());
 
     private async Task<decimal> AtAsync(Kernel.Hosting.BizActor admin, Guid item, Guid location) =>

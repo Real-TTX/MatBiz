@@ -62,10 +62,35 @@ public sealed class PosShiftTests(PosFactory app)
         Assert.Equal(34.50m, (await app.ShiftsAsync(admin, s => s.ReportAsync(shift.Id))).Total);
 
         var (name, csv) = await app.ShiftsAsync(admin, s => s.CsvAsync(shift.Id));
-        Assert.EndsWith("-1.csv", name, StringComparison.Ordinal);
+        Assert.Equal("Tagesabschluss-1-2026-06-15-1.csv", name);
         var text = Encoding.UTF8.GetString(csv);
         Assert.Contains("20,00;3,80;23,80;EUR", text, StringComparison.Ordinal);
         Assert.Contains("-1,90", text, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_file_of_a_closing_says_which_till_and_when_by_the_clock_of_the_company()
+    {
+        var (admin, first) = await app.TillAsync();
+        await app.CompanyAsAsync(admin, c => c with { TimeZone = "Asia/Tokyo" });
+        var till = await app.RegistersAsync(admin, r => r.SaveAsync(new PosRegisterInput { Name = "Theke Nord", Code = "T-2" }));
+        var item = await app.ItemAsync(admin, "Kabel", 11.90m);
+        var shift = await app.ShiftsAsync(admin, s => s.OpenAsync(till.Id, new PosOpenInput(100m)));
+        await app.SellAsync(admin, till, item, 11.90m);
+        string At(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        var opened = At(shift.OpenedAt);
+
+        // still open: no number and no time of closing
+        var (early, _) = await app.ShiftsAsync(admin, s => s.CsvAsync(shift.Id));
+        Assert.Equal($"Tagesabschluss-T_2-{opened[..10]}.csv", early);
+        var closed = await app.ShiftsAsync(admin, s => s.CloseAsync(shift.Id, new PosCloseInput(111.90m)));
+        var (name, csv) = await app.ShiftsAsync(admin, s => s.CsvAsync(shift.Id));
+        Assert.Equal($"Tagesabschluss-T_2-{opened[..10]}-1.csv", name);
+        var rows = Encoding.UTF8.GetString(csv).TrimStart('\uFEFF').Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.TrimEnd('\r')).ToList();
+        Assert.StartsWith("Kasse;", rows[0], StringComparison.Ordinal);
+        Assert.True(rows.Count > 4);
+        Assert.All(rows.Skip(1), r => Assert.StartsWith($"Theke Nord;T-2;1;{opened};{At(closed.Shift.ClosedAt!.Value)};", r, StringComparison.Ordinal));
+        Assert.NotEqual(first.Id, till.Id);
     }
 
     [DatabaseFact]

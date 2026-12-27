@@ -35,6 +35,10 @@ public sealed class PosFactory : InvoicingFactory
         : base(services =>
         {
             services.AddSingleton<SignerProbe>();
+            services.AddSingleton<BookingStop>();
+            var booking = services.Last(d => d.ServiceType == typeof(IStockBooking));
+            services.AddScoped<IStockBooking>(sp => new StoppableBooking(
+                (IStockBooking)(booking.ImplementationFactory?.Invoke(sp) ?? ActivatorUtilities.CreateInstance(sp, booking.ImplementationType!)), sp.GetRequiredService<BookingStop>(), sp.GetRequiredService<IBizHost>()));
             services.AddScoped<IReceiptSigner>(sp => new ShamSigner(sp.GetRequiredService<SignerProbe>(), sp.GetRequiredService<IBizHost>()));
         })
     {
@@ -42,6 +46,9 @@ public sealed class PosFactory : InvoicingFactory
 
     /// <summary>Who signs, and what was signed.</summary>
     public SignerProbe Signer => Services.GetRequiredService<SignerProbe>();
+
+    /// <summary>The companies whose stock takes nothing: as after a stop between a sale and its booking.</summary>
+    public ConcurrentDictionary<long, bool> Stopped => Services.GetRequiredService<BookingStop>().On;
 
     /// <summary>A company with the till on, and its first till.</summary>
     public async Task<(BizActor Admin, PosRegisterDto Till)> TillAsync(string country = "DE", bool stock = false)
@@ -160,6 +167,25 @@ public sealed class ShamSigner(SignerProbe probe, IBizHost host) : IReceiptSigne
         probe.Signed.Enqueue(receipt);
         return Task.FromResult<ReceiptSignature?>(new ReceiptSignature("sham", JsonSerializer.SerializeToElement(new { counter = 1 }), ["Signaturprobe"]));
     }
+}
+
+/// <summary>The companies whose stock takes nothing.</summary>
+public sealed class BookingStop
+{
+    public ConcurrentDictionary<long, bool> On { get; } = new();
+}
+
+/// <summary>The real booking, unless a test stopped it.</summary>
+public sealed class StoppableBooking(IStockBooking inner, BookingStop stop, IBizHost host) : IStockBooking
+{
+    public bool Available => inner.Available;
+
+    public Task<StockBookingResult> BookAsync(StockSource source, string key, IReadOnlyList<StockBookingLine> lines, CancellationToken ct = default) =>
+        stop.On.ContainsKey(host.Actor.CompanyId ?? 0) ? throw new InvalidOperationException("The test stopped the stock.") : inner.BookAsync(source, key, lines, ct);
+
+    public Task<StockBookingResult> ReverseAsync(StockSource source, string key, CancellationToken ct = default) => inner.ReverseAsync(source, key, ct);
+
+    public Task ReserveAsync(StockSource source, IReadOnlyList<StockHoldLine> lines, CancellationToken ct = default) => inner.ReserveAsync(source, lines, ct);
 }
 
 /// <summary>The test classes that share one <see cref="PosFactory"/>.</summary>

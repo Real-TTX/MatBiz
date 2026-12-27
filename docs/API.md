@@ -450,7 +450,7 @@ Vorzeichen: Eingang positiv.
 
 Unter `/api/apps/v1/pos` (Modul `pos`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `pos.read`, `.sell` (Schicht öffnen, verkaufen), `.cancel` (stornieren, dazu
 `.sell`), `.close` (Einlage, Entnahme, Abschluss), `.manage` (Kassen und Tasten). Jedes `GET` braucht `pos.read`, auch bei einem Client, der verkauft: Eine Schicht zeigt
-Umsatz und Differenz.
+Umsatz und Differenz. `POST sales/quote` und `POST sales` gehen mit `pos.sell` allein.
 
 Ein Verkauf ist genau ein ausgestellter Kassenbon mit eigener, lückenloser Nummer. Er wird nie geändert; zurück geht er nur ganz und durch einen Gegenbon. Preise sind brutto,
 der Steuerfall ist immer der des Inlands. `isTraining` sagt, dass der Bon nur zur Übung ist: In Deutschland fehlt dazu noch die technische Sicherheitseinrichtung.
@@ -471,7 +471,7 @@ der Steuerfall ist immer der des Inlands. `isTraining` sagt, dass der Bon nur zu
 
 - `POST sales` braucht `Idempotency-Key`: derselbe Schlüssel mit demselben Warenkorb ist derselbe Verkauf, mit einem anderen `key_reused`. Nach einer Ablehnung nimm einen neuen Schlüssel.
 - Schick `total` mit, den Betrag, den der Kunde gesehen hat: Stimmt er nicht mehr, wird nichts verkauft (`total_changed`).
-- `amount` ist, was gegeben wurde. Rückgeld gibt es nur auf `Cash`; mit Rundung (Schweiz) geht Bargeld nur in Schritten der kleinsten Münze (`coins`).
+- `amount` ist, was gegeben wurde. Rückgeld gibt es nur auf `Cash`; in Franken geht Bargeld nur in Schritten der kleinsten Münze (`coins`).
 - Codes: `no_open_shift`, `shift_open`, `shift_closed`, `shift_moved`, `total_changed`, `key_reused`, `code_taken`, `busy` (alle `409`), `key_required`, `too_little`, `too_much`,
   `price_missing`, `used_item` (Gebrauchtware nur mit Rechnung), `item_inactive`, `contact_locked`, `not_enough_cash`, `not_cancellable`, `currency_changed`, `register_inactive`.
 

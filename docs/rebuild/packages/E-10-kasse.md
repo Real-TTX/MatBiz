@@ -149,7 +149,10 @@ Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `M
 - Der Schlüssel des Verkaufs (`Idempotency-Key`, auf der Seite der Schlüssel des Warenkorbs) ist je Firma eindeutig und trägt den Fingerabdruck des Warenkorbs. Derselbe Schlüssel mit demselben Korb antwortet mit
   dem Verkauf, der schon da ist, mit einem anderen mit `key_reused`.
 - Die Zeile der offenen Schicht ist gesperrt, solange ein Verkauf geschrieben wird: Verkauf, Einlage und Abschluss derselben Kasse kommen nacheinander. Zwei Kassen teilen nur den Nummernkreis.
-- `total` ist der Betrag, den der Kunde gesehen hat. Hat sich ein Preis geändert, wird nichts verkauft (`total_changed`).
+- `total` ist der Betrag, den der Kunde gesehen hat. Hat sich ein Preis geändert, wird nichts verkauft (`total_changed`). Die Seite schickt genau den Betrag, der im Dialog steht: Nennt der Server beim
+  Abschließen einen anderen, zeigt sie ihn und wartet auf einen neuen Druck.
+- Ohne klare Antwort bleibt der Verkauf offen: Solange ändert nichts den Warenkorb, und die Frage „Noch einmal senden“ schließt nur mit der Antwort, auch nach dem Neuladen und für die nächste Person. Ein klares Nein
+  ist nur `422` (und `403` beim ersten Versuch). Ein Warenkorb ohne offenen Verkauf gehört der Person, die ihn anlegte.
 - Einen Kassenbon legt nur die Kasse an (`PosReceiptHandler`): Der Belegkern lehnt Anlegen, Ausstellen und Stornieren außerhalb eines Verkaufs ab.
 - `Sale.AppId` ist die Id des Belegs; eine eigene Spalte `DocumentId` gibt es nicht. Verkauf, Zahlung, Bewegung und abgeschlossene Schicht lassen sich auch im Code nicht ändern (`PosDbContext`), nur der Stand der
   Lagerbuchung.
@@ -157,21 +160,26 @@ Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `M
 ### Entscheidungen
 
 - **Zahlungen** stehen in `pos.SalePayment`, nicht in `payments`: Dort würde Geld ohne offenen Posten zum Guthaben des Kunden. Das Feld `Method` entfiel, `Kind` genügt.
-- **Rückgeld** nur aus Bargeld. In der Schweiz rundet der Belegkern den Bon auf 5 Rappen, Bargeld geht nur in diesen Schritten; auch wer mit Karte zahlt, zahlt den gerundeten Betrag.
+- **Rückgeld** nur aus Bargeld. In Franken rundet der Belegkern den Bon auf 5 Rappen, Bargeld geht nur in diesen Schritten (es zählt die Währung, nicht das Land); auch wer mit Karte zahlt, zahlt den gerundeten Betrag.
 - **Steuer** immer der Fall des Inlands, Preise brutto, Sprache der Firma. Kleinunternehmer: der Bon weist keine Steuer aus und nennt den Grund.
 - **Gebrauchtware** (`used`) lehnt die Kasse ab („geht nur mit Rechnung“): Differenzbesteuerung und Verkäuferdaten kennt der Bon nicht.
 - **Seriennummern und Chargen** (`tracking`) fragt die Kasse beim Hinzufügen ab; ohne sie lässt sich nicht bezahlen, eine Nummer, die nicht da ist, lehnt die Ausstellung ab. Zwei Kassen können dasselbe Stück nicht
   verkaufen: Der Artikel ist während des Verkaufs gesperrt, und wartet noch eine Buchung, wird sie zuerst nachgeholt (`busy`, wenn das nicht geht).
 - **Bestand** bucht `PosStock` nach der Transaktion über `IStockBooking` (Quelle: der Verkauf, Schlüssel `goods`). Der Verkauf merkt sich, dass seine Ware wartet; nachgeholt wird beim nächsten Verkauf, beim Öffnen und
   Schließen, beim Einschalten und alle 5 Minuten. Ein eigener Ereignis-Handler, wie im Plan, hätte die Zusage „genau einmal“ nicht verbessert. Der Lagerort steht am Verkauf, damit ein Storno dorthin zurückgeht.
-- **Storno** nur ganz, mit Grund, in der Schicht, die an derselben Kasse gerade offen ist; das Geld geht zurück, wie es kam, und nur, wenn so viel Bargeld da ist. Zweimal gerufen gibt es einen Gegenbon.
+  Ist er inzwischen abgeschaltet, kommt die Ware an den Lagerort der Kasse, die storniert, sonst an den Standardort. Dasselbe gilt für Ware, die beim Abschalten noch auf ihre Buchung wartete.
+- **Storno** nur ganz, mit Grund, in der Schicht, die an derselben Kasse gerade offen ist; das Geld geht zurück, wie es kam, und nur, wenn so viel Bargeld da ist. Zweimal gerufen gibt es einen Gegenbon. Wartet die Ware
+  des Verkaufs noch, wird sie zuerst gebucht (`busy` bei Seriennummern und Chargen, wenn das nicht geht).
 - **Abschluss**: Die Seite sagt beim Zählen nicht, was da sein sollte. `entries` schützt vor einem Verkauf, der während des Zählens dazukam. Die Nummer zählt die Kasse selbst (`Register.LastClosing`, in der
-  Transaktion des Abschlusses) statt eines Nummernkreises, weil sie je Kasse läuft. Der Bericht liegt fertig in der Schicht.
+  Transaktion des Abschlusses) statt eines Nummernkreises, weil sie je Kasse läuft. Der Bericht liegt fertig in der Schicht. In der CSV nennt jede Zeile Kasse, Kürzel, Abschluss,
+  Beginn und Ende (Zeitzone der Firma), der Dateiname Kasse, Tag und Nummer.
 - **TSE (X-05)**: `IReceiptSigner` wird vor dem Ausstellen gefragt, die Antwort steht in `Sale.SignatureData`, ihre Zeilen auf dem Bon. Ohne Gerät ist in DE jeder Bon Übung; ein Storno dazu bleibt es auch, wenn später eines da ist.
 - **Bon**: 80 mm breit und so lang wie sein Text (`PrintDocument.Receipt`). Er wird beim Ausstellen gezeichnet und abgelegt. „Druckansicht“ ist das PDF im Browser.
 - Neu im Kern: `DocumentTypeDefinition.NeedsContact` (Vorgabe `true`); nur der Kassenbon kommt ohne Kontakt aus.
 - Tasten einer Kasse speichert der Dienst als Ganzes, auch die für alle Kassen. Beim Einschalten entsteht „Kasse 1“. Kassen werden abgeschaltet, nie gelöscht.
 - Über die API braucht jedes `GET` das Recht `pos.read`, auch Kassen, Tasten und eine einzelne Schicht (Umsatz, Differenz). Die Seite `/pos` geht weiter mit `pos.sell` allein.
+- Verkaufen geht mit `pos.sell` allein, auch über die API. Der Belegkern verlangt dabei das Leserecht der Belegart; `PosScope.WithReceipts` gibt es ihm nur für diese Aufrufe, am Kern ändert sich nichts. Den Bon eines
+  eigenen Verkaufs öffnet auch, wer nur verkauft (`/pos?handler=Receipt`); fremde Bons, Listen und die Seite eines Verkaufs brauchen `pos.read`.
 - Der Lagerort heißt `LocationId` (nicht `WarehouseId`), die Wege und DTOs tragen `Pos` vor dem Namen, weil kurze Namen in den Verträgen nur einmal vorkommen dürfen.
 
 ### Grenzen
