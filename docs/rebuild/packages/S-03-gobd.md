@@ -141,3 +141,70 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
   wer es anders will, braucht ein eigenes Paket mit Begründung und Audit-Eintrag.
 - Die Verfahrensdokumentation beschreibt, was die Software tut, nicht, ob der Betrieb ordnungsgemäß arbeitet; kein Wort „GoBD-konform".
 - S-01 ist Voraussetzung: Die Karte „Prüfung" steht auf der Seite „Steuer" (`/tax`) aus S-01.
+
+## Umsetzung
+
+### Wie es arbeitet
+
+- **Ein Monat, einmal gehalten:** Wer mit einem Datum bucht, hält in seiner Transaktion den Monat (`PeriodGuard.HoldAsync`, eine gemeinsame Sperre); das Festschreiben hält ihn allein
+  (`CloseAsync`, wartet höchstens zehn Sekunden, dann `busy`). So ist ein Beleg entweder im Monat und in seiner Prüfsumme, oder er wird abgelehnt.
+- **Der Belegkern fragt einmal, für jede Art:** beim Berechnen (der Entwurf zeigt `period_locked`) und noch einmal beim Ausstellen. Einen eigenen `PeriodLockValidator` in `tax` gibt es deshalb nicht.
+  Welcher Tag zählt, sagt die Art (`BookingDateField`): bei Eingangsrechnungen der Tag des Eingangs, sonst das Belegdatum.
+- **Prüfsumme eines Monats** (`PeriodDigest`, Domain): Firma, Monat, Prüfsumme des Vormonats, je Beleg Id und frisch gerechneter Hash in fester Reihenfolge, dann Zahl und Summen. Die Form ist durch einen
+  Test festgehalten; eine andere braucht eine neue Version daneben. Gezählt werden alle ausgestellten Belege, summiert nur Rechnungen und Gutschriften in der Währung der Firma.
+- **Prüfung:** Nummern (Lücken, Reihenfolge), Hashes, Dateien (PDF, XML, Original; Prüfsumme der abgelegten Datei), Steuerfälle, Entwürfe. Je Punkt höchstens 20 Belege, die Zahl ist die ganze. Funde liegen ohne Sprache in
+  `tax.IntegrityRun`. Vor dem Festschreiben prüft der Dienst immer noch einmal selbst.
+- **Verfahrensdokumentation:** 13 Abschnitte aus Modulen, Nummernkreisen, Rollen, Steuerfällen, Anbindungen, Sicherungen (`IInstallation`) und Fristen, dazu je Abschnitt ein Text der Firma. Jede Fassung ist ein PDF
+  mit Prüfsumme und bleibt.
+- **Prüfer-Export:** Ein eigener Hintergrunddienst schreibt ihn (die Aufträge der Module laufen nacheinander und müssten sonst warten). Ein Beleg nach dem anderen geht in eine temporäre Datei; erst wenn sie ganz ist, werden sie
+  und der Stand `Done` in einer Transaktion abgelegt. Bricht er ab, gibt es keine Datei; nach zehn Minuten ohne Lebenszeichen übernimmt ein anderer Lauf, nach drei Versuchen steht `Failed`. Im Archiv: `data/*.csv`,
+  `documents/`, `procedure/`, `README.txt` (jede Tabelle, jede Spalte), `sha256.txt` (jede Datei).
+- **Aufbewahrung:** `IRetention` sagt je Datensatz, bis wann er bleibt; ein Kontakt so lange wie der letzte Beleg, der ihn nennt. Kontakte lehnen das Löschen damit ab. Dieses Paket löscht nichts.
+
+### Wer mit einem Datum bucht
+
+| Stelle | Fragt die Sperre | Warum |
+|---|---|---|
+| Belege aller Arten: ausstellen, freigeben, Gegenbeleg | ja | im Belegkern; der Gegenbeleg trägt den Tag von heute |
+| Ankaufbeleg (Gebrauchtware) stornieren | ja | er hat keinen Gegenbeleg (`FinalWithPeriod`), der Monat änderte sich |
+| Auftrag, Angebot, Lieferung, Wareneingang stornieren | nein | keine Rechnung; der Bestand kommt mit dem Tag von heute zurück |
+| Eingangsrechnung stornieren | ja, für heute | es entsteht ein Gegenbeleg von heute |
+| Zahlungen, Gebühr, Zuordnung, Verrechnung, Ausbuchen, Rücknahme (Kunden) | ja | `PaymentScope` |
+| Zahlungen an Lieferanten | ja | `PayablesService` |
+| Bank: Umsätze einlesen | nein | es sind Angaben der Bank, keine Buchung |
+| Bank: Umsatz zuordnen | ja | bucht eine Zahlung, die selbst fragt |
+| Bestand von Hand, Umlagern | ja | `StockLedger` |
+| Bestand aus Belegen, Inventur, Produktion | hält den Monat | gebucht wird immer mit dem Tag von heute; der ist nie festgeschrieben |
+| Kasse: Verkauf, Abschluss | über den Beleg | Bon ist ein Beleg von heute; der Abschluss zählt heutige |
+| Mahnungen | nein | Tag von heute, keine Buchung |
+| Projektzeiten, Abos | über den Beleg | sie sind erst Geld, wenn eine Rechnung daraus wird |
+
+### Abweichungen
+
+- `POST integrity` prüft und legt den Lauf ab, `GET integrity` nennt die Läufe (im Umfang stand `GET` für die Prüfung).
+- Zwei neue Reiter statt vier: Aufbewahrung öffnet sich aus „Festschreiben", die Verfahrensdokumentation aus „Betriebsprüfung".
+- Die Rolle „Prüfer" legt ein Knopf an (alle Leserechte und `tax.audit`; braucht das Recht, Rollen zu verwalten). Die Rollen des Kernels ändern sich nicht.
+- `#tax-check` rechnet den neuen Punkt `hashes` beim Prüfen aus, statt den letzten Lauf zu zeigen.
+
+### Bekannte Grenzen
+
+- **Eine Lücke lässt sich nicht heilen:** Fehlt eine Nummer wirklich, lässt sich ihr Monat nie festschreiben und kein späterer. Ob jemand sie mit Begründung bestätigen darf, entscheidet der Inhaber.
+- Fehlt die letzte Nummer eines Kreises, fällt es erst auf, wenn eine spätere da ist.
+- Eine Bankbewegung mit einem Tag in einem festgeschriebenen Monat lässt sich nicht mehr zuordnen; die Zahlung muss von Hand mit einem offenen Tag gebucht werden.
+- Während `tax` aus ist, ist nichts gesperrt. Was in der Zeit in einen festgeschriebenen Monat kam, nennt das Nachrechnen der Kette danach.
+- Beim Schreiben braucht der Export vorübergehend etwa das Doppelte seiner Größe auf der Platte; das Verzeichnis des ZIP wächst im Speicher um rund ein halbes Kilobyte je Datei.
+
+### Für die Steuerberatung (S-04)
+
+- Fristen (Belege 8, Bücher und Verfahrensdokumentation 10, Briefe 6 Jahre) und ihr Beginn am Ende des Kalenderjahres: § 147 Abs. 3 und 4 AO, § 14b UStG, gelesen auf gesetze-im-internet.de. Der Beginn hängt im Gesetz an der letzten
+  Eintragung oder der Entstehung; MatBiz nimmt das Jahr des Belegs. Die Frist läuft nicht ab, solange die Steuer noch festgesetzt werden kann (§ 147 Abs. 3): Das steht als Hinweis da, gerechnet wird es nicht.
+- `tax.lock.remindAfterDays` 40: „bis zum Ablauf des folgenden Monats" stammt nur aus Zusammenfassungen (IHK, IWW) der GoBD (BMF 28.11.2019, geändert 11.03.2024 und 14.07.2025). Das AO-Handbuch des BMF war nicht erreichbar (503);
+  Randziffern sind deshalb nirgends genannt.
+- Eine Eingangsrechnung, die spät kommt, zählt im offenen Monat ihres Eingangs.
+- Die Texte der Verfahrensdokumentation und der `README.txt`; ob eine `index.xml` verlangt wird (Beschreibungsstandard der Finanzverwaltung): keine frei lesbare amtliche Quelle gefunden, nicht gebaut.
+- DSFinV-K und TSE sind nicht Teil des Pakets.
+
+### Wünsche für CLAUDE.md
+
+- „Wer mit einem Datum bucht und kein Beleg ist, ruft in seiner Transaktion `PeriodGuard.HoldAsync` und lehnt mit `period_locked` ab. Belege prüft der Kern; eine neue Belegart nennt nur ihr `BookingDateField`."
+- „Die Form von `PeriodDigest` ändert sich nie; eine neue bekommt eine neue Version daneben."

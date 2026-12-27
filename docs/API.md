@@ -647,7 +647,7 @@ Beträge sind in der Währung der Firma (`currency`); Belege in einer anderen z�
 `measure_unknown` (auch für eine Ansicht, deren Kennzahl es nicht mehr gibt), `group_invalid`, `filter_invalid`, `compare_invalid`, `display_invalid`, `required`,
 `too_long`, `name_invalid`, `only_owner`, `409 name_taken`, `409 read_running`, `409 conflict`.
 
-### `tax` (Steuer, S-01, S-02)
+### `tax` (Steuer, S-01, S-02, S-03)
 
 Umsatzsteuer-Voranmeldung, Zusammenfassende Meldung, OSS, Kleinunternehmer, Sätze und Steuerfälle. Rechte: `tax.read`, `tax.returns` (prüfen, abschließen, Abgabe
 vermerken; dazu `tax.read`), `tax.manage` (Sätze, Fälle, DATEV-Konten), `tax.export` (CSV, DATEV-Export; dazu `tax.read`). `{period}` ist ein Monat (`2026-11`) oder ein Quartal (`2026-Q4`). Gesendet wird nichts.
@@ -696,6 +696,24 @@ DATEV-Export (S-02), alles unter `tax/datev`. Einstellungen und Konten liest, we
 
 Codes dazu: `gaps`, `nothing_to_export`, `range_invalid`, `sources_missing`, `consultant_invalid`, `client_invalid`, `month_invalid`, `length_invalid`, `length_fixed`, `length_too_short`,
 `number_out_of_range`, `place_unknown`, `account_invalid`, `account_taken`, `key_invalid`, `key_and_automatic`, `rate_missing`, `too_many`.
+
+Festschreibung und Betriebsprüfung (S-03). Rechte: `tax.lock` (Monate festschreiben), `tax.audit` (Prüfer-Export und Verfahrensdokumentation lesen); prüfen darf, wer eines davon hat. Was
+festgeschrieben ist und wie lange etwas aufzubewahren ist, liest auch, wer nur `tax.read` hat.
+
+- `GET tax/locks?year=2026` (`PeriodLockDto`): die festgeschriebenen Monate, der neueste zuerst. `GET tax/locks/next` (`NextPeriodDto`; `204`: noch kein Beleg): der Monat, der als Nächster
+  dran ist, mit `isOver` und dem Ergebnis der Prüfung.
+- `POST tax/locks` (`PeriodLockInput`: `year`, `month`): schreibt genau diesen nächsten Monat fest. Er muss vorbei und ohne Fund sein; Entwürfe halten nichts auf. Zweimal gesendet ist es
+  einmal geschehen. Einen Weg zurück gibt es nicht. Codes: `not_next`, `period_not_over`, `check_open`, `month_invalid`, `busy` (gerade bucht jemand in dem Monat).
+- `GET tax/locks/verify` (`LockVerificationDto`): rechnet die Kette der Prüfsummen nach; `month` nennt den ersten Monat, der nicht mehr stimmt.
+- `POST tax/integrity?from=&to=` (`IntegrityDto`): prüft höchstens ein Jahr und legt das Ergebnis ab: `numbers`, `hashes`, `papers`, `cases` und, ohne aufzuhalten, `drafts`.
+  `GET tax/integrity` (`PageResult`): die Läufe. `POST tax/vat-returns/{period}/check` hat dafür den Punkt `hashes`.
+- `GET tax/retention` (`RetentionDto`): die Fristen mit Quelle und `toCheck`, und je Jahr, was bis wann aufzubewahren ist.
+- `GET tax/procedure` (Liste von `ProcedureSectionDto`): die Verfahrensdokumentation, wie sie jetzt wäre. `PUT tax/procedure/texts/{section}` (`text`, `revision`; `tax.manage`): die Ergänzung der Firma.
+  `GET/POST tax/procedure/versions` (`validFrom`, `after`; `tax.manage`), `GET …/{id}/file` (PDF): jede erzeugte Fassung bleibt. Mit `after` (Nummer der letzten bekannten) entsteht beim zweiten Senden keine weitere.
+- `GET/POST tax/audit-exports` (`from`, `to`, `id`; höchstens ein Jahr): der Server schreibt im Hintergrund, `state` ist `Waiting`, `Running`, `Done` oder `Failed`; `GET …/{id}`, `GET …/{id}/file` (ZIP) erst bei
+  `Done`. Mit einer eigenen `id` gibt es den Export beim zweiten Senden nicht noch einmal. Codes: `range_invalid`, `export_running`.
+
+**`period_locked`** antwortet jeder Weg, der mit einem Datum in einem festgeschriebenen Monat bucht: Beleg ausstellen oder freigeben, Zahlung buchen, zuordnen oder zurücknehmen, Bestand von Hand buchen.
 
 ### `projects` (Projekte & Zeiten, E-05)
 
