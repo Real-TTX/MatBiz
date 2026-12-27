@@ -121,3 +121,67 @@ Failed), `PendingAction` (Create, Update, Complete), `Attempts`, `NextAttempt`, 
 - Grenzen von MatDo: 600 Aufrufe je Minute und Schlüssel, 30 je Minute für die Anmeldung. Das Nachholen schiebt deshalb höchstens
   100 Aufgaben je Durchlauf.
 - MatDo läuft in der Sprache seiner Person; MatBiz schickt Titel und Satz in der Sprache der Firma.
+
+## Umsetzung
+
+**Verbindung.** Je Firma, Recht `kernel.connections.manage`; die Seite ist gebaut wie die von MatPaper (C-07), Code und Warten wie bei MatCloud (C-04, dasselbe `cloud-link.js`).
+Die Anmeldung läuft im Prozess weiter, auch wenn niemand auf der Seite bleibt (`TaskSignIns`); MatDo gibt den Schlüssel genau einmal heraus, deshalb laufen Abholen und Speichern bis
+zum Ende. Adresse und Schlüssel werden zusammen gespeichert und zusammen gelesen. Solange eine Verbindung besteht, gilt nur ihre Adresse: „Neu verbinden" geht dorthin, für ein anderes
+MatDo trennt man zuerst. Einer Umleitung folgt der Client nicht. Der Name des Geräts ist je Firma eigen („MatBiz · Firma · 3f2a"), weil MatDo bei gleichem Namen das ältere Gerät beendet.
+
+**Jede Aufgabe einmal.** Die Ereignisse wecken nur. Was zu tun ist, rechnet `TaskLink.Next` immer aus dem Punkt, wie er jetzt ist, und aus dem, was zuletzt gesendet wurde. Eine Zeile
+je Punkt (eindeutig in der Datenbank); ein Arbeiter nimmt sie in einem Befehl für fünf Minuten an sich; vor `POST tasks` steht in der Zeile, dass die Aufgabe da sein kann, und nach
+Absturz oder verlorener Antwort fragt MatBiz mit derselben `clientId`. Einmal in der Stunde vergleicht der Arbeiter alle Punkte (Dringlichkeit, Rechte und `publicUrl` melden kein Ereignis).
+`PATCH` trägt nur Felder, die sich in MatBiz geändert haben: Was jemand in MatDo sortiert oder ergänzt, bleibt.
+
+**Was hinausgeht (Regel zum Datenschutz).** Titel, Tag, Priorität und Verweis, sonst nichts: keine zweite Zeile, keine Notiz.
+
+1. Nur Punkte, die die Person, die verbunden hat, selbst in „Aufgaben" sieht und die niemand anderem zugewiesen sind. Eigene Punkte anderer Personen gehen also nie hinaus.
+2. Hängt ein Punkt an einem Datensatz über eine Person der Firma (`RecordType(…, personal: true)`: Mitarbeiter, Abwesenheit), geht nur die Art hinaus („Abwesenheit: in MatBiz ansehen"),
+   auch wenn eine Regel (E-14) den Titel geschrieben hat. Eine Art, die niemand mehr angemeldet hat, wird ebenso behandelt.
+3. Bei der Wahl des Projekts steht, dass in einem Team-Projekt alle Mitglieder die Aufgaben sehen.
+
+Verliert die Person das Recht oder bekommt jemand anderes den Punkt, wird die Aufgabe abgehakt; der neue Titel geht nicht mehr hinaus.
+
+**Was geschieht, wenn …**
+
+| Fall | Verhalten |
+|---|---|
+| Trennen | Adresse und Schlüssel sind weg, die Aufgaben in MatDo bleiben. MatDo hat keinen Aufruf, der einen Schlüssel beendet; der Satz nach dem Trennen sagt, wo man es dort tut. Dasselbe Konto bekommt später nichts doppelt, ein anderes Konto beginnt von vorn. |
+| Modul aus | Seine Aufgaben werden abgehakt, beim Einschalten wieder geöffnet. |
+| anderes Projekt | Die offenen Aufgaben ziehen um (`PATCH projectId`). |
+| Projekt gelöscht | Nichts geht mehr hinaus, die Seite fragt nach einem anderen; dort entstehen die offenen Punkte neu. |
+| Aufgabe in MatDo gelöscht | Sie kommt für denselben Anlass nicht wieder; tritt er erledigt erneut ein, gibt es eine neue. |
+| Schlüssel abgelehnt (401 von MatDo) | Kein Aufruf mehr, Seite und Karte sagen „Neu verbinden". Danach wird nachgeholt. |
+| 429 | Die ganze Verbindung wartet, so lange `Retry-After` sagt (1 Sekunde bis 1 Stunde), sonst eine Minute; kein Versuch zählt. |
+| nicht erreichbar, 5xx | Der Punkt wartet 1, 5, 15, dann je 30 Minuten; der erste Fehlschlag beendet den Durchlauf. Aufgegeben wird nie. |
+| 422 | Der Punkt gilt als abgelehnt, mit den Worten von MatDo; ein neuer Versuch kommt mit der nächsten Änderung oder mit „Prüfen". |
+| die Person arbeitet nicht mehr hier | Nichts geht hinaus, nichts wird abgehakt; jemand anderes verbindet neu. |
+
+**Abweichungen vom Text oben.**
+
+- `description` ist nur der Verweis, nicht die zweite Zeile: Sie nennt oft einen Kunden, und wer in MatDo mitliest, weiß MatBiz nicht.
+- Eigene Punkte gehen nur für die Person hinaus, die verbunden hat (Regel 1), nicht „wie alle anderen".
+- `TaskLink` hat mehr Spalten (`ClientId`, `MayExist`, `IsDoneThere`, `LeaseUntil`, was zuletzt gesendet wurde) und die Zustände `Gone` sowie die Schritte `Reopen` und `Delete`.
+- `ITaskBoard` hat dazu `ProjectsAsync`, `HasProjectAsync` und `ReopenTaskAsync`; die Seite ein „Anderes Projekt" mit der Wahl „Neues Projekt".
+- `FakeMatDo` ist ein kleiner Webserver im Testprozess statt eines `HttpMessageHandler`: So gelten auch die Regeln des echten Clients (Umleitung, Größe, Zeit).
+- In der Oberfläche heißt es „Aufgaben", so wie der Menüeintrag, nicht „Zu erledigen".
+
+**MatDo, wie es ist (`origin/dev`, `docs/APP-API.md` und Code), und wo der Text oben anders klingt.**
+
+- `429` kommt ohne `Retry-After`; nur ein Proxy davor könnte es schicken. MatBiz kann beides.
+- `401` und `404` zählen nur mit dem Fehlerkörper von MatDo: Ein Proxy vor einem stehenden MatDo antwortet mit denselben Zahlen.
+- `POST tasks` mit bekannter `clientId` antwortet `404`, wenn die Aufgabe inzwischen gelöscht wurde, nicht `200`.
+- `POST tasks/{id}/reopen` nimmt bei einer offenen wiederholten Aufgabe das letzte Abhaken zurück und ist bei einer offenen einfachen `409`; MatBiz ruft es nur auf, wenn MatDo die Aufgabe als erledigt nennt.
+- Macht jemand die Aufgabe in MatDo zu einer wiederholten, rückt „erledigt" nur ihr Datum weiter; sie bleibt dort offen.
+- `dueDate: null` löscht in MatDo auch Uhrzeit und Wiederholung. Namen von Projekten sind ohne Groß- und Kleinschreibung eindeutig, archivierte zählen mit.
+- Eine Liste nur der Projekte gibt es nicht: `GET changes` bringt alle offenen Aufgaben mit. MatBiz fragt sie nur bei der Wahl des Projekts.
+
+**Offen.** An einem echten MatDo ist nichts geprüft. Eine zurückgespielte Kopie der Datenbank hat denselben Schlüssel und ändert dieselben Aufgaben; wer eine Kopie zum Testen startet,
+trennt MatDo dort zuerst. In MatDo Abgehaktes erledigt in MatBiz nichts (nicht im Umfang). Wird der Schlüssel aus MatDo geholt und das Speichern scheitert, ist er verloren: noch einmal verbinden.
+
+**Beim Zusammenführen mit C-07.** Beide Pakete melden das Recht `kernel.connections.manage` an (Konstante in `KernelRights`, `AddKernelRight` in `ArchiveServices` und `TaskServices`): Eine
+Anmeldung und eine Konstante fallen weg. `FormCompanyGuard.WithCompany` bekommt beide Seiten; `ConnectionCardTests` und Ablauf 48 zählen dann acht Karten (`matpaper`, `matdo` vor `matai`).
+Die drei gemeinsamen Dateien `ConnectionChecks`, `ConnectionServices` und `StateSettings` sind hier Zeichen für Zeichen dieselben wie dort.
+
+**Wunsch für CLAUDE.md.** „Eine Datensatzart über eine Person der Firma meldet sich mit `personal: true` an: Ihr Titel verlässt MatBiz nicht."

@@ -139,9 +139,9 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
     // a point of one's own becomes a task
     const title = `Steuerberater anrufen ${view.name}`;
     await open('/Todos/Edit');
-    await page.fill('[name="Input.Title"], [name="Title"]', title);
-    await page.fill('[name="Input.DueDate"], [name="DueDate"]', '2026-12-30');
-    await go('main form button[type="submit"].mat-btn--primary');
+    await page.fill('#todo-form [name="Title"]', title);
+    await page.fill('#todo-form [name="DueDate"]', '2026-12-30');
+    await go('#todo-form button[type="submit"]');
     await until('the point is a task in MatDo', () => matDo.tasks.some(t => t.content === title));
     const task = matDo.tasks.find(t => t.content === title);
     check(task?.dueDate === '2026-12-30' && task?.priority === 4, `with its day (${JSON.stringify(task)})`);
@@ -160,8 +160,8 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
 
     // done here, ticked off there
     await open('/Todos');
-    const row = page.locator('main tr, main li, main .mat-row, main .mat-card, main form').filter({ hasText: title }).last();
-    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), row.locator('button[type="submit"]').first().click()]);
+    await go(`#todo-list a:has-text("${title}")`);
+    await go('#todo-close');
     await until('the task is ticked off', () => task.isCompleted);
     check(matDo.tasks.filter(t => t.content === title).length === 1, 'and there is only one');
 
