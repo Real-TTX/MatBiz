@@ -22,7 +22,7 @@ internal static class ServiceChoices
     };
 
     /// <summary>A fixed view of a list.</summary>
-    public static ViewTab View(string page, string name, ListViewState state, int count, bool alert, params (string Filter, string Value)[] filters)
+    public static ViewTab View(string page, string name, ListViewState state, int? count, bool alert, params (string Filter, string Value)[] filters)
     {
         var request = state.Request;
         return new ViewTab(

@@ -1,0 +1,112 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Assets.DetailsModel
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    var a = Model.Asset;
+    var due = ServiceView.Due(a);
+    var writes = Model.Has(ServiceModule.Write);
+    ViewData["Title"] = a.Name;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { a.Number, a.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["service.Assets.Title"].Value, ServiceModule.AssetPages), (a.Number, null) };
+    ViewData["ActiveHref"] = ServiceModule.AssetPages;
+}
+@section TopActions {
+    @if (a.OpenMaintenanceId is { } maintenance)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ServiceView.Order(maintenance)" data-asset-maintenance>@UiHtml.Icon(ServiceModule.OrderIcon)<span>@L["service.Action.OpenMaintenance"]</span></a>
+    }
+    else if (writes && a.IsActive)
+    {
+        <form method="post" asp-page-handler="Plan" asp-route-id="@a.Id">
+            <input type="hidden" name="Id" value="@a.Id" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-asset-plan>@UiHtml.Icon("calendar")<span>@L["service.Action.Plan"]</span></button>
+        </form>
+    }
+    @if (Model.Has(ServiceModule.Assets))
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ServiceView.EditAsset(a.Id)" data-asset-edit>@UiHtml.Icon("edit")<span>@L["service.Action.Edit"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card @(Model.Orders.Items.Count == 0 ? null : "mat-card--flush")" data-asset-orders>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["service.Section.Orders"]</h2>
+                @if (writes)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.NewOrder(asset: a.Id)" data-order-new>@L["service.New"]</a>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (Model.Orders.Items.Count == 0)
+                {
+                    <p class="mat-muted">@L["service.Orders.Empty"]</p>
+                }
+                else
+                {
+                    <partial name="~/Areas/service/Pages/Orders/_OrderRows.cshtml" model="Model.Orders.Items" />
+                }
+            </div>
+            @if (Model.Orders.Matching > Model.Orders.Items.Count)
+            {
+                <div class="mat-card__foot"><a href="@ServiceModule.OrderPages?asset=@a.Id">@L["service.Contact.All", Model.Orders.Matching]</a></div>
+            }
+        </div>
+        @if (a.Notes is { } notes)
+        {
+            <div class="mat-card" data-asset-notes>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Notes"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@notes</p></div>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-asset-maintenance-facts>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Maintenance"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["service.Fact.Interval"]</dt>
+                    <dd>@ServiceView.Interval(a.IntervalMonths)</dd>
+                    <dt>@L["service.Fact.Last"]</dt>
+                    <dd data-last>@ServiceView.Day(a.LastMaintenance)</dd>
+                    <dt>@L["service.Fact.Next"]</dt>
+                    <dd data-next><span class="mat-nowrap">@ServiceView.Day(a.NextMaintenance)</span>@if (due is { } d) { <text> </text><span class="@d.Css" data-due>@d.Label</span> }</dd>
+                    @if (a.OpenMaintenanceId is { } open)
+                    {
+                        <dt>@L["service.Fact.OpenMaintenance"]</dt>
+                        <dd><a href="@ServiceView.Order(open)">@a.OpenMaintenanceNumber</a></dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        <div class="mat-card" data-asset-facts>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["service.Section.Asset"]</h2>
+                @if (!a.IsActive)
+                {
+                    <span class="mat-pill mat-pill--plain" data-inactive>@L["service.Asset.Inactive"]</span>
+                }
+            </div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["service.Fact.Contact"]</dt>
+                    <dd>@if (Model.ContactHref is { } contact) { <a href="@contact">@a.ContactName</a> } else { @(a.ContactName ?? "\u2013") }</dd>
+                    <dt>@L["service.Fact.Location"]</dt>
+                    <dd>@(a.Location ?? "\u2013")</dd>
+                    <dt>@L["service.Fact.Serial"]</dt>
+                    <dd class="mat-break">@(a.SerialNumber ?? "\u2013")</dd>
+                    <dt>@L["service.Fact.Installed"]</dt>
+                    <dd>@ServiceView.Day(a.InstalledOn)</dd>
+                </dl>
+            </div>
+        </div>
+        <partial name="_CustomValues" model="Model.CustomValues" />
+        <div class="mat-card" id="history">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+        </div>
+    </div>
+</div>

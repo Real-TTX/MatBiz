@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Assets.IndexModel
+@using MatBiz.Contracts.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["service.Assets.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(ServiceModule.Assets);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<AssetDto>("name", @<span><a href="@ServiceView.Asset(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span>@if (!item.IsActive) { <text> </text><span class="mat-pill mat-pill--plain">@L["service.Asset.Inactive"]</span> }</span>),
+            BizTable.Column<AssetDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<AssetDto>("location", @<text>@(item.Location ?? "\u2013")</text>),
+            BizTable.Column<AssetDto>("serial", @<text>@(item.SerialNumber ?? "\u2013")</text>),
+            BizTable.Column<AssetDto>("interval", @<text>@ServiceView.Interval(item.IntervalMonths)</text>),
+            BizTable.Column<AssetDto>("next", @<text><span class="mat-nowrap">@ServiceView.Day(item.NextMaintenance)</span>@if (item is { OpenMaintenanceId: { } order }) { <text> </text><a class="mat-nowrap mat-small" href="@ServiceView.Order(order)" data-open-maintenance>@item.OpenMaintenanceNumber</a> } else if (ServiceView.Due(item) is { } due) { <text> </text><span class="@due.Css" data-due>@due.Label</span> }</text>),
+        ],
+        a => writes
+            ? [new RowAction("edit", L["service.Action.Edit"].Value, ServiceView.EditAsset(a.Id))]
+            : [new RowAction("eye", L["service.Action.Open"].Value, ServiceView.Asset(a.Id))]);
+    var edit = ServiceModule.AssetPages + "/Edit";
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@edit" data-asset-new>@UiHtml.Icon("plus")<span>@L["service.Asset.New"]</span></a>
+    }
+}
+<div class="mat-list" data-service-assets>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ServiceModule.AssetIcon, L["service.Empty.Assets.Title"].Value, L["service.Empty.Assets.Text"].Value, writes ? edit : null, writes ? L["service.Asset.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

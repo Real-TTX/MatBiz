@@ -1,0 +1,51 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Assets.EditModel
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    ViewData["Title"] = stored?.Name ?? L["service.Asset.New"].Value;
+    ViewData["PageSub"] = stored?.Number;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["service.Assets.Title"].Value, ServiceModule.AssetPages), (L["service.Asset.New"].Value, null) }
+        : new List<(string, string?)> { (L["service.Assets.Title"].Value, ServiceModule.AssetPages), (stored.Number, ServiceView.Asset(stored.Id)), (L["service.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = ServiceModule.AssetPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="asset-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Asset"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["service.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+            <mat-field name="ContactId" kind="picker" label="@L["service.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" clearable full />
+            <mat-field name="Location" label="@L["service.Field.Location"]" value="@Model.Location" maxlength="200" autocomplete="off" full />
+            <mat-field name="SerialNumber" label="@L["service.Field.Serial"]" value="@Model.SerialNumber" maxlength="100" autocomplete="off" />
+            <mat-field name="InstalledOn" kind="date" label="@L["service.Field.Installed"]" value="@DocumentFormat.Iso(Model.InstalledOn)" />
+            <mat-field name="Notes" kind="textarea" label="@L["service.Field.Notes"]" value="@Model.Notes" maxlength="4000" full />
+            <mat-field name="IsActive" kind="switch" label="@L["service.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Maintenance"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="IntervalMonths" kind="number" label="@L["service.Field.Interval"]" value="@Model.IntervalMonths" min="1" max="120" step="1" hint="@L["service.Field.Interval.Hint"]" full />
+            <mat-field name="LastMaintenance" kind="date" label="@L["service.Field.Last"]" value="@DocumentFormat.Iso(Model.LastMaintenance)" />
+            <mat-field name="NextMaintenance" kind="date" label="@L["service.Field.Next"]" value="@DocumentFormat.Iso(Model.NextMaintenance)" hint="@L["service.Field.Next.Hint"]" />
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["service.Action.Save"].Value" back="@(stored is null ? ServiceModule.AssetPages : ServiceView.Asset(stored.Id))" delete-handler="@(stored is null ? null : "Delete")"
+                 delete-confirm="@L["service.Delete.Asset.Confirm"]" />
+</form>

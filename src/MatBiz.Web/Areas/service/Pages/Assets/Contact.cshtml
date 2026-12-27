@@ -1,0 +1,54 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Assets.ContactModel
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Assets.Items.Count == 0 ? null : "mat-card--flush")" data-service-contact-assets>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["service.Tab.Assets"]</h2>
+        @if (Model.Has(ServiceModule.Assets))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceModule.AssetPages/Edit?contact=@Model.Id" data-asset-new>@L["service.Asset.New"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Assets.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["service.Contact.Assets.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["service.Tab.Assets"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["service.Column.Asset"]</th>
+                        <th scope="col">@L["service.Column.Location"]</th>
+                        <th scope="col">@L["service.Column.Interval"]</th>
+                        <th scope="col">@L["service.Column.Next"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Assets.Items)
+                    {
+                        <tr data-asset="@a.Number">
+                            <td class="mat-table__primary" data-label="@L["service.Column.Asset"]"><a href="@ServiceView.Asset(a.Id)">@a.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@a.Number</span></td>
+                            <td data-label="@L["service.Column.Location"]">@(a.Location ?? "\u2013")</td>
+                            <td data-label="@L["service.Column.Interval"]">@ServiceView.Interval(a.IntervalMonths)</td>
+                            <td data-label="@L["service.Column.Next"]"><span class="mat-nowrap">@ServiceView.Day(a.NextMaintenance)</span>@if (ServiceView.Due(a) is { } due) { <text> </text><span class="@due.Css">@due.Label</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+    @if (Model.Assets.Matching > Model.Assets.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@ServiceModule.AssetPages?contact=@Model.Id">@L["service.Contact.All", Model.Assets.Matching]</a></div>
+    }
+</div>
