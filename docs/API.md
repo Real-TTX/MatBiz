@@ -251,7 +251,7 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
   `reduced`, `zero` …), nie einen Prozentsatz; `priceMode` sagt, ob `salesPrice` und die weiteren Preise netto oder brutto sind.
   `purchasePrice` und `margin` stehen nur mit dem Recht `items.purchase_prices` in den Antworten, sonst `null`; ohne das Recht bleibt ein
   gespeicherter Einkaufspreis beim `PUT` unverändert. Eine Leistung hat nie `gtin`, Gewicht, Maße oder `tracksStock`.
-- `GET items/defaults` (`items.read`): womit ein neuer Artikel beginnt (`rateClass`, `priceMode`, `goodsUnit`, `serviceUnit`), und `usesPurchasePrices`, ob die Firma
+- `GET items/defaults` (`items.read`): womit ein neuer Artikel beginnt (`rateClass`, `priceMode`, `goodsUnit`, `serviceUnit`; `kind`, womit ein Formular beginnt, ohne Angabe bleibt ein Artikel Ware), und `usesPurchasePrices`, ob die Firma
   Einkaufspreise führt.
 - `GET/POST items/{id}/prices`, `DELETE items/{id}/prices/{priceId}`: Staffel ab `minQuantity`, `priceGroup` (ein Wert von `contacts.group`,
   nur wenn das Modul Kontakte an ist), `validFrom`/`validTo`. Auch hier darf der Körper die `id` tragen: noch einmal gesendet, kommt der vorhandene Preis (`200`).

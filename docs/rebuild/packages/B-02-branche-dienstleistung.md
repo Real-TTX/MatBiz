@@ -124,3 +124,59 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
   dieser Seeder legt seine wenigen Datensätze deshalb selbst an und merkt sie über `Remember`.
 - Rechtliches: Die Vorlage trifft keine steuerliche Aussage. Welche Leistung an wen wie besteuert wird, entscheidet die
   Steuer-Engine (V-03) aus Kontakt und Leistung; der Bericht 09 markiert § 13b und die Regeln für Leistungen ins Ausland als ungeprüft.
+
+## Umsetzung
+
+`src/MatBiz.Kernel/Editions/dienstleistung.json`, Beispielfirma `src/MatBiz.Web/Demo/DienstleistungDemo.cs`, Tests
+`tests/MatBiz.Tests/Editions/EditionDienstleistungTests.cs`, Ablauf `tests/e2e/flows/89-dienstleistung.mjs`. MatBiz.Contracts 0.75.0
+(nur `ItemDefaultsDto.Kind`), Domain unverändert.
+
+### Zwei allgemeine Erweiterungen
+
+- **`menu.without`**: `{ "stock": ["sales.Menu.Deliveries", "purchasing.Menu.Receive"] }` lässt Einträge im Menü weg, solange das Modul aus
+  ist und die Branche die der Firma ist. Nur das Menü: Seiten und Rechte bleiben, mit dem Modul sind die Einträge wieder da. Der Hinweis
+  oben, das Modul blende sie ohne Lager selbst aus, stimmte nicht: W-02 und W-03 lassen beide mit Absicht auch ohne Lager zu.
+- **Einstellung `items.defaultKind`** (Ware oder Leistung, Vorgabe Ware): womit das Formular eines neuen Artikels beginnt, samt Nummer und
+  Einheit. Vorher begann es immer als Ware mit „Bestand führen“. Über die API bleibt ein Artikel ohne Angabe Ware.
+
+### Abweichungen vom Umfang
+
+- `invoicing.paymentTermDays` gibt es nicht. Zahlungsziele stehen in `kernel.PaymentTerm`, die Vorgabe jeder neuen Firma ist 14 Tage netto;
+  der Test prüft die Fälligkeit.
+- Feld `gueltig-fuer` am Angebot entfällt: Belege sind kein Ziel für eigene Felder (nur Datensätze mit `.CustomFields(...)`).
+- Kachel „letzte Belege“ entfällt: Es gibt keine.
+- `contacts.source`: Empfehlung, Website und Bestandskunde bringt das Modul schon mit, ergänzt sind nur Netzwerk und Ausschreibung.
+- `custom.taetigkeit`: Eine Zeitbuchung hat weder Werteliste noch eigene Felder. Damit die Liste einen Nutzen hat, gibt es am Projekt ein
+  Auswahlfeld „Tätigkeit“.
+- Abschnitt `tax` fehlt: `TaxEditionStep` kennt nur Zeitraum und Steuerfälle, die Branche ändert an beidem nichts.
+- Zwei gelaufene Rechnungen des Abos: Eine Reihe holt Termine vor ihrem Start nie nach. Die erste Rechnung ist deshalb von Hand
+  geschrieben (und bezahlt), das Abo geht aus ihr hervor, die zweite macht der Lauf von heute.
+- Das zweite Projekt liegt über 100 % statt nur über 80 %, sonst zählt die Kachel es nicht als „über Budget“.
+- Die zwei Personen haben Konten ohne Kennwort und sind nur Mitglied dieser Firma. Das Testkonto ist kein Mitglied, sonst verlöre es seine
+  Vorgabefirma; als Administrator kommt es über den Umschalter hinein.
+
+### Offen, nicht Teil dieses Pakets
+
+- **Steuerfall von Hand:** Eine von Hand geschriebene Rechnung an ein Unternehmen im EU-Ausland schlägt die innergemeinschaftliche Lieferung
+  vor (`SituationAsync` ohne Angabe heißt Ware), auch wenn nur Leistungen darauf stehen. Abos und Projekte schlagen richtig `eu-service`
+  vor. Bis das im Belegkern gelöst ist, trägt man den Steuerfall am Kontakt ein, wie es die Beispielfirma tut. Eigener Vorschlag: der
+  Fall folgt der Art der Positionen.
+- „halber Tag“ hat in der E-Rechnung keinen eigenen Code und geht als „Stück“ (C62) hinaus.
+- Wählt man im Formular „Ware“, erscheint „Bestand führen“ auch ohne Lager.
+- Am Auftrag gibt es weiter den Schritt zum Lieferschein.
+
+### Für B-01, B-03 und B-04
+
+- **Was das Format kann:** `modules`, `terms` (jeder Schlüssel des Katalogs, auch Bereiche, Meldungen und Papiere), `menu.areaOrder`,
+  `menu.without`, `lookups` (ergänzt nur), `fields` (Kontakte, Artikel, Projekte, Ablage, Service, Personal), `settings` (nur Ebene Firma),
+  `numbers`, `home` (Kachel-Ids), `tax` (`period`, `cases`), `templates`. **Was es nicht kann:** Felder an Belegen, Zahlungsziele, einen
+  Eintrag umordnen, etwas ausschalten.
+- **Erst die Schlüssel prüfen:** Was es nicht gibt, ist kein Fehler der Datei, sondern still „noch nicht verfügbar“. Der Test
+  `The_file_is_valid_and_names_only_known_modules_lists_fields_ranges_and_tiles` verlangt deshalb, dass die Vorschau nichts davon hat.
+- **Test zum Abschreiben:** `EditionDienstleistungTests`. `No_page_of_the_daily_work_speaks_of_goods_or_the_stock` findet Wörter, die ein Begriff
+  noch nicht ersetzt; bei B-03 und B-04 die Wörter und Seiten der Branche einsetzen.
+- **Begriffe:** beide Sprachen mit denselben Schlüsseln und Platzhaltern. Einen Artikel umzubenennen heißt rund 60 Schlüssel (`items.*`,
+  `doc.Line.*`, `reports.*`, `search.*`); die Liste hier ist die Vorlage. Der Einkauf sagt weiter „Artikel“.
+- **Beispielfirma:** Seeder in `src/MatBiz.Web/Demo`, Ordnung nach allen Modulen, eigener Scope als `BizActor.System(<Firma>)`, eigene
+  Schlüssel `company.<name>`, nie `DemoContext.CompanyId` ändern. Rechnungen in der Reihenfolge ihrer Daten. Danach den Namen in
+  `DemoTests` und die Karte in `CreationTests` ergänzen.
