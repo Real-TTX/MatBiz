@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Archive;
 using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.Client;
 using MatBiz.Kernel.Hosting;
@@ -25,6 +26,7 @@ public static class ApiProblems
         "read_running", "already_matched", "busy", "code_taken", "shift_open", "shift_closed", "shift_moved", "no_open_shift", "total_changed", "key_reused",
 
         AssistantErrors.NotConnected, AssistantErrors.Off, AssistantErrors.Decided,
+        ArchiveErrors.NotConnected, ArchiveErrors.NoTaker, "archive_off", "archive_no_tag",
     };
 
     /// <summary>The status of a code: 400, 401, 403, 404, 409, 413, 429, else 422.</summary>

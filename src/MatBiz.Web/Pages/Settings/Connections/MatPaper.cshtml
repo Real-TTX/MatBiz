@@ -1,0 +1,110 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatPaperModel
+@using MatBiz.Kernel.Archive
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["archive.Title"].Value;
+    ViewData["PageSub"] = L["archive.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["connections.Settings"].Value, "/Settings"), (L["archive.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var s = Model.Status;
+}
+@section TopActions {
+    @if (s.Connected)
+    {
+        <form method="post" class="mat-actions" id="paper-actions">
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Check" id="paper-check">@UiHtml.Icon("refresh")<span>@L["connections.Check"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--danger" asp-page-handler="Disconnect" id="paper-disconnect" data-confirm="@L["archive.DisconnectConfirm"]">@L["connections.Disconnect"]</button>
+        </form>
+    }
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (s.LastCheck?.MessageKey is { } problem)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="paper-message">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[problem]</div></div>
+}
+@if (s is { Connected: true, CanWrite: false })
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="paper-readonly">@UiHtml.Icon("lock")<div class="mat-alert__body">@L["archive.ReadOnly"]</div></div>
+}
+@if (s.TypeMissing)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="paper-type">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["archive.TypeMissing", s.Type!]</div></div>
+}
+@if (Model.CanReplaceDocuments)
+{
+    <div class="mat-alert mat-alert--info" id="paper-documents">@UiHtml.Icon("info")<div class="mat-alert__body">@L["archive.Replaces"] <a href="/Settings/Modules">@L["archive.Replaces.Link"]</a></div></div>
+}
+@if (s.Connected)
+{
+    <div class="mat-card" id="paper-status">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@L["archive.Connection"]</h2>
+            <span class="mat-pill @(s.LastCheck?.MessageKey is null ? "mat-pill--ok" : "mat-pill--warn")">@L[s.LastCheck?.MessageKey is null ? "connections.State.Connected" : "connections.State.CheckFailed"]</span>
+        </div>
+        <div class="mat-card__body mat-stack">
+            <dl class="mat-kv">
+                @if (s.Person is { } person)
+                {
+                    <dt>@L["archive.Person"]</dt>
+                    <dd>@person</dd>
+                }
+                @if (s.KeyName is { } name)
+                {
+                    <dt>@L["archive.KeyName"]</dt>
+                    <dd>@name</dd>
+                }
+                @if (s.LastCheck is { } check)
+                {
+                    <dt>@L["connections.LastCheck"]</dt>
+                    <dd>@UiDates.Stamp(check.At.UtcDateTime)</dd>
+                }
+            </dl>
+            <div class="mat-btn-row">
+                @if (Model.CanRead)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@ArchiveService.ListPage" id="paper-jobs">@L["archive.Jobs.Title"]</a>
+                    <a class="mat-btn mat-btn--secondary" href="@PaperReceiptService.ListPage" id="paper-receipts">@L["archive.Receipts.Title"]</a>
+                }
+                @if (Model.CanBackfill)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@(PaperConnectionService.Page)/Backfill" id="paper-backfill">@L["archive.Backfill"]</a>
+                }
+            </div>
+        </div>
+    </div>
+}
+<form class="mat-form" method="post" asp-page-handler="" novalidate id="paper-form">
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L[s.Connected ? "archive.Access" : "archive.Connection"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Server" kind="url" label="@L["archive.Field.Address"]" value="@Model.Server" maxlength="200" placeholder="https://paper.example.com" autocomplete="off" required full />
+            <mat-field name="Key" kind="password" label="@L["archive.Field.Key"]" hint="@L[s.HasKey ? "archive.Key.Kept" : "archive.Key.Hint"]" maxlength="500" autocomplete="new-password" full />
+        </div>
+    </div>
+    @if (s.Connected)
+    {
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["archive.Filing"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <mat-field name="FileInvoices" kind="switch" label="@L["archive.Field.Files"]" value="@(Model.FileInvoices ? "true" : "false")" full />
+                <mat-field name="DocumentType" label="@L["archive.Field.Type"]" value="@Model.DocumentType" maxlength="100" autocomplete="off" />
+                <mat-field name="Tag" label="@L["archive.Field.Tag"]" value="@Model.Tag" maxlength="100" autocomplete="off" />
+                <mat-field name="StorageLocation" kind="select" label="@L["archive.Field.StorageLocation"]" value="@Model.StorageLocation" options="Model.Locations" />
+                <mat-field name="Common" kind="switch" label="@L["archive.Field.Common"]" value="@(Model.Common ? "true" : "false")" hint="@L["archive.Common.Hint"]" full />
+            </div>
+        </div>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["archive.Pulling"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <mat-field name="PullTag" label="@L["archive.Field.PullTag"]" value="@Model.PullTag" hint="@L["archive.PullTag.Hint"]" maxlength="100" autocomplete="off" />
+                <mat-field name="PullType" label="@L["archive.Field.PullType"]" value="@Model.PullType" hint="@L["archive.PullType.Hint"]" maxlength="100" autocomplete="off" />
+                <mat-field name="PullHours" kind="select" label="@L["archive.Field.PullHours"]" value="@Model.PullHours.ToString(System.Globalization.CultureInfo.InvariantCulture)" options="Model.Rhythms" />
+            </div>
+        </div>
+    }
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" id="paper-save">@UiHtml.Icon(s.Connected ? "save" : "plug")<span>@L[s.Connected ? "archive.Save" : "connections.Connect"]</span></button>
+    </div>
+</form>

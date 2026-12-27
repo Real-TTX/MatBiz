@@ -32,7 +32,7 @@ namespace MatBiz.Kernel.Archive;
 internal static class ArchiveServices
 {
     /// <summary>The menu entry of the fetched receipts, only while the company is connected.</summary>
-    public static readonly KernelMenuEntry ReceiptsEntry = new("paper-receipts", "archive.Receipts.Title", PaperReceiptService.ListPage + "/Index", "inbox", KernelRights.ArchiveRead, MenuPlace.Top, 30)
+    public static readonly KernelMenuEntry ReceiptsEntry = new("paper-receipts", "archive.Receipts.Title", PaperReceiptService.ListPage, "paperclip", KernelRights.ArchiveRead, MenuPlace.Top, 30)
     {
         Condition = typeof(PaperConnected),
     };

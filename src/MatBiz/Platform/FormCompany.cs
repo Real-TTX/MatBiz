@@ -86,6 +86,9 @@ public sealed class FormCompanyGuard(RequestDelegate next)
         "/Settings/Connections/", "/Settings/Users/", "/Settings/Security",
     ];
 
+    /// <summary>The pages below a folder of <see cref="WithoutCompany"/> that belong to a company all the same: every company has its own MatPaper (C-07).</summary>
+    public static IReadOnlyList<string> WithCompany { get; } = ["/Settings/Connections/MatPaper", "/Settings/Connections/MatPaper/"];
+
     private Endpoint? _page;
 
     public async Task InvokeAsync(HttpContext http, IBizHost host, RequestCompany company, CompanyMemberService members, IAntiforgery antiforgery)
@@ -122,10 +125,13 @@ public sealed class FormCompanyGuard(RequestDelegate next)
         ArgumentNullException.ThrowIfNull(metadata);
         return metadata.GetMetadata<IgnoreAntiforgeryTokenAttribute>() is null
             && (!string.IsNullOrEmpty(page.AreaName)
-                || !WithoutCompany.Any(p => p.EndsWith('/')
-                    ? page.ViewEnginePath.StartsWith(p, StringComparison.OrdinalIgnoreCase)
-                    : page.ViewEnginePath.Equals(p, StringComparison.OrdinalIgnoreCase)));
+                || IsIn(WithCompany, page.ViewEnginePath)
+                || !IsIn(WithoutCompany, page.ViewEnginePath));
     }
+
+    private static bool IsIn(IReadOnlyList<string> pages, string path) => pages.Any(p => p.EndsWith('/')
+        ? path.StartsWith(p, StringComparison.OrdinalIgnoreCase)
+        : path.Equals(p, StringComparison.OrdinalIgnoreCase));
 
     // null: no valid token; the page answers that itself
     private static async Task<FormCompanyFeature?> FormAsync(HttpContext http, EndpointMetadataCollection metadata, IAntiforgery antiforgery)

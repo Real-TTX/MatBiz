@@ -1,0 +1,22 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatPaper.BackfillModel
+@using MatBiz.Kernel.Archive
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["archive.Backfill"].Value;
+    ViewData["PageSub"] = L["archive.Backfill.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, PaperConnectionService.Page), (L["archive.Backfill"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<form class="mat-form" method="post" novalidate id="backfill-form">
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="From" kind="date" label="@L["archive.Backfill.From"]" value="@Model.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" required />
+            <mat-field name="To" kind="date" label="@L["archive.Backfill.To"]" value="@Model.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" required />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" id="backfill-go">@UiHtml.Icon("upload")<span>@L["archive.Backfill.Go"]</span></button>
+    </div>
+</form>

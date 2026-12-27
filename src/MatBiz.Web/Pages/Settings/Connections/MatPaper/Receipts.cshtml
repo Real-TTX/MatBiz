@@ -1,0 +1,95 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatPaper.ReceiptsModel
+@using MatBiz.Contracts.Archive
+@using MatBiz.Kernel.Archive
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@using MatBiz.Web.Pages.Settings.Connections.MatPaper
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["archive.Receipts.Title"].Value;
+    ViewData["PageSub"] = L["archive.Receipts.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.Back), (L["archive.Receipts.Title"].Value, null) };
+    var list = Model.List;
+    var language = MatBiz.Kernel.Texts.BizLanguages.Current;
+    bool IsOpen(PaperReceiptDto r) => r.Status is PaperReceiptStatus.New or PaperReceiptStatus.Changed or PaperReceiptStatus.Postponed;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PaperReceiptDto>("title", @<a href="@(PaperReceiptService.ListPage)?handler=File&amp;id=@item.Id" title="@L["archive.Receipt.Open"]">@item.Title</a>),
+            BizTable.Column<PaperReceiptDto>("correspondent", @<text>@(item.Correspondent ?? "\u2013")</text>),
+            BizTable.Column<PaperReceiptDto>("date", @<span class="mat-nowrap">@(item.DocumentDate is { } date ? DocumentFormat.Date(date, language) : "\u2013")</span>),
+            BizTable.Column<PaperReceiptDto>("amount", @<span class="mat-nowrap">@(item.Facts.Gross is { } gross ? DocumentFormat.Money(gross, item.Facts.Currency ?? "EUR", language) : "\u2013")</span>, keepLabel: true),
+            BizTable.Column<PaperReceiptDto>("status", @<div class="mat-d-flex mat-flex-wrap mat-items-center mat-gap-2" data-receipt="@item.Status">
+                <span class="@ReceiptsModel.Pill(item.Status)">@L["archive.ReceiptStatus." + item.Status]</span>
+                @if (item.TakenHref is { } taken)
+                {
+                    <a href="@taken">@L["archive.Receipt.Draft"]</a>
+                }
+                @if (Model.CanManage && item.Status != PaperReceiptStatus.Gone)
+                {
+                    @if (Model.CanTake && item.TakenRecord is null && IsOpen(item))
+                    {
+                        <form method="post" asp-page-handler="Take">
+                            <input type="hidden" name="receipt" value="@item.Id" />
+                            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Take"]</button>
+                        </form>
+                    }
+                    <form method="post" asp-page-handler="Status" class="mat-d-flex mat-flex-wrap mat-gap-2">
+                        <input type="hidden" name="receipt" value="@item.Id" />
+                        <input type="hidden" name="revision" value="@item.Revision" />
+                        @if (IsOpen(item))
+                        {
+                            <button type="submit" name="status" value="Done" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Done"]</button>
+                            @if (item.Status != PaperReceiptStatus.Postponed)
+                            {
+                                <button type="submit" name="status" value="Postponed" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Postpone"]</button>
+                            }
+                        }
+                        else if (item.Status == PaperReceiptStatus.Done)
+                        {
+                            <button type="submit" name="status" value="New" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Reopen"]</button>
+                        }
+                    </form>
+                }
+            </div>),
+            BizTable.Column<PaperReceiptDto>("received", @<span class="mat-nowrap">@UiDates.Stamp(item.Received)</span>, hideOnPhone: true),
+        ]);
+}
+@section TopActions {
+    @if (Model.CanPull)
+    {
+        <form method="post" asp-page-handler="Pull" class="mat-actions">
+            <button type="submit" class="mat-btn mat-btn--primary" id="receipts-pull">@UiHtml.Icon("download")<span>@L["archive.Pull.Now"]</span></button>
+        </form>
+    }
+}
+@if (Model.Last is { Problems.Count: > 0 } last)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="receipts-problems">
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            @foreach (var line in last.Problems)
+            {
+                <div class="mat-text-break">@line</div>
+            }
+        </div>
+    </div>
+}
+<div class="mat-list" id="paper-receipts">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("paperclip", L["archive.Receipts.Empty"].Value, L["archive.Receipts.Empty.Text"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>
+@if (Model.Last is { } run)
+{
+    <p class="mat-hint" id="receipts-last">@L["archive.Pull.Last", UiDates.Stamp(run.At.UtcDateTime)]</p>
+}

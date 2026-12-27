@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatPaper.JobsModel
+@using MatBiz.Contracts.Archive
+@using MatBiz.Kernel.Archive
+@using MatBiz.Web.Lists
+@using MatBiz.Web.Pages.Settings.Connections.MatPaper
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["archive.Jobs.Title"].Value;
+    ViewData["PageSub"] = L["archive.Jobs.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.Back), (L["archive.Jobs.Title"].Value, null) };
+    var list = Model.List;
+    var canRetry = Model.CanRetry;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ArchiveJobDto>("document", @<text>@if (item.Href is { } href) { <a href="@href">@item.DocumentTypeName @item.Number</a> } else { <text>@item.DocumentTypeName @item.Number</text> }</text>),
+            BizTable.Column<ArchiveJobDto>("artifact", @<text>@L["archive.Artifact." + item.Artifact]</text>),
+            BizTable.Column<ArchiveJobDto>("status", @<div class="mat-stack mat-stack--sm" data-job="@item.Status">
+                <div class="mat-d-flex mat-flex-wrap mat-items-center mat-gap-2">
+                    <span class="@JobsModel.Pill(item.Status)">@L["archive.JobStatus." + item.Status]</span>
+                    @if (canRetry && (item.Status == ArchiveJobStatus.Failed || (item.Status == ArchiveJobStatus.Pending && item.Error is not null)))
+                    {
+                        <form method="post" asp-page-handler="Retry">
+                            <input type="hidden" name="job" value="@item.Id" />
+                            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Job.Retry"]</button>
+                        </form>
+                    }
+                </div>
+                @if (item.Error is { } error)
+                {
+                    <span class="mat-hint mat-text-break">@error</span>
+                }
+                @if (item is { Error: not null, NextAttempt: { } next })
+                {
+                    <span class="mat-hint">@L["archive.Job.Next", UiDates.Short(next)]</span>
+                }
+            </div>),
+            BizTable.Column<ArchiveJobDto>("remote", @<text>@(item.RemoteId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "\u2013")</text>, keepLabel: true),
+            BizTable.Column<ArchiveJobDto>("created", @<span class="mat-nowrap">@UiDates.Stamp(item.Created)</span>, hideOnPhone: true),
+        ]);
+}
+<div class="mat-list" id="archive-jobs">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("upload", L["archive.Jobs.Empty"].Value, L["archive.Jobs.Empty.Text"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

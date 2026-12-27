@@ -1,4 +1,5 @@
 using System.Net;
+using MatBiz.Contracts.Archive;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
@@ -250,6 +251,7 @@ public sealed class PurchasingModule : BizModule
         .Provides<IPurchaseInvoiceReader, PurchaseInvoiceReader>()
         .Provides<IPayablesReader, PayablesReader>()
         .Provides<IPayablesBooking, PayablesBooking>()
+        .Provides<IReceiptTaker, ReceiptTaker>()
         .RecordTabs<ItemSourcesTab>()
         .RecordTabs<SupplierTab>()
         .RecordTabs<OrderReceiptsTab>()
