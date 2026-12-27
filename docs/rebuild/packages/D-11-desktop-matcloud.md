@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-02, C-03]
-status: offen
+status: fertig
 ---
 
 # D-11 · Client an MatCloud anmelden
@@ -112,3 +112,34 @@ nur das Adressbuch.
 - Ohne veröffentlichten Vertrag mit `biz` (C-03 nach `main` von MatCloud, nur mit Ja des Inhabers) weist matcloud.info die Anmeldung
   ab; die Tests laufen gegen `FakeCloud`, und die Seite zeigt den Satz von MatCloud wörtlich.
 - Wartet die Anmeldung, darf das Fenster nicht blockieren (D-02, Hinweise); `CloudHandoff.Folder` muss in Tests vor allem anderen gesetzt sein.
+
+## Umsetzung
+
+Stand 27.12.2026, Branch `wp/D-11-matcloud` in MatBizDesktop (auf `dev` d9f4198).
+
+**Was es gibt**
+
+- Vertrag von MatCloud 1.45.0 als Kopie in `src/MatBiz.Core/MatCloud` (`tools/contract-copy.js`, ein Test vergleicht die Hashes).
+- `CloudClient` (dünne Hülle, folgt keiner Umleitung), `CloudKeys` (`MatTokenStore`, `info.schmoldt.matbiz.desktop.cloud`), `CloudService` (Anmelden im Browser, Übergabe vom MatLauncher, Prüfen, Trennen), `ServerDirectory` (Sammlung `servers`) mit der Tabelle `CloudServer` in `matbiz.db`. Das Konto steht als `Cloud` in `settings.json`, der Schlüssel nur geschützt; „Einstellungen zurücksetzen“ behält die Anmeldung.
+- „Verbindungen“ hat unten den Abschnitt „MatCloud“ und „Server aus MatCloud“ mit „Anmelden im Browser“ je Server. „Heute“ schlägt ohne Verbindung den einen bekannten Server vor; bei mehreren führt der Knopf zu „Verbindungen“.
+- Abgeglichen wird beim Start, nach der Anmeldung, nach „Prüfen“ und wenn sich an den Verbindungen etwas ändert, das in der Liste steht. War MatCloud nicht erreichbar, nach 15 Minuten noch einmal.
+
+**Anders als geplant**
+
+- **`accountName` wird nicht übertragen.** Ein Eintrag hat nur `serverUrl`, `serverName`, `companyId`, `companyName`. Die E-Mail am Server ist für das Angebot nicht nötig.
+- Die Anmeldung hat eine eigene Seite (`CloudForm`: Feld „Server“, Karte „Dein Code“, Konto, Prüfen, Neu verbinden, Trennen), im Abschnitt steht nur der Zustand und ein Knopf. Im kleinsten Fenster (860 × 600) wäre sonst kein Platz für die Liste der Verbindungen.
+- Eigene Warteschleife statt `WaitForLinkAsync` aus dem Vertrag: Die endet beim ersten Netzaussetzer und hat nur deutsche Sätze.
+- Statt einzelner Aufrufe `Remember`/`Forget` vergleicht `ServerDirectory.Follow()` nach jeder Änderung die Verbindungen mit dem, was MatCloud davon hat. So geht auch ein „Trennen“ ohne Netz nicht verloren, auch nicht, wenn man sich danach mit demselben Konto neu verbindet. Lässt sich die Liste nicht speichern, bleibt die Verbindung zum Server trotzdem bestehen.
+- Die Liste wird jedes Mal ganz gelesen (kein gemerkter Stand): Sie hat eine Handvoll Einträge.
+- Eine Übergabe vom MatLauncher ersetzt nur eine verlorene Anmeldung, nie eine gültige, auch keine, die während des Abholens entstanden ist: Dann wird der abgeholte Schlüssel wieder abgemeldet. Bei demselben Konto fragt MatBiz vorher nach, welcher der beiden Schlüssel gilt, denn MatCloud behält je Konto und Computer nur einen.
+- „Trennen“ fragt nach, wenn MatCloud es nicht bestätigt („Nur hier trennen?“), wie bei den Servern.
+- Für den eigenen Eintrag zählt immer das Wort dieses Computers, auch wenn seine Uhr einmal vorging.
+
+**Offen**
+
+- Gegen das echte MatCloud ungeprüft, bis die App-ID `biz` auf matcloud.info live ist: Anmeldung, Seite `/Connect`, Übergabe vom MatLauncher, Abgleich zwischen zwei Computern.
+- macOS (Bau, Schlüsselbund, Ordner der Übergabe) prüft erst die CI bzw. ein Mac.
+- Ein alter Eintrag bleibt in der Liste, wenn MatBiz auf einem Computer neu eingerichtet wird oder man dort vor dem Trennen eines Servers MatCloud trennt oder das Konto wechselt, bevor MatCloud davon gehört hat. Entfernen kann man ihn in MatBiz nicht.
+- Eine Richtlinie `DisableCloud` wie in den Schwester-Programmen gibt es nicht.
+- Den Satz „MatBiz ist ausgeschaltet“ zeigt auch das englische Programm so, wie MatCloud ihn schickt (deutsch).
+- `CLAUDE.md` ist noch nicht angepasst.
