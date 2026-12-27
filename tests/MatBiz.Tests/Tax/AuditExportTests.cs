@@ -325,6 +325,11 @@ public sealed class AuditExportTests(TaxFactory app)
     {
         var (company, admin, _) = await StartAsync();
         await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Bank, withRequirements: true));
+        using (var english = app.ClientAs(admin with { Language = "en" }))
+        {
+            Assert.Contains("It does not see staff, automations or mails.", await english.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
+        }
+
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
         Assert.Equal(role.Id, (await app.AuditAsync(admin, a => a.MakeRoleAsync())).Id);
         Assert.Contains(TaxModule.Audit, role.Rights);
@@ -337,11 +342,6 @@ public sealed class AuditExportTests(TaxFactory app)
         Assert.Contains(Contracts.Bank.BankRights.Read, role.Rights);
         Assert.Contains(KernelRights.AuditRead, role.Rights);
         Assert.DoesNotContain(role.Rights, r => r.StartsWith("people.", StringComparison.Ordinal) || r.StartsWith("automation", StringComparison.Ordinal) || r.StartsWith("mail.", StringComparison.Ordinal));
-        using (var english = app.ClientAs(admin with { Language = "en" }))
-        {
-            Assert.Contains("It does not see staff, automations or mails.", await english.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
-        }
-
         Assert.DoesNotContain(role.Rights, r => r.EndsWith(".write", StringComparison.Ordinal) || r.EndsWith(".issue", StringComparison.Ordinal));
         Assert.Equal("forbidden", await InvoicingFactory.CodeAsync(() => app.AuditAsync(TestActors.Person(company, TaxModule.Read, TaxModule.Audit), a => a.MakeRoleAsync())));
     }
