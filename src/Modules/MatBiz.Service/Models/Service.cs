@@ -45,7 +45,6 @@ internal sealed class Asset : CompanyEntity, IHasCustomValues
     public DateOnly? NextMaintenance { get; set; }
 
     /// <summary>The <see cref="NextMaintenance"/> an order was planned for last: the job plans a day once, also when the order was given up or deleted.</summary>
-    [NoAudit]
     public DateOnly? PlannedFor { get; set; }
 
     public bool IsActive { get; set; } = true;
