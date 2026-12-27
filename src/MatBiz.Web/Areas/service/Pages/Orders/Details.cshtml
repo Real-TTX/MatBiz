@@ -1,0 +1,206 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.DetailsModel
+@using MatBiz.Domain.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    var status = ServiceView.Status(o);
+    var priority = ServiceView.Priority(o.Priority);
+    var open = ServiceRules.IsOpen(o.Status);
+    var writes = Model.Has(ServiceModule.Write);
+    var changes = writes && (open || o.Status == ServiceOrderStatus.Done);
+    ViewData["Title"] = o.Title;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { o.Number, o.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["service.Orders.Title"].Value, ServiceModule.OrderPages), (o.Number, null) };
+    ViewData["ActiveHref"] = ServiceModule.OrderPages;
+}
+@section TopActions {
+    @if (writes && open)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ServiceView.Complete(o.Id)" data-order-complete>@UiHtml.Icon("check")<span>@L["service.Action.Complete"]</span></a>
+        @if (o.Status != ServiceOrderStatus.InProgress)
+        {
+            <form method="post" asp-page-handler="Start" asp-route-id="@o.Id">
+                <input type="hidden" name="Id" value="@o.Id" />
+                <input type="hidden" name="Revision" value="@o.Revision" />
+                <button type="submit" class="mat-btn mat-btn--secondary" data-order-start>@UiHtml.Icon("play")<span>@L["service.Action.Start"]</span></button>
+            </form>
+        }
+    }
+    @if (o.Status == ServiceOrderStatus.Done && Model.MayBill)
+    {
+        <form method="post" asp-page-handler="Bill" asp-route-id="@o.Id">
+            <input type="hidden" name="Id" value="@o.Id" />
+            <input type="hidden" name="Revision" value="@o.Revision" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-order-bill>@UiHtml.Icon("currency")<span>@L["service.Action.Bill"]</span></button>
+        </form>
+    }
+    @if (o.InvoiceId is { } invoice)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ServiceView.Invoice(invoice)" data-order-invoice>@UiHtml.Icon("currency")<span>@L["service.Action.OpenInvoice"]</span></a>
+    }
+    @if (writes && o.Status == ServiceOrderStatus.Done)
+    {
+        <form method="post" asp-page-handler="Reopen" asp-route-id="@o.Id">
+            <input type="hidden" name="Id" value="@o.Id" />
+            <input type="hidden" name="Revision" value="@o.Revision" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-order-reopen data-confirm="@L["service.Action.Reopen.Confirm"]" data-confirm-ok="@L["service.Action.Reopen"]">@UiHtml.Icon("undo")<span>@L["service.Action.Reopen"]</span></button>
+        </form>
+    }
+    @if (changes)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ServiceView.EditOrder(o.Id)" data-order-edit>@UiHtml.Icon("edit")<span>@L["service.Action.Edit"]</span></a>
+    }
+    @if (writes && open)
+    {
+        <form method="post" asp-page-handler="Cancel" asp-route-id="@o.Id">
+            <input type="hidden" name="Id" value="@o.Id" />
+            <input type="hidden" name="Revision" value="@o.Revision" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-order-cancel data-confirm="@L["service.Action.Cancel.Confirm"]" data-confirm-ok="@L["service.Action.Cancel"]" data-confirm-danger>@UiHtml.Icon("x")<span>@L["service.Action.Cancel"]</span></button>
+        </form>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@if (o.Status == ServiceOrderStatus.Done && o.MissingPrices > 0)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-prices-missing>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["service.Items.PricesMissing"]</div>
+    </div>
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card @(o.Items.Count == 0 ? null : "mat-card--flush")" data-order-items>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["service.Section.Items"]</h2>
+                @if (writes && open)
+                {
+                    <div class="mat-btn-row mat-btn-row--plain">
+                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Labor)" data-hours-new>@UiHtml.Icon("plus")<span>@L["service.Action.Hours"]</span></a>
+                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Material)" data-material-new>@UiHtml.Icon("plus")<span>@L["service.Action.Material"]</span></a>
+                    </div>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (o.Items.Count == 0)
+                {
+                    <p class="mat-muted">@L["service.Items.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["service.Section.Items"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["service.Column.What"]</th>
+                                <th scope="col">@L["service.Column.WorkDate"]</th>
+                                <th scope="col" class="mat-num">@L["service.Column.Quantity"]</th>
+                                <th scope="col" class="mat-num">@L["service.Column.Price"]</th>
+                                <th scope="col" class="mat-num">@L["service.Column.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var i in o.Items)
+                            {
+                                var name = i.Description ?? L["service.Invoice.Work"].Value;
+                                <tr data-item="@i.Kind">
+                                    <td class="mat-table__primary" data-label="@L["service.Column.What"]">
+                                        @if (changes)
+                                        {
+                                            <a href="@ServiceView.Item(o.Id, i.Kind, i.Id)" data-item-edit>@name</a>
+                                        }
+                                        else
+                                        {
+                                            @name
+                                        }
+                                        @if (i.PersonName is { } person)
+                                        {
+                                            <div class="mat-small mat-text-muted">@person</div>
+                                        }
+                                    </td>
+                                    <td class="mat-nowrap" data-label="@L["service.Column.WorkDate"]">@ServiceView.Day(i.WorkDate)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Column.Quantity"]" data-quantity>@ServiceView.Quantity(i)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Column.Price"]">
+                                        @if (i.UnitPrice is { } price)
+                                        {
+                                            @ServiceView.Price(price, o.Currency)
+                                        }
+                                        else
+                                        {
+                                            <span class="mat-pill mat-pill--warn" data-price-missing>@L["service.Items.PriceMissing"]</span>
+                                        }
+                                    </td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Column.Amount"]" data-item-amount>@(i.Amount is { } amount ? ServiceView.Money(amount, o.Currency) : "\u2013")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                    <dl class="mat-kv mat-kv--end mat-p-4" data-order-sums>
+                        <dt>@L["service.Items.Hours"]</dt>
+                        <dd class="mat-nowrap" data-hours>@ServiceView.Hours(o.Hours)</dd>
+                        <dt>@L["service.Items.Sum"]</dt>
+                        <dd class="mat-nowrap" data-amount><strong>@ServiceView.Amount(o)</strong></dd>
+                    </dl>
+                }
+            </div>
+        </div>
+        @if (o.Description is { } description)
+        {
+            <div class="mat-card" data-order-description>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Description"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@description</p></div>
+            </div>
+        }
+        @if (o.Resolution is { } resolution)
+        {
+            <div class="mat-card" data-order-resolution>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Section.Resolution"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@resolution</p></div>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-order-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["service.Fact.Status"]</dt>
+                    <dd><span class="@status.Css" data-status="@o.Status">@status.Label</span></dd>
+                    <dt>@L["service.Fact.Kind"]</dt>
+                    <dd>@ServiceView.Kind(o.Kind)</dd>
+                    <dt>@L["service.Fact.Priority"]</dt>
+                    <dd>@if (priority.Css is { } css) { <span class="@css">@priority.Label</span> } else { @priority.Label }</dd>
+                    <dt>@L["service.Fact.Contact"]</dt>
+                    <dd>@if (Model.ContactHref is { } contact) { <a href="@contact" data-order-contact>@o.ContactName</a> } else { @(o.ContactName ?? "\u2013") }</dd>
+                    @if (o.AssetId is { } asset)
+                    {
+                        <dt>@L["service.Fact.Asset"]</dt>
+                        <dd><a href="@ServiceView.Asset(asset)" data-order-asset>@o.AssetName</a></dd>
+                    }
+                    <dt>@L["service.Fact.Technician"]</dt>
+                    <dd>@(o.TechnicianId is null ? "\u2013" : o.TechnicianName ?? L["service.Person.Former"].Value)</dd>
+                    @if (o.ScheduledDate is { } scheduled)
+                    {
+                        <dt>@L["service.Fact.Scheduled"]</dt>
+                        <dd class="mat-nowrap">@ServiceView.DayLong(scheduled)</dd>
+                    }
+                    @if (o.DoneDate is { } done)
+                    {
+                        <dt>@L["service.Fact.Done"]</dt>
+                        <dd class="mat-nowrap">@ServiceView.DayLong(done)</dd>
+                    }
+                    @if (o.InvoiceId is { } billed)
+                    {
+                        <dt>@L["service.Fact.Invoice"]</dt>
+                        <dd><a href="@ServiceView.Invoice(billed)">@(o.InvoiceNumber ?? L["service.Fact.Draft"].Value)</a></dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        <partial name="_CustomValues" model="Model.CustomValues" />
+        <div class="mat-card" id="history">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+        </div>
+    </div>
+</div>

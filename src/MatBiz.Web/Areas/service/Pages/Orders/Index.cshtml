@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.IndexModel
+@using MatBiz.Contracts.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["service.Orders.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(ServiceModule.Write);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ServiceOrderDto>("title", @<span><a href="@ServiceView.Order(item.Id)">@item.Title</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
+            BizTable.Column<ServiceOrderDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<ServiceOrderDto>("asset", @<text>@(item.AssetName ?? "\u2013")</text>),
+            BizTable.Column<ServiceOrderDto>("date", @<span class="mat-nowrap">@ServiceView.Day(item.DoneDate ?? item.ScheduledDate)</span>),
+            BizTable.Column<ServiceOrderDto>("technician", @<text>@(item.TechnicianName ?? "\u2013")</text>),
+            BizTable.Column<ServiceOrderDto>("status", @<text><span class="@ServiceView.Status(item).Css" data-status="@item.Status">@ServiceView.Status(item).Label</span>@if (item.Status < MatBiz.Domain.Service.ServiceOrderStatus.Done && ServiceView.Priority(item.Priority) is { Css: { } css, Label: var label }) { <text> </text><span class="@css">@label</span> }</text>),
+            BizTable.Column<ServiceOrderDto>("amount", @<span class="mat-nowrap" data-amount>@ServiceView.Amount(item)</span>),
+        ],
+        o => writes && o.Status is not (MatBiz.Domain.Service.ServiceOrderStatus.Billed or MatBiz.Domain.Service.ServiceOrderStatus.Cancelled)
+            ? [new RowAction("edit", L["service.Action.Edit"].Value, ServiceView.EditOrder(o.Id))]
+            : [new RowAction("eye", L["service.Action.Open"].Value, ServiceView.Order(o.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ServiceView.NewOrder()" data-order-new>@UiHtml.Icon("plus")<span>@L["service.New"]</span></a>
+    }
+}
+<div class="mat-list" data-service-orders>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ServiceModule.OrderIcon, L["service.Empty.Orders.Title"].Value, L["service.Empty.Orders.Text"].Value, writes ? ServiceView.NewOrder() : null, writes ? L["service.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -1,0 +1,60 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.EditModel
+@using MatBiz.Domain.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var isDone = stored?.Status == ServiceOrderStatus.Done;
+    ViewData["Title"] = stored?.Title ?? L["service.New"].Value;
+    ViewData["PageSub"] = stored?.Number;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["service.Orders.Title"].Value, ServiceModule.OrderPages), (L["service.New"].Value, null) }
+        : new List<(string, string?)> { (L["service.Orders.Title"].Value, ServiceModule.OrderPages), (stored.Number, ServiceView.Order(stored.Id)), (L["service.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = ServiceModule.OrderPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="order-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Title" label="@L["service.Field.Title"]" value="@Model.Title" maxlength="200" autocomplete="off" required full />
+            @if (isDone)
+            {
+                <input type="hidden" name="Kind" value="@Model.Kind" />
+                <input type="hidden" name="AssetId" value="@Model.AssetId" />
+            }
+            else
+            {
+                <mat-field name="Kind" kind="select" label="@L["service.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" />
+            }
+            <mat-field name="Priority" kind="select" label="@L["service.Field.Priority"]" value="@Model.Priority" options="Model.Priorities" />
+            @if (!isDone)
+            {
+                <mat-field name="AssetId" kind="picker" label="@L["service.Field.Asset"]" value="@Model.AssetId" options="Model.Assets" picker="source-url=/service/Assets?handler=Pick" clearable full />
+            }
+            <mat-field name="ContactId" kind="picker" label="@L["service.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" hint="@L["service.Field.Contact.Hint"]" clearable full />
+            <mat-field name="TechnicianId" kind="select" label="@L["service.Field.Technician"]" value="@Model.TechnicianId" options="Model.Persons" />
+            <mat-field name="ScheduledDate" kind="date" label="@L["service.Field.Scheduled"]" value="@DocumentFormat.Iso(Model.ScheduledDate)" />
+            <mat-field name="Description" kind="textarea" label="@L["service.Field.Description"]" value="@Model.Description" maxlength="4000" full />
+            @if (stored is not null)
+            {
+                <mat-field name="Resolution" kind="textarea" label="@L["service.Field.Resolution"]" value="@Model.Resolution" maxlength="4000" required="@isDone" full />
+            }
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["service.Action.Save"].Value" back="@(stored is null ? ServiceModule.OrderPages : ServiceView.Order(stored.Id))"
+                 delete-handler="@(stored is { ItemCount: 0 } && !isDone ? "Delete" : null)" delete-confirm="@L["service.Delete.Order.Confirm"]" />
+</form>
