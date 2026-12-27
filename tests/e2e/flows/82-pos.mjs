@@ -158,7 +158,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   check(last?.lines[0].fields[0]?.value === 'SN-1', 'and it is sent with the corrected line');
   await page.unroute(quoting);
   await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.'));
+    const key = 'matbiz.pos.' + document.querySelector('[data-till]').dataset.till;
     const cart = JSON.parse(sessionStorage.getItem(key));
     cart.lines.forEach(l => { l.fields = []; });
     sessionStorage.setItem(key, JSON.stringify(cart));
@@ -218,7 +218,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   check(pays === 0, 'back to the first amount it asks for a press again');
 
   // a copy of this tab sold with the key of this basket: only a person knows whether this is another customer
-  const keyOf = () => page.evaluate(() => JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.')))).key);
+  const keyOf = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('matbiz.pos.' + document.querySelector('[data-till]').dataset.till)).key);
   const before = await keyOf();
   await pretend([reused]);
   await page.click('[data-pay-finish]');
@@ -242,7 +242,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
 
   // a basket somebody else left in this tab is not taken over
   await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.'));
+    const key = 'matbiz.pos.' + document.querySelector('[data-till]').dataset.till;
     const line = { itemId: document.querySelector('[data-till-key]').dataset.tillKey, name: 'x', quantity: '1', price: null, discount: null, fields: [] };
     sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), person: '-1', key: 'left', contactId: 'x', lines: [line] }));
   });
@@ -284,7 +284,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   const extras = () => page.locator('[data-lost-receipts]:visible, [data-lost-drop]:visible').count();
   const again = async tries => {
     await page.click('[data-lost-again]');
-    await page.waitForFunction(n => JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.')))).tries === n, tries, { timeout: 10000 });
+    await page.waitForFunction(n => JSON.parse(sessionStorage.getItem('matbiz.pos.' + document.querySelector('[data-till]').dataset.till)).tries === n, tries, { timeout: 10000 });
     await question('[data-lost-again]');
   };
   check(await extras() === 0, 'at first it can only be sent again');
