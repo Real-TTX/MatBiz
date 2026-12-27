@@ -146,7 +146,7 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 - **Anlagen** mit Kunde, Standort, Seriennummer, Intervall (1 bis 120 Monate) und nächster Wartung, die sich aus letzter Wartung oder Inbetriebnahme ergibt oder von Hand gesetzt wird.
 - **Wartung einplanen**: ein Knopf an der Anlage, ein Punkt unter „Zu erledigen", oder von selbst (`autoPlan`, stündlicher Job). Höchstens eine offene Wartung je Anlage, das sichert auch ein eindeutiger Index.
 - **Serviceaufträge** `New` → `Scheduled` → `InProgress` → `Done` → `Billed`, daneben `Cancelled`. Stunden und Material haben eine eigene Seite mit „Speichern und nächste". Die Tabelle am Auftrag zeigt nur an.
-- **Rechnung anlegen**: ein Entwurf mit einer Zeile je Buchung, Auftragsnummer als Bezug, Tag der Erledigung als Leistungsdatum.
+- **Rechnung anlegen**: ein Entwurf mit einer Zeile je Buchung, Auftragsnummer als Bezug, Tag der Erledigung als Leistungsdatum und den Standardtexten der Firma.
 - Reiter „Anlagen" und „Serviceaufträge" am Kontakt, „Serviceauftrag" an der Rechnung, Kachel, Suche, eigene Felder, Verlauf, Demo.
 
 ### Wie abgerechnet und gebucht wird
@@ -155,7 +155,10 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 - Entwurf gelöscht oder Rechnung storniert: Der Auftrag steht wieder auf `Done`. Es zählt immer, wie der Beleg jetzt steht, nicht die Reihenfolge der Ereignisse. Eine Gutschrift über einen Teil öffnet nichts.
 - `ServiceStock.SyncAsync` macht das Lager so, wie die Aufträge es sagen: Offenes Material ist reserviert, erledigtes geht einmal hinaus, wieder aufgenommenes kommt einmal zurück (`ReverseAsync`).
   Es läuft gleich nach dem Speichern, mit jedem eigenen Ereignis, stündlich und beim Einschalten des Lagers. Schlüssel im Lager ist die Id der Erledigung (`OrderCompletion`), nicht die des Ereignisses.
-- Material, das bei ausgeschaltetem Lager verbraucht wurde, wird nie nachgebucht.
+- Material, das bei ausgeschaltetem Lager verbraucht wurde, wird nie nachgebucht. War es vor dem Ausschalten schon ausgebucht und wird der Auftrag ohne Lager aufgenommen und wieder erledigt,
+  folgt das Lager beim Einschalten: einmal zurück, einmal hinaus.
+- Beim Einschalten gibt das Lager auch frei, was es für erledigte, stornierte und gelöschte Aufträge noch hält (`IStockReader.HoldersAsync`).
+- „Erledigt am" ist der Leistungstag der Rechnung und der Tag, ab dem die nächste Wartung zählt. Das Lager bucht am Tag, an dem jemand „Erledigt" drückt: Bewegungen werden nicht zurückdatiert.
 
 ### Entscheidungen
 
@@ -163,17 +166,34 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 - `Scheduled` folgt dem Termin: Ein neuer Auftrag mit Termin ist geplant, ohne Termin wieder neu.
 - An einem erledigten Auftrag lassen sich noch Tag, Text und Preis einer Buchung und der Kopf ändern, nicht Menge, Artikel, Art und Anlage. Dafür nimmt man ihn wieder auf; dann bekommt auch die Anlage ihre Termine zurück.
 - Eine Anlage mit Aufträgen wird stillgelegt, nicht gelöscht. Ein Auftrag mit Buchungen wird storniert, nicht gelöscht.
-- `autoPlan` plant jeden Termin einmal (`Asset.PlannedFor`): Wer den Auftrag storniert, bekommt ihn nicht am nächsten Tag wieder.
+- **Ein Auftrag behält seinen Kunden.** Den Kunden der Anlage bekommt er nur, wenn er selbst keinen hat, oder wenn eine Wartung auf eine andere Anlage umzieht (die Meldung nennt ihn dann).
+  Bekommt die Anlage einen anderen Kunden, zieht ihre Wartung in derselben Transaktion mit, solange niemand begonnen hat und sie noch den bisherigen Kunden hat. Eine begonnene bleibt, und die Meldung nennt sie.
+- **Anderer Artikel, neuer Text und Preis.** Was im Formular noch so steht wie gespeichert, gilt als nicht eingetragen. Ein Staffelpreis folgt der Menge, ein von Hand gesetzter Preis bleibt.
+- **Gebrauchtware mit Differenzbesteuerung nimmt ein Auftrag nicht an** (`used_item`), wie die Kasse: beim Buchen und noch einmal bei der Abrechnung. Ihr Preis ist ein Endpreis, der Auftrag rechnet netto.
+- „Erledigt" schlägt den Tag vor: den von vor dem Wiederaufnehmen, sonst den letzten gebuchten Arbeitstag, sonst heute. In der API ist `doneDate` freiwillig.
+- Eine Wartung, die spät eingetragen wird, setzt die Anlage nicht hinter eine spätere zurück.
+- Steht die Auftragsnummer als Bezug auf einer anderen Rechnung oder einem Entwurf, fragt die Seite einmal nach; die API antwortet `invoice_exists`, bis `again` mitkommt.
+- Der Auftrag zeigt „Rechnung netto" nur, wenn der Betrag vom eigenen abweicht (jemand hat den Entwurf geändert).
+- Ein zweites „Erledigt" mit anderem Text oder Tag wird abgelehnt, statt den Text zu verschlucken.
+- `autoPlan` plant jeden Termin einmal (`Asset.PlannedFor`): Wer den Auftrag storniert, bekommt ihn nicht am nächsten Tag wieder. Wird eine erledigte Wartung wieder aufgenommen, gilt der nächste Termin wieder als nicht geplant.
 - Preise sieht jeder mit `service.read`: Wer Material bucht, muss sie kennen.
 - Symbole `sliders` und `server`; `wrench` gehört der Fertigung. Das Feature heißt `service.orders`, nie die bloße Modul-Id.
 - Techniker und Person sind Konten der Firma (`long`), wie in E-05, nicht `uuid`.
 
 ### Bekannte Grenzen
 
-- Material mit Serien- oder Chargennummern: Der Auftrag fragt nicht nach ihnen. Verlangt der Artikel sie, lehnt das Lager die Buchung ab, sie wartet und steht im Protokoll (E-02 nennt es „nicht im Umfang").
+- Material mit Serien- oder Chargennummern: Der Auftrag fragt nicht nach ihnen. Das Lager bucht trotzdem, die Bewegung wartet als offen unter `/tracking/Open`, und dort nennt jemand die Nummer. Das bleibt so.
+- Die Frage nach einer zweiten Rechnung sieht nur, was die Auftragsnummer als Bezug trägt. Wer den Bezug ändert, wird nicht gefragt.
 - Kein CSV, keine Anhänge, kein `GET changes` für Aufträge und Anlagen. Für ein Telefon ohne Netz (X-02) muss `GET changes` dazukommen.
 - Gebucht wird am Standardlagerort.
 - Der Reiter „Serviceaufträge" ist am Kontakt der achte und bei 1360 px abgeschnitten; das trifft jede Firma mit vielen Modulen und gehört in den Rahmen (K-13).
+
+### Neue Nahtstellen
+
+- `IRecordContacts` (Kern, `.RecordContacts<T>(Datensatzart)` im Manifest): für wen ein Datensatz ist, der kein Beleg ist. Die Rückrufliste einer Charge (E-02) nennt damit auch, wer Material mit einem
+  Serviceauftrag bekam. Ein Fertigungsauftrag hat keine und bleibt draußen.
+- `IInvoiceDefaults` (Contracts, vom Modul `invoicing`): womit eine neue Rechnung beginnt. Aufträge und Projekte (E-05) nehmen dieselbe Stelle wie der Rechnungseditor.
+- `IStockReader.HoldersAsync(Datensatzart)`: welche Datensätze noch Ware halten. `DocumentQuery.Reference`: Belege mit genau diesem Bezug.
 
 ### Wünsche für CLAUDE.md
 
@@ -183,4 +203,6 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 ### Geprüft
 
 Build ohne Warnung. `MatBiz.Domain.Tests` vollständig, die Tests des Moduls, Vertrag, Katalog, Türen, Architektur, Migration, Module, Start, Texte, Verlauf. Ablauf 85 in 1360 und 390 px.
+Nach der Durchsicht (27.12.2026): `ServiceReviewTests` und `TrackingRecordTests` halten jede Korrektur fest; mit zurückgenommenen Korrekturen scheitern sie. Dazu die Tests der Serien und Chargen
+und der Abrechnung von Projekten.
 Die Vertragsdateien enthalten auch die Kasse (E-10), deren Stand sie noch nicht hatten; es sind nur Ergänzungen.
