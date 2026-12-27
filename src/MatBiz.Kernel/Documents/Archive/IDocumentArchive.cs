@@ -40,8 +40,13 @@ public interface IDocumentArchive
     /// <summary>The tax cases issued documents were decided with, with their rates.</summary>
     Task<IReadOnlyList<ArchivedCase>> CasesAsync(CancellationToken ct = default);
 
-    /// <summary>The first booking day of all issued documents; null while there is none.</summary>
-    Task<DateOnly?> FirstDayAsync(CancellationToken ct = default);
+    /// <summary>
+    /// The issued document with the first booking day; null while there is none. Days before 2000 are slips of the keyboard from before the core refused them: they do not count.
+    /// </summary>
+    Task<ArchivedFirst?> FirstAsync(CancellationToken ct = default);
+
+    /// <summary>One issued document; null for a draft and for none.</summary>
+    Task<ArchivedDocument?> FindAsync(Guid documentId, ArchiveParts parts = ArchiveParts.None, CancellationToken ct = default);
 
     /// <summary>When an issued document was booked; null for a draft and for none.</summary>
     Task<ArchivedMoment?> MomentAsync(Guid documentId, CancellationToken ct = default);
@@ -63,8 +68,11 @@ public enum ArchiveParts
     /// <summary>What the audit log says about it.</summary>
     History = 4,
 
+    /// <summary>What somebody attached to a paper of a partner.</summary>
+    Attachments = 8,
+
     /// <summary>Everything.</summary>
-    All = Papers | Sources | History,
+    All = Papers | Sources | History | Attachments,
 }
 
 /// <summary>An issued document as it stands in the archive.</summary>
@@ -110,7 +118,7 @@ public sealed record ArchivedDocument
 
     public DateOnly DocumentDate { get; init; }
 
-    /// <summary>The day it is booked: the day a paper of a partner came in, else its date. It says the month.</summary>
+    /// <summary>The day it is booked: the day a paper of a partner came in, the one of its approval when that month was closed by then, else its date. It says the month.</summary>
     public DateOnly BookingDay { get; init; }
 
     public DateOnly? SupplyDate { get; init; }
@@ -166,6 +174,9 @@ public sealed record ArchivedDocument
     /// <summary>The stored papers (<see cref="ArchiveParts.Papers"/>).</summary>
     public IReadOnlyList<ArchivedPaper> Papers { get; init; } = [];
 
+    /// <summary>What hangs on the paper of a partner, a scan for instance (<see cref="ArchiveParts.Attachments"/>); empty for every other document.</summary>
+    public IReadOnlyList<ArchivedAttachment> Attachments { get; init; } = [];
+
     /// <summary>The documents it was made from (<see cref="ArchiveParts.Sources"/>).</summary>
     public IReadOnlyList<Guid> Sources { get; init; } = [];
 
@@ -214,6 +225,18 @@ public sealed record ArchivedLine
 /// <param name="IsIntact">Whether its bytes still have it.</param>
 public sealed record ArchivedPaper(long Id, DocumentArtifactKind Kind, string FileName, long Length, string Sha256, bool IsIntact);
 
+/// <summary>A file attached to the paper of a partner.</summary>
+/// <param name="FileId">The file (<see cref="Files.IFiles"/>).</param>
+/// <param name="Sha256">The SHA-256 noted when it was stored.</param>
+public sealed record ArchivedAttachment(Guid FileId, string Sha256);
+
+/// <summary>The issued document with the first booking day.</summary>
+/// <param name="Day">That day.</param>
+/// <param name="Id">The document.</param>
+/// <param name="TypeId">Its type.</param>
+/// <param name="Number">Its number.</param>
+public sealed record ArchivedFirst(DateOnly Day, Guid Id, string TypeId, string? Number);
+
 /// <summary>An entry of the audit log about an <see cref="ArchivedDocument"/>.</summary>
 /// <param name="At">When (UTC).</param>
 /// <param name="By">Who, as they were called then; null for MatBiz itself.</param>
@@ -247,7 +270,22 @@ public enum NumberFlaw
 /// <param name="Before">The number of the document it was found at.</param>
 /// <param name="TypeId">The type of that document.</param>
 /// <param name="DocumentId">The document.</param>
-public sealed record NumberFinding(NumberFlaw Flaw, string First, string Last, long Count, string Before, string TypeId, Guid DocumentId);
+public sealed record NumberFinding(NumberFlaw Flaw, string First, string Last, long Count, string Before, string TypeId, Guid DocumentId)
+{
+    /// <summary>The number range.</summary>
+    public string? Range { get; init; }
+
+    /// <summary>The period of its counter; null for numbers from before it was stored.</summary>
+    public string? Period { get; init; }
+
+    /// <summary>The counters of <see cref="First"/> and <see cref="Last"/>, which stay when the pattern of the range changes; null for numbers from before they were stored.</summary>
+    public long? FirstCounter { get; init; }
+
+    public long? LastCounter { get; init; }
+
+    /// <summary>The booking day of the document.</summary>
+    public DateOnly Day { get; init; }
+}
 
 /// <summary>A tax case with a rate, as issued documents have it.</summary>
 /// <param name="TaxCase">The key of the case.</param>

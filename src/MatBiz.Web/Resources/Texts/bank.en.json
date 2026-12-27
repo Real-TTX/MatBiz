@@ -131,6 +131,7 @@
   "bank.Assign.Discount": "Cash discount",
   "bank.Assign.Discount.Hint": "At most {0}.",
   "bank.Assign.Rest": "{0} stay open.",
+  "bank.Assign.LaterDay": "{0} is closed: it is booked today, and the invoice counts as paid on {1}.",
   "bank.Assign.Credit": "Keep the rest of {0} as credit",
   "bank.Assign.Credit.Hint": "Otherwise it stays open on the transaction.",
   "bank.Assign.Do": "Assign",

@@ -29,6 +29,18 @@ internal sealed class AuditExportWorker(IServiceScopeFactory scopes, AuditExport
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        try
+        {
+            if (AuditArchive.Sweep(Path.GetTempPath()) is > 0 and var left)
+            {
+                logger.LogInformation("{Count} temporary files of an interrupted export were deleted", left);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "The temporary files of interrupted exports could not be deleted");
+        }
+
         await foreach (var company in signal.ReadAsync(stoppingToken))
         {
             try

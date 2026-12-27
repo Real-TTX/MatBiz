@@ -306,7 +306,7 @@ public sealed class StockService
             var location = await _context.LocationAsync(input.LocationId, nameof(BookingInput.LocationId), ct);
             var line = new LedgerLine(item, location, quantity > 0m ? StockMovementKind.Receipt : StockMovementKind.Issue, quantity) { UnitCost = cost, Note = note };
             line = line with { Extensions = await ExtensionsAsync(line, input.Extensions, ct) };
-            return await _ledger.BookAsync(new LedgerSource(date) { QuantityField = nameof(BookingInput.Quantity) }, [line], ct);
+            return await _ledger.BookAsync(new LedgerSource(date) { QuantityField = nameof(BookingInput.Quantity), ByHand = true }, [line], ct);
         }, ct);
     }
 
@@ -336,7 +336,7 @@ public sealed class StockService
             }
 
             return await _ledger.BookAsync(
-                new LedgerSource(date) { QuantityField = nameof(TransferInput.Quantity) },
+                new LedgerSource(date) { QuantityField = nameof(TransferInput.Quantity), ByHand = true },
                 [
                     new LedgerLine(item, from, StockMovementKind.Transfer, -quantity) { Other = to, Note = note },
                     new LedgerLine(item, to, StockMovementKind.Transfer, quantity) { Other = from, Note = note },
@@ -382,7 +382,7 @@ public sealed class StockService
                 _context.Db.Entry(stocktake).Property(s => s.CountedLines).IsModified = true;
             }
 
-            return await _ledger.BookAsync(new LedgerSource(date) { QuantityField = nameof(CountInput.Counted) }, [new LedgerLine(item, location, StockMovementKind.Adjustment, counted - there) { Note = note }], ct);
+            return await _ledger.BookAsync(new LedgerSource(date) { QuantityField = nameof(CountInput.Counted), ByHand = true }, [new LedgerLine(item, location, StockMovementKind.Adjustment, counted - there) { Note = note }], ct);
         }, ct);
     }
 

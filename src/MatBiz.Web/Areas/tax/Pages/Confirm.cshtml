@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.ConfirmModel
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Integrity.Confirm.Title"].Value;
+    ViewData["PageSub"] = L["tax.Integrity.Confirm.Text"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Lock.Title"].Value, TaxView.LocksPage), (L["tax.Integrity.Confirm.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-run="@Model.Run" asp-route-code="@Model.Code" novalidate id="tax-confirm">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Integrity.Confirm.Items"]</h2></div>
+        <div class="mat-card__body mat-form">
+            @if (Model.Findings.Count == 0)
+            {
+                <p class="mat-muted">@L["tax.Integrity.Confirm.None"]</p>
+            }
+            else
+            {
+                <div class="mat-checks" role="group" aria-label="@L["tax.Integrity.Confirm.Items"]">
+                    @foreach (var (index, item) in Model.Findings)
+                    {
+                        <label class="mat-check">
+                            <input type="checkbox" name="Chosen" value="@index" checked="@(Model.Findings.Count == 1 || Model.Chosen.Contains(index))" />
+                            <span class="mat-check__text">@item.Text</span>
+                        </label>
+                    }
+                </div>
+                <mat-field name="Reason" kind="textarea" rows="4" label="@L["tax.Integrity.Confirm.Reason"]" hint="@L["tax.Integrity.Confirm.Reason.Hint"]" value="@Model.Reason" maxlength="1000" required full />
+            }
+        </div>
+    </div>
+    @if (Model.Findings.Count > 0)
+    {
+        <mat-buttons save="@L["tax.Integrity.Confirm.Save"].Value" back="@TaxView.LocksPage" />
+    }
+    else
+    {
+        <div class="mat-btn-row"><a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage">@L["tax.Lock.Title"]</a></div>
+    }
+</form>

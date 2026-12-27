@@ -112,8 +112,33 @@ internal sealed class AuditArchive : IAsyncDisposable
         await _file.DisposeAsync();
     }
 
+    /// <summary>
+    /// Deletes what a server left behind that was killed while it wrote (S-03): on Linux a file of <see cref="Temporary"/> only goes when .NET closes it. For the start of the server, before it writes itself.
+    /// </summary>
+    /// <returns>How many files it deleted.</returns>
+    public static int Sweep(string folder)
+    {
+        var gone = 0;
+        foreach (var file in Directory.EnumerateFiles(folder, Prefix + "*"))
+        {
+            try
+            {
+                File.Delete(file);
+                gone++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // on Windows somebody still has it open: it goes when that one closes it
+            }
+        }
+
+        return gone;
+    }
+
+    private const string Prefix = "matbiz-audit-";
+
     private static FileStream Temporary() => new(
-        Path.Combine(Path.GetTempPath(), "matbiz-audit-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BufferSize,
+        Path.Combine(Path.GetTempPath(), Prefix + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BufferSize,
         System.IO.FileOptions.DeleteOnClose | System.IO.FileOptions.Asynchronous);
 }
 

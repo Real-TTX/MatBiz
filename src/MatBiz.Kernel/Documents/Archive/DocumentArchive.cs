@@ -9,6 +9,7 @@ using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents.Output;
+using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
@@ -92,7 +93,10 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         {
             if (step.IsLate)
             {
-                findings.Add(new NumberFinding(NumberFlaw.Order, step.Number, step.Number, 1, step.Number, step.TypeId, step.Id));
+                findings.Add(new NumberFinding(NumberFlaw.Order, step.Number, step.Number, 1, step.Number, step.TypeId, step.Id)
+                {
+                    Range = step.Range, Period = step.Period, FirstCounter = step.Counter, LastCounter = step.Counter, Day = DateOnly.ParseExact(step.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                });
             }
 
             // a range with numbers from before the counter was stored is judged below, all of it together
@@ -106,7 +110,10 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
                 [
                     new RangeNumber(step.PreviousNumber!, step.PreviousDate!.Value, step.Range, pattern) { Counter = step.PreviousCounter, Period = step.Period },
                     new RangeNumber(step.Number, step.Date, step.Range, pattern) { Counter = step.Counter, Period = step.Period },
-                ]).Select(g => new NumberFinding(NumberFlaw.Gap, g.First, g.Last, g.Count, g.Before, step.TypeId, step.Id)));
+                ]).Select(g => new NumberFinding(NumberFlaw.Gap, g.First, g.Last, g.Count, g.Before, step.TypeId, step.Id)
+                {
+                    Range = step.Range, Period = step.Period, FirstCounter = step.PreviousCounter + 1, LastCounter = step.Counter - 1, Day = DateOnly.ParseExact(step.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                }));
         }
 
         foreach (var (range, numbers) in older)
@@ -115,7 +122,7 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
             var pattern = patterns.GetValueOrDefault(range);
             findings.AddRange(NumberGaps.Find(numbers.Select(n => new RangeNumber(n.Number, n.Date, range, pattern) { Counter = n.Counter, Period = n.Period }))
                 .Select(g => (Gap: g, At: byNumber[g.Before])).Where(g => g.At.Date >= from && g.At.Date <= to)
-                .Select(g => new NumberFinding(NumberFlaw.Gap, g.Gap.First, g.Gap.Last, g.Gap.Count, g.Gap.Before, g.At.TypeId, g.At.Id)));
+                .Select(g => new NumberFinding(NumberFlaw.Gap, g.Gap.First, g.Gap.Last, g.Gap.Count, g.Gap.Before, g.At.TypeId, g.At.Id) { Range = range, Period = g.At.Period, Day = g.At.Date }));
         }
 
         return findings;
@@ -162,14 +169,23 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         return [.. cases.OrderBy(c => c.TaxCase, StringComparer.Ordinal).ThenByDescending(c => c.TaxPercent).Select(c => new ArchivedCase(c.TaxCase!, c.TaxPercent, c.Lines))];
     }
 
-    public async Task<DateOnly?> FirstDayAsync(CancellationToken ct = default)
+    public async Task<ArchivedFirst?> FirstAsync(CancellationToken ct = default)
     {
         Demand();
-        var (day, args) = DaySql("d", [host.Actor.CompanyId!.Value]);
+        var (day, args) = DaySql("d", [host.Actor.CompanyId!.Value, Iso(DocumentService.FirstBookingDay)]);
+        var sql = "SELECT * FROM (SELECT d.\"AppId\" AS \"Id\", d.\"TypeId\", d.\"Number\", " + day + " AS \"Day\" FROM " + Table("Document")
+            + " d WHERE d.\"CompanyId\" = {0} AND d.\"IssuedAt\" IS NOT NULL) n WHERE n.\"Day\" >= {1} AND n.\"Day\" < '3000' ORDER BY n.\"Day\", n.\"Id\" LIMIT 1";
 #pragma warning disable EF1003 // the parts put together are names of tables and fields, no input
-        var first = (await db.Database.SqlQueryRaw<string?>("SELECT min(" + day + ") AS \"Value\" FROM " + Table("Document") + " d WHERE d.\"CompanyId\" = {0} AND d.\"IssuedAt\" IS NOT NULL", args).ToListAsync(ct)).Single();
+        var first = (await db.Database.SqlQueryRaw<FirstRow>(sql, args).ToListAsync(ct)).SingleOrDefault();
 #pragma warning restore EF1003
-        return first is null ? null : DateOnly.ParseExact(first, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return first is null ? null : new ArchivedFirst(DateOnly.ParseExact(first.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture), first.Id, first.TypeId, first.Number);
+    }
+
+    public async Task<ArchivedDocument?> FindAsync(Guid documentId, ArchiveParts parts = ArchiveParts.None, CancellationToken ct = default)
+    {
+        Demand();
+        var row = await db.Set<Document>().AsNoTracking().Include(d => d.Lines.OrderBy(l => l.Position)).FirstOrDefaultAsync(d => d.AppId == documentId && d.IssuedAt != null, ct);
+        return row is null ? null : await MakeAsync(row, await BesideAsync([row], parts, ct), ct);
     }
 
     public async Task<ArchivedMoment?> MomentAsync(Guid documentId, CancellationToken ct = default)
@@ -185,7 +201,8 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
     // ------------------------------------------------------------------------------------------------------------- reading
 
     /// <summary>What belongs to a portion of documents, read in one go.</summary>
-    private sealed record Beside(ILookup<Guid, ArchivedPaper> Papers, ILookup<long, Guid> Sources, ILookup<Guid, ArchivedEntry> History, IReadOnlyDictionary<long, string> People);
+    private sealed record Beside(ILookup<Guid, ArchivedPaper> Papers, ILookup<long, Guid> Sources, ILookup<Guid, ArchivedEntry> History, IReadOnlyDictionary<long, string> People,
+        ILookup<Guid, ArchivedAttachment> Attachments);
 
     private async Task<Beside> BesideAsync(List<Document> rows, ArchiveParts parts, CancellationToken ct)
     {
@@ -221,9 +238,21 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
                 .ToLookup(a => a.RootId!.Value, a => new ArchivedEntry(a.OccurredDate, a.ActorName, a.Action, a.Summary, a.Changes));
         }
 
+        var attachments = Array.Empty<(Guid Document, ArchivedAttachment File)>().ToLookup(p => p.Document, p => p.File);
+        if (parts.HasFlag(ArchiveParts.Attachments))
+        {
+            // what hangs on a paper of a partner is the paper itself when somebody typed it in
+            var kinds = types.All.Select(t => t.Definition).Where(t => t.IsReceived).ToDictionary(t => t.Id, t => t.RecordType ?? DocumentRecord.Type, StringComparer.Ordinal);
+            var received = rows.Where(r => kinds.ContainsKey(r.TypeId)).Select(r => r.AppId).ToArray();
+            var records = kinds.Values.Distinct(StringComparer.Ordinal).ToArray();
+            attachments = (await db.Set<Attachment>().AsNoTracking().Where(a => received.Contains(a.RecordId) && records.Contains(a.RecordType)).OrderBy(a => a.SortOrder).ThenBy(a => a.Id)
+                    .Select(a => new { a.RecordId, a.StoredFile.AppId, a.StoredFile.Sha256 }).ToListAsync(ct))
+                .ToLookup(a => a.RecordId, a => new ArchivedAttachment(a.AppId, a.Sha256));
+        }
+
         var issuers = rows.Select(r => r.IssuedBy).OfType<long>().Distinct().ToList();
         var names = issuers.Count == 0 ? [] : (await people.FindAsync(issuers, ct)).ToDictionary(p => p.PersonId, p => p.Name);
-        return new Beside(papers, sources, history, names);
+        return new Beside(papers, sources, history, names, attachments);
     }
 
     private async Task<ArchivedDocument> MakeAsync(Document d, Beside beside, CancellationToken ct)
@@ -281,6 +310,7 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
             ComputedHash = DocumentHash.ComputeLike(await documents.HashContentAsync(d, ct), d.ContentHash),
             EInvoice = d.EInvoiceFormat,
             Papers = [.. beside.Papers[d.AppId]],
+            Attachments = [.. beside.Attachments[d.AppId]],
             Sources = [.. beside.Sources[d.Id]],
             History = [.. beside.History[d.AppId]],
             Fields = d.Fields,
@@ -303,11 +333,14 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
     {
         var all = args.ToList();
         var cases = string.Empty;
-        foreach (var field in types.All.Select(t => t.Definition).Where(t => t.BookingDateField is not null).GroupBy(t => t.BookingDateField!, StringComparer.Ordinal))
+
+        // the later field first, as there
+        foreach (var field in types.All.Select(t => t.Definition).SelectMany(t => new[] { (Rank: 0, Key: t.LateBookingField, t.Id), (Rank: 1, Key: t.BookingDateField, t.Id) })
+            .Where(f => f.Key is not null).GroupBy(f => (f.Rank, f.Key)).OrderBy(g => g.Key.Rank).ThenBy(g => g.Key.Key, StringComparer.Ordinal))
         {
             var (ids, key) = ("{" + all.Count + "}", "{" + (all.Count + 1) + "}");
             all.Add(field.Select(t => t.Id).ToArray());
-            all.Add(field.Key);
+            all.Add(field.Key.Key!);
             cases += $" WHEN {alias}.\"TypeId\" = ANY ({ids}) AND {alias}.\"Fields\"->>{key} LIKE '____-__-__' THEN {alias}.\"Fields\"->>{key}";
         }
 
@@ -321,6 +354,8 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         Guid Id, string TypeId, string Number, DateOnly Date, string? Range, long Counter, string? Period, string? PreviousNumber, long? PreviousCounter, DateOnly? PreviousDate, bool IsLate, string Day);
 
     private sealed record YearRow(string TypeId, string Year, int Count);
+
+    private sealed record FirstRow(Guid Id, string TypeId, string? Number, string Day);
 
     private sealed record OldNumber(Guid Id, string TypeId, string Number, DateOnly Date, long? Counter, string? Period);
 
@@ -348,7 +383,7 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
     // ------------------------------------------------------------------------------------------------------------- small parts
 
     /// <summary>Whether a document of the type books money: a bill or a receipt, ours or of a partner. An order to a supplier has a number from its issue too, but books nothing.</summary>
-    private static bool Books(DocumentTypeDefinition type) => type is { ShowPrices: true, NumberAt: NumberAt.Issued } && (type.Direction == TaxDirection.Output || type.IsReceived || type.FinalWithPeriod);
+    private static bool Books(DocumentTypeDefinition type) => type is { ShowPrices: true, NumberAt: NumberAt.Issued } && (type.Direction == TaxDirection.Output || type.IsReceived || type.IsVoucher);
 
     private void Demand()
     {

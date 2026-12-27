@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Records;
 using MatBiz.Domain.Documents;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -130,12 +131,7 @@ internal sealed partial class DocumentService
         }
         else if (transition.Effect == DocumentEffect.Cancel)
         {
-            if (type.FinalWithPeriod && document.IssuedAt is not null
-                && !await Data.PeriodGuard.HoldAsync(services.GetRequiredService<Contracts.Tax.IPeriodLocks>(), db, BookingDay(document, type), ct))
-            {
-                throw new BizException(Data.PeriodGuard.Locked, "doc.Error.PeriodLocked", MonthName(BookingDay(document, type)));
-            }
-
+            // also of a closed month (S-03): the document, its hash and the digest of the month stay, and the cancellation has its own day, person and reason
             document.Phase = DocumentPhase.Cancelled;
         }
 
@@ -321,7 +317,13 @@ internal sealed partial class DocumentService
         }
 
         // from here to the end of the transaction nobody closes the month; whether it is closed already says the calculation
-        await db.HoldKeyAsync(Data.PeriodGuard.KeyOf(BookingDay(document, type)), shared: true, ct);
+        await db.HoldKeyAsync(Data.PeriodGuard.KeyOf(BookingDate(document, type) ?? document.DocumentDate), shared: true, ct);
+        if (type.LateBookingField is not null)
+        {
+            // and not the one it is booked in when its own is closed already
+            await db.HoldKeyAsync(Data.PeriodGuard.KeyOf(await services.GetRequiredService<ICompanyClock>().TodayAsync(ct)), shared: true, ct);
+        }
+
         var problems = await ComputeAsync(document, type, LineStage.Commit, [], ct);
         var blocking = problems.Where(p => p.Blocking).ToList();
         if (blocking.Count > 0)

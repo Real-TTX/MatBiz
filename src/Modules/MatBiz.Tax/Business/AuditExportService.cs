@@ -108,11 +108,17 @@ public sealed class AuditExportService
         return file;
     }
 
+    /// <summary>What an auditor needs beside the rights of a viewer.</summary>
+    private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read, KernelRights.AuditRead];
+
     /// <summary>Whether the one who acts may make the role for an auditor, and it is not there yet.</summary>
     public async Task<bool> CanMakeRoleAsync(CancellationToken ct = default) =>
         _scope.Actor.Has(KernelRights.RolesManage) && (await _scope.Services.GetRequiredService<RoleService>().ListAsync(ct)).All(r => r.Key != AuditorRole);
 
-    /// <summary>Makes the role for an auditor: it reads everything and exports for the audit, it changes nothing. The one that is there is the answer to a second call.</summary>
+    /// <summary>
+    /// Makes the role for an auditor: it reads what viewers read, the movements of the bank and the history of the records, and exports for the audit. It changes nothing, and staff, automations and mails stay
+    /// closed. The one that is there is the answer to a second call.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>: who may not manage roles.</exception>
     public async Task<RoleDto> MakeRoleAsync(CancellationToken ct = default)
     {
@@ -125,7 +131,7 @@ public sealed class AuditExportService
 
         var role = await roles.SaveAsync(new RoleInput { Key = AuditorRole, Name = _scope.T("tax.Audit.Role"), Description = _scope.T("tax.Audit.Role.Description") }, null, ct);
         var catalog = _scope.Services.GetRequiredService<IModules>().RightsOf(_scope.RequireCompany());
-        return await roles.SetRightsAsync(role.Id, [.. catalog.Where(r => r.Level == Contracts.Modules.RightLevel.Viewer || r.Key == TaxModule.Audit).Select(r => r.Key)], role.Revision, ct);
+        return await roles.SetRightsAsync(role.Id, [.. catalog.Where(r => r.Level == Contracts.Modules.RightLevel.Viewer || AlsoForAuditors.Contains(r.Key, StringComparer.Ordinal)).Select(r => r.Key)], role.Revision, ct);
     }
 
     private void Demand()

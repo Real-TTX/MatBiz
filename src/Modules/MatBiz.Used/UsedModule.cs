@@ -168,7 +168,7 @@ public sealed class UsedModule : BizModule
             new(VoucherActions.Cancel, VoucherStates.Issued, VoucherStates.Cancelled, DocumentEffect.Cancel, RequiresReason: true, LabelKey: "used.Action.Cancel"),
         ],
         CancelledState = VoucherStates.Cancelled,
-        FinalWithPeriod = true,
+        IsVoucher = true,
         Fields =
         [
             new DocumentFieldDefinition(UsedDocuments.SellerIsPrivate, DocumentFieldType.Bool, false, "used.Field.SellerIsPrivate"),

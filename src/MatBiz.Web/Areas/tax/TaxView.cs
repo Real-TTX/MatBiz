@@ -50,6 +50,9 @@ public static class TaxView
     /// <summary>The closed months.</summary>
     public const string LocksPage = TaxModule.LocksPage;
 
+    /// <summary>The form that gives a reason for findings of a check: <c>/tax/Confirm?run=&amp;code=</c>.</summary>
+    public const string ConfirmPage = TaxModule.Pages + "/Confirm";
+
     /// <summary>The export for an auditor.</summary>
     public const string AuditPage = TaxModule.Pages + "/AuditExport";
 

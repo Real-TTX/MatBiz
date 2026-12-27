@@ -391,6 +391,7 @@ internal sealed class SupplierInvoiceHandler(PurchasingContext context, InvoiceM
         SupplierName = document.Contact?.Name is { Length: > SupplierInvoice.NameLength } name ? name[..SupplierInvoice.NameLength] : document.Contact?.Name,
         InvoiceDate = document.DocumentDate,
         ReceivedDate = PurchaseReader.Day(document.Fields, PurchasingDocuments.ReceivedDate),
+        BookedDate = PurchaseReader.Day(document.Fields, PurchasingDocuments.BookedDate),
         SupplyDay = SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo),
         DueDate = document.DueDate,
         Currency = document.Currency,

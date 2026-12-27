@@ -6,6 +6,7 @@ using MatBiz.Contracts.Extensions;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,8 @@ internal sealed partial class DocumentService
     {
         public const string LinesMissing = "lines_missing";
         public const string PeriodLocked = Data.PeriodGuard.Locked;
+        public const string PeriodLate = "period_late";
+        public const string DateTooEarly = "date_too_early";
         public const string BuyerVatIdByAmount = "tax_buyer_vat_id_amount";
         public const string PostalCodeCountry = "address_postal_code_country";
         public const string NoTaxProfile = "tax_no_profile";
@@ -369,12 +372,7 @@ internal sealed partial class DocumentService
         document.GrossTotal = totals.Gross;
         document.TaxLines = JsonSerializer.Serialize(totals.TaxLines, BizJson.Options);
 
-        // S-03: a closed month takes nothing more, whatever the type: its count holds every issued document
-        var day = BookingDay(document, type);
-        if (await services.GetRequiredService<Contracts.Tax.IPeriodLocks>().IsLockedAsync(day, ct))
-        {
-            Add(problems, Codes.PeriodLocked, HasBookingDate(document, type) ? "Fields." + type.BookingDateField : nameof(DocumentInput.DocumentDate), null, MonthName(day));
-        }
+        await JudgeDaysAsync(document, type, problems, ct);
 
         // what the core needs before the issue
         if (!document.Lines.Any(l => l.Kind == DocumentLineKind.Item))
@@ -820,13 +818,19 @@ internal sealed partial class DocumentService
 
     // ------------------------------------------------------------------------------------------------------------- small parts
 
-    /// <summary>The day <paramref name="document"/> is booked: the day a paper came in where its type has a field for it, else its date (S-03).</summary>
-    internal static DateOnly BookingDay(Document document, DocumentTypeDefinition? type) => BookingDate(document, type) ?? document.DocumentDate;
+    /// <summary>The first day anything is booked on (S-03): MatBiz closes no month before it, and an earlier year is a slip of the keyboard.</summary>
+    internal static readonly DateOnly FirstBookingDay = new(2000, 1, 1);
 
-    private static bool HasBookingDate(Document document, DocumentTypeDefinition type) => BookingDate(document, type) is not null;
+    /// <summary>
+    /// The day <paramref name="document"/> is booked (S-03): the day of its issue when its month was closed by then, else the day a paper came in where its type has a field for it, else its date.
+    /// </summary>
+    internal static DateOnly BookingDay(Document document, DocumentTypeDefinition? type) =>
+        DayOf(document, type?.LateBookingField) ?? BookingDate(document, type) ?? document.DocumentDate;
 
-    private static DateOnly? BookingDate(Document document, DocumentTypeDefinition? type) =>
-        type?.BookingDateField is { } key
+    private static DateOnly? BookingDate(Document document, DocumentTypeDefinition? type) => DayOf(document, type?.BookingDateField);
+
+    private static DateOnly? DayOf(Document document, string? key) =>
+        key is not null
         && Read<Dictionary<string, JsonElement>>(document.Fields) is { } fields
         && fields.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String
         && DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
@@ -928,6 +932,60 @@ internal sealed partial class DocumentService
         }
 
         problems.Add(new DocumentProblemDto(code, field, lineId, true, T("doc.Problem." + code, args)));
+    }
+
+    /// <summary>
+    /// Whether the document can be booked on its day (S-03). A year typed with two digits is no day: it would be the first month to close, for ever. A closed month takes nothing more, whatever the type: its
+    /// count holds every issued document. A paper that came in then and is issued only now is booked today (<see cref="DocumentTypeDefinition.LateBookingField"/>).
+    /// </summary>
+    private async Task JudgeDaysAsync(Document document, DocumentTypeDefinition type, List<DocumentProblemDto> problems, CancellationToken ct)
+    {
+        if (type.LateBookingField is { } late)
+        {
+            // worked out anew each time: a draft may lie until its month is closed, and a caller has no say in it
+            WriteDay(document, late, null);
+        }
+
+        var received = BookingDate(document, type) is not null;
+        var day = BookingDay(document, type);
+        if (document.DocumentDate < FirstBookingDay)
+        {
+            Add(problems, Codes.DateTooEarly, nameof(DocumentInput.DocumentDate), null, FirstBookingDay.Year);
+        }
+
+        if (received && day < FirstBookingDay)
+        {
+            Add(problems, Codes.DateTooEarly, "Fields." + type.BookingDateField, null, FirstBookingDay.Year);
+        }
+
+        if (day < FirstBookingDay || !await services.GetRequiredService<Contracts.Tax.IPeriodLocks>().IsLockedAsync(day, ct))
+        {
+            return;
+        }
+
+        if (type.LateBookingField is { } field && document.Kind == DocumentKind.Regular)
+        {
+            WriteDay(document, field, await services.GetRequiredService<ICompanyClock>().TodayAsync(ct));
+            Notice(problems, Codes.PeriodLate, null, MonthName(day));
+            return;
+        }
+
+        Add(problems, Codes.PeriodLocked, received ? "Fields." + type.BookingDateField : nameof(DocumentInput.DocumentDate), null, MonthName(day));
+    }
+
+    private static void WriteDay(Document document, string key, DateOnly? day)
+    {
+        var fields = new SortedDictionary<string, JsonElement>(Read<Dictionary<string, JsonElement>>(document.Fields) ?? [], StringComparer.Ordinal);
+        if (day is { } value)
+        {
+            fields[key] = JsonSerializer.SerializeToElement(value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+        else if (!fields.Remove(key))
+        {
+            return;
+        }
+
+        document.Fields = fields.Count == 0 ? null : JsonSerializer.Serialize(fields, BizJson.Options);
     }
 
     /// <summary>The field of the input a problem of the tax engine is about.</summary>

@@ -26,7 +26,11 @@ public sealed record NumberRangeDto(
 /// <summary>A change of a number range (<c>PUT /api/apps/v1/numbers/{key}</c>).</summary>
 /// <param name="Pattern">The pattern (<c>RE-{YYYY}-{NNNN}</c>); null keeps the one the company counts with.</param>
 /// <param name="Next">The counter the range goes on at in the period of today; null leaves the counter as it is.</param>
-public sealed record NumberRangeInput(string? Pattern, long? Next = null);
+/// <param name="SkipTo">
+/// The same as <paramref name="Next"/> once somebody agreed to leave numbers out (S-03): after a document of the range was issued in this period, a jump forward leaves a gap in the numbers for good. Anything
+/// else is refused with <c>numbers_gap</c>.
+/// </param>
+public sealed record NumberRangeInput(string? Pattern, long? Next = null, long? SkipTo = null);
 
 /// <summary>What a pattern would give today (the example on the page while the pattern is typed).</summary>
 /// <param name="Example">The number of the next counter with that pattern; null when the pattern cannot be used.</param>

@@ -251,7 +251,7 @@ internal sealed class DatevJudge
             new DatevPayment
             {
                 Id = payment.Id, Kind = DatevRecordKind.Payment, Date = payment.Date, Amount = paid ? 0m : payment.Amount, Fee = paid ? 0m : payment.Fee, Method = payment.Method ?? string.Empty,
-                Text = string.Join(' ', payment.ContactName, payment.Reference), Currency = payment.Currency,
+                Text = string.Join(' ', payment.ContactName, payment.Reference), PaidOn = payment.PaidOn, Currency = payment.Currency,
                 Lines = lines,
             },
             AccountOf(payment.Id, payment.ReversesId, payment.OriginId), payment.ContactAppId, payment.ContactName);
@@ -349,7 +349,7 @@ internal sealed class DatevJudge
             new DatevPayment
             {
                 Id = payment.Id, Kind = DatevRecordKind.SupplierPayment, Date = payment.Date, Amount = payment.Amount, Method = payment.Method ?? string.Empty, InputTax = _book.InputTax(payment.Date),
-                Text = string.Join(' ', payment.ExternalNumber, payment.SupplierName), Currency = payment.Currency,
+                Text = string.Join(' ', payment.ExternalNumber, payment.SupplierName), PaidOn = payment.PaidOn, Currency = payment.Currency,
                 Lines =
                 [
                     new DatevPaymentLine(DatevPaymentPart.Money, payment.InvoiceNumber, payment.Amount, [], Party: account),

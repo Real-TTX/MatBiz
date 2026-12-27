@@ -138,10 +138,16 @@ public sealed record DocumentTypeDefinition
     public string? BookingDateField { get; init; }
 
     /// <summary>
-    /// An issued document cannot be cancelled any more once its month is closed (S-03): it is cancelled without a counter document that could stand in an open month, so the closed one would change.
-    /// For papers that book money; an order or a delivery note that is cancelled takes nothing out of a closed month.
+    /// The field of the head (<see cref="Fields"/>, a date, <see cref="DocumentFieldDefinition.Fixed"/>) with the day a paper is booked whose month was closed before its issue (S-03): the core writes the day of
+    /// the issue there and says so, and the day in <see cref="BookingDateField"/> stays true. Null: such a paper is not issued.
     /// </summary>
-    public bool FinalWithPeriod { get; init; }
+    public string? LateBookingField { get; init; }
+
+    /// <summary>
+    /// Whether the document is a voucher although the company neither bills with it nor receives it (S-03: the purchase voucher of a private seller): a draft of it is named when its month is closed, and it is
+    /// kept as long as an invoice. Bills and papers of a partner are vouchers without it.
+    /// </summary>
+    public bool IsVoucher { get; init; }
 
     /// <summary>Whether the document moves goods (delivery note, goods receipt); extensions of lines ask it (K-13).</summary>
     public bool MovesGoods { get; init; }
@@ -287,6 +293,11 @@ public sealed record DocumentTypeDefinition
         if (BookingDateField is { } bookingDate && !Fields.Any(f => f.Key == bookingDate && f.Type == DocumentFieldType.Date))
         {
             problems.Add($"The document type '{Id}' has no date field '{bookingDate}' for the day it is booked.");
+        }
+
+        if (LateBookingField is { } late && !Fields.Any(f => f.Key == late && f is { Type: DocumentFieldType.Date, Fixed: true }))
+        {
+            problems.Add($"The document type '{Id}' has no fixed date field '{late}' for the day a late paper is booked.");
         }
 
         if (PartnerNumberField is { } partnerNumber && !Fields.Any(f => f.Key == partnerNumber && f.Type == DocumentFieldType.Text))

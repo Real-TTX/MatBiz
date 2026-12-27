@@ -42,6 +42,9 @@ public static class DatevText
         return line.Length > length ? line[..length].TrimEnd() : line;
     }
 
+    /// <summary>How a posting text names the day the bank has booked the money: first, so that a long name never cuts it off, and the same in every language.</summary>
+    public static string Paid(DateOnly day) => "Bank " + day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
     /// <summary>
     /// A number for "Belegfeld 1" and "Belegfeld 2": letters, digits and <c>_ $ &amp; % * + - /</c>, at most 36
     /// (https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch). Everything else becomes a hyphen; of a longer one the end stays, for that is what

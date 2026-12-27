@@ -5,6 +5,7 @@ using MatBiz.Contracts.Bank;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Banking;
 using MatBiz.Domain.Payments;
 using MatBiz.Kernel.Lists;
@@ -222,13 +223,20 @@ public sealed class MatchingService
         return new BankProposalDto(
             [.. items.Select((item, i) => _items.ToDto(item, row.Currency, null, targets[i], shares[i]))],
             rest,
-            rest > 0m && items.TrueForAll(i => i.Kind == BankItemKind.Invoice && i.ContactId is not null) && items.Select(i => i.ContactId).Distinct().Count() == 1);
+            rest > 0m && items.TrueForAll(i => i.Kind == BankItemKind.Invoice && i.ContactId is not null) && items.Select(i => i.ContactId).Distinct().Count() == 1) { BookedOn = (await DaysAsync(row, ct)).PaidOn is null ? null : await _scope.TodayAsync(ct) };
     }
+
+    /// <summary>
+    /// The days of a payment for a movement (S-03): the day of the movement, or today when its month is closed. Then the day of the movement stays the day it was paid: cash discount goes by it, the books by
+    /// the other one.
+    /// </summary>
+    private async Task<(DateOnly Date, DateOnly? PaidOn)> DaysAsync(BankTransaction row, CancellationToken ct) =>
+        await _scope.Service<IPeriodLocks>().IsLockedAsync(row.BookingDate, ct) ? (await _scope.TodayAsync(ct), row.BookingDate) : (row.BookingDate, null);
 
     // ------------------------------------------------------------------------------------------------------------- assigning
 
     /// <summary>
-    /// Assigns a movement: each part becomes a payment at its invoice, dated on the day of the movement. The parts may be less than the movement, then the rest stays open;
+    /// Assigns a movement: each part becomes a payment at its invoice, dated on the day of the movement, or on today when its month is closed (it keeps that day as the one it was paid). The parts may be less than the movement, then the rest stays open;
     /// never more. A call that comes twice with the same ids assigns once. When the module of an invoice refuses a part, that part and the ones after it are not assigned, the ones
     /// before it stay.
     /// </summary>
@@ -564,13 +572,14 @@ public sealed class MatchingService
     private async Task BookAsync(BankTransaction row, BankAllocation allocation, bool automatic, int? score, CancellationToken ct)
     {
         var reference = Cut(string.IsNullOrWhiteSpace(row.Purpose) ? row.CounterpartyName : row.Purpose, ReferenceLength);
+        var (date, paidOn) = await DaysAsync(row, ct);
         var (payment, takenBack) = await WithMethodAsync(async method =>
         {
             if (allocation.ItemKind == BankItemKind.Invoice)
             {
                 var booked = await _scope.Service<IPaymentBooking>().RecordAsync(BankNames.PaymentSource, KeyOf(allocation), new PaymentInput
                 {
-                    Date = row.BookingDate, Amount = allocation.Amount + allocation.Credit, Currency = row.Currency, Method = method, Reference = reference,
+                    Date = date, PaidOn = paidOn, Amount = allocation.Amount + allocation.Credit, Currency = row.Currency, Method = method, Reference = reference,
                     Allocations = [new AllocationInput(allocation.ItemId, allocation.Amount, allocation.Discount)],
                 }, ct);
                 return (booked.Id, booked.ReversedById is not null);
@@ -579,7 +588,7 @@ public sealed class MatchingService
             var payables = _scope.Service<IPayablesBooking>();
             var paid = await payables.PayAsync(BankNames.PaymentSource, allocation.DocumentId, new SupplierPaymentInput
             {
-                Id = allocation.AppId, Date = row.BookingDate, Amount = allocation.Amount, CashDiscount = allocation.Discount, Method = method, Reference = reference,
+                Id = allocation.AppId, Date = date, PaidOn = paidOn, Amount = allocation.Amount, CashDiscount = allocation.Discount, Method = method, Reference = reference,
             }, ct);
             if (paid.ReversedById is null && paid.Amount > 0m == row.Amount > 0m)
             {

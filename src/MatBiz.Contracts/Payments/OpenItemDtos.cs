@@ -125,7 +125,11 @@ public sealed record ItemBookingDto(
     string? Reference,
     string? Method,
     bool IsReversal,
-    bool IsReversed);
+    bool IsReversed)
+{
+    /// <summary>The day the bank has booked the money when it is another one than <see cref="Date"/>; null when both are the same.</summary>
+    public DateOnly? PaidOn { get; init; }
+}
 
 /// <summary>What is open, per currency, and the counts of the fixed views.</summary>
 /// <param name="Open">How many items are open (credits too).</param>

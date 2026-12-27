@@ -87,6 +87,12 @@ public sealed record ReceivedPaymentDto
     /// <summary>When it was written (UTC); null in the event of the booking itself, whose envelope says it.</summary>
     public DateTime? BookedAt { get; init; }
 
+    /// <summary>The day the bank has booked the money when its month was closed and <see cref="Date"/> is a later one; null when both are the same.</summary>
+    public DateOnly? PaidOn { get; init; }
+
+    /// <summary>Why it was taken back or written off; null for none.</summary>
+    public string? Reason { get; init; }
+
     /// <summary>The money: above zero when it came in, below when it was given back, zero when none moved.</summary>
     public decimal Amount { get; init; }
 

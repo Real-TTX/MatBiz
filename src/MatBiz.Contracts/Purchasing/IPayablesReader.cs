@@ -78,6 +78,12 @@ public sealed record SupplierPaymentInput
     /// <summary>The day the money went; not after today, null for today.</summary>
     public DateOnly? Date { get; init; }
 
+    /// <summary>
+    /// The day the bank has booked the money when its month is closed and the payment is booked on a later <see cref="Date"/>: cash discount goes by it. Only a module that has the movement of the bank
+    /// (<see cref="IPayablesBooking"/>) names it; null when both are the same.
+    /// </summary>
+    public DateOnly? PaidOn { get; init; }
+
     /// <summary>How much: above zero, two places, at most what is open.</summary>
     public decimal Amount { get; init; }
 
@@ -125,6 +131,9 @@ public sealed record SupplierPaymentDto
     public string? SupplierName { get; init; }
 
     public DateOnly Date { get; init; }
+
+    /// <summary>The day the bank has booked the money when it is another one than <see cref="Date"/>; null when both are the same.</summary>
+    public DateOnly? PaidOn { get; init; }
 
     /// <summary>The money: above zero when it went to the supplier, below when it came back, zero when none moved.</summary>
     public decimal Amount { get; init; }

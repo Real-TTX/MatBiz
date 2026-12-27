@@ -15,7 +15,8 @@ public static class NumbersApi
     /// <summary>
     /// Maps <c>GET numbers</c>, <c>GET numbers/{key}</c> and <c>PUT numbers/{key}</c> (body <see cref="NumberRangeInput"/>: pattern and the
     /// counter to go on at). Problems: 403 <c>forbidden</c>, 404 <c>not_found</c> or <c>no_company</c>, 409 <c>conflict</c> (with the current
-    /// revision), 422 <c>invalid</c> (field <c>Pattern</c> or <c>Next</c>) or <c>numbers_back</c>.
+    /// revision), 422 <c>invalid</c> (field <c>Pattern</c> or <c>Next</c>), <c>numbers_back</c> or
+    /// <c>numbers_gap</c> (the jump would leave numbers out after a document was issued: send <c>skipTo</c> with the same value to do it).
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {

@@ -25,7 +25,7 @@ public static class TaxDay
     /// <summary>The day of a paper of a supplier, or of the one the company takes it back with.</summary>
     /// <param name="kind">What it is in its chain.</param>
     /// <param name="date">Its date.</param>
-    /// <param name="received">The day it came in; null when nobody noted it.</param>
+    /// <param name="received">The day it came in, or the one it was booked on when that month was closed by then (S-03); null when nobody noted it.</param>
     /// <param name="original">The same day of the paper it takes back; null for none.</param>
     public static DateOnly OfPurchase(DocumentKind kind, DateOnly date, DateOnly? received, DateOnly? original = null) =>
         kind == DocumentKind.Cancellation && original is { } day ? day : received ?? date;

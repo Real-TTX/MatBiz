@@ -24,6 +24,10 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
     [BindProperty(SupportsGet = true)]
     public bool Verify { get; set; }
 
+    /// <summary>The month to go on with when the closed months are more than one call reads (<c>2026-11</c>).</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? From { get; set; }
+
     /// <summary>The month the person saw (<c>2026-11</c>).</summary>
     [BindProperty]
     public string? Month { get; set; }
@@ -45,6 +49,15 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
 
     /// <summary>What working out the closed months again found.</summary>
     public LockVerificationDto? Verification { get; private set; }
+
+    /// <summary>Whether the one who looks may give a reason for a finding nobody can heal.</summary>
+    public bool Confirms => Has(TaxModule.Lock);
+
+    /// <summary>The month the working out began with; null for the first one.</summary>
+    public PeriodLockInput? VerifyFrom { get; private set; }
+
+    /// <summary>The last month that was worked out when there are more; null when all of them were.</summary>
+    public DateOnly? VerifiedUntil => Verification is { NextYear: { } year, NextMonth: { } month } ? new DateOnly(year, month, 1).AddMonths(-1) : null;
 
     /// <summary>Whether the next month can be closed now.</summary>
     public bool CanLock => Has(TaxModule.Lock) && Next is { IsOver: true, IsOutdated: false, Check.Passed: true };
@@ -87,7 +100,8 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
             Last = newest[0];
             Year = Years.Contains(Year ?? 0) ? Year : Years[0];
             Locks = Year == Years[0] ? newest : await locks.ListAsync(Year!.Value, ct);
-            Verification = Verify && Checks ? await locks.VerifyAsync(ct) : null;
+            VerifyFrom = TaxPeriod.TryParse(From?.Trim(), out var from) && from.Kind == TaxPeriodKind.Month ? new PeriodLockInput(from.Year, from.Number) : null;
+            Verification = Verify && Checks ? await locks.VerifyAsync(VerifyFrom, ct) : null;
         }
 
         return Page();

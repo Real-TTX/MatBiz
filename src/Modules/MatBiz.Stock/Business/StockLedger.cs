@@ -19,6 +19,9 @@ internal sealed record LedgerSource(DateOnly Date, string? Type = null, Guid? Id
 
     /// <summary>The field of the input an error about the quantity belongs to; null for a booking without a form.</summary>
     public string? QuantityField { get; init; }
+
+    /// <summary>Whether a person books it now and chose the day (S-03): a day in a closed month is refused then. Whatever happened elsewhere is booked today instead.</summary>
+    public bool ByHand { get; init; }
 }
 
 /// <summary>A line of a booking, checked: the item is counted, the location is one of the company.</summary>
@@ -136,7 +139,7 @@ internal sealed class StockLedger(StockContext context)
             return source;
         }
 
-        if (source.QuantityField is not null)
+        if (source.ByHand)
         {
             throw StockError.Of(PeriodGuard.Locked, "stock.Error.PeriodLocked", nameof(BookingInput.MovementDate), source.Date.ToString("d", HomeClock.CultureOf(context.Actor.Language)));
         }

@@ -258,7 +258,7 @@ public sealed class OpenItemService
             a.Payment.Reason ?? a.Payment.Reference,
             a.Payment.Method,
             a.ReversesId != null,
-            Db.Allocation.Any(r => r.ReversesId == a.Id))).ToListAsync(ct);
+            Db.Allocation.Any(r => r.ReversesId == a.Id)) { PaidOn = a.Payment.PaidOn }).ToListAsync(ct);
         var notices = await Db.DunningNoticeItem.AsNoTracking().Where(n => ids.Contains(n.OpenItemId)).OrderByDescending(n => n.Id)
             .Select(n => new DunningNoticeRefDto(n.DunningNotice.AppId, n.DunningNotice.Number, n.DunningNotice.NoticeDate, n.LevelName, n.DunningNotice.MailState)).ToListAsync(ct);
         var dtos = await _scope.ToDtosAsync(family, ct);

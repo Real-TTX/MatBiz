@@ -1,4 +1,4 @@
-// Closing months and the tax audit (S-03): the check of the next month, its closing, an invoice dated in it that can no longer be issued, the chain of the closed months, the procedure documentation with what the company
+// Closing months and the tax audit (S-03): the check of the next month, a gap in the numbers that gets a reason, its closing, an invoice dated in it that can no longer be issued, the chain of the closed months, the procedure documentation with what the company
 // adds, and the export for an auditor with its manifest. The view of 390 px closes: it is the last one, and
 // a closed month takes no document of the other flows any more (76-tax writes into months before this one).
 import crypto from 'node:crypto';
@@ -49,6 +49,38 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     const draft = await draftIn(page, base, go, `${month}-10`);
     check(!!draft, `a draft dated in ${month} is written`);
 
+    // the numbers jump: the page asks first, and the next invoice leaves a gap behind it
+    const gap = month.slice(0, 4) === String(new Date().getFullYear());
+    if (gap) {
+      await open('/Settings/Numbers/Edit?key=invoicing.invoice');
+      const save = 'form:has([name="Next"]) button[type="submit"]:not([formaction])';
+      const now = Number((await page.locator('.mat-field:has([name="Next"])').textContent()).match(/\d+/)[0]);
+      await page.fill('[name="Next"]', String(now + 2));
+      await go(save);
+      check(await page.locator('#number-skip').count() === 1, 'a jump over numbers asks first');
+      await fits('the question about the gap');
+      await picture('numbers-skip');
+      await page.check('#number-skip input');
+      await go(save);
+      const second = await draftIn(page, base, go, `${month}-11`);
+      await open(`/invoicing/Invoices/Details?id=${second}`);
+      await page.locator('form[data-action="issue"] button').first().click();
+      await page.waitForSelector('dialog[open] button[value="ok"]');
+      await go('dialog[open] button[value="ok"]');
+      check(await page.locator('form[data-action="issue"]').count() === 0, 'the invoice after the gap is issued');
+
+      await open('/tax/Locks');
+      await go('#tax-lock-check button');
+      check(await page.locator('#tax-lock-form').count() === 0, 'a month with a gap cannot be closed');
+      await picture('locks-gap');
+      await go('[data-check="numbers"] [data-confirm-findings]');
+      await fits('the form for a reason');
+      await page.fill('[name="Reason"]', 'Nummern beim Umstieg \u00fcbersprungen.');
+      await picture('confirm');
+      await go('#tax-confirm button[type="submit"]');
+      check(await page.locator('[data-check="numbers"] [data-confirmation]').count() === 1, 'the gap has its reason');
+    }
+
     await open('/tax/Locks');
     await go('#tax-lock-check button');
     await fits('the checked month');
@@ -57,6 +89,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     await picture('locks-checked');
     await page.click('#tax-lock-form button');
     await page.waitForSelector('dialog[open] button[value="ok"]');
+    check((await page.textContent('dialog[open] button[value="ok"]')).trim() === 'Festschreiben', 'the button of the question says what it does');
     await shot('locks-confirm');
     await go('dialog[open] button[value="ok"]');
     check(await page.getAttribute('#tax-locked-until', 'data-until') === month, `${month} is closed`);
@@ -76,6 +109,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     await open('/tax/Locks');
     await go('#tax-lock-verify-run');
     check(await page.getAttribute('#tax-lock-verify', 'data-passed') === 'true', 'the closed months are unchanged');
+    check(await page.getAttribute('#tax-lock-verify', 'data-files') === 'true', 'and their files are there');
     await picture('locks');
   }
 

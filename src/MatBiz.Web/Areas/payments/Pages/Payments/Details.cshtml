@@ -46,6 +46,11 @@
             }
             <dt>@L["payments.Column.Date"]</dt>
             <dd>@PaymentView.Day(p.Date)</dd>
+            @if (p.PaidOn is { } paidOn)
+            {
+                <dt>@L["payments.Column.PaidOn"]</dt>
+                <dd data-payment="paid-on">@PaymentView.Day(paidOn)</dd>
+            }
             @if (p.ContactName is { } name)
             {
                 <dt>@L["payments.Column.Contact"]</dt>

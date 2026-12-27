@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Audit;
@@ -23,7 +24,15 @@ internal sealed class Payment : CompanyEntity
 
     public PaymentKind Kind { get; set; }
 
+    /// <summary>The day it is booked.</summary>
     public DateOnly PaymentDate { get; set; }
+
+    /// <summary>The day the bank has booked the money when its month was closed already (S-03); null when that is <see cref="PaymentDate"/>.</summary>
+    public DateOnly? PaidOn { get; set; }
+
+    /// <summary>The day the money came: what a cash discount and the day an invoice was paid go by.</summary>
+    [NotMapped]
+    public DateOnly MoneyDay => PaidOn ?? PaymentDate;
 
     /// <summary>The money: above zero in, below out, zero when none moved.</summary>
     public decimal Amount { get; set; }

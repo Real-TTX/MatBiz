@@ -60,6 +60,10 @@
                 </div>
             </div>
         }
+        @if (proposal.BookedOn is not null)
+        {
+            <div class="mat-alert mat-alert--info" role="status" data-assign-later>@UiHtml.Icon("info")<div class="mat-alert__body">@L["bank.Assign.LaterDay", BankView.Month(t.BookingDate), BankView.Day(t.BookingDate)]</div></div>
+        }
         <div class="mat-btn-row">
             <button type="submit" class="mat-btn mat-btn--primary" id="bank-assign-do">@UiHtml.Icon("check")<span>@L["bank.Assign.Do"]</span></button>
             <a class="mat-btn mat-btn--secondary" href="@BankView.Assign(t.Id)">@UiHtml.Icon("back")<span>@L["bank.Assign.Other"]</span></a>

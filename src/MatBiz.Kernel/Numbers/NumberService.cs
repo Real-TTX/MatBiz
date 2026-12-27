@@ -3,6 +3,7 @@ using System.Data.Common;
 using MatBill.Domain.Billing;
 using MatBiz.Contracts;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using Microsoft.EntityFrameworkCore;
@@ -128,10 +129,11 @@ internal sealed class NumberService : INumbers
     /// <summary>
     /// Lets <paramref name="range"/> go on at <paramref name="next"/> in the period of <paramref name="date"/> with <paramref name="pattern"/>:
     /// forward always, back only over numbers no record carries (at most <see cref="MaxBack"/>), never back without <see cref="INumberUsage"/>.
-    /// Locks the counter first, so nobody takes a number in between; in the kernel's open transaction, else in one of its own.
+    /// Locks the counter first, so nobody takes a number in between; in the kernel's open transaction, else in one of its own. Once a document of the range
+    /// was issued in the period, a jump forward leaves a gap for good, which holds back the closing of its month (S-03): it needs <paramref name="skipTo"/>.
     /// </summary>
-    /// <exception cref="BizException">At the field <c>Next</c>: <c>invalid</c>, <c>numbers_back</c>.</exception>
-    internal async Task SetNextAsync(string range, string pattern, DateOnly date, long next, CancellationToken ct)
+    /// <exception cref="BizException">At the field <c>Next</c>: <c>invalid</c>, <c>numbers_back</c>, <c>numbers_gap</c>.</exception>
+    internal async Task SetNextAsync(string range, string pattern, DateOnly date, long next, long? skipTo, CancellationToken ct)
     {
         if (next < 1)
         {
@@ -150,6 +152,14 @@ internal sealed class NumberService : INumbers
             if (next < current)
             {
                 await CheckBackAsync(range, pattern, date, next, current, ct);
+            }
+            else if (next > current && next != skipTo
+                && await _kernel.Set<Document>().AnyAsync(d => d.IssuedAt != null && d.NumberRange == range && (d.NumberPeriod == period || d.NumberPeriod == null), ct))
+            {
+                throw new BizException("numbers_gap", next - current == 1 ? "numbers.Error.Gap.One" : "numbers.Error.Gap", NumberPattern.Format(pattern, date, current), NumberPattern.Format(pattern, date, next - 1))
+                {
+                    Field = NextField,
+                };
             }
 
             if (next != current)

@@ -167,7 +167,7 @@
                 @foreach (var b in Model.Detail.Bookings)
                 {
                     <tr data-booking="@b.AllocationKind">
-                        <td class="mat-table__primary mat-nowrap" data-label="@L["payments.Column.Date"]"><a href="@PaymentView.Payment(b.PaymentId)">@PaymentView.Day(b.Date)</a></td>
+                        <td class="mat-table__primary mat-nowrap" data-label="@L["payments.Column.Date"]"><a href="@PaymentView.Payment(b.PaymentId)">@PaymentView.Day(b.PaidOn ?? b.Date)</a></td>
                         <td data-label="@L["payments.Column.Kind"]">@PaymentView.Kind(b.AllocationKind)@if (b.IsReversal || b.IsReversed) { <text> </text><span class="mat-pill">@L[b.IsReversal ? "payments.Kind.Reversal" : "payments.State.Reversed"]</span> }</td>
                         @if (family.Count > 1)
                         {

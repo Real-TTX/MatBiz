@@ -79,6 +79,7 @@ public static class SupplierInvoiceTypes
         AllowOver = true,
         PartnerNumberField = PurchasingDocuments.ExternalNumber,
         BookingDateField = PurchasingDocuments.ReceivedDate,
+        LateBookingField = PurchasingDocuments.BookedDate,
         CounterTypeId = counter,
         States =
         [
@@ -102,6 +103,7 @@ public static class SupplierInvoiceTypes
         [
             new(PurchasingDocuments.ExternalNumber, DocumentFieldType.Text, false, "purchasing.Field.ExternalNumber", OnlyThisDocument: true),
             new(PurchasingDocuments.ReceivedDate, DocumentFieldType.Date, false, "purchasing.Field.ReceivedDate", OnlyThisDocument: true),
+            new(PurchasingDocuments.BookedDate, DocumentFieldType.Date, false, "purchasing.Field.BookedDate", OnlyThisDocument: true, Fixed: true),
             new(PurchasingDocuments.OrderReference, DocumentFieldType.Text, false, "purchasing.Field.OrderReference", OnlyThisDocument: true),
             new(PurchasingDocuments.InvoiceReference, DocumentFieldType.Text, false, "purchasing.Field.InvoiceReference", OnlyThisDocument: true),
             new(PurchasingDocuments.Iban, DocumentFieldType.Text, false, "purchasing.Field.Iban"),

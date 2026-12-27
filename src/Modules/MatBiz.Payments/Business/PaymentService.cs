@@ -184,11 +184,18 @@ public sealed class PaymentService
         }
 
         var day = await _scope.BookingDayAsync(input.Date, ct);
+        if (input.PaidOn is { } paidOn && (source is null || paidOn > day || paidOn.Year < 2000))
+        {
+            // the day the money came is what the bank says, not what somebody types: a cash discount hangs on it
+            throw new BizException("invalid_paid_day", "payments.Error.PaidOn") { Field = nameof(PaymentInput.PaidOn) };
+        }
+
         var payment = new Payment
         {
             AppId = IdOf(input.Id),
             Kind = PaymentKind.Receipt,
             PaymentDate = day,
+            PaidOn = input.PaidOn == day ? null : input.PaidOn,
             Amount = input.Amount,
             Method = await MethodAsync(input.Method, ct),
             Reference = PaymentText.Clean(input.Reference, Payment.TextLength, nameof(PaymentInput.Reference)),
@@ -236,7 +243,7 @@ public sealed class PaymentService
             Db.Add(payment);
             foreach (var allocation in allocations)
             {
-                Settle(payment, families, items[allocation.ItemId], allocation, day);
+                Settle(payment, families, items[allocation.ItemId], allocation, payment.MoneyDay);
             }
 
             payment.Unallocated = payment.Amount - allocations.Sum(a => a.Amount);
@@ -281,7 +288,7 @@ public sealed class PaymentService
             Db.Add(payment);
             foreach (var allocation in allocations)
             {
-                Settle(payment, families, items[allocation.ItemId], allocation, origin.PaymentDate);
+                Settle(payment, families, items[allocation.ItemId], allocation, origin.MoneyDay);
             }
 
             origin.Unallocated -= wanted;
@@ -926,6 +933,7 @@ public sealed class PaymentService
                 Revision = p.Revision,
                 Kind = p.Kind,
                 Date = p.PaymentDate,
+                PaidOn = p.PaidOn,
                 Amount = p.Amount,
                 Fee = p.Fee,
                 NoticeId = _scope.SeesInvoices ? p.DunningNotice?.AppId : null,

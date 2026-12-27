@@ -1,9 +1,14 @@
 @model MatBiz.Contracts.Tax.IntegrityDto
-@* The points of a check of numbers and hashes with what they found. *@
+@using MatBiz.Web.Areas.Tax
+@* The points of a check of numbers and hashes with what they found. ViewData["Confirms"]: whether the one who looks may give a reason for what nobody can heal; ViewData["Moment"] writes a moment. *@
+@{
+    var confirms = ViewData["Confirms"] is true;
+    var moment = (Func<DateTime, string>)ViewData["Moment"]!;
+}
 <ul class="mat-itemlist">
     @foreach (var point in Model.Points)
     {
-        <li class="mat-item mat-item--wrap mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")" data-count="@point.Count">
+        <li class="mat-item mat-item--wrap mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")" data-count="@point.Count" data-confirmed="@point.Confirmed">
             <div class="mat-item__main">
                 <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@(point.Passed ? "ok" : "warn")">@UiHtml.Icon(point.Passed ? "check" : "alert")</span></span>
                 <span class="mat-item__body">
@@ -11,6 +16,10 @@
                     @foreach (var item in point.Items)
                     {
                         <span class="mat-item__text">@if (item.Href is { } href) { <a href="@href">@item.Text</a> } else { @item.Text }</span>
+                        @if (item.Reason is { } reason)
+                        {
+                            <span class="mat-item__text mat-muted" data-confirmation>@L["tax.Integrity.Confirm.By", item.ConfirmedBy ?? "MatBiz", moment(item.ConfirmedAt!.Value), reason]</span>
+                        }
                     }
                     @if (point.Items.Count > 0 && point.Count > point.Items.Count)
                     {
@@ -18,6 +27,10 @@
                     }
                 </span>
             </div>
+            @if (confirms && point.Items.Any(i => i.Confirm is not null))
+            {
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.ConfirmPage?run=@Model.Id&amp;code=@point.Code" data-confirm-findings>@L["tax.Integrity.Confirm"]</a>
+            }
         </li>
     }
 </ul>

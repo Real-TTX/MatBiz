@@ -6,6 +6,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Subscriptions;
+using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Subscriptions;
 using MatBiz.Domain.Tax;
@@ -133,7 +134,8 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
 
     /// <summary>
     /// The invoice of <paramref name="date"/>: the customer as it is now (name, addresses, tax case, terms), the date as its date, the period of the series as its
-    /// supply (always, for the rules of the e-invoice look at it), everything else from the template. The lines keep their ids, so a page finds them.
+    /// supply (always, for the rules of the e-invoice look at it), everything else from the template. The lines keep their ids, so a page finds them. When the month of
+    /// the date was closed meanwhile (S-03), the invoice is of today: nobody could choose another day here, and every later invoice would wait for it.
     /// </summary>
     public async Task<DocumentInput> InvoiceAsync(Subscription subscription, DateOnly date, CancellationToken ct)
     {
@@ -143,7 +145,7 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
         var taxCase = subscription.TaxCase ?? input.TaxCase;
         return input with
         {
-            DocumentDate = date,
+            DocumentDate = await services.GetRequiredService<IPeriodLocks>().IsLockedAsync(date, ct) ? await TodayAsync(ct) : date,
             SupplyDate = from,
             SupplyDateTo = to,
             DueDate = null,

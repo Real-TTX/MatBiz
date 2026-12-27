@@ -291,6 +291,9 @@ public sealed record DatevPayment
 
     public string? Text { get; init; }
 
+    /// <summary>The day the bank has booked the money when it is another one than <see cref="Date"/>: the posting text begins with it, for the line of the bank is found by it.</summary>
+    public DateOnly? PaidOn { get; init; }
+
     public required string Currency { get; init; }
 
     public IReadOnlyList<DatevPaymentLine> Lines { get; init; } = [];

@@ -94,7 +94,7 @@ public sealed class NumberRangeService
     /// <param name="revision">The revision of the company's pattern the caller saw; null checks nothing.</param>
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>; at the field <c>Pattern</c>
-    /// <c>invalid</c>; at the field <c>Next</c> <c>invalid</c> or <c>numbers_back</c>.</exception>
+    /// <c>invalid</c>; at the field <c>Next</c> <c>invalid</c>, <c>numbers_back</c> or <c>numbers_gap</c> (the jump leaves a gap: <see cref="NumberRangeInput.SkipTo"/>).</exception>
     public async Task<NumberRangeDto> SaveAsync(string key, NumberRangeInput input, long? revision = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -130,7 +130,7 @@ public sealed class NumberRangeService
             await _db.SaveChangesAsync(ct);
             if (input.Next is { } next)
             {
-                await _numbers.SetNextAsync(definition.Key, pattern, await _clock.TodayAsync(ct), next, ct);
+                await _numbers.SetNextAsync(definition.Key, pattern, await _clock.TodayAsync(ct), next, input.SkipTo, ct);
             }
 
             await tx.CommitAsync(ct);
@@ -155,11 +155,11 @@ public sealed class NumberRangeService
     }
 
     /// <summary>Lets the range go on at <paramref name="next"/> in the period of today, with the pattern the company counts with.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>; at the field <c>Next</c> <c>invalid</c> or <c>numbers_back</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>; at the field <c>Next</c> <c>invalid</c>, <c>numbers_back</c> or <c>numbers_gap</c>.</exception>
     public async Task<NumberRangeDto> SetNextAsync(string key, long next, CancellationToken ct = default)
     {
         var definition = RequireManage(key);
-        await _numbers.SetNextAsync(definition.Key, await _numbers.PatternAsync(definition, ct), await _clock.TodayAsync(ct), next, ct);
+        await _numbers.SetNextAsync(definition.Key, await _numbers.PatternAsync(definition, ct), await _clock.TodayAsync(ct), next, null, ct);
         return (await GetAsync(definition.Key, ct))!;
     }
 

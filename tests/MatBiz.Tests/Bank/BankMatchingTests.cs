@@ -327,20 +327,69 @@ public sealed class BankMatchingTests(BankFactory app)
     }
 
     [DatabaseFact]
-    public async Task A_locked_month_refuses_and_leaves_nothing_behind()
+    public async Task A_movement_of_a_closed_month_is_booked_today_and_counts_as_paid_on_its_day()
     {
         var (admin, account) = await app.BankAsync();
-        var invoice = await app.InvoiceForAsync(admin, 238m);
-        app.Locks[admin.CompanyId!.Value] = Today;
+        var may = new DateOnly(2026, 5, 28);
+        app.Locks[admin.CompanyId!.Value] = new DateOnly(2026, 5, 31);
 
-        // by itself it is only left for a person
-        var movement = await app.MoveAsync(admin, account.Id, 238m, "Rechnung " + invoice.Number);
-        Assert.Equal(BankTransactionState.Open, movement.State);
-        Assert.Equal("period_locked", await CodeAsync(() => app.MatchAsync(admin, async m => await m.AssignAsync(movement.Id, [await app.PartAsync(admin, invoice, 238m)]))));
-        Assert.Equal((0, 0), (await app.CountAsync(admin, Allocations), await app.CountAsync(admin, Payments)));
-        app.Locks.TryRemove(admin.CompanyId.Value, out _);
-        Assert.Equal(1, (await app.MatchAsync(admin, m => m.AutoMatchAsync())).Matched);
-        await app.AgreeAsync(admin, movement.Id);
+        // ten days for two percent: in time on the day of the bank, too late today
+        var invoice = await app.InvoiceForAsync(admin, 238m, change: d => d with { DocumentDate = new DateOnly(2026, 6, 1), CashDiscountPercent = 2m, CashDiscountDays = 5 });
+        await app.SetAutoAsync(admin, false);
+        var movement = await app.MoveAsync(admin, account.Id, 233.24m, "Rechnung " + invoice.Number, day: may);
+        var item = await app.ItemAsync(admin, invoice.Id);
+        var proposal = await app.MatchAsync(admin, m => m.ProposeAsync(movement.Id, [item.Item.Id]));
+        Assert.Equal((Today, 4.76m), (proposal.BookedOn, proposal.Items[0].SuggestedDiscount));
+        using var client = app.ClientAs(admin);
+        Assert.Contains(
+            "Mai 2026 ist festgeschrieben: Gebucht wird heute, als bezahlt gilt die Rechnung am 28.05.2026.",
+            System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"/bank/Assign?id={movement.Id}&item={item.Item.Id}")), StringComparison.Ordinal);
+
+        var done = await app.MatchAsync(admin, m => m.AssignAsync(movement.Id, [new BankAllocationInput { Id = Guid.CreateVersion7(), Kind = BankItemKind.Invoice, ItemId = item.Item.Id, Amount = 233.24m, Discount = 4.76m }]));
+        Assert.Equal((BankTransactionState.Matched, may), (done.State, done.BookingDate));
+        var payment = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().GetAsync(done.Allocations[0].PaymentId!.Value));
+        Assert.Equal((Today, may), (payment!.Date, payment.PaidOn));
+        var after = await app.ItemAsync(admin, invoice.Id);
+        Assert.Equal((0m, may), (after.Open, after.Item.PaidDate));
+        Assert.Equal(may, Assert.Single(after.Bookings, b => b.AllocationKind == AllocationKind.Payment).PaidOn);
+        Assert.Contains("28.05.2026", await client.GetStringAsync("/payments/Payments/Details?id=" + payment.Id), StringComparison.Ordinal);
+
+        // one of an open month says nothing of it
+        var open = await app.InvoiceForAsync(admin, 119m);
+        var now = await app.MoveAsync(admin, account.Id, 119m, "Rechnung " + open.Number);
+        Assert.Null((await app.MatchAsync(admin, async m => await m.ProposeAsync(now.Id, [(await app.ItemAsync(admin, open.Id)).Item.Id]))).BookedOn);
+    }
+
+    [DatabaseFact]
+    public async Task A_movement_of_a_closed_month_is_matched_by_itself_and_pays_a_supplier_too()
+    {
+        var (admin, account) = await app.BankAsync();
+        var may = new DateOnly(2026, 5, 28);
+        app.Locks[admin.CompanyId!.Value] = new DateOnly(2026, 5, 31);
+        var invoice = await app.InvoiceForAsync(admin, 238m);
+        var movement = await app.MoveAsync(admin, account.Id, 238m, "Rechnung " + invoice.Number, day: may);
+        Assert.Equal(BankTransactionState.Matched, movement.State);
+        var payment = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().GetAsync(movement.Allocations[0].PaymentId!.Value));
+        Assert.Equal((Today, may), (payment!.Date, payment.PaidOn));
+
+        var incoming = await app.IncomingAsync(admin, new SupplierPaper { Number = "S-28", Date = new DateOnly(2026, 6, 2) });
+        await app.SetAutoAsync(admin, false);
+        var paid = await app.MoveAsync(admin, account.Id, -238m, "S-28", day: may);
+        var open = await app.MatchAsync(admin, m => m.CandidatesAsync(paid.Id));
+        var done = await app.MatchAsync(admin, m => m.AssignAsync(paid.Id, [new BankAllocationInput { Id = Guid.CreateVersion7(), Kind = BankItemKind.Incoming, ItemId = open[0].ItemId, Amount = 238m }]));
+        Assert.Equal(BankTransactionState.Matched, done.State);
+        var booked = Assert.Single(await app.AsAsync(admin, sp => sp.GetRequiredService<IPayablesReader>().PaymentsAsync(Today, Today)));
+        Assert.Equal((incoming.Id, Today, may), (booked.InvoiceId, booked.Date, booked.PaidOn));
+    }
+
+    [DatabaseFact]
+    public async Task Nobody_types_the_day_the_bank_booked()
+    {
+        var (admin, _) = await app.BankAsync();
+        var invoice = await app.InvoiceForAsync(admin, 238m);
+        var item = await app.ItemAsync(admin, invoice.Id);
+        Assert.Equal("invalid_paid_day", await CodeAsync(() => app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().RecordAsync(
+            new PaymentInput { Date = Today, PaidOn = Today.AddDays(-20), Amount = 238m, Allocations = [new AllocationInput(item.Item.Id, 238m)] }))));
     }
 
     [DatabaseFact]

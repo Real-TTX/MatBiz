@@ -39,7 +39,8 @@ public enum PurchaseInvoiceDate
     Supply,
 
     /// <summary>
-    /// The day the tax counts (S-01, <see cref="ApprovedPurchaseInvoiceDto.TaxDay"/>): the day a paper of the supplier came in, and for a document of ours that cancels one the day of that paper.
+    /// The day the tax counts (S-01, <see cref="ApprovedPurchaseInvoiceDto.TaxDay"/>): the day a paper of the supplier came in, or the one it was approved on when that month was closed by then
+    /// (<see cref="ApprovedPurchaseInvoiceDto.BookedDate"/>), and for a document of ours that cancels one the day of that paper.
     /// </summary>
     TaxDay,
 }
@@ -80,6 +81,9 @@ public sealed record ApprovedPurchaseInvoiceDto
 
     /// <summary>The day it came in.</summary>
     public DateOnly? ReceivedDate { get; init; }
+
+    /// <summary>The day it was booked because the month it came in was closed by then (S-03); null for one that was booked on time.</summary>
+    public DateOnly? BookedDate { get; init; }
 
     /// <summary>The day that puts it into a period of the VAT return (<see cref="PurchaseInvoiceDate.TaxDay"/>).</summary>
     public DateOnly TaxDay { get; init; }

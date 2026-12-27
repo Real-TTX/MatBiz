@@ -36,9 +36,13 @@
                             <span class="mat-muted">@L["tax.Lock.Checked", Model.Moment(done.RanAt), TaxView.Documents(done.Documents)]</span>
                         }
                     </div>
+                    @if (next.Start is { } start)
+                    {
+                        <div class="mat-card__body"><div class="mat-alert mat-alert--warning" role="status" id="tax-lock-start">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Lock.Start", start.Text, TaxView.Day(start.Day)]@if (start.Href is { } href) { <text> </text><a href="@href">@L["tax.Lock.Start.Open"]</a> }</div></div></div>
+                    }
                     @if (next.Check is { } check)
                     {
-                        <partial name="_Integrity" model="check" />
+                        <partial name="_Integrity" model="check" view-data='new ViewDataDictionary(ViewData) { ["Confirms"] = Model.Confirms, ["Moment"] = (Func<DateTime, string>)Model.Moment }' />
                     }
                     @if (!next.IsOver)
                     {
@@ -59,7 +63,7 @@
                             {
                                 <form method="post" asp-page-handler="Lock" id="tax-lock-form">
                                     <input type="hidden" name="Month" value="@period" />
-                                    <button type="submit" class="mat-btn mat-btn--primary" data-confirm="@L["tax.Lock.Confirm", TaxView.Period(period)]">@UiHtml.Icon("lock")<span>@L["tax.Lock.Action"]</span></button>
+                                    <button type="submit" class="mat-btn mat-btn--primary" data-confirm="@L["tax.Lock.Confirm", TaxView.Period(period)]" data-confirm-ok="@L["tax.Lock.Confirm.Ok"]">@UiHtml.Icon("lock")<span>@L["tax.Lock.Action"]</span></button>
                                 </form>
                             }
                         </div>
@@ -80,20 +84,44 @@
         @if (Model.Last is not null)
         {
             <div class="mat-col-12 mat-col-lg-4 mat-stack">
-                <section class="mat-card mat-anchor" id="tax-lock-verify" data-passed="@(Model.Verification is null ? null : Model.Verification.Passed ? "true" : "false")">
+                <section class="mat-card mat-anchor" id="tax-lock-verify" data-passed="@(Model.Verification is null ? null : Model.Verification.Passed ? "true" : "false")" data-files="@(Model.Verification is null ? null : Model.Verification.FilesPassed ? "true" : "false")">
                     <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Lock.Verify.Title"]</h2></div>
-                    @if (Model.Verification is { Passed: false, Year: { } year, Month: { } month } broken)
-                    {
-                        <div class="mat-card__body mat-stack">
-                            <div class="mat-alert mat-alert--warning" role="status">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Lock.Verify.Broken", TaxView.Month(year, month)]</div></div>
-                            <p class="mat-muted">@L["tax.Lock.Verify.Count", broken.Documents, broken.Found]</p>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="mat-card__body"><p class="mat-muted">@L[Model.Verification is null ? "tax.Lock.Verify.Text" : "tax.Lock.Verify.Ok"]</p></div>
-                    }
-                    <div class="mat-card__foot"><a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage?verify=true#tax-lock-verify" id="tax-lock-verify-run">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify"]</span></a></div>
+                    <div class="mat-card__body mat-stack">
+                        @if (Model.Verification is not { } found)
+                        {
+                            <p class="mat-muted">@L["tax.Lock.Verify.Text"]</p>
+                        }
+                        else
+                        {
+                            if (found is { Passed: false, Year: { } year, Month: { } month })
+                            {
+                                <div class="mat-alert mat-alert--warning" role="status">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Lock.Verify.Broken", TaxView.Month(year, month)]</div></div>
+                                <p class="mat-muted">@L["tax.Lock.Verify.Count", found.Documents, found.Found]</p>
+                            }
+                            if (found is { FilesPassed: false, FilesYear: { } filesYear, FilesMonth: { } filesMonth })
+                            {
+                                <div class="mat-alert mat-alert--warning" role="status" data-files-missing="@found.FilesCount">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[found.FilesCount == 1 ? "tax.Lock.Verify.Files.One" : "tax.Lock.Verify.Files.Many", TaxView.Month(filesYear, filesMonth), found.FilesCount]</div></div>
+                            }
+                            if (Model.VerifiedUntil is { } until)
+                            {
+                                <p class="mat-muted" data-verified-until>@L["tax.Lock.Verify.Until", TaxView.Month(until.Year, until.Month)]</p>
+                            }
+                            else if (found is { Passed: true, FilesPassed: true })
+                            {
+                                <p class="mat-muted">@(Model.VerifyFrom is { } from ? L["tax.Lock.Verify.OkFrom", TaxView.Month(from.Year, from.Month)] : L["tax.Lock.Verify.Ok"])</p>
+                            }
+                        }
+                    </div>
+                    <div class="mat-card__foot">
+                        @if (Model.Verification is { NextYear: { } nextYear, NextMonth: { } nextMonth })
+                        {
+                            <a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage?verify=true&amp;from=@($"{nextYear:0000}-{nextMonth:00}")#tax-lock-verify" id="tax-lock-verify-next">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify.Continue"]</span></a>
+                        }
+                        else
+                        {
+                            <a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage?verify=true#tax-lock-verify" id="tax-lock-verify-run">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify"]</span></a>
+                        }
+                    </div>
                 </section>
             </div>
         }

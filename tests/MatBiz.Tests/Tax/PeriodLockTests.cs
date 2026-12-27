@@ -88,23 +88,63 @@ public sealed class PeriodLockTests(TaxFactory app)
         var refused = await Assert.ThrowsAsync<Contracts.BizException>(() => BookAsync(InMay(31)));
         Assert.Equal(("period_locked", "MovementDate"), (refused.Code, refused.Field));
         await BookAsync(new DateOnly(2026, 6, 1));
+
+        // what happened elsewhere and waited for the stock (a sale of the till) is booked today instead of never
+        var till = await app.AsAsync(admin, sp => sp.GetRequiredService<Contracts.Stock.IStockBooking>().BookAsync(
+            new Contracts.Stock.StockSource("pos.receipt", Guid.CreateVersion7(), "K-1") { Date = InMay(30) }, "out", [new Contracts.Stock.StockBookingLine(item, -1m)]));
+        var movement = await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Stock.Data.StockDbContext>().StockMovement.SingleAsync(m => m.AppId == till.MovementIds[0]));
+        Assert.Equal((true, Today), (till.Booked, movement.MovementDate));
     }
 
     [DatabaseFact]
-    public async Task A_voucher_of_a_purchase_from_a_person_stays_when_its_month_is_locked()
+    public async Task A_voucher_of_a_purchase_from_a_person_can_be_taken_back_after_its_month_was_closed()
     {
         var company = await app.UsedCompanyAsync();
         var admin = TestActors.Admin(company);
         var piece = await app.SinglePieceAsync(admin, "Thorens TD 160", 449m);
         var voucher = await app.BuyAsync(admin, piece, 249m, InMay(12));
-        await app.LockAsync(admin, PeriodKit.May);
-        Assert.Equal("period_locked", await InvoicingFactory.CodeAsync(() => app.ActAsync(admin, voucher, "cancel", "Falsch")));
-        Assert.Equal(DocumentPhase.Issued, (await app.GetAsync(admin, voucher.Id)).Phase);
 
-        // one of an open month can be taken back as before
-        var other = await app.SinglePieceAsync(admin, "Dual 1019", 199m);
-        var open = await app.BuyAsync(admin, other, 99m);
-        Assert.Equal(DocumentPhase.Cancelled, (await app.ActAsync(admin, open, "cancel", "Falsch")).Phase);
+        // another piece is bought and sold in May: that margin is what May says
+        var sold = await app.SinglePieceAsync(admin, "Dual 1019", 199m);
+        var bought = await app.BuyAsync(admin, sold, 99m, InMay(12));
+        var sale = await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [sold], d => d with { DocumentDate = InMay(20), SupplyDate = InMay(20) });
+        await app.IssueAsync(admin, sale);
+        await PaymentsFactoryDispatchAsync();
+        var closed = await app.LockAsync(admin, PeriodKit.May);
+        var before = await StateAsync();
+
+        var cancelled = await app.ActAsync(admin, voucher, "cancel", "Verk\u00e4ufer ist zur\u00fcckgetreten");
+        await PaymentsFactoryDispatchAsync();
+        Assert.Equal((DocumentPhase.Cancelled, InMay(12), voucher.Number), (cancelled.Phase, cancelled.DocumentDate, cancelled.Number));
+
+        // person, day and reason are in the log; the digest, the margins, the tax and what goes to DATEV are what they were
+        var entry = await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Set<AuditLog>().AsNoTracking()
+            .Where(a => a.CompanyId == company && a.RecordId == voucher.Id).OrderByDescending(a => a.Id).ToListAsync());
+        Assert.Contains(entry, a => a.ActorId == TestActors.AdminId && DateOnly.FromDateTime(a.At) == Today && ((a.Summary ?? string.Empty) + a.Changes).Contains("zur\u00fcckgetreten", StringComparison.Ordinal));
+        Assert.True(await app.LocksAsync(admin, l => l.VerifyAsync()) is { Passed: true, FilesPassed: true });
+        Assert.Equal(before, await StateAsync());
+        Assert.Equal(3, closed.Documents);
+
+        // of a piece that is sold the purchase stays: its margin stands on it
+        Assert.Equal("used_piece_sold", await InvoicingFactory.CodeAsync(() => app.ActAsync(admin, bought, "cancel", "Falsch")));
+
+        async Task<string> StateAsync()
+        {
+            var parts = new List<object>();
+            foreach (var month in new[] { TaxFactory.May, June })
+            {
+                parts.Add((await app.ReturnAsync(admin, month)).Fields.Where(f => f.Base != 0m || f.Tax != 0m).Select(f => $"{f.Key} {f.Base} {f.Tax}"));
+                var range = new Contracts.Tax.DatevRange(month.From, month.To);
+                var preview = await app.AsAsync(admin, sp => sp.GetRequiredService<DatevExportService>().PreviewAsync(range));
+                parts.Add(new { preview.Records, preview.Bookings });
+                var book = await app.MarginAsync(admin, m => m.TotalsAsync(new Contracts.Used.MarginQuery(month.From, month.To)));
+                parts.Add(new { book.Margin, book.MarginVat });
+            }
+
+            return System.Text.Json.JsonSerializer.Serialize(parts);
+        }
+
+        Task PaymentsFactoryDispatchAsync() => MatBiz.Tests.Payments.PaymentsFactory.DispatchAsync(app);
     }
 
     [DatabaseFact]

@@ -72,6 +72,9 @@ public static class BankView
     /// <summary>A day; a dash for none.</summary>
     public static string Day(DateOnly? day) => DocumentFormat.Date(day, Language);
 
+    /// <summary>The month of a day in words.</summary>
+    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", Kernel.Home.HomeClock.CultureOf(Language));
+
     /// <summary>Where a movement stands, and its pill.</summary>
     public static (string Label, string Css) State(BankTransactionDto movement)
     {

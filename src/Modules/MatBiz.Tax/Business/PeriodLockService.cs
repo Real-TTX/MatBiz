@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Records;
@@ -24,6 +25,12 @@ public sealed class PeriodLockService
 {
     /// <summary>The kind of the record in the audit log.</summary>
     public const string RecordType = "tax.periodLock";
+
+    /// <summary>How long one call of <see cref="VerifyAsync(PeriodLockInput?, CancellationToken)"/> reads: after the month it is at then, it answers and says where to go on.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
+    /// <summary>How far back the first closing may begin before the page asks whether the year is right.</summary>
+    private const int UsualMonths = 24;
 
     private readonly TaxScope _scope;
     private readonly IntegrityService _integrity;
@@ -62,10 +69,14 @@ public sealed class PeriodLockService
 
         var last = month.AddMonths(1).AddDays(-1);
         var check = await _integrity.LastAsync(month, last, ct);
+        var today = await _scope.TodayAsync(ct);
         return new NextPeriodDto
         {
-            Year = month.Year, Month = month.Month, IsOver = await _scope.TodayAsync(ct) > last, Check = check,
+            Year = month.Year, Month = month.Month, IsOver = today > last, Check = check,
             IsOutdated = check is not null && check.Documents != await CountAsync(month, last, ct),
+            Start = month < new DateOnly(today.Year, today.Month, 1).AddMonths(-UsualMonths) && !await _scope.Db.PeriodLock.AnyAsync(ct) && await FirstAsync(ct) is { } first
+                ? new PeriodStartDto(first.Number ?? _scope.T("tax.Integrity.NoNumber"), first.Day, await _scope.HrefAsync(first.TypeId, first.Id, ct))
+                : null,
         };
     }
 
@@ -141,32 +152,53 @@ public sealed class PeriodLockService
         return Dto(row);
     }
 
-    /// <summary>Works out the digests of all closed months again, the oldest first, and names the first one that no longer fits.</summary>
+    /// <summary>
+    /// Works out the digests of the closed months again, the oldest first, and names the first one that no longer fits; beside it the first one with a missing or changed file. With many documents one call
+    /// does not read them all: it answers with the month to go on with.
+    /// </summary>
+    /// <param name="from">The month to go on with (<see cref="LockVerificationDto.NextMonth"/> of the answer before); null for the first one.</param>
+    /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public async Task<LockVerificationDto> VerifyAsync(CancellationToken ct = default)
+    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from = null, CancellationToken ct = default) => VerifyAsync(from, Patience, ct);
+
+    internal async Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, TimeSpan patience, CancellationToken ct)
     {
         _integrity.DemandCheck();
         var rows = await _scope.Db.PeriodLock.AsNoTracking().OrderBy(l => l.Year).ThenBy(l => l.Month).ToListAsync(ct);
         var company = (await _scope.CompanyAsync(ct)).Id;
-        var previous = string.Empty;
-        foreach (var row in rows)
+        var result = new LockVerificationDto { Passed = true, Months = rows.Count };
+        var clock = Stopwatch.StartNew();
+        for (var i = from is null ? 0 : Math.Max(0, rows.FindIndex(r => (r.Year, r.Month) == (from.Year, from.Month))); i < rows.Count; i++)
         {
+            // a month before the first one of this call was held against its own digest by the call before
+            var (row, previous) = (rows[i], i == 0 ? string.Empty : rows[i - 1].Digest);
             var month = new DateOnly(row.Year, row.Month, 1);
             using var digest = new PeriodDigest(company, row.Year, row.Month, previous);
             var pass = new PeriodPass(_scope);
-            await pass.DigestAsync(month, month.AddMonths(1).AddDays(-1), digest, ct);
-
-            // the currency of the company may have been changed since: the sums are those of the one the month was closed with
-            var found = digest.Finish(row.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency);
-            if (found != row.Digest || row.PreviousDigest != previous || row.Documents != pass.Documents || row.Net != pass.Net || row.Tax != pass.Tax || row.Gross != pass.Gross)
+            await pass.DigestAsync(month, month.AddMonths(1).AddDays(-1), row.Currency, digest, ct);
+            if (result.Passed && (digest.Finish(row.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency) != row.Digest || row.PreviousDigest != previous
+                || row.Documents != pass.Documents || row.Net != pass.Net || row.Tax != pass.Tax || row.Gross != pass.Gross))
             {
-                return new LockVerificationDto { Passed = false, Months = rows.Count, Year = row.Year, Month = row.Month, Documents = row.Documents, Found = pass.Documents };
+                result = result with { Passed = false, Year = row.Year, Month = row.Month, Documents = row.Documents, Found = pass.Documents };
             }
 
-            previous = row.Digest;
+            if (result.FilesPassed && pass.MissingFiles > 0)
+            {
+                result = result with { FilesPassed = false, FilesYear = row.Year, FilesMonth = row.Month, FilesCount = pass.MissingFiles };
+            }
+
+            if (!result.Passed && !result.FilesPassed)
+            {
+                break;
+            }
+
+            if (clock.Elapsed >= patience && i + 1 < rows.Count)
+            {
+                return result with { NextYear = rows[i + 1].Year, NextMonth = rows[i + 1].Month };
+            }
         }
 
-        return new LockVerificationDto { Passed = true, Months = rows.Count };
+        return result;
     }
 
     /// <summary>The first day of the month that is closed next; null while nothing was issued.</summary>
@@ -177,9 +209,14 @@ public sealed class PeriodLockService
             return new DateOnly(last.Year, last.Month, 1).AddMonths(1);
         }
 
+        return await FirstAsync(ct) is { } first ? new DateOnly(first.Day.Year, first.Day.Month, 1) : null;
+    }
+
+    private async Task<ArchivedFirst?> FirstAsync(CancellationToken ct)
+    {
         using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
         {
-            return await _scope.Services.GetRequiredService<IDocumentArchive>().FirstDayAsync(ct) is { } first ? new DateOnly(first.Year, first.Month, 1) : null;
+            return await _scope.Services.GetRequiredService<IDocumentArchive>().FirstAsync(ct);
         }
     }
 

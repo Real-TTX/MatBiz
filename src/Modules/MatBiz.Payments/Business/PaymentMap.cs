@@ -12,6 +12,8 @@ internal static class PaymentMap
         Id = payment.AppId,
         Kind = payment.Kind,
         Date = payment.PaymentDate,
+        PaidOn = payment.PaidOn,
+        Reason = payment.Reason,
         BookedAt = payment.CreateDate == default ? null : payment.CreateDate,
         Amount = payment.Amount,
         Fee = payment.Fee,

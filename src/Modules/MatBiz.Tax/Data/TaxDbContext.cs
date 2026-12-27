@@ -40,6 +40,8 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
 
     public DbSet<IntegrityRun> IntegrityRun => Set<IntegrityRun>();
 
+    public DbSet<IntegrityConfirmation> IntegrityConfirmation => Set<IntegrityConfirmation>();
+
     public DbSet<ProcedureText> ProcedureText => Set<ProcedureText>();
 
     public DbSet<ProcedureVersion> ProcedureVersion => Set<ProcedureVersion>();
@@ -52,7 +54,7 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted))
         {
-            if (entry.Entity is Models.ReturnEntry or Models.CaseNote or Models.DatevParty or Models.DatevExport or Models.DatevExportItem or Models.PeriodLock or Models.IntegrityRun or Models.ProcedureVersion
+            if (entry.Entity is Models.ReturnEntry or Models.CaseNote or Models.DatevParty or Models.DatevExport or Models.DatevExportItem or Models.PeriodLock or Models.IntegrityRun or Models.IntegrityConfirmation or Models.ProcedureVersion
                 || (entry.Entity is Models.AuditExport && (entry.State == EntityState.Deleted || entry.OriginalValues.GetValue<Contracts.Tax.AuditExportState>(nameof(Models.AuditExport.State)) is Contracts.Tax.AuditExportState.Done or Contracts.Tax.AuditExportState.Failed))
                 || (entry.Entity is Models.Return && (entry.State == EntityState.Deleted || entry.Properties.Any(p => p.IsModified && !Changeable.Contains(p.Metadata.Name, StringComparer.Ordinal)))))
             {
@@ -131,6 +133,23 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
             e.HasIndex(x => new { x.CompanyId, x.RanAt });
             e.Property(x => x.RanByName).HasMaxLength(Models.PeriodLock.NameLength);
             e.Property(x => x.Findings).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<IntegrityConfirmation>(e =>
+        {
+            // two who confirm at once: the lock lets one wait, the index holds whatever happens
+            e.HasIndex(x => new { x.CompanyId, x.Code, x.Detail, x.DocumentAppId, x.First, x.Last }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Day });
+            e.Property(x => x.Code).HasMaxLength(Models.IntegrityConfirmation.CodeLength);
+            e.Property(x => x.Detail).HasMaxLength(Models.IntegrityConfirmation.CodeLength);
+            e.Property(x => x.TypeId).HasMaxLength(Models.IntegrityConfirmation.TypeLength);
+            e.Property(x => x.DocumentNumber).HasMaxLength(Models.IntegrityConfirmation.NumberLength);
+            e.Property(x => x.NumberRange).HasMaxLength(Models.IntegrityConfirmation.TypeLength);
+            e.Property(x => x.NumberPeriod).HasMaxLength(Models.IntegrityConfirmation.CodeLength);
+            e.Property(x => x.First).HasMaxLength(Models.IntegrityConfirmation.NumberLength);
+            e.Property(x => x.Last).HasMaxLength(Models.IntegrityConfirmation.NumberLength);
+            e.Property(x => x.File).HasMaxLength(Models.IntegrityConfirmation.NumberLength);
+            e.Property(x => x.Reason).HasMaxLength(Models.IntegrityConfirmation.ReasonLength);
+            e.Property(x => x.ConfirmedByName).HasMaxLength(Models.PeriodLock.NameLength);
         });
         modelBuilder.Entity<ProcedureText>(e =>
         {

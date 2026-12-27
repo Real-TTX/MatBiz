@@ -199,7 +199,8 @@ public sealed class TaxApi : IModuleApi
             .RequireRight(TaxModule.Lock)
             .Produces<PeriodLockDto>();
 
-        module.MapGet("/locks/verify", (PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await locks.VerifyAsync(ct))))
+        module.MapGet("/locks/verify", (int? year, int? month, PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await locks.VerifyAsync(year is { } y && month is { } m ? new PeriodLockInput(y, m) : null, ct))))
             .RequireRight(TaxModule.Read)
             .Produces<LockVerificationDto>();
 
@@ -211,6 +212,15 @@ public sealed class TaxApi : IModuleApi
             Results.Ok(await integrity.RunsAsync(new PageQuery(page ?? 1, pageSize ?? PageQuery.DefaultPageSize), ct))))
             .RequireRight(TaxModule.Read)
             .Produces<PageResult<IntegrityDto>>();
+
+        module.MapPost("/integrity/confirmations", (IntegrityConfirmInput input, IntegrityService integrity, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await integrity.ConfirmAsync(input, ct))))
+            .RequireRight(TaxModule.Lock)
+            .Produces<IReadOnlyList<IntegrityConfirmationDto>>();
+
+        module.MapGet("/integrity/confirmations", (DateOnly from, DateOnly to, IntegrityService integrity, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await integrity.ConfirmationsAsync(from, to, ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IReadOnlyList<IntegrityConfirmationDto>>();
 
         module.MapGet("/retention", (RetentionService retention, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await retention.OverviewAsync(ct))))
             .RequireRight(TaxModule.Read)

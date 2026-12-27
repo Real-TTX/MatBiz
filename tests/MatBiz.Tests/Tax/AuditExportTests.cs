@@ -172,6 +172,26 @@ public sealed class AuditExportTests(TaxFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_payments_of_an_export_say_why_one_was_taken_back_and_where_an_allocation_came_from()
+    {
+        var (company, admin, contact) = await StartAsync();
+        var (first, second) = (await app.InvoiceOnAsync(admin, contact, InMay(4), 100m), await app.InvoiceOnAsync(admin, contact, InMay(5), 100m));
+        var (origin, back) = await app.AsAsync(admin, async sp =>
+        {
+            var (payments, items) = (sp.GetRequiredService<MatBiz.Payments.Business.PaymentService>(), sp.GetRequiredService<MatBiz.Payments.Business.OpenItemService>());
+            var one = (await items.ForDocumentAsync(first.Id))!.Item.Id;
+            var two = (await items.ForDocumentAsync(second.Id))!.Item.Id;
+            var paid = await payments.RecordAsync(new Contracts.Payments.PaymentInput { Date = InMay(10), Amount = 238m, Allocations = [new Contracts.Payments.AllocationInput(one, 119m)] });
+            await payments.AllocateAsync(paid.Id, new Contracts.Payments.AllocateInput([new Contracts.Payments.AllocationInput(two, 119m)], InMay(11)));
+            return (paid.Id, (await payments.ReverseAsync(paid.Id, new Contracts.Payments.ReverseInput("Doppelt gebucht", InMay(12)))).Id);
+        });
+        using var zip = await app.ZipAsync(admin, (await app.ExportMayAsync(company, admin)).Id);
+        var table = zip.Table("payments");
+        Assert.Contains(origin.ToString(), table.Column("OriginId"));
+        Assert.Equal("Doppelt gebucht", table.Column("Reason")[table.Column("PaymentId").IndexOf(back.ToString())]);
+    }
+
+    [DatabaseFact]
     public async Task The_export_holds_the_original_of_a_supplier_and_names_what_is_broken()
     {
         var (company, admin, contact) = await StartAsync();
@@ -310,6 +330,16 @@ public sealed class AuditExportTests(TaxFactory app)
         Assert.DoesNotContain(TaxModule.Lock, role.Rights);
         Assert.DoesNotContain(TaxModule.Manage, role.Rights);
         Assert.Contains("invoicing.read", role.Rights);
+
+        // the movements of the bank and the history of the records too; staff, automations and mails stay closed
+        Assert.Contains(Contracts.Bank.BankRights.Read, role.Rights);
+        Assert.Contains(KernelRights.AuditRead, role.Rights);
+        Assert.DoesNotContain(role.Rights, r => r.StartsWith("people.", StringComparison.Ordinal) || r.StartsWith("automation", StringComparison.Ordinal) || r.StartsWith("mail.", StringComparison.Ordinal));
+        using (var english = app.ClientAs(admin with { Language = "en" }))
+        {
+            Assert.Contains("It does not see staff, automations or mails.", await english.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
+        }
+
         Assert.DoesNotContain(role.Rights, r => r.EndsWith(".write", StringComparison.Ordinal) || r.EndsWith(".issue", StringComparison.Ordinal));
         Assert.Equal("forbidden", await InvoicingFactory.CodeAsync(() => app.AuditAsync(TestActors.Person(company, TaxModule.Read, TaxModule.Audit), a => a.MakeRoleAsync())));
     }
@@ -370,7 +400,7 @@ public sealed class AuditExportTests(TaxFactory app)
         var (company, admin, contact) = await StartAsync();
         await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
         await app.LockAsync(admin, PeriodKit.May);
-        string[] pages = ["/tax/Locks?verify=true", "/tax/Retention", "/tax/Procedure", "/tax/ProcedureText?section=control", "/tax/AuditExport"];
+        string[] pages = ["/tax/Locks?verify=true", "/tax/Retention", "/tax/Procedure", "/tax/ProcedureText?section=control", "/tax/AuditExport", "/tax/Confirm?run=" + (await app.CheckMayAsync(admin)).Id + "&code=numbers"];
         foreach (var language in new[] { "de", "en" })
         {
             using var client = app.ClientAs(admin with { Language = language });
@@ -385,7 +415,7 @@ public sealed class AuditExportTests(TaxFactory app)
 
         using var reader = app.ClientAs(TestActors.Person(company, TaxModule.Read));
         var opened = await Task.WhenAll(pages.Select(async p => (await reader.GetAsync(p)).StatusCode == HttpStatusCode.OK));
-        Assert.Equal([true, true, false, false, false], opened);
+        Assert.Equal([true, true, false, false, false, false], opened);
 
         // who only reads the tax sees which months are closed, and no button
         var locks = await reader.GetStringAsync("/tax/Locks");

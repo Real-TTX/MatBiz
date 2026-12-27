@@ -33,6 +33,9 @@ public sealed class ProcedureService
     /// <summary>The kind of a version in the audit log.</summary>
     public const string RecordType = "tax.procedureVersion";
 
+    /// <summary>How many confirmed findings it names, the newest first.</summary>
+    private const int MostConfirmations = 50;
+
     private const string Company = "company";
     private const string Backup = "backup";
     private const string Control = "control";
@@ -249,7 +252,7 @@ public sealed class ProcedureService
             [P(key)],
             [Table([_scope.T("tax.Procedure.Column.What"), _scope.T("tax.Procedure.Column.Years")], _retention.Rules().Select(r => (IReadOnlyList<string>)[r.Label, r.Years.ToString(CultureInfo.InvariantCulture)]))],
             false),
-        "periods" => ([await PeriodsAsync(ct)], [], false),
+        "periods" => await PeriodsAsync(ct),
         _ => ([], [], true),
     };
 
@@ -351,12 +354,37 @@ public sealed class ProcedureService
             false);
     }
 
-    private async Task<string> PeriodsAsync(CancellationToken ct)
+    /// <summary>The last closed month, and what somebody confirmed instead of healing it: an auditor reads the reason here.</summary>
+    private async Task<(IReadOnlyList<string>, IReadOnlyList<ProcedureTableDto>, bool)> PeriodsAsync(CancellationToken ct)
     {
         var last = await _scope.Db.PeriodLock.AsNoTracking().OrderByDescending(l => l.Year).ThenByDescending(l => l.Month).FirstOrDefaultAsync(ct);
-        return last is null
-            ? _scope.T("tax.Procedure.periods.None")
-            : _scope.T("tax.Procedure.periods.Text", new DateOnly(last.Year, last.Month, 1).ToString("MMMM yyyy", HomeClock.CultureOf(_scope.Language)), last.Digest);
+        List<string> paragraphs =
+        [
+            last is null
+                ? _scope.T("tax.Procedure.periods.None")
+                : _scope.T("tax.Procedure.periods.Text", new DateOnly(last.Year, last.Month, 1).ToString("MMMM yyyy", HomeClock.CultureOf(_scope.Language)), last.Digest),
+        ];
+        var count = await _scope.Db.IntegrityConfirmation.CountAsync(ct);
+        if (count == 0)
+        {
+            return (paragraphs, [], false);
+        }
+
+        var confirmed = await _scope.Db.IntegrityConfirmation.AsNoTracking().OrderByDescending(c => c.Id).Take(MostConfirmations).ToListAsync(ct);
+        paragraphs.Add(count > confirmed.Count ? _scope.T("tax.Procedure.periods.ConfirmedMore", confirmed.Count, count) : _scope.T("tax.Procedure.periods.Confirmed"));
+        return (
+            paragraphs,
+            [
+                Table(
+                    [_scope.T("tax.Procedure.Column.Finding"), _scope.T("tax.Procedure.Column.Confirmed"), _scope.T("tax.Integrity.Confirm.Reason")],
+                    confirmed.Select(c => (IReadOnlyList<string>)
+                    [
+                        IntegrityService.What(_scope, c),
+                        Day(DateOnly.FromDateTime(HomeClock.Local(DateTime.SpecifyKind(c.ConfirmedAt, DateTimeKind.Utc), _scope.Actor.TimeZone))) + ", " + (c.ConfirmedByName ?? "MatBiz"),
+                        c.Reason,
+                    ])),
+            ],
+            false);
     }
 
     internal static ProcedureVersionDto Dto(ProcedureVersion row) => new()

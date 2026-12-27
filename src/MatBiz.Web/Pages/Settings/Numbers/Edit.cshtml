@@ -27,6 +27,10 @@
                 <p class="mat-field__hint">@L["numbers.DefaultPattern", range.DefaultPattern]</p>
             </div>
             <mat-field name="Next" kind="number" label="@L["numbers.Field.Next"]" hint="@L["numbers.Field.Next.Hint", range.NextCounter]" value="@Model.Next?.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="1" mono />
+            @if (Model.AsksToSkip)
+            {
+                <label class="mat-check mat-field--full" id="number-skip"><input type="checkbox" name="SkipTo" value="@Model.Next?.ToString(System.Globalization.CultureInfo.InvariantCulture)" /><span class="mat-check__text">@L["numbers.Skip"]</span></label>
+            }
         </div>
     </div>
     <mat-buttons save="@L["numbers.Save"]" back="/Settings/Numbers">

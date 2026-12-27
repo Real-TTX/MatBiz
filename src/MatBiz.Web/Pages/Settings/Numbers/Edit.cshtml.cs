@@ -28,6 +28,13 @@ public sealed class EditModel(IBizHost host, NumberRangeService numbers) : UiPag
     [BindProperty]
     public long? Next { get; set; }
 
+    /// <summary>The jump the person agreed to: another one is asked about again.</summary>
+    [BindProperty]
+    public long? SkipTo { get; set; }
+
+    /// <summary>Whether the person has to agree before numbers are left out for good.</summary>
+    public bool AsksToSkip { get; private set; }
+
     [BindProperty]
     public long? Revision { get; set; }
 
@@ -61,10 +68,11 @@ public sealed class EditModel(IBizHost host, NumberRangeService numbers) : UiPag
         try
         {
             newPeriod = Next is null && (await numbers.ExampleAsync(Range.Key, Pattern, null, ct)).NewPeriod;
-            saved = await numbers.SaveAsync(Range.Key, new NumberRangeInput(Pattern ?? string.Empty, Next), Revision, ct);
+            saved = await numbers.SaveAsync(Range.Key, new NumberRangeInput(Pattern ?? string.Empty, Next, SkipTo), Revision, ct);
         }
         catch (BizException ex)
         {
+            AsksToSkip = ex.Code == "numbers_gap";
             AddError(ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
             Example = await numbers.ExampleAsync(Range.Key, Pattern, Next, ct);
             return Page();

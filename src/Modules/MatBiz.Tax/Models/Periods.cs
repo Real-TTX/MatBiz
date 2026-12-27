@@ -59,6 +59,61 @@ internal sealed class IntegrityRun : CompanyEntity, INotInChangeLog, INotAudited
     public string Findings { get; set; } = "[]";
 }
 
+/// <summary>A finding of the check somebody confirmed with a reason (table <c>tax.IntegrityConfirmation</c>, S-03). It says exactly what it is about. Never changed, never deleted.</summary>
+internal sealed class IntegrityConfirmation : CompanyEntity, INotInChangeLog, INotAudited
+{
+    public const int CodeLength = 20;
+
+    public const int TypeLength = 100;
+
+    public const int NumberLength = 200;
+
+    public const int ReasonLength = 1000;
+
+    /// <summary><see cref="IntegrityCodes.Numbers"/> or <see cref="IntegrityCodes.Papers"/>.</summary>
+    public string Code { get; set; } = string.Empty;
+
+    public string Detail { get; set; } = string.Empty;
+
+    /// <summary>The document it was found at.</summary>
+    public Guid DocumentAppId { get; set; }
+
+    public string TypeId { get; set; } = string.Empty;
+
+    public string? DocumentNumber { get; set; }
+
+    /// <summary>The day that document was booked.</summary>
+    public DateOnly Day { get; set; }
+
+    public string? NumberRange { get; set; }
+
+    public string? NumberPeriod { get; set; }
+
+    /// <summary>The counters of the numbers, which stay when the pattern of the range changes; null for numbers from before they were stored.</summary>
+    public long? FirstCounter { get; set; }
+
+    public long? LastCounter { get; set; }
+
+    /// <summary>The numbers; empty for a file.</summary>
+    public string First { get; set; } = string.Empty;
+
+    public string Last { get; set; } = string.Empty;
+
+    public long Count { get; set; }
+
+    /// <summary>The missing file; null for numbers.</summary>
+    public string? File { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+
+    public DateTime ConfirmedAt { get; set; }
+
+    public long? ConfirmedBy { get; set; }
+
+    /// <summary>The name of that person, as it was then.</summary>
+    public string? ConfirmedByName { get; set; }
+}
+
 /// <summary>What the company adds to a section of its procedure documentation (table <c>tax.ProcedureText</c>, S-03).</summary>
 [RecordType("tax.procedureText")]
 internal sealed class ProcedureText : CompanyEntity, INotInChangeLog

@@ -194,6 +194,35 @@ public sealed partial class DatevExportTests
     [DatabaseFact]
     public Task Payments_and_counter_documents_stay_on_the_own_account_of_their_document() => FollowAsync(DatevPartyMode.Individual, "10001", "70001");
 
+    [DatabaseFact]
+    public async Task A_payment_the_bank_booked_in_a_closed_month_is_in_the_present_one_and_names_the_day_of_the_bank()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(20), 100m, change: d => d with { CashDiscountPercent = 2m, CashDiscountDays = 10 });
+        await app.LockAsync(admin, PeriodKit.May);
+        var before = await app.ReturnAsync(admin, May);
+        await app.AsAsync(admin, async sp =>
+        {
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id))!.Item;
+            return await sp.GetRequiredService<IPaymentBooking>().RecordAsync("bank", "k1", new PaymentInput
+            {
+                Date = InvoicingFactory.Today, PaidOn = InMay(28), Amount = 116.62m, Method = "transfer", Reference = new string('x', 80), Allocations = [new AllocationInput(item.Id, 116.62m, 2.38m)],
+            });
+        });
+
+        // the discount lowers the tax of June, for it was booked then
+        var after = await app.ReturnAsync(admin, May);
+        Assert.Equal(before.Fields.Select(f => (f.Key, f.Base, f.Tax)), after.Fields.Select(f => (f.Key, f.Base, f.Tax)));
+        Assert.Equal(-2m, Of(await app.ReturnAsync(admin, June), "81").Base);
+        Assert.Equal(1, (await ExportAsync(admin, MayRange)).Bookings);
+        using var zip = await ZipAsync(admin, (await ExportAsync(admin, JuneRange)).Id);
+        var rows = Rows(zip);
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal("1506", r[9]));
+        Assert.All(rows, r => Assert.StartsWith("Bank 28.05.2026 ", r[13], StringComparison.Ordinal));
+        Assert.True((await app.LocksAsync(admin, l => l.VerifyAsync())).Passed);
+    }
+
     private async Task FollowAsync(DatevPartyMode before, string debtor, string creditor)
     {
         var (_, admin, contact) = await StartAsync(individual: before == DatevPartyMode.Individual);

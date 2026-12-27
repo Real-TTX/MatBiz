@@ -38,8 +38,8 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
                 {
                     Invoice = i,
                     Day = (i.Kind == DocumentKind.Cancellation
-                        ? all.Where(o => o.DocumentAppId == i.CounterOfAppId).Select(o => (DateOnly?)(o.ReceivedDate ?? o.InvoiceDate)).FirstOrDefault()
-                        : null) ?? i.ReceivedDate ?? i.InvoiceDate,
+                        ? all.Where(o => o.DocumentAppId == i.CounterOfAppId).Select(o => (DateOnly?)(o.BookedDate ?? o.ReceivedDate ?? o.InvoiceDate)).FirstOrDefault()
+                        : null) ?? i.BookedDate ?? i.ReceivedDate ?? i.InvoiceDate,
                 })
                 .Where(i => i.Day >= from && i.Day <= to)
                 .Select(i => i.Invoice),
@@ -98,6 +98,7 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
     {
         var totals = document.Totals;
         var received = PurchaseReader.Day(document.Fields, PurchasingDocuments.ReceivedDate);
+        var booked = PurchaseReader.Day(document.Fields, PurchasingDocuments.BookedDate);
         return new ApprovedPurchaseInvoiceDto
         {
             Id = document.Id,
@@ -113,7 +114,8 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
             SupplierCountry = document.Contact?.Country ?? document.BillingAddress?.Country,
             InvoiceDate = document.DocumentDate,
             ReceivedDate = received,
-            TaxDay = TaxDay.OfPurchase(document.Kind, document.DocumentDate, received, document.CounterOfId is null ? null : corrected?.Received),
+            BookedDate = booked,
+            TaxDay = TaxDay.OfPurchase(document.Kind, document.DocumentDate, booked ?? received, document.CounterOfId is null ? null : corrected?.Received),
             SupplyDate = document.SupplyDate,
             SupplyDateTo = document.SupplyDateTo,
             DueDate = document.DueDate,
@@ -152,7 +154,7 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMa
         var rows = await context.Db.SupplierInvoice.AsNoTracking()
             .Where(i => ids.Contains(i.DocumentAppId) || (i.TypeId == PurchasingDocuments.Invoice && suppliers.Contains(i.SupplierId) && keys.Contains(i.NumberKey)))
             .OrderBy(i => i.Cancelled).ThenBy(i => i.Id)
-            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number, i.InvoiceDate, Received = i.ReceivedDate ?? i.InvoiceDate })
+            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number, i.InvoiceDate, Received = i.BookedDate ?? i.ReceivedDate ?? i.InvoiceDate })
             .ToListAsync(ct);
         var found = new Dictionary<Guid, CorrectedInvoice>();
         foreach (var (id, original) in taken)

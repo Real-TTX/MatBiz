@@ -197,7 +197,7 @@ public static class DatevRules
         void Add(DatevPurpose purpose, string account, string contra, bool debit, decimal amount, string? number, string key, string destination, decimal? rate) => bookings.Add(new DatevBooking
         {
             RecordId = payment.Id, Kind = purpose == DatevPurpose.WriteOff ? DatevRecordKind.WriteOff : payment.Kind, Purpose = purpose, Amount = Math.Abs(amount), Debit = debit, Currency = payment.Currency,
-            Account = account, Contra = contra, TaxKey = key, Date = payment.Date, Reference = DatevText.Reference(number), Text = DatevText.Fit(payment.Text, DatevText.BookingTextLength),
+            Account = account, Contra = contra, TaxKey = key, Date = payment.Date, Reference = DatevText.Reference(number), Text = DatevText.Fit(payment.PaidOn is { } paid ? DatevText.Paid(paid) + " " + payment.Text : payment.Text, DatevText.BookingTextLength),
             Destination = destination, DestinationPercent = rate,
         });
     }

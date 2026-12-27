@@ -71,6 +71,7 @@
   "audit.Record.tax.procedureVersion": "Fassung der Verfahrensdokumentation",
   "audit.Record.tax.periodLock": "Festgeschriebener Monat",
   "audit.Record.tax.auditExport": "Export für die Betriebsprüfung",
+  "audit.Record.tax.integrityConfirmation": "Bestätigter Fund",
   "audit.Record.tracking.setup": "Serien & Chargen",
   "audit.Record.production.bom": "Stückliste",
   "audit.Record.production.bomLine": "Komponente",

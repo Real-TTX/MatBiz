@@ -111,6 +111,9 @@ internal sealed class SupplierInvoice : CompanyEntity, INotAudited, INotInChange
 
     public DateOnly? ReceivedDate { get; set; }
 
+    /// <summary>The day it was booked because the month it came in was closed by then (S-03); null for one booked on time.</summary>
+    public DateOnly? BookedDate { get; set; }
+
     /// <summary>The last day of supply; the date of the document when it names none.</summary>
     public DateOnly SupplyDay { get; set; }
 
@@ -261,8 +264,13 @@ internal sealed class InvoicePayment : CompanyEntity, IAuditChild, INotInChangeL
     [AuditRight(PurchasingRights.InvoicesRead)]
     public SupplierPaymentKind Kind { get; set; }
 
+    /// <summary>The day it is booked.</summary>
     [AuditRight(PurchasingRights.InvoicesRead)]
     public DateOnly PaymentDate { get; set; }
+
+    /// <summary>The day the bank has booked the money when its month was closed already (S-03); null when that is <see cref="PaymentDate"/>.</summary>
+    [AuditRight(PurchasingRights.InvoicesRead)]
+    public DateOnly? PaidOn { get; set; }
 
     /// <summary>The money: above zero when it went out, below when it came back, zero when none moved.</summary>
     [AuditRight(PurchasingRights.InvoicesRead)]

@@ -44,6 +44,12 @@ public static class PurchasingDocuments
     /// <summary>The field of an invoice and a credit note: the day it came in (<c>yyyy-MM-dd</c>).</summary>
     public const string ReceivedDate = "receivedDate";
 
+    /// <summary>
+    /// The field of an invoice and a credit note that was approved after the month it came in was closed (S-03): the day of the approval, on which it is booked. MatBiz writes it, nobody else;
+    /// <see cref="ReceivedDate"/> stays as it was.
+    /// </summary>
+    public const string BookedDate = "bookedDate";
+
     /// <summary>The field of an invoice and a credit note: the number of our order as the supplier wrote it.</summary>
     public const string OrderReference = "orderReference";
 

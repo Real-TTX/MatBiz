@@ -131,6 +131,7 @@
   "bank.Assign.Discount": "Skonto",
   "bank.Assign.Discount.Hint": "Höchstens {0}.",
   "bank.Assign.Rest": "{0} bleiben offen.",
+  "bank.Assign.LaterDay": "{0} ist festgeschrieben: Gebucht wird heute, als bezahlt gilt die Rechnung am {1}.",
   "bank.Assign.Credit": "Rest von {0} als Guthaben behalten",
   "bank.Assign.Credit.Hint": "Sonst bleibt er am Umsatz offen.",
   "bank.Assign.Do": "Zuordnen",

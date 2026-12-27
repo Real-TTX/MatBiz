@@ -149,11 +149,16 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 - **Ein Monat, einmal gehalten:** Wer mit einem Datum bucht, hält in seiner Transaktion den Monat (`PeriodGuard.HoldAsync`, eine gemeinsame Sperre); das Festschreiben hält ihn allein
   (`CloseAsync`, wartet höchstens zehn Sekunden, dann `busy`). So ist ein Beleg entweder im Monat und in seiner Prüfsumme, oder er wird abgelehnt.
 - **Der Belegkern fragt einmal, für jede Art:** beim Berechnen (der Entwurf zeigt `period_locked`) und noch einmal beim Ausstellen. Einen eigenen `PeriodLockValidator` in `tax` gibt es deshalb nicht.
-  Welcher Tag zählt, sagt die Art (`BookingDateField`): bei Eingangsrechnungen der Tag des Eingangs, sonst das Belegdatum.
+  Welcher Tag zählt, sagt die Art (`BookingDateField`): bei Eingangsrechnungen der Tag des Eingangs, sonst das Belegdatum. Ist dessen Monat schon festgeschrieben, bekommt eine Art mit `LateBookingField` den Tag
+  der Freigabe dazu (`bookedDate`, „Gebucht am"); beide Tage bleiben stehen. Ein Tag vor 2000 sperrt an seinem Feld (`date_too_early`), bei jeder Art.
 - **Prüfsumme eines Monats** (`PeriodDigest`, Domain): Firma, Monat, Prüfsumme des Vormonats, je Beleg Id und frisch gerechneter Hash in fester Reihenfolge, dann Zahl und Summen. Die Form ist durch einen
   Test festgehalten; eine andere braucht eine neue Version daneben. Gezählt werden alle ausgestellten Belege, summiert nur Rechnungen und Gutschriften in der Währung der Firma.
 - **Prüfung:** Nummern (Lücken, Reihenfolge), Hashes, Dateien (PDF, XML, Original; Prüfsumme der abgelegten Datei), Steuerfälle, Entwürfe. Je Punkt höchstens 20 Belege, die Zahl ist die ganze. Funde liegen ohne Sprache in
   `tax.IntegrityRun`. Vor dem Festschreiben prüft der Dienst immer noch einmal selbst.
+- **Funde begründen** (`tax.IntegrityConfirmation`, nur anfügen): Wer `tax.lock` hat, bestätigt eine Lücke, eine Nummer außer der Reihe oder eine fehlende Datei mit Grund. Festgehalten wird genau das: Kreis,
+  Zeitraum, von, bis, oder Beleg und Datei. Der Fund bleibt sichtbar, hält aber nicht mehr auf; eine größere Lücke braucht eine neue Bestätigung. Ein Beleg mit falscher Prüfsumme und eine veränderte Datei lassen
+  sich nie bestätigen. Er steht im Lauf, im Export (`confirmations.csv`, `check.csv`) und in der Verfahrensdokumentation. Die Nummernkreise fragen vor einem Sprung nach, sobald es Belege des Zeitraums gibt.
+- **Nachrechnen** prüft neben der Prüfsumme die Dateien, als eigenes Ergebnis. Ein Aufruf liest rund 20 Sekunden und mindestens einen Monat, dann geht es mit „Weiter prüfen" ab dem nächsten Monat weiter.
 - **Verfahrensdokumentation:** 13 Abschnitte aus Modulen, Nummernkreisen, Rollen, Steuerfällen, Anbindungen, Sicherungen (`IInstallation`) und Fristen, dazu je Abschnitt ein Text der Firma. Jede Fassung ist ein PDF
   mit Prüfsumme und bleibt.
 - **Prüfer-Export:** Ein eigener Hintergrunddienst schreibt ihn (die Aufträge der Module laufen nacheinander und müssten sonst warten). Ein Beleg nach dem anderen geht in eine temporäre Datei; erst wenn sie ganz ist, werden sie
@@ -166,31 +171,32 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 | Stelle | Fragt die Sperre | Warum |
 |---|---|---|
 | Belege aller Arten: ausstellen, freigeben, Gegenbeleg | ja | im Belegkern; der Gegenbeleg trägt den Tag von heute |
-| Ankaufbeleg (Gebrauchtware) stornieren | ja | er hat keinen Gegenbeleg (`FinalWithPeriod`), der Monat änderte sich |
+| Eingangsrechnung nach dem Festschreiben ihres Eingangstags | ja, für heute | der Tag der Freigabe ist der Buchungstag, die Vorsteuer zählt dann |
+| Ankaufbeleg (Gebrauchtware) stornieren | nein | Prüfsumme, Margen, Voranmeldung und DATEV ändern sich nicht: Ist das Stück verkauft, geht es nicht; sonst hat der Ankauf dort nie gezählt |
 | Auftrag, Angebot, Lieferung, Wareneingang stornieren | nein | keine Rechnung; der Bestand kommt mit dem Tag von heute zurück |
 | Eingangsrechnung stornieren | ja, für heute | es entsteht ein Gegenbeleg von heute |
 | Zahlungen, Gebühr, Zuordnung, Verrechnung, Ausbuchen, Rücknahme (Kunden) | ja | `PaymentScope` |
 | Zahlungen an Lieferanten | ja | `PayablesService` |
 | Bank: Umsätze einlesen | nein | es sind Angaben der Bank, keine Buchung |
-| Bank: Umsatz zuordnen | ja | bucht eine Zahlung, die selbst fragt |
+| Bank: Umsatz zuordnen | ja, für heute | ist der Monat des Umsatzes zu, wird heute gebucht; der Tag der Bank bleibt als `PaidOn` (Skonto, „bezahlt am"), der DATEV-Buchungstext beginnt mit „Bank TT.MM.JJJJ" |
 | Bestand von Hand, Umlagern | ja | `StockLedger` |
-| Bestand aus Belegen, Inventur, Produktion | hält den Monat | gebucht wird immer mit dem Tag von heute; der ist nie festgeschrieben |
+| Bestand aus Belegen, Kasse, Inventur, Produktion | hält den Monat | ist der Tag zu, wird heute gebucht |
 | Kasse: Verkauf, Abschluss | über den Beleg | Bon ist ein Beleg von heute; der Abschluss zählt heutige |
 | Mahnungen | nein | Tag von heute, keine Buchung |
-| Projektzeiten, Abos | über den Beleg | sie sind erst Geld, wenn eine Rechnung daraus wird |
+| Projektzeiten, Abos | über den Beleg | sie sind erst Geld, wenn eine Rechnung daraus wird; die Rechnung eines Abos, dessen Monat zu ist, trägt das Datum von heute und behält ihren Leistungszeitraum |
 
 ### Abweichungen
 
 - `POST integrity` prüft und legt den Lauf ab, `GET integrity` nennt die Läufe (im Umfang stand `GET` für die Prüfung).
 - Zwei neue Reiter statt vier: Aufbewahrung öffnet sich aus „Festschreiben", die Verfahrensdokumentation aus „Betriebsprüfung".
-- Die Rolle „Prüfer" legt ein Knopf an (alle Leserechte und `tax.audit`; braucht das Recht, Rollen zu verwalten). Die Rollen des Kernels ändern sich nicht.
+- Die Rolle „Prüfer" legt ein Knopf an (Leserechte, `bank.read`, Verlauf und `tax.audit`, ohne Personal, Automationen und E-Mails; braucht das Recht, Rollen zu verwalten). Die Rollen des Kernels ändern sich nicht.
 - `#tax-check` rechnet den neuen Punkt `hashes` beim Prüfen aus, statt den letzten Lauf zu zeigen.
 
 ### Bekannte Grenzen
 
-- **Eine Lücke lässt sich nicht heilen:** Fehlt eine Nummer wirklich, lässt sich ihr Monat nie festschreiben und kein späterer. Ob jemand sie mit Begründung bestätigen darf, entscheidet der Inhaber.
 - Fehlt die letzte Nummer eines Kreises, fällt es erst auf, wenn eine spätere da ist.
-- Eine Bankbewegung mit einem Tag in einem festgeschriebenen Monat lässt sich nicht mehr zuordnen; die Zahlung muss von Hand mit einem offenen Tag gebucht werden.
+- Eine von Hand gebuchte Zahlung kennt nur ihren Buchungstag: `PaidOn` setzt nur die Bank.
+- Das Nachrechnen teilt nach Monaten: Ein einzelner Monat wird in einem Zug gelesen. MESSUNG
 - Während `tax` aus ist, ist nichts gesperrt. Was in der Zeit in einen festgeschriebenen Monat kam, nennt das Nachrechnen der Kette danach.
 - Beim Schreiben braucht der Export vorübergehend etwa das Doppelte seiner Größe auf der Platte; das Verzeichnis des ZIP wächst im Speicher um rund ein halbes Kilobyte je Datei.
 - Speicher: Gelesen wird in Portionen von 100 Belegen (Test `A_long_period_is_read_in_portions`, 250 Belege). Mit einem wirklich großen Bestand wurde weder die Dauer noch der Speicher gemessen.
@@ -207,7 +213,10 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
   Eintragung oder der Entstehung; MatBiz nimmt das Jahr des Belegs. Die Frist läuft nicht ab, solange die Steuer noch festgesetzt werden kann (§ 147 Abs. 3): Das steht als Hinweis da, gerechnet wird es nicht.
 - `tax.lock.remindAfterDays` 40: „bis zum Ablauf des folgenden Monats" stammt nur aus Zusammenfassungen (IHK, IWW) der GoBD (BMF 28.11.2019, geändert 11.03.2024 und 14.07.2025). Das AO-Handbuch des BMF war nicht erreichbar (503);
   Randziffern sind deshalb nirgends genannt.
-- Eine Eingangsrechnung, die spät kommt, zählt im offenen Monat ihres Eingangs.
+- Begründete Lücken und fehlende Dateien: Reicht ein Grund mit Person und Zeit, und wer darf ihn geben?
+- Eine Eingangsrechnung, die spät kommt, zählt im offenen Monat ihres Eingangs; war der schon festgeschrieben, am Tag der Freigabe, auch für die Vorsteuer.
+- Zahlungen, die die Bank in einem festgeschriebenen Monat gebucht hat: Skonto mindert die Steuer im Monat der Buchung in MatBiz, der Buchungstext nennt den Tag der Bank.
+- Eine erfasste Eingangsrechnung ohne Datei: Der Export nennt sie, das Festschreiben hält sie nicht auf.
 - Die Texte der Verfahrensdokumentation und der `README.txt`; ob eine `index.xml` verlangt wird (Beschreibungsstandard der Finanzverwaltung): keine frei lesbare amtliche Quelle gefunden, nicht gebaut.
 - DSFinV-K und TSE sind nicht Teil des Pakets.
 

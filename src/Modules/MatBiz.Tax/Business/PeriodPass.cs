@@ -9,6 +9,8 @@ using MatBiz.Domain.Tax.Reporting;
 using MatBiz.Kernel.Documents.Archive;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Tax.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tax.Business;
@@ -30,10 +32,29 @@ internal sealed record IntegrityItem
     public DateOnly? Day { get; init; }
 
     public string? Partner { get; init; }
+
+    /// <summary>The first and the last missing number, or twice the number out of order.</summary>
+    public string? First { get; init; }
+
+    public string? Last { get; init; }
+
+    /// <summary>Whether the content of the document is not what was issued: nothing about it can be confirmed.</summary>
+    public bool IsChanged { get; init; }
+
+    /// <summary>Why it is as it is, when somebody confirmed it before the run (<see cref="IntegrityConfirmation"/>).</summary>
+    public string? Reason { get; init; }
+
+    public string? ConfirmedBy { get; init; }
+
+    public DateTime? ConfirmedAt { get; init; }
 }
 
 /// <summary>A point of the check, as it is stored.</summary>
-internal sealed record IntegrityFinding(string Code, int Count, IReadOnlyList<IntegrityItem> Items);
+/// <param name="Code">Which.</param>
+/// <param name="Count">How many things were found.</param>
+/// <param name="Items">The first of them, open ones before confirmed ones.</param>
+/// <param name="Confirmed">How many of them were confirmed.</param>
+internal sealed record IntegrityFinding(string Code, int Count, IReadOnlyList<IntegrityItem> Items, int Confirmed = 0);
 
 /// <summary>
 /// One walk through the documents of a period (S-03): it gathers the findings of the check, the sums and, for a month that is closed, the digest. The documents pass by one after the other, only counts and the
@@ -41,16 +62,27 @@ internal sealed record IntegrityFinding(string Code, int Count, IReadOnlyList<In
 /// </summary>
 internal sealed class PeriodPass(TaxScope scope)
 {
-    /// <summary>How many things a point names.</summary>
+    /// <summary>What is wrong with a number.</summary>
+    public const string Gap = "gap";
+
+    public const string Order = "order";
+
+    /// <summary>What is wrong with a file. Only one that is missing can be confirmed: a changed one is no longer what was issued.</summary>
+    public const string Changed = "changed";
+
+    /// <summary>How many open things a point names, and how many confirmed ones.</summary>
     public const int MostItems = 20;
 
     /// <summary>The points a finding of which holds back the closing.</summary>
     public static bool Blocks(string code) => code != IntegrityCodes.Drafts;
 
-    private readonly Dictionary<string, (int Count, List<IntegrityItem> Items)> _found = new(StringComparer.Ordinal)
-    {
-        [IntegrityCodes.Numbers] = (0, []), [IntegrityCodes.Hashes] = (0, []), [IntegrityCodes.Papers] = (0, []), [IntegrityCodes.Cases] = (0, []), [IntegrityCodes.Drafts] = (0, []),
-    };
+    private static readonly string[] Codes = [IntegrityCodes.Numbers, IntegrityCodes.Hashes, IntegrityCodes.Papers, IntegrityCodes.Cases, IntegrityCodes.Drafts];
+
+    private readonly Dictionary<string, (int Count, List<IntegrityItem> Items)> _found = Codes.ToDictionary(c => c, _ => (0, new List<IntegrityItem>()), StringComparer.Ordinal);
+
+    private readonly Dictionary<string, (int Count, List<IntegrityItem> Items)> _confirmed = Codes.ToDictionary(c => c, _ => (0, new List<IntegrityItem>()), StringComparer.Ordinal);
+
+    private ILookup<Guid, IntegrityConfirmation> _confirmations = Array.Empty<IntegrityConfirmation>().ToLookup(c => c.DocumentAppId);
 
     public int Documents { get; private set; }
 
@@ -67,9 +99,9 @@ internal sealed class PeriodPass(TaxScope scope)
 
     /// <summary>The points in the order of the page.</summary>
     public IReadOnlyList<IntegrityFinding> Findings =>
-        [.. new[] { IntegrityCodes.Numbers, IntegrityCodes.Hashes, IntegrityCodes.Papers, IntegrityCodes.Cases, IntegrityCodes.Drafts }.Select(c => new IntegrityFinding(c, _found[c].Count, _found[c].Items))];
+        [.. Codes.Select(c => new IntegrityFinding(c, _found[c].Count + _confirmed[c].Count, [.. _found[c].Items, .. _confirmed[c].Items], _confirmed[c].Count))];
 
-    /// <summary>Whether nothing holds back the closing.</summary>
+    /// <summary>Whether nothing holds back the closing. What somebody confirmed does not.</summary>
     public bool Passed => _found.All(f => f.Value.Count == 0 || !Blocks(f.Key));
 
     /// <summary>The whole check of a period.</summary>
@@ -78,15 +110,18 @@ internal sealed class PeriodPass(TaxScope scope)
         // read as MatBiz itself: a document counts whoever may see it, and also when its module was switched off since
         using (scope.Host.RunAs(BizActor.System(scope.RequireCompany())))
         {
-            await StartAsync(ct);
+            Currency = (await scope.CompanyAsync(ct)).Currency;
+            await ReadConfirmationsAsync(ct);
             var archive = scope.Services.GetRequiredService<IDocumentArchive>();
             foreach (var number in await archive.NumbersAsync(from, to, ct))
             {
-                Add(IntegrityCodes.Numbers, new IntegrityItem
-                {
-                    Number = number.First == number.Last ? number.First : number.First + " \u2013 " + number.Last, TypeId = number.TypeId, DocumentId = number.DocumentId,
-                    Detail = number.Flaw == NumberFlaw.Order ? "order" : "gap",
-                });
+                Add(
+                    IntegrityCodes.Numbers,
+                    new IntegrityItem
+                    {
+                        Number = Range(number.First, number.Last), TypeId = number.TypeId, DocumentId = number.DocumentId, Detail = DetailOf(number), First = number.First, Last = number.Last,
+                    },
+                    ConfirmationOf(number));
             }
 
             await foreach (var document in archive.IssuedAsync(from, to, ArchiveParts.Papers, ct))
@@ -100,21 +135,50 @@ internal sealed class PeriodPass(TaxScope scope)
         }
     }
 
-    /// <summary>Count, sums and digest alone, for holding a closed month against what stands there now.</summary>
-    public async Task DigestAsync(DateOnly from, DateOnly to, PeriodDigest digest, CancellationToken ct)
+    /// <summary>
+    /// Count, sums and digest of a closed month as it stands there now, in the currency it was closed with: the company may count in another one since. In the same walk the files of the documents
+    /// (<see cref="MissingFiles"/>); they are not in the digest.
+    /// </summary>
+    public async Task DigestAsync(DateOnly from, DateOnly to, string currency, PeriodDigest digest, CancellationToken ct)
     {
         using (scope.Host.RunAs(BizActor.System(scope.RequireCompany())))
         {
-            await StartAsync(ct);
-            await foreach (var document in scope.Services.GetRequiredService<IDocumentArchive>().IssuedAsync(from, to, ArchiveParts.None, ct))
+            Currency = currency;
+            await ReadConfirmationsAsync(ct);
+            await foreach (var document in scope.Services.GetRequiredService<IDocumentArchive>().IssuedAsync(from, to, ArchiveParts.Papers, ct))
             {
                 Take(document, digest);
+                if (await PaperFlawAsync(document, ct) is { } flaw && ConfirmationOf(document, flaw) is null)
+                {
+                    MissingFiles++;
+                }
             }
         }
     }
 
-    /// <summary>The same for the export, which walks through the documents itself.</summary>
-    public async Task StartAsync(CancellationToken ct) => Currency = (await scope.CompanyAsync(ct)).Currency;
+    /// <summary>How many documents of <see cref="DigestAsync"/> have a missing or changed file nobody confirmed.</summary>
+    public int MissingFiles { get; private set; }
+
+    /// <summary>What somebody confirmed before; read once per walk.</summary>
+    private async Task ReadConfirmationsAsync(CancellationToken ct) =>
+        _confirmations = (await scope.Db.IntegrityConfirmation.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct)).ToLookup(c => c.DocumentAppId);
+
+    /// <summary>
+    /// The confirmation of exactly this finding: the same range, period and numbers. A gap that is wider now, or another one, has none. The counters say it, for the pattern of the range may have changed since.
+    /// </summary>
+    private IntegrityConfirmation? ConfirmationOf(NumberFinding number) => _confirmations[number.DocumentId].FirstOrDefault(c => IsAbout(c, number));
+
+    internal static bool IsAbout(IntegrityConfirmation c, NumberFinding number) =>
+        c.Code == IntegrityCodes.Numbers && c.Detail == DetailOf(number) && c.DocumentAppId == number.DocumentId && c.NumberRange == number.Range && c.NumberPeriod == number.Period
+        && (number.FirstCounter is null ? c.First == number.First && c.Last == number.Last : c.FirstCounter == number.FirstCounter && c.LastCounter == number.LastCounter);
+
+    /// <summary>The confirmation of a missing file. A document that is not what was issued has none, whatever anybody wrote before.</summary>
+    private IntegrityConfirmation? ConfirmationOf(ArchivedDocument document, string flaw) =>
+        document.IsIntact ? _confirmations[document.Id].FirstOrDefault(c => c.Code == IntegrityCodes.Papers && c.Detail == flaw) : null;
+
+    internal static string DetailOf(NumberFinding number) => number.Flaw == NumberFlaw.Order ? Order : Gap;
+
+    internal static string Range(string first, string last) => first == last ? first : first + " \u2013 " + last;
 
     private void Take(ArchivedDocument document, PeriodDigest? digest)
     {
@@ -138,7 +202,7 @@ internal sealed class PeriodPass(TaxScope scope)
 
     private async Task JudgeAsync(ArchivedDocument document, CancellationToken ct)
     {
-        IntegrityItem Item(string? detail = null) => new() { Number = document.Number ?? document.PartnerNumber, TypeId = document.TypeId, DocumentId = document.Id, Detail = detail };
+        IntegrityItem Item(string? detail = null) => new() { Number = document.Number ?? document.PartnerNumber, TypeId = document.TypeId, DocumentId = document.Id, Detail = detail, IsChanged = !document.IsIntact };
         if (!document.IsIntact)
         {
             Add(IntegrityCodes.Hashes, Item());
@@ -151,16 +215,16 @@ internal sealed class PeriodPass(TaxScope scope)
 
         if (await PaperFlawAsync(document, ct) is { } flaw)
         {
-            Add(IntegrityCodes.Papers, Item(flaw));
+            Add(IntegrityCodes.Papers, Item(flaw), ConfirmationOf(document, flaw));
         }
     }
 
     /// <summary>What is wrong with the papers of a document; null for nothing. The paper of a partner is the file it came as; one that was typed in has none, and nobody can miss it here.</summary>
-    private async Task<string?> PaperFlawAsync(ArchivedDocument document, CancellationToken ct)
+    internal async Task<string?> PaperFlawAsync(ArchivedDocument document, CancellationToken ct)
     {
         if (document.Papers.Any(p => !p.IsIntact))
         {
-            return "changed";
+            return Changed;
         }
 
         if (!document.IsReceived)
@@ -178,7 +242,7 @@ internal sealed class PeriodPass(TaxScope scope)
 
         var files = scope.Services.GetRequiredService<IFiles>();
         return await files.FindAsync(id, ct) is not { } file || (await files.MissingAsync([id], ct)).Count > 0 ? "no_original"
-            : hash is not null && !string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase) ? "changed"
+            : hash is not null && !string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase) ? Changed
             : null;
     }
 
@@ -195,14 +259,15 @@ internal sealed class PeriodPass(TaxScope scope)
         return Guid.TryParse(Text(PurchasingDocuments.OriginalFileId), out var id) ? (id, Text(PurchasingDocuments.OriginalHash)) : default;
     }
 
-    private void Add(string code, IntegrityItem item)
+    private void Add(string code, IntegrityItem item, IntegrityConfirmation? confirmation = null)
     {
-        var (count, items) = _found[code];
+        var found = confirmation is null ? _found : _confirmed;
+        var (count, items) = found[code];
         if (items.Count < MostItems)
         {
-            items.Add(item);
+            items.Add(confirmation is null ? item : item with { Reason = confirmation.Reason, ConfirmedBy = confirmation.ConfirmedByName, ConfirmedAt = confirmation.ConfirmedAt });
         }
 
-        _found[code] = (count + 1, items);
+        found[code] = (count + 1, items);
     }
 }

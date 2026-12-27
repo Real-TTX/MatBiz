@@ -402,7 +402,7 @@ internal sealed class ItemLedger(PaymentScope scope)
     {
         var allocation = new Allocation { Payment = payment, OpenItem = item, Kind = kind, Amount = amount, Taxes = TaxParts.Write(taxes) };
         payment.Allocations.Add(allocation);
-        Apply(item, kind, amount, payment.PaymentDate);
+        Apply(item, kind, amount, payment.MoneyDay);
         return allocation;
     }
 
@@ -436,7 +436,7 @@ internal sealed class ItemLedger(PaymentScope scope)
 
         var days = await Db.Allocation.AsNoTracking()
             .Where(a => ids.Contains(a.OpenItemId) && a.Kind == AllocationKind.Payment && a.Amount > 0m && a.ReversesId == null && !taken.Contains(a.Id) && !Db.Allocation.Any(r => r.ReversesId == a.Id))
-            .GroupBy(a => a.OpenItemId).Select(g => new { Item = g.Key, Day = g.Max(a => a.Payment.PaymentDate) }).ToDictionaryAsync(d => d.Item, d => d.Day, ct);
+            .GroupBy(a => a.OpenItemId).Select(g => new { Item = g.Key, Day = g.Max(a => a.Payment.PaidOn ?? a.Payment.PaymentDate) }).ToDictionaryAsync(d => d.Item, d => d.Day, ct);
         foreach (var item in items.Where(i => ids.Contains(i.Id)))
         {
             item.PaidDate = days.TryGetValue(item.Id, out var day) ? day : null;

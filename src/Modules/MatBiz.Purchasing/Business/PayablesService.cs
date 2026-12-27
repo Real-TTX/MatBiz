@@ -154,6 +154,12 @@ public sealed class PayablesService
         }
 
         var day = await BookingDayAsync(input.Date, ct);
+        if (input.PaidOn is { } paidOn && (source is null || paidOn > day || paidOn.Year < 2000))
+        {
+            // the day the money went is what the bank says, not what somebody types: a cash discount hangs on it
+            throw PurchasingError.Of("invalid_paid_day", "purchasing.Error.PaidOn", nameof(input.PaidOn));
+        }
+
         var method = await MethodAsync(input.Method, ct);
         var reference = PurchasingError.Clean(input.Reference, InvoicePayment.ReferenceLength, nameof(input.Reference));
         await RowAsync(invoiceId, ct);
@@ -165,7 +171,7 @@ public sealed class PayablesService
                 CheckFresh(books, id);
                 var row = book.Row;
                 CheckOpen(row, input.Amount);
-                CheckDiscount(row, input, day);
+                CheckDiscount(row, input, input.PaidOn ?? day);
                 var sign = Math.Sign(row.Open);
 
                 // an invoice lowers what was taken back of it no more, a part that comes back gives back what was taken of it
@@ -175,6 +181,7 @@ public sealed class PayablesService
                     AppId = id,
                     Kind = sign > 0 ? SupplierPaymentKind.Payment : SupplierPaymentKind.Refund,
                     PaymentDate = day,
+                    PaidOn = input.PaidOn == day ? null : input.PaidOn,
                     Amount = sign * input.Amount,
                     CashDiscount = sign * input.CashDiscount,
                     DiscountTaxes = PurchaseParts.Write(CashDiscountRules.Split(parts, sign * input.CashDiscount)),
@@ -402,7 +409,7 @@ public sealed class PayablesService
             Row.Settle();
             var gone = Payments.Select(p => p.Reverses?.AppId).OfType<Guid>().Concat(Payments.Where(p => p.ReversesId is not null).Select(p => Payments.First(o => o.Id == p.ReversesId).AppId)).ToHashSet();
             Row.PaidDate = Payments.Where(p => p.Reverses is null && p.ReversesId is null && p.Kind != SupplierPaymentKind.Cancellation && !gone.Contains(p.AppId))
-                .Select(p => (DateOnly?)p.PaymentDate).Max();
+                .Select(p => (DateOnly?)(p.PaidOn ?? p.PaymentDate)).Max();
         }
     }
 
@@ -677,6 +684,7 @@ public sealed class PayablesService
                 SupplierId = p.SupplierInvoice.SupplierId,
                 SupplierName = p.SupplierInvoice.SupplierName,
                 Date = p.PaymentDate,
+                PaidOn = p.PaidOn,
                 Amount = p.Amount,
                 CashDiscount = p.CashDiscount,
                 Offset = p.Offset,

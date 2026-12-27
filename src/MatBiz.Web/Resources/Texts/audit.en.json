@@ -71,6 +71,7 @@
   "audit.Record.tax.procedureVersion": "Version of the procedure documentation",
   "audit.Record.tax.periodLock": "Closed month",
   "audit.Record.tax.auditExport": "Export for a tax audit",
+  "audit.Record.tax.integrityConfirmation": "Confirmed finding",
   "audit.Record.tracking.setup": "Serials & batches",
   "audit.Record.production.bom": "Bill of materials",
   "audit.Record.production.bomLine": "Component",

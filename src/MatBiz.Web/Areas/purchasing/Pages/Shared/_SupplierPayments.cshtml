@@ -57,7 +57,7 @@
                     <li class="mat-listgroup__item" data-booking="@p.Kind">
                         <span class="mat-listgroup__text">
                             <span>@SupplierInvoiceView.Kind(p)</span>
-                            <small>@string.Join(" \u00b7 ", new[] { PurchasingView.Day(p.Date), p.MethodName, p.Reference, p.Reason }.Where(t => !string.IsNullOrWhiteSpace(t)))</small>
+                            <small>@string.Join(" \u00b7 ", new[] { PurchasingView.Day(p.Date), p.PaidOn is { } paidOn ? L["purchasing.Payment.PaidOn", PurchasingView.Day(paidOn)].Value : null, p.MethodName, p.Reference, p.Reason }.Where(t => !string.IsNullOrWhiteSpace(t)))</small>
                             @if (p.CanReverse)
                             {
                                 <a class="mat-small" href="@SupplierInvoiceView.ReverseHref(p.Id)" data-reverse>@L["purchasing.Reverse.Do"]</a>

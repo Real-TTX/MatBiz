@@ -50,15 +50,17 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         ["history"] = ["DocumentId", "Number", "At", "By", "Action", "Summary", "Changes"],
         ["payments"] =
         [
-            "PaymentId", "BookingDate", "BookedAt", "PaymentKind", "Amount", "Fee", "Currency", "Method", "Reference", "ContactNumber", "ContactName", "ReversesId", "DocumentId", "Number", "AllocationKind", "Allocated",
+            "PaymentId", "BookingDate", "PaidOn", "BookedAt", "PaymentKind", "Amount", "Fee", "Currency", "Method", "Reference", "ContactNumber", "ContactName", "ReversesId", "OriginId", "Reason", "DocumentId",
+            "Number", "AllocationKind", "Allocated",
         ],
         ["supplier-payments"] =
         [
-            "PaymentId", "BookingDate", "PaymentKind", "Amount", "CashDiscount", "Offset", "Currency", "Method", "Reference", "ContactName", "ReversesId", "DocumentId", "Number", "PartnerNumber", "Reason",
+            "PaymentId", "BookingDate", "PaidOn", "PaymentKind", "Amount", "CashDiscount", "Offset", "Currency", "Method", "Reference", "ContactName", "ReversesId", "DocumentId", "Number", "PartnerNumber", "Reason",
         ],
         ["number-ranges"] = ["NumberRange", "RangeName", "Pattern", "Next"],
         ["closed-months"] = ["Year", "Month", "Documents", "Net", "Tax", "Gross", "Currency", "OtherCurrency", "Digest", "PreviousDigest", "LockedAt", "LockedBy"],
-        ["check"] = ["Check", "Result", "Count", "Item"],
+        ["check"] = ["Check", "Result", "Count", "Item", "Reason"],
+        ["confirmations"] = ["Check", "Finding", "DocumentId", "Number", "BookingDate", "NumberRange", "NumberPeriod", "First", "Last", "Count", "File", "Reason", "ConfirmedAt", "ConfirmedBy"],
     };
 
     /// <summary>Writes the export <paramref name="row"/> is about and keeps it; false when another run took it over.</summary>
@@ -74,16 +76,17 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         var check = await integrity.DtoAsync(integrity.RowOf(pass, row.From, row.To), ct);
         await using var zip = new AuditArchive(row.Language);
         var documents = await DocumentsAsync(zip, row, ct);
-        if (documents is not { } count)
+        if (documents is not { } read)
         {
             return false;
         }
 
+        var count = read.Documents;
         var tables = new List<string> { "documents", "lines", "taxes", "links", "papers", "history" };
         await PaymentsAsync(zip, row, tables, ct);
         await FixedAsync(zip, row, check, tables, ct);
         var versions = await ProcedureAsync(zip, row, ct);
-        await zip.AddTextAsync("README.txt", await ReadmeAsync(row, check, tables, versions, count, ct), ct);
+        await zip.AddTextAsync("README.txt", await ReadmeAsync(row, check, tables, versions, read, ct), ct);
         var content = await zip.FinishAsync(ct);
         await using var transaction = await scope.Db.Database.BeginTransactionAsync(ct);
         if (!await AliveAsync(row, count, ct))
@@ -112,14 +115,14 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
 
     // ------------------------------------------------------------------------------------------------------------- documents
 
-    /// <summary>The documents with everything about them; how many there are, null when the export was lost.</summary>
-    private async Task<int?> DocumentsAsync(AuditArchive zip, AuditExport row, CancellationToken ct)
+    /// <summary>The documents with everything about them; how many there are and how many papers of a partner have no file at all, null when the export was lost.</summary>
+    private async Task<(int Documents, int WithoutPaper)?> DocumentsAsync(AuditArchive zip, AuditExport row, CancellationToken ct)
     {
         Task<AuditTable> Table(string name) => zip.TableAsync(Data + name + ".csv", Columns[name], ct);
         var (heads, lines, taxes) = (await Table("documents"), await Table("lines"), await Table("taxes"));
         var (links, papers, history) = (await Table("links"), await Table("papers"), await Table("history"));
         var archive = scope.Services.GetRequiredService<IDocumentArchive>();
-        var count = 0;
+        var (count, without) = (0, 0);
         await foreach (var d in archive.IssuedAsync(row.From, row.To, ArchiveParts.All, ct))
         {
             var number = d.Number ?? d.PartnerNumber;
@@ -153,18 +156,20 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
                 await history.AddAsync(ct, d.Id, number, entry.At, entry.By, entry.Action, entry.Summary, entry.Changes);
             }
 
-            await PapersAsync(zip, papers, archive, d, number, ct);
+            without += await PapersAsync(zip, papers, archive, d, number, ct) ? 0 : 1;
             if (++count % Pulse == 0 && !await AliveAsync(row, count, ct))
             {
                 return null;
             }
         }
 
-        return count;
+        return (count, without);
     }
 
-    /// <summary>The papers of a document. One that is gone or was changed is in the table all the same: the export hides nothing.</summary>
-    private async Task PapersAsync(AuditArchive zip, AuditTable table, IDocumentArchive archive, ArchivedDocument d, string? number, CancellationToken ct)
+    /// <summary>
+    /// The papers of a document. One that is gone or was changed is in the table all the same: the export hides nothing. False for the paper of a partner somebody typed in without any file: it is named too.
+    /// </summary>
+    private async Task<bool> PapersAsync(AuditArchive zip, AuditTable table, IDocumentArchive archive, ArchivedDocument d, string? number, CancellationToken ct)
     {
         var folder = Papers + d.BookingDay.ToString("yyyy-MM", CultureInfo.InvariantCulture) + "/" + Safe(number ?? "0") + "_";
         foreach (var paper in d.Papers)
@@ -183,22 +188,39 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         }
 
         var (id, hash) = PeriodPass.OriginalOf(d);
-        if (id == Guid.Empty)
+        if (id != Guid.Empty)
         {
-            return;
+            await FileAsync("Original", id, hash, d.Id.ToString("N")[20..]);
         }
 
-        if (await scope.Services.GetRequiredService<IFiles>().OpenAsync(id, ct) is not { } file)
+        // a scan of an invoice that was typed in hangs on it like any other file
+        foreach (var attachment in d.Attachments.Where(a => a.FileId != id))
         {
-            await table.AddAsync(ct, d.Id, number, "Original", null, hash, null, false);
-            return;
+            await FileAsync("Attachment", attachment.FileId, attachment.Sha256, attachment.FileId.ToString("N")[20..]);
         }
 
-        await using (file.Content)
+        if (d is not { IsReceived: true, Kind: DocumentKind.Regular } || d.Papers.Count > 0 || id != Guid.Empty || d.Attachments.Count > 0)
         {
-            var name = folder + d.Id.ToString("N")[20..] + Path.GetExtension(file.FileName).ToLowerInvariant();
-            var now = await zip.AddAsync(name, file.Content, CompressionLevel.Fastest, ct);
-            await table.AddAsync(ct, d.Id, number, "Original", name, hash, now, hash is null ? null : string.Equals(hash, now, StringComparison.OrdinalIgnoreCase));
+            return true;
+        }
+
+        await table.AddAsync(ct, d.Id, number, "None", null, null, null, null);
+        return false;
+
+        async Task FileAsync(string kind, Guid file, string? stored, string place)
+        {
+            if (await scope.Services.GetRequiredService<IFiles>().OpenAsync(file, ct) is not { } found)
+            {
+                await table.AddAsync(ct, d.Id, number, kind, null, stored, null, false);
+                return;
+            }
+
+            await using (found.Content)
+            {
+                var name = folder + place + Path.GetExtension(found.FileName).ToLowerInvariant();
+                var now = await zip.AddAsync(name, found.Content, CompressionLevel.Fastest, ct);
+                await table.AddAsync(ct, d.Id, number, kind, name, stored, now, stored is null ? null : string.Equals(stored, now, StringComparison.OrdinalIgnoreCase));
+            }
         }
     }
 
@@ -223,8 +245,8 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
                     foreach (var a in p.Allocations.Count == 0 ? [null] : p.Allocations.Cast<AllocationDto?>())
                     {
                         await incoming.AddAsync(
-                            ct, p.Id, p.Date, p.BookedAt, p.Kind, p.Amount, p.Fee, p.Currency, p.Method, p.Reference, p.ContactNumber, p.ContactName, p.ReversesId, a?.DocumentAppId, a?.DocumentNumber, a?.Kind,
-                            a?.Amount);
+                            ct, p.Id, p.Date, p.PaidOn, p.BookedAt, p.Kind, p.Amount, p.Fee, p.Currency, p.Method, p.Reference, p.ContactNumber, p.ContactName, p.ReversesId, p.OriginId, p.Reason, a?.DocumentAppId,
+                            a?.DocumentNumber, a?.Kind, a?.Amount);
                     }
                 }
             }
@@ -234,7 +256,7 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
                 foreach (var p in await paid.PaymentsAsync(day, day, ct))
                 {
                     await outgoing.AddAsync(
-                        ct, p.Id, p.Date, p.Kind, p.Amount, p.CashDiscount, p.Offset, p.Currency, p.Method, p.Reference, p.SupplierName, p.ReversesId, p.InvoiceId, p.InvoiceNumber, p.ExternalNumber, p.Reason);
+                        ct, p.Id, p.Date, p.PaidOn, p.Kind, p.Amount, p.CashDiscount, p.Offset, p.Currency, p.Method, p.Reference, p.SupplierName, p.ReversesId, p.InvoiceId, p.InvoiceNumber, p.ExternalNumber, p.Reason);
                 }
             }
 
@@ -272,11 +294,20 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         var points = await Table("check");
         foreach (var point in check.Points)
         {
-            await points.AddAsync(ct, point.Code, point.Title, point.Count, null);
+            await points.AddAsync(ct, point.Code, point.Title, point.Count, null, null);
             foreach (var item in point.Items)
             {
-                await points.AddAsync(ct, point.Code, null, null, item.Text);
+                await points.AddAsync(ct, point.Code, null, null, item.Text, item.Reason);
             }
+        }
+
+        // all of the period, also those the check has no room to name
+        var confirmations = await Table("confirmations");
+        await foreach (var c in scope.Db.IntegrityConfirmation.AsNoTracking().Where(c => c.Day >= row.From && c.Day <= row.To).OrderBy(c => c.Id).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            await confirmations.AddAsync(
+                ct, c.Code, c.Detail, c.DocumentAppId, c.DocumentNumber, c.Day, c.NumberRange, c.NumberPeriod, c.First.Length == 0 ? null : c.First, c.Last.Length == 0 ? null : c.Last, c.Count, c.File, c.Reason,
+                c.ConfirmedAt, c.ConfirmedByName);
         }
 
         async Task<AuditTable> Table(string name)
@@ -324,7 +355,7 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
     }
 
     /// <summary>The description: what is in the export, every table and every column, in the language of the one who asked.</summary>
-    private async Task<string> ReadmeAsync(AuditExport row, IntegrityDto check, IReadOnlyList<string> tables, (int Count, DateOnly? Later) versions, int documents, CancellationToken ct)
+    private async Task<string> ReadmeAsync(AuditExport row, IntegrityDto check, IReadOnlyList<string> tables, (int Count, DateOnly? Later) versions, (int Documents, int WithoutPaper) read, CancellationToken ct)
     {
         var culture = HomeClock.CultureOf(row.Language);
         var company = await scope.CompanyAsync(ct);
@@ -333,8 +364,18 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         Line(scope.T("tax.Audit.Readme.Title", company.Name));
         Line(scope.T("tax.Audit.Readme.Period", row.From.ToString("d", culture), row.To.ToString("d", culture)));
         Line(scope.T("tax.Audit.Readme.Made", row.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), scope.Services.GetRequiredService<Kernel.Hosting.IInstallation>().Version ?? "\u2013"));
-        Line(scope.T("tax.Audit.Readme.Documents", documents.ToString("N0", culture)));
+        Line(scope.T("tax.Audit.Readme.Documents", read.Documents.ToString("N0", culture)));
         Line(scope.T(check.Passed ? "tax.Audit.Readme.Passed" : "tax.Audit.Readme.Findings"));
+        if (check.Points.Sum(p => p.Confirmed) is > 0 and var confirmed)
+        {
+            Line(scope.T("tax.Audit.Readme.Confirmed", confirmed.ToString("N0", culture)));
+        }
+
+        if (read.WithoutPaper > 0)
+        {
+            Line(scope.T("tax.Audit.Readme.WithoutPaper", read.WithoutPaper.ToString("N0", culture)));
+        }
+
         Line(versions switch
         {
             { Count: 0 } => scope.T("tax.Audit.Readme.NoProcedure"),
