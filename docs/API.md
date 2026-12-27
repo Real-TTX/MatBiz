@@ -240,6 +240,22 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
 - Die Seite `/s/{token}` hinter dem Link braucht keine Anmeldung und gehört nicht zur Client-API. Ihr Token steht in keinem Ereignis und in keiner Änderung.
   Sie zeigt höchstens die ersten zehn Seiten als Bild, das PDF hat alle.
 
+### MatPaper (C-07)
+
+Unter `/api/apps/v1/archive`: was MatBiz in MatPaper ablegt, und die Belege, die dort für MatBiz markiert sind. Rechte: `kernel.archive.read`, `kernel.archive.manage`. Ohne
+Verbindung antwortet nur `status`, alles andere `409 archive_not_connected`. Adresse und Schlüssel gibt es nur im Browser; kein Weg nennt sie.
+
+| Weg | Was |
+|---|---|
+| `GET status` | `ArchiveStatusDto`: verbunden, ob abgelegt wird (`files`), was wartet und fehlschlug, neue Belege, der letzte Abruf |
+| `GET jobs` | die Dateien auf dem Weg nach MatPaper (Liste, K-12) → `PageResult<ArchiveJobDto>` |
+| `POST jobs/{id}/retry` | versucht eine gleich noch einmal; eine abgelegte bleibt, wie sie ist |
+| `GET receipts` | die geholten Belege (Liste, K-12) → `PageResult<PaperReceiptDto>` |
+| `GET receipts/{id}/file` | die Datei, immer als Anhang mit `nosniff` |
+| `POST receipts/pull` | holt jetzt → `PullResultDto`; mit `complete: false` war die Liste nicht zu lesen und nichts hat sich geändert (`409 archive_no_tag`, `busy`) |
+| `PUT receipts/{id}/status?revision=` | `{ "status" }`: `New`, `Done` oder `Postponed` |
+| `POST receipts/{id}/take` | macht daraus einen Entwurf; heute eine Eingangsrechnung (`409 archive_no_taker`, wenn kein Modul es für den Aufrufer kann). Dieselbe Datei ergibt denselben Entwurf |
+
 ## Endpunkte der Module
 
 ### `items` (Artikel & Leistungen, V-02)
