@@ -729,6 +729,28 @@ eingeschaltet sind), `.export`. Die Summen der Stunden sieht, wer Projekte liest
 - Ein unbekannter Wert in `person` oder `project` findet nichts.
 - Weitere Codes: `end_before_start`, `not_member`, `too_long_ago`, `timer_running`, `timer_not_running`, `nothing_to_bill`, `no_customer`, `no_rate`, `contact_locked`.
 
+### `service` (Service & Wartung, E-09)
+
+Unter `/api/apps/v1/service` (Modul `service`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `service.read`, `.write` (Aufträge, Stunden, Material), `.assets` (Anlagen
+und Intervalle), `.bill` (dazu `invoicing.read` und `invoicing.write`).
+
+| Weg | Was |
+|---|---|
+| `GET assets` | Liste (K-12): `due=true` oder `maintenance` (`due`, `unplanned`, `overdue`), `state` (`active`, `inactive`), `contact`, `q`, `sort` |
+| `POST assets`, `GET/PUT/DELETE assets/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur ohne Aufträge: `asset_has_orders`) |
+| `POST assets/{id}/plan-maintenance` | den Wartungsauftrag anlegen; ist schon einer offen: `422 maintenance_open` |
+| `GET orders` | Liste (K-12): `status` (`open`, `late`, `unbilled` oder ein Status), `kind`, `technician` (`me` oder eine Person), `contact`, `asset`, `q`, `sort` |
+| `POST orders`, `GET/PUT/DELETE orders/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur ohne Positionen: `order_has_items`) |
+| `POST orders/{id}/items`, `PUT/DELETE orders/{id}/items/{itemId}` | Stunden (`Labor`) oder Material (`Material`) buchen (darf die `id` wählen: zweimal gesendet ist es einmal da), ändern, entfernen |
+| `POST orders/{id}/status` | `status`, `resolution`, `revision`; `Done` braucht `resolution`, `Scheduled` einen Termin |
+| `POST orders/{id}/bill` | den Rechnungsentwurf anlegen; noch einmal gerufen kommt derselbe mit `existing: true` |
+| `GET summary` | wie viele Aufträge offen, meine, überfällig, nicht berechnet und wie viele Wartungen fällig sind |
+
+- Ein `unitPrice` von `null` heißt: nicht bekannt. Dann ist auch `amount` `null`, und die Abrechnung antwortet `422 price_missing`. `0` ist kostenlos.
+- Fehlt `unitPrice` beim Buchen, schlägt der Server ihn vor: den Stundensatz der Einstellungen oder den Preis des Artikels für den Kunden.
+- `Billed` setzt nur die Abrechnung. Wird der Entwurf gelöscht oder die Rechnung storniert, steht der Auftrag wieder auf `Done`.
+- Eine alte `revision` antwortet `409 conflict` mit dem jetzigen Stand in `current`.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit

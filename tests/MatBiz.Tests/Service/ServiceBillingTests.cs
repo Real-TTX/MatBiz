@@ -1,5 +1,4 @@
 using MatBiz.Contracts;
-using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Service;
 using MatBiz.Domain.Documents;
@@ -138,12 +137,12 @@ public sealed class ServiceBillingTests(ServiceFactory app)
     public async Task A_customer_abroad_gets_the_tax_case_of_a_service()
     {
         var (_, admin) = await app.ServiceCompanyAsync();
-        var customer = await app.CustomerAsync(admin, c => c with { VatId = "ATU12345675", Addresses = [new AddressInput { Street = "Ring 1", Zip = "1010", City = "Wien", Country = "AT" }] });
+        var customer = await app.CustomerAsync(admin, c => c with { Name = "Hotel Alpenblick GmbH", Street = "Herrengasse 3", PostalCode = "8010", City = "Graz", Country = "AT", VatId = "ATU87654321" });
         var order = await app.OrderAsync(admin, o => o with { ContactId = customer });
         await app.HoursAsync(admin, order, 1m);
         await app.StatusAsync(admin, order, ServiceOrderStatus.Done, "Fertig");
         var invoice = await app.GetAsync(admin, (await app.BillAsync(admin, order)).InvoiceId);
-        Assert.Equal("eu_service", invoice.TaxCase);
+        Assert.Equal("eu-service", invoice.TaxCase);
         Assert.Equal(0m, invoice.Totals.Tax);
     }
 }
