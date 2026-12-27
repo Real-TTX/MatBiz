@@ -327,7 +327,7 @@ public sealed class AuditExportTests(TaxFactory app)
         await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Bank, withRequirements: true));
         using (var page = app.ClientAs(admin))
         {
-            Assert.Contains("Personal, Automationen und E-Mails sieht sie nicht.", await page.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
+            Assert.Contains("Die Rolle liest Belege, Kontakte, Artikel, Zahlungen und Bankums\u00e4tze und \u00e4ndert nichts. Personal, Projekte, Automationen und E-Mails sieht sie nicht.", WebUtility.HtmlDecode(await page.GetStringAsync("/tax/AuditExport")), StringComparison.Ordinal);
         }
 
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
@@ -338,12 +338,65 @@ public sealed class AuditExportTests(TaxFactory app)
         Assert.DoesNotContain(TaxModule.Manage, role.Rights);
         Assert.Contains("invoicing.read", role.Rights);
 
-        // the movements of the bank and the history of the records too; staff, automations and mails stay closed
+        // the movements of the bank too; the audit log of the company, staff, automations and mails stay closed
         Assert.Contains(Contracts.Bank.BankRights.Read, role.Rights);
-        Assert.Contains(KernelRights.AuditRead, role.Rights);
+        Assert.DoesNotContain(KernelRights.AuditRead, role.Rights);
         Assert.DoesNotContain(role.Rights, r => r.StartsWith("people.", StringComparison.Ordinal) || r.StartsWith("automation", StringComparison.Ordinal) || r.StartsWith("mail.", StringComparison.Ordinal));
         Assert.DoesNotContain(role.Rights, r => r.EndsWith(".write", StringComparison.Ordinal) || r.EndsWith(".issue", StringComparison.Ordinal));
         Assert.Equal("forbidden", await InvoicingFactory.CodeAsync(() => app.AuditAsync(TestActors.Person(company, TaxModule.Read, TaxModule.Audit), a => a.MakeRoleAsync())));
+    }
+
+    [DatabaseFact]
+    public async Task With_the_role_for_an_auditor_nobody_reads_staff_data_anywhere()
+    {
+        const string name = "Quittenbaum";
+        var (company, admin, contact) = await StartAsync();
+        foreach (var module in new[] { ModuleIds.Bank, ModuleIds.Staff, ModuleIds.Reports, ModuleIds.Projects, ModuleIds.Documents })
+        {
+            await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(module, withRequirements: true));
+        }
+
+        var employee = await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Staff.Business.EmployeeService>().CreateAsync(
+            new Contracts.Staff.EmployeeInput { FirstName = "Test", LastName = name, Email = "quittenbaum@example.com", VacationDays = 30, WeeklyHours = 40 }));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Staff.Business.AbsenceService>().RequestAsync(
+            employee.Id, new Contracts.Staff.AbsenceInput { Kind = MatBiz.Domain.Staff.AbsenceKind.Vacation, FromDate = InMay(4), ToDate = InMay(5) }));
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
+        using var auditor = app.ClientAs(TestActors.Person(company, [.. role.Rights]));
+        using var boss = app.ClientAs(admin);
+
+        // closed doors: the log of the company and the staff
+        const string api = "/api/apps/v1/";
+        foreach (var path in new[]
+                 {
+                     "/Settings/Audit", api + "audit", api + "audit?source=staff", api + $"audit/records/staff.employee/{employee.Id}",
+                     "/staff", "/staff/Employees", $"/staff/Employees/Details?id={employee.Id}", "/staff/Absences", "/staff/Absences?view=calendar",
+                     api + "staff/employees", api + $"staff/employees/{employee.Id}", api + $"staff/employees/{employee.Id}/sessions", api + "staff/years/2026", api + "staff/absences", api + "staff/calendar/2026/5",
+                 })
+        {
+            Assert.Equal((path, HttpStatusCode.Forbidden), (path, (await auditor.GetAsync(path)).StatusCode));
+        }
+
+        // and what everybody opens names nobody: the administrator finds the name there, so the test looks in the right place
+        foreach (var (path, found) in new[]
+                 {
+                     (api + "changes", true), (api + "search?q=" + name, true), ("/Search?q=" + name, true), (api + "records/staff.employee?q=" + name, true),
+                     (api + "todos", false), ("/Todos", false), (api + "home", false), ("/", false), (api + "reports/facts", false), ("/reports", false), ("/reports/Facts", false),
+                 })
+        {
+            using var answer = await auditor.GetAsync(path);
+            Assert.DoesNotContain(name, WebUtility.HtmlDecode(await answer.Content.ReadAsStringAsync()).Replace("q=" + name, string.Empty, StringComparison.Ordinal).Replace("value=\"" + name, string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            if (found)
+            {
+                Assert.Contains("Test " + name, WebUtility.HtmlDecode(await boss.GetStringAsync(path)), StringComparison.Ordinal);
+            }
+        }
+
+        Assert.DoesNotContain("staff.", await auditor.GetStringAsync(api + "changes"), StringComparison.Ordinal);
+        Assert.DoesNotContain("staff", await auditor.GetStringAsync(api + "home"), StringComparison.Ordinal);
+
+        // the history of a document needs no more than the right to read it
+        Assert.Contains("Verlauf", await auditor.GetStringAsync("/invoicing/Invoices/Details?id=" + invoice.Id), StringComparison.Ordinal);
     }
 
     [DatabaseFact]

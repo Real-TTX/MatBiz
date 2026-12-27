@@ -706,10 +706,12 @@ festgeschrieben ist und wie lange etwas aufzubewahren ist, liest auch, wer nur `
   einmal geschehen. Einen Weg zurück gibt es nicht. Codes: `not_next`, `period_not_over`, `check_open`, `month_invalid`, `busy` (gerade bucht jemand in dem Monat).
 - `GET tax/locks/verify?year=&month=` (`LockVerificationDto`): rechnet die Kette der Prüfsummen nach; `month` nennt den ersten Monat, der nicht mehr stimmt, `filesMonth` den ersten mit einer fehlenden
   oder veränderten Datei. Sind es viele Belege, antwortet ein Aufruf nach rund 20 Sekunden mit `nextYear` und `nextMonth`: Der nächste Aufruf macht damit weiter.
+  Er nennt nur, was er selbst fand: Funde früherer Aufrufe behält der Aufrufer.
 - `POST tax/integrity?from=&to=` (`IntegrityDto`): prüft höchstens ein Jahr und legt das Ergebnis ab: `numbers`, `hashes`, `papers`, `cases` und, ohne aufzuhalten, `drafts`.
+  Dateien der Lieferanten liest die Prüfung rund 20 Sekunden lang; `unread` am Punkt `papers` zählt die, die sie danach nur noch gesucht hat.
   `GET tax/integrity` (`PageResult`): die Läufe. `POST tax/vat-returns/{period}/check` hat dafür den Punkt `hashes`.
 - `POST tax/integrity/confirmations` (`IntegrityConfirmInput`: `items`, `reason`; Recht `tax.lock`): begründet Funde, die sich nicht mehr klären lassen. `items` sind die `confirm` der Funde aus der Prüfung:
-  Lücke, Reihenfolge oder fehlende Datei. Ein veränderter Beleg geht nie (`not_confirmable`), ein Fund, den es so nicht mehr gibt, auch nicht (`finding_unknown`). Zweimal gesendet bleibt es eine
+  Lücke, Reihenfolge, fehlende Datei oder fehlender Anhang (`no_scan`, `first` ist die Id der Datei). Ein veränderter Beleg geht nie (`not_confirmable`), ein Fund, den es so nicht mehr gibt, auch nicht (`finding_unknown`). Zweimal gesendet bleibt es eine
   Bestätigung. `GET tax/integrity/confirmations?from=&to=`: die Bestätigungen des Zeitraums.
 - `GET tax/retention` (`RetentionDto`): die Fristen mit Quelle und `toCheck`, und je Jahr, was bis wann aufzubewahren ist.
 - `GET tax/procedure` (Liste von `ProcedureSectionDto`): die Verfahrensdokumentation, wie sie jetzt wäre. `PUT tax/procedure/texts/{section}` (`text`, `revision`; `tax.manage`): die Ergänzung der Firma.

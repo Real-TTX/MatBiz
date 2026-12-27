@@ -28,6 +28,14 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
     [BindProperty(SupportsGet = true)]
     public string? From { get; set; }
 
+    /// <summary>The month whose documents the part before found changed (<c>2026-02</c>): it is worked out again and named again.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Digest { get; set; }
+
+    /// <summary>The same for the month with a missing or changed file.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Files { get; set; }
+
     /// <summary>The month the person saw (<c>2026-11</c>).</summary>
     [BindProperty]
     public string? Month { get; set; }
@@ -59,6 +67,15 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
     /// <summary>The last month that was worked out when there are more; null when all of them were.</summary>
     public DateOnly? VerifiedUntil => Verification is { NextYear: { } year, NextMonth: { } month } ? new DateOnly(year, month, 1).AddMonths(-1) : null;
 
+    /// <summary>Where "Weiter prüfen" goes: the next month, and what was found until now; null when all months were read.</summary>
+    public string? VerifyNext => NextOf(Verification);
+
+    /// <summary>The address for the part after <paramref name="verification"/>; null when there is none.</summary>
+    public static string? NextOf(LockVerificationDto? verification) => verification is not { NextYear: { } year, NextMonth: { } month } found ? null
+        : TaxView.LocksPage + "?verify=true&from=" + Key(year, month)
+            + (found is { Passed: false, Year: { } y, Month: { } m } ? "&digest=" + Key(y, m) : null)
+            + (found is { FilesPassed: false, FilesYear: { } fy, FilesMonth: { } fm } ? "&files=" + Key(fy, fm) : null) + "#tax-lock-verify";
+
     /// <summary>Whether the next month can be closed now.</summary>
     public bool CanLock => Has(TaxModule.Lock) && Next is { IsOver: true, IsOutdated: false, Check.Passed: true };
 
@@ -77,6 +94,16 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
         },
         () => ShowAsync(ct));
 
+    /// <summary>Checks a closed month with a missing file and shows its documents, so that somebody can give the reason.</summary>
+    public Task<IActionResult> OnPostFilesAsync(CancellationToken ct) => RunAsync(
+        async () =>
+        {
+            var period = MonthOf();
+            var run = await integrity.CheckAsync(period.First, period.Last, ct);
+            return Redirect(TaxView.ConfirmPage + "?run=" + run.Id + "&code=" + IntegrityCodes.Papers);
+        },
+        () => ShowAsync(ct));
+
     /// <summary>Closes the month.</summary>
     public Task<IActionResult> OnPostLockAsync(CancellationToken ct) => RunAsync(
         async () =>
@@ -90,6 +117,11 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
 
     private TaxPeriod MonthOf() => TaxPeriod.TryParse(Month?.Trim(), out var period) && period.Kind == TaxPeriodKind.Month ? period : throw new BizException("period_invalid", "tax.Error.PeriodUnknown");
 
+    /// <summary>A month as it stands in an address (<c>2026-02</c>).</summary>
+    public static string Key(int year, int month) => new TaxPeriod(year, TaxPeriodKind.Month, month).ToString();
+
+    private static PeriodLockInput? InputOf(string? month) => TaxPeriod.TryParse(month?.Trim(), out var period) && period.Kind == TaxPeriodKind.Month ? new PeriodLockInput(period.Year, period.Number) : null;
+
     private async Task<IActionResult> ShowAsync(CancellationToken ct)
     {
         Next = Checks ? await locks.NextAsync(ct) : null;
@@ -100,8 +132,8 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
             Last = newest[0];
             Year = Years.Contains(Year ?? 0) ? Year : Years[0];
             Locks = Year == Years[0] ? newest : await locks.ListAsync(Year!.Value, ct);
-            VerifyFrom = TaxPeriod.TryParse(From?.Trim(), out var from) && from.Kind == TaxPeriodKind.Month ? new PeriodLockInput(from.Year, from.Number) : null;
-            Verification = Verify && Checks ? await locks.VerifyAsync(VerifyFrom, ct) : null;
+            VerifyFrom = InputOf(From);
+            Verification = Verify && Checks ? await locks.VerifyAsync(VerifyFrom, [.. new[] { InputOf(Digest), InputOf(Files) }.OfType<PeriodLockInput>()], ct) : null;
         }
 
         return Page();

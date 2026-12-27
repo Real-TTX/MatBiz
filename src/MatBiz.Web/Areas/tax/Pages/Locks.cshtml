@@ -3,6 +3,7 @@
 @using MatBiz.Contracts.Tax
 @using MatBiz.Tax
 @using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Areas.Tax.Pages
 @using MatBiz.Domain.Tax.Reporting
 @using MatBiz.Web.Pages.Shared.Home
 @{
@@ -101,6 +102,13 @@
                             if (found is { FilesPassed: false, FilesYear: { } filesYear, FilesMonth: { } filesMonth })
                             {
                                 <div class="mat-alert mat-alert--warning" role="status" data-files-missing="@found.FilesCount">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[found.FilesCount == 1 ? "tax.Lock.Verify.Files.One" : "tax.Lock.Verify.Files.Many", TaxView.Month(filesYear, filesMonth), found.FilesCount]</div></div>
+                                @if (Model.Confirms)
+                                {
+                                    <form method="post" asp-page-handler="Files" id="tax-lock-files">
+                                        <input type="hidden" name="Month" value="@LocksModel.Key(filesYear, filesMonth)" />
+                                        <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("file")<span>@L["tax.Lock.Verify.Files.Show"]</span></button>
+                                    </form>
+                                }
                             }
                             if (Model.VerifiedUntil is { } until)
                             {
@@ -114,15 +122,15 @@
                                 }
                                 if (found.FilesPassed)
                                 {
-                                    <p class="mat-muted" data-files-ok>@L["tax.Lock.Verify.Files.Ok"]</p>
+                                    <p class="mat-muted" data-files-ok>@(Model.VerifyFrom is { } first ? L["tax.Lock.Verify.Files.OkFrom", TaxView.Month(first.Year, first.Month)] : L["tax.Lock.Verify.Files.Ok"])</p>
                                 }
                             }
                         }
                     </div>
                     <div class="mat-card__foot">
-                        @if (Model.Verification is { NextYear: { } nextYear, NextMonth: { } nextMonth })
+                        @if (Model.VerifyNext is { } go)
                         {
-                            <a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage?verify=true&amp;from=@($"{nextYear:0000}-{nextMonth:00}")#tax-lock-verify" id="tax-lock-verify-next">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify.Continue"]</span></a>
+                            <a class="mat-btn mat-btn--secondary" href="@go" id="tax-lock-verify-next">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify.Continue"]</span></a>
                         }
                         else
                         {

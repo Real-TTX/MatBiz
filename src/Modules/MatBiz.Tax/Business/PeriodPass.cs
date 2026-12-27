@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Files;
@@ -54,13 +56,24 @@ internal sealed record IntegrityItem
 /// <param name="Count">How many things were found.</param>
 /// <param name="Items">The first of them, open ones before confirmed ones.</param>
 /// <param name="Confirmed">How many of them were confirmed.</param>
-internal sealed record IntegrityFinding(string Code, int Count, IReadOnlyList<IntegrityItem> Items, int Confirmed = 0);
+/// <param name="Unread">How many files are there but were not read, for the time was over.</param>
+internal sealed record IntegrityFinding(string Code, int Count, IReadOnlyList<IntegrityItem> Items, int Confirmed = 0, int Unread = 0);
+
+/// <summary>What is wrong with a file of a document.</summary>
+/// <param name="Detail"><c>no_pdf</c>, <c>no_xml</c>, <c>no_original</c>, <c>no_scan</c> or <see cref="PeriodPass.Changed"/>.</param>
+/// <param name="File">Which: <c>PDF</c>, <c>XML</c> or the id of the file; null where the detail says it all.</param>
+internal sealed record PaperFlaw(string Detail, string? File = null);
 
 /// <summary>
 /// One walk through the documents of a period (S-03): it gathers the findings of the check, the sums and, for a month that is closed, the digest. The documents pass by one after the other, only counts and the
 /// first findings stay.
 /// </summary>
-internal sealed class PeriodPass(TaxScope scope)
+/// <param name="scope">Who asks.</param>
+/// <param name="reading">
+/// How long the files of partners are read and held against their hash; the ones after that are only looked for, and counted (<see cref="Unread"/>). Null: all of them are read. Ours lie in the database, which
+/// always works out their hash.
+/// </param>
+internal sealed class PeriodPass(TaxScope scope, TimeSpan? reading = null)
 {
     /// <summary>What is wrong with a number.</summary>
     public const string Gap = "gap";
@@ -69,6 +82,9 @@ internal sealed class PeriodPass(TaxScope scope)
 
     /// <summary>What is wrong with a file. Only one that is missing can be confirmed: a changed one is no longer what was issued.</summary>
     public const string Changed = "changed";
+
+    /// <summary>An attachment of a paper of a partner whose bytes are gone; the confirmation names the file.</summary>
+    public const string NoScan = "no_scan";
 
     /// <summary>How many open things a point names, and how many confirmed ones.</summary>
     public const int MostItems = 20;
@@ -83,6 +99,11 @@ internal sealed class PeriodPass(TaxScope scope)
     private readonly Dictionary<string, (int Count, List<IntegrityItem> Items)> _confirmed = Codes.ToDictionary(c => c, _ => (0, new List<IntegrityItem>()), StringComparer.Ordinal);
 
     private ILookup<Guid, IntegrityConfirmation> _confirmations = Array.Empty<IntegrityConfirmation>().ToLookup(c => c.DocumentAppId);
+
+    private Stopwatch? _reading;
+
+    /// <summary>How many files of partners are there but were not read.</summary>
+    public int Unread { get; private set; }
 
     public int Documents { get; private set; }
 
@@ -99,7 +120,7 @@ internal sealed class PeriodPass(TaxScope scope)
 
     /// <summary>The points in the order of the page.</summary>
     public IReadOnlyList<IntegrityFinding> Findings =>
-        [.. Codes.Select(c => new IntegrityFinding(c, _found[c].Count + _confirmed[c].Count, [.. _found[c].Items, .. _confirmed[c].Items], _confirmed[c].Count))];
+        [.. Codes.Select(c => new IntegrityFinding(c, _found[c].Count + _confirmed[c].Count, [.. _found[c].Items, .. _confirmed[c].Items], _confirmed[c].Count, c == IntegrityCodes.Papers ? Unread : 0))];
 
     /// <summary>Whether nothing holds back the closing. What somebody confirmed does not.</summary>
     public bool Passed => _found.All(f => f.Value.Count == 0 || !Blocks(f.Key));
@@ -124,7 +145,7 @@ internal sealed class PeriodPass(TaxScope scope)
                     ConfirmationOf(number));
             }
 
-            await foreach (var document in archive.IssuedAsync(from, to, ArchiveParts.Papers, ct))
+            await foreach (var document in archive.IssuedAsync(from, to, ArchiveParts.Papers | ArchiveParts.Attachments, ct))
             {
                 Take(document, digest);
                 await JudgeAsync(document, ct);
@@ -145,10 +166,10 @@ internal sealed class PeriodPass(TaxScope scope)
         {
             Currency = currency;
             await ReadConfirmationsAsync(ct);
-            await foreach (var document in scope.Services.GetRequiredService<IDocumentArchive>().IssuedAsync(from, to, ArchiveParts.Papers, ct))
+            await foreach (var document in scope.Services.GetRequiredService<IDocumentArchive>().IssuedAsync(from, to, ArchiveParts.Papers | ArchiveParts.Attachments, ct))
             {
                 Take(document, digest);
-                if (await PaperFlawAsync(document, ct) is { } flaw && ConfirmationOf(document, flaw) is null)
+                if ((await PaperFlawsAsync(document, ct)).Any(f => ConfirmationOf(document, f) is null))
                 {
                     MissingFiles++;
                 }
@@ -173,8 +194,8 @@ internal sealed class PeriodPass(TaxScope scope)
         && (number.FirstCounter is null ? c.First == number.First && c.Last == number.Last : c.FirstCounter == number.FirstCounter && c.LastCounter == number.LastCounter);
 
     /// <summary>The confirmation of a missing file. A document that is not what was issued has none, whatever anybody wrote before.</summary>
-    private IntegrityConfirmation? ConfirmationOf(ArchivedDocument document, string flaw) =>
-        document.IsIntact ? _confirmations[document.Id].FirstOrDefault(c => c.Code == IntegrityCodes.Papers && c.Detail == flaw) : null;
+    private IntegrityConfirmation? ConfirmationOf(ArchivedDocument document, PaperFlaw flaw) =>
+        document.IsIntact ? _confirmations[document.Id].FirstOrDefault(c => c.Code == IntegrityCodes.Papers && c.Detail == flaw.Detail && c.File == flaw.File) : null;
 
     internal static string DetailOf(NumberFinding number) => number.Flaw == NumberFlaw.Order ? Order : Gap;
 
@@ -213,37 +234,89 @@ internal sealed class PeriodPass(TaxScope scope)
             Add(IntegrityCodes.Cases, Item());
         }
 
-        if (await PaperFlawAsync(document, ct) is { } flaw)
+        // one line for a document: what is still open, else what was confirmed
+        var flaws = await PaperFlawsAsync(document, ct);
+        if (flaws.Count > 0)
         {
-            Add(IntegrityCodes.Papers, Item(flaw), ConfirmationOf(document, flaw));
+            var flaw = flaws.FirstOrDefault(f => ConfirmationOf(document, f) is null) ?? flaws[0];
+            Add(IntegrityCodes.Papers, Item(flaw.Detail) with { First = flaw.Detail == NoScan ? flaw.File : null }, ConfirmationOf(document, flaw));
         }
     }
 
-    /// <summary>What is wrong with the papers of a document; null for nothing. The paper of a partner is the file it came as; one that was typed in has none, and nobody can miss it here.</summary>
-    internal async Task<string?> PaperFlawAsync(ArchivedDocument document, CancellationToken ct)
+    /// <summary>
+    /// What is wrong with the papers of a document, a changed one first. The paper of a partner is the file it came as, and what somebody attached to it; one that was typed in has none, and nobody can miss it here.
+    /// </summary>
+    internal async Task<IReadOnlyList<PaperFlaw>> PaperFlawsAsync(ArchivedDocument document, CancellationToken ct)
     {
         if (document.Papers.Any(p => !p.IsIntact))
         {
-            return Changed;
+            return [new PaperFlaw(Changed)];
         }
 
         if (!document.IsReceived)
         {
-            return document.Papers.All(p => p.Kind != DocumentArtifactKind.Pdf) ? "no_pdf"
-                : document.EInvoice != EInvoiceFormat.None && document.Papers.All(p => p.Kind != DocumentArtifactKind.Xml) ? "no_xml"
-                : null;
+            return document.Papers.All(p => p.Kind != DocumentArtifactKind.Pdf) ? [new PaperFlaw("no_pdf", "PDF")]
+                : document.EInvoice != EInvoiceFormat.None && document.Papers.All(p => p.Kind != DocumentArtifactKind.Xml) ? [new PaperFlaw("no_xml", "XML")]
+                : [];
         }
 
+        var flaws = new List<PaperFlaw>();
         var (id, hash) = OriginalOf(document);
-        if (id == Guid.Empty)
+        if (id != Guid.Empty && await FileFlawAsync(id, hash, "no_original", ct) is { } original)
         {
-            return null;
+            flaws.Add(original);
         }
 
+        foreach (var attachment in document.Attachments.Where(a => a.FileId != id))
+        {
+            if (await FileFlawAsync(attachment.FileId, attachment.Sha256, NoScan, ct) is { } scan)
+            {
+                flaws.Add(scan);
+            }
+        }
+
+        return [.. flaws.OrderBy(f => f.Detail != Changed)];
+    }
+
+    /// <summary>What is wrong with a stored file: its bytes are gone, or they are not the ones that came in. As long as there is time they are read; both hashes in the database say nothing about the disk.</summary>
+    private async Task<PaperFlaw?> FileFlawAsync(Guid id, string? hash, string missing, CancellationToken ct)
+    {
         var files = scope.Services.GetRequiredService<IFiles>();
-        return await files.FindAsync(id, ct) is not { } file || (await files.MissingAsync([id], ct)).Count > 0 ? "no_original"
-            : hash is not null && !string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase) ? Changed
-            : null;
+        if (await files.FindAsync(id, ct) is not { } file)
+        {
+            return new PaperFlaw(missing, id.ToString());
+        }
+
+        var asStored = hash is null || string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase);
+        _reading ??= Stopwatch.StartNew();
+        if (reading is { } limit && _reading.Elapsed >= limit)
+        {
+            if ((await files.MissingAsync([id], ct)).Count > 0)
+            {
+                return new PaperFlaw(missing, id.ToString());
+            }
+
+            Unread += asStored ? 1 : 0;
+            return asStored ? null : new PaperFlaw(Changed);
+        }
+
+        try
+        {
+            if (await files.OpenAsync(id, ct) is not { } found)
+            {
+                return new PaperFlaw(missing, id.ToString());
+            }
+
+            await using (found.Content)
+            {
+                return asStored && string.Equals(Convert.ToHexStringLower(await SHA256.HashDataAsync(found.Content, ct)), file.Sha256, StringComparison.OrdinalIgnoreCase) ? null : new PaperFlaw(Changed);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // a disk that does not give its bytes back: nobody can say that they are the ones that came in
+            return new PaperFlaw(Changed);
+        }
     }
 
     /// <summary>The file the paper of a partner came as and the hash noted with it; an empty id for none. A counter document has the one of its original.</summary>

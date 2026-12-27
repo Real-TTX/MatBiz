@@ -141,6 +141,11 @@ public sealed record IntegrityFindingDto(string Code, bool Passed, bool Blocks, 
 {
     /// <summary>How many of them somebody confirmed: they no longer hold back the closing.</summary>
     public int Confirmed { get; init; }
+
+    /// <summary>
+    /// How many files of partners are there but were not read, for there are too many for one check: only their presence is certain. Checking the closed months (<see cref="LockVerificationDto"/>) reads them all.
+    /// </summary>
+    public int Unread { get; init; }
 }
 
 /// <summary>Something the check found.</summary>
@@ -161,8 +166,8 @@ public sealed record IntegrityItemDto(string Text, string? Href)
 
 /// <summary>Exactly what is confirmed.</summary>
 /// <param name="DocumentId">The document it was found at.</param>
-/// <param name="Detail"><c>gap</c>, <c>order</c>, <c>no_pdf</c>, <c>no_xml</c> or <c>no_original</c>.</param>
-/// <param name="First">The first missing number, or the number out of order; null for a file.</param>
+/// <param name="Detail"><c>gap</c>, <c>order</c>, <c>no_pdf</c>, <c>no_xml</c>, <c>no_original</c> or <c>no_scan</c> (an attachment).</param>
+/// <param name="First">The first missing number, or the number out of order; the id of the file for an attachment, null for every other file.</param>
 /// <param name="Last">The last one.</param>
 public sealed record IntegrityConfirmItem(Guid DocumentId, string Detail, string? First = null, string? Last = null);
 

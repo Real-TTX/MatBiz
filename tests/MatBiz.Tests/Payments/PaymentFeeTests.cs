@@ -175,17 +175,27 @@ public sealed class PaymentFeeTests(PaymentsFactory app)
         await none.ProblemAsync(HttpStatusCode.UnprocessableEntity, "nothing_left");
     }
 
+    [DatabaseFact]
+    public async Task A_fee_the_bank_booked_long_ago_is_still_proposed()
+    {
+        // the bank line of a closed month, assigned eighty days later: booked today, paid then
+        var (admin, _, notice, payment) = await PaidAsync(PaymentsFactory.Today.AddDays(-80));
+        Assert.Equal((PaymentsFactory.Today, (DateOnly?)PaymentsFactory.Today.AddDays(-80)), (payment.Date, payment.PaidOn));
+        Assert.Equal(notice.Id, (await app.PayAsync(admin, p => p.ProposeFeeAsync(payment.Id)))?.NoticeId);
+    }
+
     /// <summary>An invoice over 1,190.00 whose letter asked for a fee of 5.00, and a payment of 1,195.00 for it.</summary>
-    private async Task<(BizActor Admin, Guid Contact, DunningNoticeDetailDto Notice, PaymentDto Payment)> PaidAsync()
+    private async Task<(BizActor Admin, Guid Contact, DunningNoticeDetailDto Notice, PaymentDto Payment)> PaidAsync(DateOnly? paidOn = null)
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
         var levels = await app.DunAsync(admin, d => d.LevelsAsync());
         await app.DunAsync(admin, d => d.SaveLevelsAsync([.. levels.Levels.Select(l => l with { Fee = 5m })], levels.Revision));
         var contact = await app.CustomerAsync(admin);
-        var invoice = await app.OverdueAsync(admin, contact, 30, Line("Anlage", 1m, 1000m));
+        var invoice = await app.OverdueAsync(admin, contact, paidOn is null ? 30 : 120, Line("Anlage", 1m, 1000m));
         var item = (await app.ItemOfAsync(admin, invoice.Id)).Item.Id;
         var notice = Assert.Single((await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([item])))).Notices).Id;
-        var payment = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = PaymentsFactory.Today, Amount = 1195m, Allocations = [new AllocationInput(item, 1190m)] }));
+        var payment = await app.PayAsync(admin, p => p.RecordAsync(
+            new PaymentInput { Date = PaymentsFactory.Today, PaidOn = paidOn, Amount = 1195m, Allocations = [new AllocationInput(item, 1190m)] }, paidOn is null ? null : "test", paidOn is null ? null : contact.ToString(), default));
         return (admin, contact, (await app.DunAsync(admin, d => d.NoticeAsync(notice)))!, payment);
     }
 

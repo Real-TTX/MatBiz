@@ -108,15 +108,21 @@ public sealed class AuditExportService
         return file;
     }
 
-    /// <summary>What an auditor needs beside the rights of a viewer.</summary>
-    private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read, KernelRights.AuditRead];
+    /// <summary>
+    /// What an auditor needs beside the rights of a viewer. Not the audit log of the company (<see cref="KernelRights.AuditRead"/>): it shows every kind of record, staff with their times too. The history of a document,
+    /// a contact and an item stands on its page and needs only the right to read it; the export has <c>history.csv</c>.
+    /// </summary>
+    private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read];
+
+    /// <summary>What a viewer reads and an auditor does not: the projects say who worked when and how long.</summary>
+    private static readonly string[] NotForAuditors = [Contracts.Modules.ModuleIds.Projects + ".read"];
 
     /// <summary>Whether the one who acts may make the role for an auditor, and it is not there yet.</summary>
     public async Task<bool> CanMakeRoleAsync(CancellationToken ct = default) =>
         _scope.Actor.Has(KernelRights.RolesManage) && (await _scope.Services.GetRequiredService<RoleService>().ListAsync(ct)).All(r => r.Key != AuditorRole);
 
     /// <summary>
-    /// Makes the role for an auditor: it reads what viewers read, the movements of the bank and the history of the records, and exports for the audit. It changes nothing, and staff, automations and mails stay
+    /// Makes the role for an auditor: it reads what viewers read except the projects with their times, and the movements of the bank, and exports for the audit. It changes nothing, and staff, automations and mails stay
     /// closed. The one that is there is the answer to a second call.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>: who may not manage roles.</exception>
@@ -131,7 +137,7 @@ public sealed class AuditExportService
 
         var role = await roles.SaveAsync(new RoleInput { Key = AuditorRole, Name = _scope.T("tax.Audit.Role"), Description = _scope.T("tax.Audit.Role.Description") }, null, ct);
         var catalog = _scope.Services.GetRequiredService<IModules>().RightsOf(_scope.RequireCompany());
-        return await roles.SetRightsAsync(role.Id, [.. catalog.Where(r => r.Level == Contracts.Modules.RightLevel.Viewer || AlsoForAuditors.Contains(r.Key, StringComparer.Ordinal)).Select(r => r.Key)], role.Revision, ct);
+        return await roles.SetRightsAsync(role.Id, [.. catalog.Where(r => r.Level == Contracts.Modules.RightLevel.Viewer || AlsoForAuditors.Contains(r.Key, StringComparer.Ordinal)).Select(r => r.Key).Except(NotForAuditors, StringComparer.Ordinal)], role.Revision, ct);
     }
 
     private void Demand()

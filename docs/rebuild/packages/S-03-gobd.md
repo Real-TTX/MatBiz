@@ -155,10 +155,14 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
   Test festgehalten; eine andere braucht eine neue Version daneben. Gezählt werden alle ausgestellten Belege, summiert nur Rechnungen und Gutschriften in der Währung der Firma.
 - **Prüfung:** Nummern (Lücken, Reihenfolge), Hashes, Dateien (PDF, XML, Original; Prüfsumme der abgelegten Datei), Steuerfälle, Entwürfe. Je Punkt höchstens 20 Belege, die Zahl ist die ganze. Funde liegen ohne Sprache in
   `tax.IntegrityRun`. Vor dem Festschreiben prüft der Dienst immer noch einmal selbst.
-- **Funde begründen** (`tax.IntegrityConfirmation`, nur anfügen): Wer `tax.lock` hat, bestätigt eine Lücke, eine Nummer außer der Reihe oder eine fehlende Datei mit Grund. Festgehalten wird genau das: Kreis,
+- **Funde begründen** (`tax.IntegrityConfirmation`, nur anfügen): Wer `tax.lock` hat, bestätigt eine Lücke, eine Nummer außer der Reihe, eine fehlende Datei oder einen fehlenden Anhang (jeden für sich) mit Grund. Festgehalten wird genau das: Kreis,
   Zeitraum, von, bis, oder Beleg und Datei. Der Fund bleibt sichtbar, hält aber nicht mehr auf; eine größere Lücke braucht eine neue Bestätigung. Ein Beleg mit falscher Prüfsumme und eine veränderte Datei lassen
   sich nie bestätigen. Er steht im Lauf, im Export (`confirmations.csv`, `check.csv`) und in der Verfahrensdokumentation. Die Nummernkreise fragen vor einem Sprung nach, sobald es Belege des Zeitraums gibt.
 - **Nachrechnen** prüft neben der Prüfsumme die Dateien, als eigenes Ergebnis. Ein Aufruf liest rund 20 Sekunden und mindestens einen Monat, dann geht es mit „Weiter prüfen" ab dem nächsten Monat weiter.
+  Was ein Teil fand, nimmt der Link mit: Der nächste rechnet diesen Monat noch einmal und zeigt den Fund weiter, der letzte gibt Entwarnung nur ab dem Monat, mit dem er begann. An der Warnung über eine Datei prüft
+  „Belege ansehen" den Monat und führt zum Begründen; was sich nicht begründen lässt, steht dort mit seinem Beleg.
+- **Originale und Anhänge der Lieferanten** werden aus der Ablage gelesen und nachgerechnet, vor dem Festschreiben (auch in `LockAsync` selbst) höchstens rund 20 Sekunden lang. Was danach kommt, wird nur gesucht; der Punkt sagt
+  dann „Dateien noch nicht gelesen: n". Das Nachrechnen der festgeschriebenen Monate und der Export lesen alle. Die Voranmeldung sucht sie nur.
 - **Verfahrensdokumentation:** 13 Abschnitte aus Modulen, Nummernkreisen, Rollen, Steuerfällen, Anbindungen, Sicherungen (`IInstallation`) und Fristen, dazu je Abschnitt ein Text der Firma. Jede Fassung ist ein PDF
   mit Prüfsumme und bleibt.
 - **Prüfer-Export:** Ein eigener Hintergrunddienst schreibt ihn (die Aufträge der Module laufen nacheinander und müssten sonst warten). Ein Beleg nach dem anderen geht in eine temporäre Datei; erst wenn sie ganz ist, werden sie
@@ -189,7 +193,8 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 
 - `POST integrity` prüft und legt den Lauf ab, `GET integrity` nennt die Läufe (im Umfang stand `GET` für die Prüfung).
 - Zwei neue Reiter statt vier: Aufbewahrung öffnet sich aus „Festschreiben", die Verfahrensdokumentation aus „Betriebsprüfung".
-- Die Rolle „Prüfer" legt ein Knopf an (Leserechte, `bank.read`, Verlauf und `tax.audit`, ohne Personal, Automationen und E-Mails; braucht das Recht, Rollen zu verwalten). Die Rollen des Kernels ändern sich nicht.
+- Die Rolle „Prüfer" legt ein Knopf an (Leserechte ohne `projects.read`, dazu `bank.read` und `tax.audit`; braucht das Recht, Rollen zu verwalten). Das Protokoll der Firma (`kernel.audit.read`)
+  gehört nicht dazu: Es zeigt jede Art von Datensatz, auch Personal mit Arbeitszeiten. Der Verlauf von Belegen, Kontakten und Artikeln steht auf ihren Seiten und in `history.csv`. Projekte nennen, wer wann wie lange gearbeitet hat. Die Rollen des Kernels ändern sich nicht.
 - `#tax-check` rechnet den neuen Punkt `hashes` beim Prüfen aus, statt den letzten Lauf zu zeigen.
 
 ### Bekannte Grenzen
@@ -197,7 +202,10 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 - Fehlt die letzte Nummer eines Kreises, fällt es erst auf, wenn eine spätere da ist.
 - Eine von Hand gebuchte Zahlung kennt nur ihren Buchungstag: `PaidOn` setzt nur die Bank.
 - Das Nachrechnen teilt nach Monaten: Ein einzelner Monat wird in einem Zug gelesen. Gemessen (Test-Datenbank, eigene Rechnungen mit PDF und XML): 250 Belege 0,17 s,
-  500 Belege 0,26 s; hochgerechnet rund 2,5 s für 5.000. Größere PDF und Originale der Lieferanten, die einzeln aus der Ablage gelesen werden, dauern länger; damit wurde nicht gemessen.
+  500 Belege 0,26 s; hochgerechnet rund 2,5 s für 5.000. Dateien der Lieferanten
+  (Entwicklungsrechner, aus dem Zwischenspeicher des Systems): suchen gut 1 ms je Datei, lesen und nachrechnen rund 900 MB je Sekunde dazu; 200 zu 200 KB 0,28 s, 250 mit zusammen 240 MB 0,47 s. Hochgerechnet
+  5.000 zu 200 KB rund 7 s, 5.000 zu 4 MB rund 27 s: Das ist mehr, als die Prüfung vor dem Festschreiben liest, eine langsame Platte braucht noch länger. Dann bleibt ein Teil ungelesen, und die Prüfung sagt es.
+- Ein Original, das auf der Platte verändert oder abgeschnitten ist, hält das Festschreiben auf, bis die Datei aus einer Sicherung zurück ist; begründen lässt es sich nicht.
 - Die Rolle „Prüfer" bekommt die Leserechte der Module, die beim Anlegen eingeschaltet sind; ein später eingeschaltetes Modul trägt man in der Rolle nach.
 - Ein Anhang einer Eingangsrechnung, den jemand entfernt hat, fehlt im Export (die Datei bleibt in der Ablage).
 - Während `tax` aus ist, ist nichts gesperrt. Was in der Zeit in einen festgeschriebenen Monat kam, nennt das Nachrechnen der Kette danach.

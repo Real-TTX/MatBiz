@@ -15,11 +15,26 @@
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Integrity.Confirm.Items"]</h2></div>
         <div class="mat-card__body mat-form">
-            @if (Model.Findings.Count == 0)
+            @if (Model.Others.Count > 0)
+            {
+                <div class="mat-alert mat-alert--warning" role="status" data-confirm-others="@Model.Others.Count">
+                    @UiHtml.Icon("alert")
+                    <div class="mat-alert__body">
+                        @L["tax.Integrity.Confirm.Others"]
+                        <ul>
+                            @foreach (var other in Model.Others)
+                            {
+                                <li>@if (other.Href is { } href) { <a href="@href">@other.Text</a> } else { @other.Text }</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+            @if (Model.Findings.Count == 0 && Model.Others.Count == 0)
             {
                 <p class="mat-muted">@L["tax.Integrity.Confirm.None"]</p>
             }
-            else
+            else if (Model.Findings.Count > 0)
             {
                 <div class="mat-checks" role="group" aria-label="@L["tax.Integrity.Confirm.Items"]">
                     @foreach (var (index, item) in Model.Findings)
@@ -36,10 +51,10 @@
     </div>
     @if (Model.Findings.Count > 0)
     {
-        <mat-buttons save="@L["tax.Integrity.Confirm.Save"].Value" back="@TaxView.LocksPage" />
+        <mat-buttons save="@L["tax.Integrity.Confirm.Save"].Value" back="@Model.Origin" />
     }
     else
     {
-        <div class="mat-btn-row"><a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage">@L["tax.Lock.Title"]</a></div>
+        <div class="mat-btn-row"><a class="mat-btn mat-btn--secondary" href="@Model.Origin">@L["tax.Lock.Title"]</a></div>
     }
 </form>

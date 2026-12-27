@@ -353,7 +353,8 @@ public sealed class PaymentService
             return null;
         }
 
-        var since = payment.PaymentDate.AddDays(-RecentDays);
+        // from the day of the money: a line of the bank assigned late is booked today, but it paid the invoice then
+        var since = payment.MoneyDay.AddDays(-RecentDays);
         var found = await Db.DunningNotice.AsNoTracking()
             .Where(n => n.ContactAppId == contact && n.Currency == payment.Currency && n.Fee + n.Interest == payment.Unallocated)
             .Where(n => n.Items.Any(i => !i.OpenItem.Cancelled && (i.OpenItem.Open > 0m || i.OpenItem.PaidDate >= since)))

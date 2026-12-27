@@ -567,20 +567,20 @@ public sealed class VatReturnService
 
     /// <summary>
     /// Whether the documents of the period still are what they were at their issue, and whether their numbers were given in order (S-03). It is worked out now, not read from an old run. Gaps are the
-    /// point above it.
+    /// point above it. What somebody gave a reason for is settled. Files of partners are only looked for: they are read before the closing.
     /// </summary>
     private async Task<TaxCheckPointDto> HashesAsync(TaxPeriod period, CancellationToken ct)
     {
-        var pass = new PeriodPass(_scope);
+        var pass = new PeriodPass(_scope, TimeSpan.Zero);
         await pass.CheckAsync(period.First, period.Last, null, ct);
         var found = pass.Findings.Where(f => f.Code is IntegrityCodes.Hashes or IntegrityCodes.Papers).ToList();
         var items = new List<TaxCheckItemDto>();
-        foreach (var item in found.SelectMany(f => f.Items).Take(MostItems))
+        foreach (var item in found.SelectMany(f => f.Items).Where(i => i.Reason is null).Take(MostItems))
         {
             items.Add(new TaxCheckItemDto(item.Number ?? _scope.T("tax.Integrity.NoNumber"), item.DocumentId is { } id ? await _scope.HrefAsync(item.TypeId, id, ct) : null));
         }
 
-        return Point(TaxCheckCodes.Hashes, "Hashes", found.Sum(f => f.Count), items);
+        return Point(TaxCheckCodes.Hashes, "Hashes", found.Sum(f => f.Count - f.Confirmed), items);
     }
 
     /// <summary>The gaps in the numbers of our invoices and credit notes that end at a document of the period.</summary>

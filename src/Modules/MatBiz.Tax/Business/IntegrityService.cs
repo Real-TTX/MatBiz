@@ -28,19 +28,23 @@ public sealed class IntegrityService
     public const string ConfirmationRecord = "tax.integrityConfirmation";
 
     /// <summary>What can be confirmed: numbers nobody can give any more and files that are gone. A changed document or file is not what was issued, and no reason makes it so.</summary>
-    private static readonly string[] Confirmable = [PeriodPass.Gap, PeriodPass.Order, "no_pdf", "no_xml", "no_original"];
+    private static readonly string[] Confirmable = [PeriodPass.Gap, PeriodPass.Order, "no_pdf", "no_xml", "no_original", PeriodPass.NoScan];
 
     private readonly TaxScope _scope;
 
     internal IntegrityService(TaxScope scope) => _scope = scope;
 
-    /// <summary>Checks the documents of a period and keeps the result.</summary>
+    /// <summary>
+    /// Checks the documents of a period and keeps the result. The files of partners are read for about twenty seconds; how many were only looked for says <see cref="IntegrityFindingDto.Unread"/>.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>range_invalid</c>.</exception>
-    public async Task<IntegrityDto> CheckAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    public Task<IntegrityDto> CheckAsync(DateOnly from, DateOnly to, CancellationToken ct = default) => CheckAsync(from, to, PeriodLockService.Patience, ct);
+
+    internal async Task<IntegrityDto> CheckAsync(DateOnly from, DateOnly to, TimeSpan reading, CancellationToken ct)
     {
         DemandCheck();
         RequireRange(from, to);
-        var pass = new PeriodPass(_scope);
+        var pass = new PeriodPass(_scope, reading);
         await pass.CheckAsync(from, to, null, ct);
         return await DtoAsync(await KeepAsync(pass, from, to, ct), ct);
     }
@@ -122,7 +126,7 @@ public sealed class IntegrityService
             {
                 var found = await FindAsync(item, numbers, ct);
                 if (there.FirstOrDefault(c => c.Code == found.Code && c.Detail == found.Detail && c.DocumentAppId == found.DocumentAppId && c.NumberRange == found.NumberRange && c.NumberPeriod == found.NumberPeriod
-                    && c.FirstCounter == found.FirstCounter && c.LastCounter == found.LastCounter && (c.FirstCounter is not null || (c.First == found.First && c.Last == found.Last))) is { } known)
+                    && c.File == found.File && c.FirstCounter == found.FirstCounter && c.LastCounter == found.LastCounter && (c.FirstCounter is not null || (c.First == found.First && c.Last == found.Last))) is { } known)
                 {
                     rows.Add(known);
                     continue;
@@ -163,7 +167,7 @@ public sealed class IntegrityService
         using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
         {
             var archive = _scope.Services.GetRequiredService<IDocumentArchive>();
-            var document = await archive.FindAsync(item.DocumentId, ArchiveParts.Papers, ct) ?? throw Unknown();
+            var document = await archive.FindAsync(item.DocumentId, ArchiveParts.Papers | ArchiveParts.Attachments, ct) ?? throw Unknown();
             var row = new IntegrityConfirmation
             {
                 Code = IntegrityCodes.Papers, Detail = item.Detail, DocumentAppId = document.Id, TypeId = document.TypeId, DocumentNumber = document.Number ?? document.PartnerNumber, Day = document.BookingDay, Count = 1,
@@ -188,14 +192,15 @@ public sealed class IntegrityService
                 return row;
             }
 
-            var flaw = await new PeriodPass(_scope).PaperFlawAsync(document, ct);
-            if (!document.IsIntact || flaw == PeriodPass.Changed)
+            var flaws = await new PeriodPass(_scope).PaperFlawsAsync(document, ct);
+            if (!document.IsIntact || flaws.Any(f => f.Detail == PeriodPass.Changed))
             {
                 throw new BizException("not_confirmable", "tax.Integrity.Error.NotConfirmable");
             }
 
-            row.File = item.Detail switch { "no_pdf" => "PDF", "no_xml" => "XML", _ => PeriodPass.OriginalOf(document).Id.ToString() };
-            return flaw == item.Detail ? row : throw Unknown();
+            var flaw = flaws.FirstOrDefault(f => f.Detail == item.Detail && (f.Detail != PeriodPass.NoScan || f.File == item.First)) ?? throw Unknown();
+            row.File = flaw.File;
+            return row;
         }
     }
 
@@ -250,6 +255,7 @@ public sealed class IntegrityService
         var open = finding.Count - finding.Confirmed;
         var title = open switch
         {
+            0 when finding.Unread > 0 => _scope.T(part + "unread", finding.Unread.ToString("N0", culture)),
             0 => _scope.T(part + (finding.Confirmed > 0 ? "confirmed" : "ok")),
             1 => _scope.T(part + "one"),
             _ => _scope.T(part + "many", open.ToString("N0", culture)),
@@ -268,7 +274,7 @@ public sealed class IntegrityService
             });
         }
 
-        return new IntegrityFindingDto(finding.Code, open == 0, PeriodPass.Blocks(finding.Code), title, finding.Count, items) { Confirmed = finding.Confirmed };
+        return new IntegrityFindingDto(finding.Code, open == 0, PeriodPass.Blocks(finding.Code), title, finding.Count, items) { Confirmed = finding.Confirmed, Unread = finding.Unread };
     }
 
     /// <summary>Who closes months and who audits them may check them; both see the documents a finding names.</summary>

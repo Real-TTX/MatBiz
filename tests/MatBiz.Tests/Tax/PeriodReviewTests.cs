@@ -75,6 +75,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         Assert.Equal((kept.Reason, "gap", kept.First, kept.Last), (rows.Column("Reason")[0], rows.Column("Finding")[0], rows.Column("First")[0], rows.Column("Last")[0]));
         Assert.Contains(kept.Reason, zip.Table("check").Column("Reason"));
         Assert.Contains("data/confirmations.csv", zip.Text("README.txt"), StringComparison.Ordinal);
+        Assert.Contains("Pr\u00fcfung des Zeitraums: ohne offenen Fund", zip.Text("README.txt"), StringComparison.Ordinal);
         var periods = (await app.ProcedureAsync(admin, p => p.OutlineAsync())).Single(s => s.Key == "periods");
         Assert.Contains(kept.Reason, Assert.Single(Assert.Single(periods.Tables).Rows)[2], StringComparison.Ordinal);
 
@@ -286,14 +287,164 @@ public sealed class PeriodReviewTests(TaxFactory app)
             await app.LockAsync(admin, new PeriodLockInput(2026, month));
         }
 
-        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, TimeSpan.Zero, default));
+        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, [], TimeSpan.Zero, default));
         Assert.Equal((true, 3, 2026, 4), (first.Passed, first.Months, first.NextYear, first.NextMonth));
-        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), TimeSpan.Zero, default));
+        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), [], TimeSpan.Zero, default));
         Assert.Equal((true, 2026, 5), (second.Passed, second.NextYear, second.NextMonth));
-        var last = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), TimeSpan.Zero, default));
+        var last = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), [], TimeSpan.Zero, default));
         Assert.Equal((true, (int?)null), (last.Passed, last.NextMonth));
         using var client = app.ClientAs(admin);
-        Assert.Contains("Ab Mai 2026 sind alle Belege unver\u00e4ndert.", WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05")), StringComparison.Ordinal);
+        var rest = WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05"));
+        Assert.Contains("Ab Mai 2026 sind alle Belege unver\u00e4ndert.", rest, StringComparison.Ordinal);
+        Assert.Contains("Ab Mai 2026 sind alle Dateien da und unver\u00e4ndert.", rest, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alle Dateien sind da", rest, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public Task A_missing_file_an_earlier_portion_found_still_stands_on_the_last_page() => PortionsAsync(true);
+
+    [DatabaseFact]
+    public Task A_changed_month_an_earlier_portion_found_still_stands_on_the_last_page() => PortionsAsync(false);
+
+    private async Task PortionsAsync(bool file)
+    {
+        var (company, admin, contact) = await StartAsync();
+        var march = await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 3, 4), 100m);
+        foreach (var month in new[] { 3, 4, 5 })
+        {
+            await app.LockAsync(admin, new PeriodLockInput(2026, month));
+        }
+
+        await app.TamperAsync(company, async (d, db) =>
+        {
+            if (file)
+            {
+                await db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == march.Id && a.Kind == DocumentArtifactKind.Pdf).ExecuteDeleteAsync();
+            }
+            else
+            {
+                await d.Where(x => x.AppId == march.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.GrossTotal, 1m));
+            }
+        });
+        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, [], TimeSpan.Zero, default));
+        Assert.Equal((!file, file, 4), (first.FilesPassed, first.Passed, first.NextMonth));
+        Assert.Equal("/tax/Locks?verify=true&from=2026-04&" + (file ? "files" : "digest") + "=2026-03#tax-lock-verify", Web.Areas.Tax.Pages.LocksModel.NextOf(first));
+
+        // the part in the middle hands it on, the last one shows it
+        var found = new PeriodLockInput(2026, 3);
+        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), [found], TimeSpan.Zero, default));
+        Assert.Equal((!file, file, 5, 3), (second.FilesPassed, second.Passed, second.NextMonth, file ? second.FilesMonth : second.Month));
+        using var client = app.ClientAs(admin);
+        var last = WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&" + (file ? "files" : "digest") + "=2026-03"));
+        Assert.Contains(file ? "M\u00e4rz 2026: Bei 1 Beleg fehlt eine Datei" : "M\u00e4rz 2026 passt nicht mehr zum Festschreiben", last, StringComparison.Ordinal);
+        Assert.DoesNotContain(file ? "data-files-ok" : "data-digest-ok", last, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_missing_file_of_a_closed_month_gets_its_reason_on_the_pages()
+    {
+        var (company, admin, contact) = await StartAsync();
+        var lost = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        await app.LockAsync(admin, PeriodKit.May);
+        await app.TamperAsync(company, (_, db) => db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == lost.Id && a.Kind == DocumentArtifactKind.Pdf).ExecuteDeleteAsync());
+        Assert.False((await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Points.Single(p => p.Code == TaxCheckCodes.Hashes).Passed);
+        using var client = app.ClientAs(admin);
+        const string checks = "/tax/Locks?verify=true";
+        Assert.Contains("id=\"tax-lock-files\"", await client.GetStringAsync(checks), StringComparison.Ordinal);
+        string page;
+        using (var shown = await client.PostFormAsync(checks, new Dictionary<string, string> { ["Month"] = "2026-05" }, "/tax/Locks?handler=Files"))
+        {
+            page = shown.Headers.Location!.OriginalString;
+            Assert.Matches("^/tax/Confirm\\?run=[0-9a-f-]{36}&code=papers$", page);
+        }
+
+        Assert.Contains(lost.Number!, await client.GetStringAsync(page), StringComparison.Ordinal);
+        using (var saved = await client.PostFormAsync(page, new Dictionary<string, string> { ["Chosen"] = "0", ["Reason"] = "Sicherung ohne Dateien" }))
+        {
+            Assert.Equal("/tax/Locks?verify=true#tax-lock-verify", saved.Headers.Location?.OriginalString);
+        }
+
+        var after = await client.GetStringAsync(checks);
+        Assert.Contains("data-files=\"true\"", after, StringComparison.Ordinal);
+        Assert.DoesNotContain("tax-lock-files", after, StringComparison.Ordinal);
+
+        // and the return of the month calls it settled too
+        var point = (await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Points.Single(p => p.Code == TaxCheckCodes.Hashes);
+        Assert.Equal((true, 0, 0), (point.Passed, point.Count, point.Items.Count));
+
+        // who only audits sees the month and no button
+        await app.TamperAsync(company, (_, db) => db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == lost.Id).ExecuteDeleteAsync());
+        using var auditor = app.ClientAs(TestActors.Person(company, TaxModule.Read, TaxModule.Audit));
+        Assert.DoesNotContain("tax-lock-files", await auditor.GetStringAsync(checks), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task An_original_that_changed_on_the_disk_is_found_before_the_closing_and_after_it()
+    {
+        var (_, admin, _) = await StartAsync();
+        await app.VendorsAsync(admin);
+        var paper = await ReceivedInMayAsync(admin);
+        var path = await PathOfAsync(admin, Guid.Parse(paper.Fields[PurchasingDocuments.OriginalFileId].GetString()!));
+        var bytes = await File.ReadAllBytesAsync(path);
+        await File.WriteAllBytesAsync(path, bytes[..^10]);
+        var item = Assert.Single(Point(await app.CheckMayAsync(admin), IntegrityCodes.Papers).Items);
+        Assert.Null(item.Confirm);
+        Assert.Equal("check_open", await CodeAsync(() => app.LockAsync(admin, PeriodKit.May)));
+
+        // when the time is over a file is only looked for, and the check says so
+        var short_ = await app.AsAsync(admin, sp => sp.GetRequiredService<IntegrityService>().CheckAsync(InMay(1), InMay(31), TimeSpan.Zero, default));
+        var point = Point(short_, IntegrityCodes.Papers);
+        Assert.Equal((true, 1, "Dateien noch nicht gelesen: 1. Pr\u00fcfe sie nach dem Festschreiben."), (point.Passed, point.Unread, point.Title));
+
+        await File.WriteAllBytesAsync(path, bytes);
+        var whole = Point(await app.CheckMayAsync(admin), IntegrityCodes.Papers);
+        Assert.Equal((true, 0, "PDF, XML und Originale vollst\u00e4ndig und unver\u00e4ndert"), (whole.Passed, whole.Unread, whole.Title));
+        await app.LockAsync(admin, PeriodKit.May);
+        Assert.True((await VerifyAsync(admin)).FilesPassed);
+
+        // the same length, one byte
+        bytes[^5] ^= 1;
+        await File.WriteAllBytesAsync(path, bytes);
+        Assert.True(await VerifyAsync(admin) is { Passed: true, FilesPassed: false, FilesMonth: 5, FilesCount: 1 });
+        var run = await app.CheckMayAsync(admin);
+        using var client = app.ClientAs(admin);
+        Assert.Contains("data-confirm-others=\"1\"", await client.GetStringAsync($"/tax/Confirm?run={run.Id}&code=papers"), StringComparison.Ordinal);
+
+        // gone, and that has a reason
+        File.Delete(path);
+        await ConfirmAsync(admin, "Platte defekt", Assert.Single(Point(await app.CheckMayAsync(admin), IntegrityCodes.Papers).Items).Confirm!);
+        Assert.True((await VerifyAsync(admin)).FilesPassed);
+    }
+
+    [DatabaseFact]
+    public async Task A_lost_scan_is_found_and_each_one_needs_its_own_reason()
+    {
+        var (_, admin, _) = await StartAsync();
+        await app.VendorsAsync(admin);
+        var typed = await TypedAsync(admin, "T-1");
+        var paths = new List<string>();
+        foreach (var name in new[] { "eins", "zwei" })
+        {
+            var scan = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 " + name);
+            var added = await app.AsAsync(admin, sp => sp.GetRequiredService<IAttachments>().AddAsync(
+                new Contracts.Records.RecordRef(PurchasingDocuments.Invoice, typed.Id), new Contracts.Files.FileUpload(name + ".pdf", scan.Length, new MemoryStream(scan)), null));
+            paths.Add(await PathOfAsync(admin, added.File.Id));
+        }
+
+        Assert.Empty((await JuneAsync()).Items);
+        File.Delete(paths[0]);
+        var lost = Assert.Single((await JuneAsync()).Items).Confirm!;
+        Assert.Equal((typed.Id, "no_scan"), (lost.DocumentId, lost.Detail));
+        Assert.Equal("finding_unknown", (await RefusedAsync(() => ConfirmAsync(admin, "x", lost with { First = null }))).Code);
+        await ConfirmAsync(admin, "Platte defekt", lost);
+        Assert.Equal((true, 1), ((await JuneAsync()).Passed, (await JuneAsync()).Confirmed));
+        File.Delete(paths[1]);
+        var other = await JuneAsync();
+        Assert.False(other.Passed);
+        Assert.NotEqual(lost.First, other.Items[0].Confirm!.First);
+
+        async Task<IntegrityFindingDto> JuneAsync() =>
+            Point(await app.AsAsync(admin, sp => sp.GetRequiredService<IntegrityService>().CheckAsync(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))), IntegrityCodes.Papers);
     }
 
     // ------------------------------------------------------------------------------------------------------------- days
@@ -447,6 +598,30 @@ public sealed class PeriodReviewTests(TaxFactory app)
         await db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == document).ExecuteDeleteAsync();
         await db.Set<DocumentLine>().Where(l => d.Any(x => x.AppId == document && x.Id == l.DocumentId)).ExecuteDeleteAsync();
         await d.Where(x => x.AppId == document).ExecuteDeleteAsync();
+    });
+
+    /// <summary>An approved invoice of a supplier that came in on 29 May.</summary>
+    private async Task<DocumentDto> ReceivedInMayAsync(BizActor actor)
+    {
+        var bytes = new SupplierPaper { Number = "S-1", Date = InMay(20), Supply = InMay(20) }.Xml();
+        return await app.AsAsync(actor, async sp =>
+        {
+            var incoming = sp.GetRequiredService<MatBiz.Purchasing.Business.IncomingInvoiceService>();
+            var draft = (await incoming.ImportAsync(new Contracts.Files.FileUpload("r.xml", bytes.Length, new MemoryStream(bytes)))).Document;
+            var input = Kernel.Documents.Editing.DocumentInputs.From(draft);
+            await sp.GetRequiredService<IDocuments>().UpdateAsync(
+                draft.Id,
+                input with { Fields = new Dictionary<string, JsonElement>(input.Fields ?? new Dictionary<string, JsonElement>()) { [PurchasingDocuments.ReceivedDate] = JsonSerializer.SerializeToElement("2026-05-29") } },
+                draft.Revision);
+            return await incoming.ApproveAsync(draft.Id, null);
+        });
+    }
+
+    /// <summary>Where the bytes of a stored file lie on the disk.</summary>
+    private Task<string> PathOfAsync(BizActor actor, Guid file) => app.AsAsync(actor, async sp =>
+    {
+        var key = await sp.GetRequiredService<KernelDbContext>().Set<StoredFile>().Where(f => f.AppId == file).Select(f => f.StorageKey).SingleAsync();
+        return Path.Combine(sp.GetServices<IFileStore>().OfType<LocalFileStore>().Single().Root, key[(LocalFileStore.LocalScheme.Length + 1)..]);
     });
 
     /// <summary>An approved invoice of a supplier somebody typed in.</summary>

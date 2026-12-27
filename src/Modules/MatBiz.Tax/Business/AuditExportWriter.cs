@@ -365,8 +365,9 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         Line(scope.T("tax.Audit.Readme.Period", row.From.ToString("d", culture), row.To.ToString("d", culture)));
         Line(scope.T("tax.Audit.Readme.Made", row.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), scope.Services.GetRequiredService<Kernel.Hosting.IInstallation>().Version ?? "\u2013"));
         Line(scope.T("tax.Audit.Readme.Documents", read.Documents.ToString("N0", culture)));
-        Line(scope.T(check.Passed ? "tax.Audit.Readme.Passed" : "tax.Audit.Readme.Findings"));
-        if (check.Points.Sum(p => p.Confirmed) is > 0 and var confirmed)
+        var confirmed = check.Points.Sum(p => p.Confirmed);
+        Line(scope.T(!check.Passed ? "tax.Audit.Readme.Findings" : confirmed > 0 ? "tax.Audit.Readme.NoneOpen" : "tax.Audit.Readme.Passed"));
+        if (confirmed > 0)
         {
             Line(scope.T("tax.Audit.Readme.Confirmed", confirmed.ToString("N0", culture)));
         }

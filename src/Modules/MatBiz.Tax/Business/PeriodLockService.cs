@@ -123,7 +123,7 @@ public sealed class PeriodLockService
             await PeriodGuard.CloseAsync(_scope.Db, month, ct);
             var previous = await _scope.Db.PeriodLock.AsNoTracking().OrderByDescending(l => l.Year).ThenByDescending(l => l.Month).Select(l => l.Digest).FirstOrDefaultAsync(ct) ?? string.Empty;
             using var digest = new PeriodDigest((await _scope.CompanyAsync(ct)).Id, input.Year, input.Month, previous);
-            pass = new PeriodPass(_scope);
+            pass = new PeriodPass(_scope, Patience);
             await pass.CheckAsync(month, last, digest, ct);
             if (pass.Passed)
             {
@@ -159,16 +159,25 @@ public sealed class PeriodLockService
     /// <param name="from">The month to go on with (<see cref="LockVerificationDto.NextMonth"/> of the answer before); null for the first one.</param>
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from = null, CancellationToken ct = default) => VerifyAsync(from, Patience, ct);
+    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from = null, CancellationToken ct = default) => VerifyAsync(from, [], Patience, ct);
 
-    internal async Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, TimeSpan patience, CancellationToken ct)
+    /// <summary>The same for one who goes on: what the calls before found is worked out once more and stays the first finding, so the last answer does not sound as if there had been none.</summary>
+    /// <param name="from">The month to go on with.</param>
+    /// <param name="found">The months the answers before named.</param>
+    /// <param name="ct">The cancellation.</param>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, IReadOnlyCollection<PeriodLockInput> found, CancellationToken ct = default) => VerifyAsync(from, found, Patience, ct);
+
+    internal async Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, IReadOnlyCollection<PeriodLockInput> found, TimeSpan patience, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(found);
         _integrity.DemandCheck();
         var rows = await _scope.Db.PeriodLock.AsNoTracking().OrderBy(l => l.Year).ThenBy(l => l.Month).ToListAsync(ct);
         var company = (await _scope.CompanyAsync(ct)).Id;
         var result = new LockVerificationDto { Passed = true, Months = rows.Count };
         var clock = Stopwatch.StartNew();
-        for (var i = from is null ? 0 : Math.Max(0, rows.FindIndex(r => (r.Year, r.Month) == (from.Year, from.Month))); i < rows.Count; i++)
+        var start = from is null ? 0 : Math.Max(0, rows.FindIndex(r => (r.Year, r.Month) == (from.Year, from.Month)));
+        foreach (var i in Enumerable.Range(0, start).Where(i => found.Contains(new PeriodLockInput(rows[i].Year, rows[i].Month))).Concat(Enumerable.Range(start, rows.Count - start)))
         {
             // a month before the first one of this call was held against its own digest by the call before
             var (row, previous) = (rows[i], i == 0 ? string.Empty : rows[i - 1].Digest);
@@ -192,7 +201,7 @@ public sealed class PeriodLockService
                 break;
             }
 
-            if (clock.Elapsed >= patience && i + 1 < rows.Count)
+            if (i >= start && clock.Elapsed >= patience && i + 1 < rows.Count)
             {
                 return result with { NextYear = rows[i + 1].Year, NextMonth = rows[i + 1].Month };
             }
