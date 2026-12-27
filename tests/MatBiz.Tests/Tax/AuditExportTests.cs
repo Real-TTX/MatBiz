@@ -327,7 +327,7 @@ public sealed class AuditExportTests(TaxFactory app)
         await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Bank, withRequirements: true));
         using (var page = app.ClientAs(admin))
         {
-            Assert.Contains("Die Rolle liest Belege, Kontakte, Artikel, Zahlungen und Bankums\u00e4tze und \u00e4ndert nichts. Personal, Projekte, Automationen und E-Mails sieht sie nicht.", WebUtility.HtmlDecode(await page.GetStringAsync("/tax/AuditExport")), StringComparison.Ordinal);
+            Assert.Contains("Die Rolle liest Belege, Kontakte, Artikel, Zahlungen und Bankums\u00e4tze und \u00e4ndert nichts. Personal, Projekte, Service, Dokumentenablage und E-Mails sieht sie nicht.", WebUtility.HtmlDecode(await page.GetStringAsync("/tax/AuditExport")), StringComparison.Ordinal);
         }
 
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
@@ -351,7 +351,7 @@ public sealed class AuditExportTests(TaxFactory app)
     {
         const string name = "Quittenbaum";
         var (company, admin, contact) = await StartAsync();
-        foreach (var module in new[] { ModuleIds.Bank, ModuleIds.Staff, ModuleIds.Reports, ModuleIds.Projects, ModuleIds.Documents })
+        foreach (var module in new[] { ModuleIds.Bank, ModuleIds.Staff, ModuleIds.Reports, ModuleIds.Projects, ModuleIds.Service, ModuleIds.Documents, ModuleIds.Pos })
         {
             await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(module, withRequirements: true));
         }
@@ -362,6 +362,11 @@ public sealed class AuditExportTests(TaxFactory app)
             employee.Id, new Contracts.Staff.AbsenceInput { Kind = MatBiz.Domain.Staff.AbsenceKind.Vacation, FromDate = InMay(4), ToDate = InMay(5) }));
         var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
+
+        // projects and service orders say who worked when, the filed documents can be anything
+        string[] open = ["bank", "contacts", "invoicing", "items", "payments", "pos", "reports", "tax"];
+        Assert.Subset(open.Concat(["purchasing", "sales", "stock", "production", "subscriptions", "tracking", "used"]).ToHashSet(), role.Rights.Select(r => r.Split('.')[0]).ToHashSet());
+        Assert.Superset(open.ToHashSet(), role.Rights.Select(r => r.Split('.')[0]).ToHashSet());
         using var auditor = app.ClientAs(TestActors.Person(company, [.. role.Rights]));
         using var boss = app.ClientAs(admin);
 
@@ -372,6 +377,7 @@ public sealed class AuditExportTests(TaxFactory app)
                      "/Settings/Audit", api + "audit", api + "audit?source=staff", api + $"audit/records/staff.employee/{employee.Id}",
                      "/staff", "/staff/Employees", $"/staff/Employees/Details?id={employee.Id}", "/staff/Absences", "/staff/Absences?view=calendar",
                      api + "staff/employees", api + $"staff/employees/{employee.Id}", api + $"staff/employees/{employee.Id}/sessions", api + "staff/years/2026", api + "staff/absences", api + "staff/calendar/2026/5",
+                     "/projects", "/service/Orders", api + "service/orders", "/documents",
                  })
         {
             Assert.Equal((path, HttpStatusCode.Forbidden), (path, (await auditor.GetAsync(path)).StatusCode));

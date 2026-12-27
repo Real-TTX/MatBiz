@@ -2,6 +2,7 @@ using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Tax;
@@ -114,16 +115,22 @@ public sealed class AuditExportService
     /// </summary>
     private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read];
 
-    /// <summary>What a viewer reads and an auditor does not: the projects say who worked when and how long.</summary>
-    private static readonly string[] NotForAuditors = [Contracts.Modules.ModuleIds.Projects + ".read"];
+    /// <summary>
+    /// The modules whose books an auditor reads. A list of what is in, never of what is out: a module that comes later may say who worked when (projects, service orders) or keep files of any
+    /// kind (documents), and nobody would think of this role.
+    /// </summary>
+    private static readonly string[] ForAuditors =
+    [
+        ModuleIds.Contacts, ModuleIds.Items, ModuleIds.Sales, ModuleIds.Invoicing, ModuleIds.Payments, ModuleIds.Purchasing, ModuleIds.Stock, ModuleIds.Used, ModuleIds.Tracking,
+        ModuleIds.Subscriptions, ModuleIds.Pos, ModuleIds.Production, ModuleIds.Reports, ModuleIds.Tax,
+    ];
 
     /// <summary>Whether the one who acts may make the role for an auditor, and it is not there yet.</summary>
     public async Task<bool> CanMakeRoleAsync(CancellationToken ct = default) =>
         _scope.Actor.Has(KernelRights.RolesManage) && (await _scope.Services.GetRequiredService<RoleService>().ListAsync(ct)).All(r => r.Key != AuditorRole);
 
     /// <summary>
-    /// Makes the role for an auditor: it reads what viewers read except the projects with their times, and the movements of the bank, and exports for the audit. It changes nothing, and staff, automations and mails stay
-    /// closed. The one that is there is the answer to a second call.
+    /// Makes the role for an auditor: it reads what viewers read in the modules of the books, and the movements of the bank, and exports for the audit. It changes nothing, and everything else stays closed. The one that is there is the answer to a second call.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>: who may not manage roles.</exception>
     public async Task<RoleDto> MakeRoleAsync(CancellationToken ct = default)
@@ -137,7 +144,12 @@ public sealed class AuditExportService
 
         var role = await roles.SaveAsync(new RoleInput { Key = AuditorRole, Name = _scope.T("tax.Audit.Role"), Description = _scope.T("tax.Audit.Role.Description") }, null, ct);
         var catalog = _scope.Services.GetRequiredService<IModules>().RightsOf(_scope.RequireCompany());
-        return await roles.SetRightsAsync(role.Id, [.. catalog.Where(r => r.Level == Contracts.Modules.RightLevel.Viewer || AlsoForAuditors.Contains(r.Key, StringComparer.Ordinal)).Select(r => r.Key).Except(NotForAuditors, StringComparer.Ordinal)], role.Revision, ct);
+        string[] rights =
+        [
+            .. catalog.Where(r => (r.Level == RightLevel.Viewer && ForAuditors.Contains(r.Key.Split('.')[0], StringComparer.Ordinal)) || AlsoForAuditors.Contains(r.Key, StringComparer.Ordinal))
+                .Select(r => r.Key),
+        ];
+        return await roles.SetRightsAsync(role.Id, rights, role.Revision, ct);
     }
 
     private void Demand()

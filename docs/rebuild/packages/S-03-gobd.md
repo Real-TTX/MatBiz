@@ -193,7 +193,7 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 
 - `POST integrity` prüft und legt den Lauf ab, `GET integrity` nennt die Läufe (im Umfang stand `GET` für die Prüfung).
 - Zwei neue Reiter statt vier: Aufbewahrung öffnet sich aus „Festschreiben", die Verfahrensdokumentation aus „Betriebsprüfung".
-- Die Rolle „Prüfer" legt ein Knopf an (Leserechte ohne `projects.read`, dazu `bank.read` und `tax.audit`; braucht das Recht, Rollen zu verwalten). Das Protokoll der Firma (`kernel.audit.read`)
+- Die Rolle „Prüfer" legt ein Knopf an (die Leserechte der Module, die `ForAuditors` nennt, dazu `bank.read` und `tax.audit`; Projekte, Service, Dokumentenablage und jedes spätere Modul bleiben draußen, bis jemand sie einträgt; braucht das Recht, Rollen zu verwalten). Das Protokoll der Firma (`kernel.audit.read`)
   gehört nicht dazu: Es zeigt jede Art von Datensatz, auch Personal mit Arbeitszeiten. Der Verlauf von Belegen, Kontakten und Artikeln steht auf ihren Seiten und in `history.csv`. Projekte nennen, wer wann wie lange gearbeitet hat. Die Rollen des Kernels ändern sich nicht.
 - `#tax-check` rechnet den neuen Punkt `hashes` beim Prüfen aus, statt den letzten Lauf zu zeigen.
 
