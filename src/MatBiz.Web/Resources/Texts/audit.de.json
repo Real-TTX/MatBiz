@@ -77,5 +77,6 @@
   "audit.Record.production.bomLine": "Komponente",
   "audit.Record.production.orderComponent": "Komponente",
   "audit.Record.production.productionOutput": "Fertigmeldung",
-  "audit.Action.assistant.proposal.accepted": "Vorschlag übernommen"
+  "audit.Action.assistant.proposal.accepted": "Vorschlag übernommen",
+  "audit.Action.archive.filed": "In MatPaper abgelegt"
 }

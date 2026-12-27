@@ -77,5 +77,6 @@
   "audit.Record.production.bomLine": "Component",
   "audit.Record.production.orderComponent": "Component",
   "audit.Record.production.productionOutput": "Reported pieces",
-  "audit.Action.assistant.proposal.accepted": "suggestion accepted"
+  "audit.Action.assistant.proposal.accepted": "suggestion accepted",
+  "audit.Action.archive.filed": "Filed in MatPaper"
 }
