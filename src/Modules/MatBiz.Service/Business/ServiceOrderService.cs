@@ -38,6 +38,9 @@ public sealed class ServiceOrderService
     /// <summary>The price of an hour from the settings; null when nobody set one.</summary>
     public decimal? HourlyRate => _scope.HourlyRate;
 
+    /// <summary>Today in the company.</summary>
+    public Task<DateOnly> TodayAsync(CancellationToken ct = default) => _scope.TodayAsync(ct);
+
     // ------------------------------------------------------------------------------------------------------------- reading
 
     /// <summary>What the list offers, in the language of the one who acts; <paramref name="request"/> may name a customer and an installation.</summary>
@@ -49,7 +52,7 @@ public sealed class ServiceOrderService
             ? await Db.Asset.AsNoTracking().Where(a => a.AppId == id).Select(a => a.Number + " \u00b7 " + a.Name).FirstOrDefaultAsync(ct)
             : null;
 
-        // the names of the custom fields and people come with the request, a customer and an installation are named here
+        // somebody who is no member any more comes with the request, a customer and an installation are named here
         var free = request is null ? null : request with { Filters = request.Filters.Where(f => f.Key == OrderList.TechnicianFilter).ToDictionary(f => f.Key, f => f.Value) };
         return ServiceFilters.Named(
             (await SpecAsync(free, ct)).Describe(language),

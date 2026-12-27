@@ -1,0 +1,24 @@
+@model IReadOnlyList<MatBiz.Contracts.Service.ServiceOrderDto>
+@using MatBiz.Web.Areas.Service
+@* Service orders in short, at an installation and at a contact. *@
+<mat-table caption="@L["service.Orders.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["service.Column.Order"]</th>
+            <th scope="col">@L["service.Column.Date"]</th>
+            <th scope="col">@L["service.Column.Status"]</th>
+            <th scope="col" class="mat-num">@L["service.Column.Amount"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var o in Model)
+        {
+            <tr data-order="@o.Number">
+                <td class="mat-table__primary" data-label="@L["service.Column.Order"]"><a href="@ServiceView.Order(o.Id)">@o.Title</a> <span class="mat-small mat-text-muted mat-nowrap">@o.Number</span></td>
+                <td class="mat-nowrap" data-label="@L["service.Column.Date"]">@ServiceView.Day(o.DoneDate ?? o.ScheduledDate)</td>
+                <td data-label="@L["service.Column.Status"]"><span class="@ServiceView.Status(o).Css">@ServiceView.Status(o).Label</span></td>
+                <td class="mat-num mat-nowrap" data-label="@L["service.Column.Amount"]">@ServiceView.Amount(o)</td>
+            </tr>
+        }
+    </tbody>
+</mat-table>

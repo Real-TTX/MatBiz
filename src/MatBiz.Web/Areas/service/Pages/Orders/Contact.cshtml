@@ -1,0 +1,34 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.ContactModel
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Orders.Items.Count == 0 ? null : "mat-card--flush")" data-service-contact-orders>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["service.Orders.Title"]</h2>
+        @if (Model.Has(ServiceModule.Write))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.NewOrder(contact: Model.Id)" data-order-new>@L["service.New"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Orders.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["service.Contact.Orders.Empty"]</p>
+        }
+        else
+        {
+            <partial name="~/Areas/service/Pages/Orders/_OrderRows.cshtml" model="Model.Orders.Items" />
+        }
+    </div>
+    @if (Model.Orders.Matching > Model.Orders.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@ServiceModule.OrderPages?contact=@Model.Id">@L["service.Contact.All", Model.Orders.Matching]</a></div>
+    }
+</div>

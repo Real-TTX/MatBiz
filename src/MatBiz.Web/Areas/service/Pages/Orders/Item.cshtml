@@ -1,0 +1,73 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.ItemModel
+@using MatBiz.Domain.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    var isNew = Model.Item is null;
+    var isLabor = Model.Kind == ServiceItemKind.Labor;
+    var title = L["service." + Model.Kind + (isNew ? ".New" : ".Edit")].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = o.Number + " \u00b7 " + o.Title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["service.Orders.Title"].Value, ServiceModule.OrderPages), (o.Number, ServiceView.Order(o.Id)), (title, null) };
+    ViewData["ActiveHref"] = ServiceModule.OrderPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-item="@Model.Item" asp-route-kind="@Model.Kind" novalidate id="item-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Kind" value="@Model.Kind" />
+    @if (Model.Item is { } known)
+    {
+        <input type="hidden" name="Item" value="@known" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (!isLabor && Model.ItemsOn && !Model.IsDone)
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["service.Field.Item"]" value="@Model.ItemId" options="Model.Items" picker="source-url=/service/Orders/Item?handler=Items" hint="@L["service.Field.Item.Hint"]" clearable full />
+            }
+            else
+            {
+                <input type="hidden" name="ItemId" value="@Model.ItemId" />
+            }
+            @if (Model.IsDone)
+            {
+                <input type="hidden" name="Quantity" value="@Model.Quantity" />
+                <mat-field name="Shown" label="@L[isLabor ? "service.Field.Hours" : "service.Field.Quantity"]" value="@Model.Quantity" disabled />
+            }
+            else
+            {
+                <mat-field name="Quantity" label="@L[isLabor ? "service.Field.Hours" : "service.Field.Quantity"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" autocomplete="off" required />
+            }
+            <mat-field name="WorkDate" kind="date" label="@L["service.Field.WorkDate"]" value="@DocumentFormat.Iso(Model.WorkDate)" />
+            <mat-field name="Description" kind="textarea" label="@L[isLabor ? "service.Field.Work" : "service.Field.Material"]" value="@Model.Description" maxlength="500" full />
+            <mat-field name="UnitPrice" label="@L[isLabor ? "service.Field.HourPrice" : "service.Field.Price"]" value="@Model.UnitPrice" inputmode="decimal" maxlength="24" autocomplete="off"
+                       hint="@(!isLabor ? L["service.Field.Price.Hint"].Value : Model.HourlyRate is { } rate ? L["service.Field.HourPrice.Hint", ServiceView.Money(rate, o.Currency)].Value : L["service.Field.HourPrice.None"].Value)" full="@(!isLabor)" />
+            @if (isLabor)
+            {
+                <mat-field name="PersonId" kind="select" label="@L["service.Field.Person"]" value="@Model.PersonId" options="Model.Persons" />
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-item-save>@L["service.Action.Save"]</button>
+        @if (isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-item-next>@L["service.Action.SaveNext"]</button>
+        }
+        else if (!Model.IsDone)
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@ServiceView.Item(o.Id, Model.Kind, Model.Item)&amp;handler=Remove" data-item-remove data-confirm="@L["service.Action.Remove.Confirm"]" data-confirm-ok="@L["service.Action.Remove"]" data-confirm-danger>@UiHtml.Icon("trash")<span>@L["service.Action.Remove"]</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@ServiceView.Order(o.Id)">@UiHtml.Icon("back")<span>@L["service.Action.Back"]</span></a>
+    </div>
+</form>

@@ -1,0 +1,14 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.InvoiceModel
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/invoicing/Invoices";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card mat-card--flush" data-service-invoice>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["service.Record.Order"]</h2></div>
+    <div class="mat-card__body"><partial name="~/Areas/service/Pages/Orders/_OrderRows.cshtml" model="@(new[] { Model.Order })" /></div>
+</div>

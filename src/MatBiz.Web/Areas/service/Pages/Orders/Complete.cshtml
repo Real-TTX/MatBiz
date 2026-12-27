@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Service.Pages.Orders.CompleteModel
+@using MatBiz.Domain.Service
+@using MatBiz.Service
+@using MatBiz.Web.Areas.Service
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    ViewData["Title"] = L["service.Complete.Title"].Value;
+    ViewData["PageSub"] = o.Number + " \u00b7 " + o.Title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["service.Orders.Title"].Value, ServiceModule.OrderPages), (o.Number, ServiceView.Order(o.Id)), (L["service.Complete.Title"].Value, null) };
+    ViewData["ActiveHref"] = ServiceModule.OrderPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="order-complete">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Resolution" kind="textarea" label="@L["service.Field.Resolution"]" value="@Model.Resolution" maxlength="4000" hint="@(o.Kind == ServiceOrderKind.Maintenance ? L["service.Complete.Next"].Value : null)" required full />
+        </div>
+    </div>
+    <mat-buttons save-icon="check" save="@L["service.Action.Complete"].Value" back="@ServiceView.Order(o.Id)" />
+</form>
