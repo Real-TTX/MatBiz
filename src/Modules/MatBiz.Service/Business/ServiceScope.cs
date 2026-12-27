@@ -6,6 +6,7 @@ using MatBiz.Contracts.Items;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Service;
 using MatBiz.Contracts.Stock;
+using MatBiz.Contracts.Used;
 using MatBiz.Domain;
 using MatBiz.Domain.Service;
 using MatBiz.Kernel.Companies;
@@ -103,6 +104,19 @@ internal sealed class ServiceScope(IServiceProvider services, ServiceDbContext d
     {
         var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         return clean is { Length: var length } && length > max ? throw At(field, "too_long", "service.Error.TooLong", max) : clean;
+    }
+
+    /// <summary>Whether two texts say the same: a form sends the ends of lines its own way.</summary>
+    public static bool SameText(string? one, string? other) => string.Equals(one?.ReplaceLineEndings("\n"), other?.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+    /// <summary>
+    /// The used goods under the margin scheme among <paramref name="items"/>: their price is final and has its tax inside, a service order adds up prices without tax. They are sold with an
+    /// invoice of their own, as at the till.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> MarginGoodsAsync(IReadOnlyCollection<Guid> items, CancellationToken ct)
+    {
+        var used = services.GetRequiredService<IUsedItemReader>();
+        return items.Count == 0 || !used.Available ? [] : [.. (await used.FindManyAsync(items, ct)).Where(u => u.MarginScheme).Select(u => u.ItemAppId)];
     }
 
     public static Guid NewId(Guid? chosen) => chosen is { } id && id != Guid.Empty ? id : Guid.CreateVersion7();

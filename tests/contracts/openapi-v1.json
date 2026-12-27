@@ -19847,7 +19847,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/components/schemas/ServiceRevisionInput"
+                    "$ref": "#/components/schemas/ServiceBillInput"
                   }
                 ]
               }
@@ -41682,6 +41682,27 @@
         },
         "description": "The invoice a service order stands on."
       },
+      "ServiceBillInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills it although another invoice (or draft) names the order as its reference already, a copy of one that was cancelled for instance. Without it that is refused:\r\n\u0060invoice_exists\u0060.",
+            "default": false
+          }
+        },
+        "description": "Bills a service order."
+      },
       "ServiceItemKind": {
         "enum": [
           "Labor",
@@ -41803,6 +41824,15 @@
               "null",
               "string"
             ],
+            "description": "The day the work was done: the day of supply of its invoice.",
+            "format": "date"
+          },
+          "suggestedDoneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day that is taken when the order is done and nobody names one: the day it was done before it was taken up again, else the last day something was booked for, else today.\r\nNull once it is not open any more, and in a list.",
             "format": "date"
           },
           "description": {
@@ -41875,6 +41905,23 @@
             ],
             "description": "The number of the invoice once it is issued; null for who may not read invoices."
           },
+          "invoiceAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the invoice (or its draft) comes to without tax: another amount than decimal? ServiceOrderDto.Amount when somebody changed the draft. Null without an invoice, for who may not read\r\ninvoices, and in a list.",
+            "format": "double"
+          },
+          "invoiceCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency of decimal? ServiceOrderDto.InvoiceAmount."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -41942,7 +41989,7 @@
               "null",
               "string"
             ],
-            "description": "The customer, a contact of the module contacts; left out, it is the one of the installation.",
+            "description": "The customer, a contact of the module contacts; left out, it is the one the installation has now. An order that is done keeps the customer it has when it is left out. A\r\nmaintenance that gets another installation gets the customer of that one with it, unless another one is named than it had.",
             "format": "uuid"
           },
           "assetId": {
@@ -42130,7 +42177,7 @@
               "null",
               "string"
             ],
-            "description": "What was done or used; material with an article takes its name when left out."
+            "description": "What was done or used; material with an article takes its name when left out. When a booking gets another article, the text it had counts as left out, and so does the price it had:\r\nboth come from the new article."
           },
           "quantity": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
@@ -42148,7 +42195,7 @@
               "number",
               "string"
             ],
-            "description": "The price of one without tax, 0 for free of charge. Left out, a new item takes the price of the article, or of an hour from the settings.",
+            "description": "The price of one without tax, 0 for free of charge. Left out, it is the price of the article for this quantity, or of an hour from the settings. The price of the quantity before counts as left out when the quantity changes.",
             "format": "double"
           },
           "itemId": {
@@ -42156,7 +42203,7 @@
               "null",
               "string"
             ],
-            "description": "The article of material.",
+            "description": "The article of material; used goods under the margin scheme are refused (\u0060used_item\u0060), they are sold with an invoice of their own.",
             "format": "uuid"
           },
           "personId": {
@@ -42166,7 +42213,7 @@
               "integer",
               "string"
             ],
-            "description": "Who worked; left out, the one who books.",
+            "description": "Who worked; left out, the one who books, and later who it was before.",
             "format": "int64"
           }
         },
@@ -42243,6 +42290,14 @@
             ],
             "description": "The revision that was read; null does not check.",
             "format": "int64"
+          },
+          "doneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the work was done, not after today; left out, DateOnly? ServiceOrderDto.SuggestedDoneDate. Only for ServiceOrderStatus.Done.",
+            "format": "date"
           }
         },
         "description": "Moves a service order to another state."

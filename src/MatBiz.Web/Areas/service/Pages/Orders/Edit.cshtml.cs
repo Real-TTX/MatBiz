@@ -146,7 +146,10 @@ public sealed class EditModel(ServiceOrderService orders, AssetService assets, I
 
     private RedirectResult Done(ServiceOrderDto saved, string flash)
     {
-        Flash(Text.T(flash, saved.Number));
+        // the installation brought its customer with it: said, never silent
+        Flash(ContactId is not null && saved.ContactId != ContactId && saved.ContactName is { } customer
+            ? Text.T("service.Flash.OrderSavedContact", saved.Number, customer)
+            : Text.T(flash, saved.Number));
         return Redirect(ServiceView.Order(saved.Id));
     }
 

@@ -78,7 +78,7 @@ public sealed class ServiceTests(ServiceFactory app)
         Assert.Equal((null, asset.NextMaintenance), await DaysAsync());
         Assert.Equal("maintenance_open", await CodeAsync(() => app.PlanAsync(admin, asset)));
         app.GoTo(Today.AddDays(3));
-        await app.StatusAsync(admin, order, ServiceOrderStatus.Done, "Jetzt wirklich");
+        await app.OrdersAsync(admin, o => o.SetStatusAsync(order.Id, ServiceOrderStatus.Done, "Jetzt wirklich", doneDate: Today.AddDays(3)));
         Assert.Equal((Today.AddDays(3), Today.AddDays(3).AddMonths(6)), await DaysAsync());
 
         // given up, it can be planned anew

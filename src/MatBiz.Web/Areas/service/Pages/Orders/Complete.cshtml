@@ -3,6 +3,7 @@
 @using MatBiz.Domain.Service
 @using MatBiz.Service
 @using MatBiz.Web.Areas.Service
+@using MatBiz.Web.Documents
 @{
     Layout = "_BizLayout";
     var o = Model.Order;
@@ -19,6 +20,7 @@
     <div class="mat-card">
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Resolution" kind="textarea" label="@L["service.Field.Resolution"]" value="@Model.Resolution" maxlength="4000" hint="@(o.Kind == ServiceOrderKind.Maintenance ? L["service.Complete.Next"].Value : null)" required full />
+            <mat-field name="DoneDate" kind="date" label="@L["service.Field.DoneDate"]" value="@DocumentFormat.Iso(Model.DoneDate)" hint="@L["service.Field.DoneDate.Hint"]" />
         </div>
     </div>
     <mat-buttons save-icon="check" save="@L["service.Action.Complete"].Value" back="@ServiceView.Order(o.Id)" />

@@ -150,7 +150,14 @@ public sealed record ServiceOrderDto
     /// <summary>Whether it is open although its day has passed.</summary>
     public bool IsLate { get; init; }
 
+    /// <summary>The day the work was done: the day of supply of its invoice.</summary>
     public DateOnly? DoneDate { get; init; }
+
+    /// <summary>
+    /// The day that is taken when the order is done and nobody names one: the day it was done before it was taken up again, else the last day something was booked for, else today.
+    /// Null once it is not open any more, and in a list.
+    /// </summary>
+    public DateOnly? SuggestedDoneDate { get; init; }
 
     /// <summary>What is to be done.</summary>
     public string? Description { get; init; }
@@ -179,6 +186,15 @@ public sealed record ServiceOrderDto
     /// <summary>The number of the invoice once it is issued; null for who may not read invoices.</summary>
     public string? InvoiceNumber { get; init; }
 
+    /// <summary>
+    /// What the invoice (or its draft) comes to without tax: another amount than <see cref="Amount"/> when somebody changed the draft. Null without an invoice, for who may not read
+    /// invoices, and in a list.
+    /// </summary>
+    public decimal? InvoiceAmount { get; init; }
+
+    /// <summary>The currency of <see cref="InvoiceAmount"/>.</summary>
+    public string? InvoiceCurrency { get; init; }
+
     /// <summary>Hours and material by their day; empty in a list.</summary>
     public IReadOnlyList<ServiceOrderItemDto> Items { get; init; } = [];
 
@@ -205,7 +221,10 @@ public sealed record ServiceOrderInput
 
     public ServicePriority Priority { get; init; } = ServicePriority.Normal;
 
-    /// <summary>The customer, a contact of the module contacts; left out, it is the one of the installation.</summary>
+    /// <summary>
+    /// The customer, a contact of the module contacts; left out, it is the one the installation has now. An order that is done keeps the customer it has when it is left out. A
+    /// maintenance that gets another installation gets the customer of that one with it, unless another one is named than it had.
+    /// </summary>
     public Guid? ContactId { get; init; }
 
     /// <summary>The installation; a maintenance needs one.</summary>
@@ -275,19 +294,22 @@ public sealed record ServiceOrderItemInput
     /// <summary>The day; null for today.</summary>
     public DateOnly? WorkDate { get; init; }
 
-    /// <summary>What was done or used; material with an article takes its name when left out.</summary>
+    /// <summary>
+    /// What was done or used; material with an article takes its name when left out. When a booking gets another article, the text it had counts as left out, and so does the price it had:
+    /// both come from the new article.
+    /// </summary>
     public string? Description { get; init; }
 
     /// <summary>Hours in quarters, more than 0 and at most 24; of material at most two decimals.</summary>
     public decimal Quantity { get; init; }
 
-    /// <summary>The price of one without tax, 0 for free of charge. Left out, a new item takes the price of the article, or of an hour from the settings.</summary>
+    /// <summary>The price of one without tax, 0 for free of charge. Left out, it is the price of the article for this quantity, or of an hour from the settings. The price of the quantity before counts as left out when the quantity changes.</summary>
     public decimal? UnitPrice { get; init; }
 
-    /// <summary>The article of material.</summary>
+    /// <summary>The article of material; used goods under the margin scheme are refused (<c>used_item</c>), they are sold with an invoice of their own.</summary>
     public Guid? ItemId { get; init; }
 
-    /// <summary>Who worked; left out, the one who books.</summary>
+    /// <summary>Who worked; left out, the one who books, and later who it was before.</summary>
     public long? PersonId { get; init; }
 }
 
@@ -295,11 +317,20 @@ public sealed record ServiceOrderItemInput
 /// <param name="Status">One of <see cref="ServiceOrderDto.NextStatuses"/>.</param>
 /// <param name="Resolution">What was done; needed for <see cref="ServiceOrderStatus.Done"/> unless the order has it already.</param>
 /// <param name="Revision">The revision that was read; null does not check.</param>
-public sealed record ServiceStatusInput(ServiceOrderStatus Status, string? Resolution = null, long? Revision = null);
+/// <param name="DoneDate">The day the work was done, not after today; left out, <see cref="ServiceOrderDto.SuggestedDoneDate"/>. Only for <see cref="ServiceOrderStatus.Done"/>.</param>
+public sealed record ServiceStatusInput(ServiceOrderStatus Status, string? Resolution = null, long? Revision = null, DateOnly? DoneDate = null);
 
 /// <summary>A change that was made against <paramref name="Revision"/>.</summary>
 /// <param name="Revision">The revision that was read; null does not check.</param>
 public sealed record ServiceRevisionInput(long? Revision = null);
+
+/// <summary>Bills a service order.</summary>
+/// <param name="Revision">The revision that was read; null does not check.</param>
+/// <param name="Again">
+/// Bills it although another invoice (or draft) names the order as its reference already, a copy of one that was cancelled for instance. Without it that is refused:
+/// <c>invoice_exists</c>.
+/// </param>
+public sealed record ServiceBillInput(long? Revision = null, bool Again = false);
 
 /// <summary>The invoice a service order stands on.</summary>
 /// <param name="Order">The order, billed.</param>

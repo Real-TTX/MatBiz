@@ -44,21 +44,48 @@ public sealed class ServiceBillingService
     /// <summary>Whether the one who acts may bill orders: with the right for it, and with invoices to read and write.</summary>
     public bool MayBill => _scope.Actor.Has(ServiceModule.Bill) && _scope.Actor.Has(ServiceModule.ReadInvoices) && _scope.Actor.Has(ServiceModule.WriteInvoices);
 
+    /// <summary>
+    /// The invoice (or draft) that names a done order as its reference although the order does not stand on it: a copy of one that was cancelled, for instance. Null for none, and for who
+    /// may not bill.
+    /// </summary>
+    public async Task<ServiceInvoiceRef?> OtherInvoiceAsync(ServiceOrderDto order, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return MayBill && order.Status == ServiceOrderStatus.Done ? await OtherInvoiceAsync(order.Number, ct) : null;
+    }
+
+    private async Task<ServiceInvoiceRef?> OtherInvoiceAsync(string number, CancellationToken ct)
+    {
+        foreach (var phase in new[] { DocumentPhase.Issued, DocumentPhase.Draft })
+        {
+            if ((await _scope.Documents.ListAsync(new DocumentQuery(InvoicingDocuments.Invoice, Phase: phase) { Reference = number }, ct)).Items is [var first, ..])
+            {
+                return new ServiceInvoiceRef(first.Id, first.Number);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Makes the draft of an invoice with everything on the order; one that stands on an invoice already answers with that one.</summary>
+    /// <param name="orderId">The order.</param>
+    /// <param name="revision">The revision the caller saw; null does not check.</param>
+    /// <param name="again">Bills it although another invoice names it already (<see cref="OtherInvoiceAsync(ServiceOrderDto, CancellationToken)"/>).</param>
+    /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>not_done</c>, <c>no_items</c>, <c>no_contact</c>, <c>contact_locked</c>, <c>price_missing</c>, and what the document core
-    /// refuses.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>not_done</c>, <c>no_items</c>, <c>no_contact</c>, <c>contact_locked</c>, <c>price_missing</c>, <c>used_item</c>,
+    /// <c>invoice_exists</c>, and what the document core refuses.
     /// </exception>
-    public async Task<ServiceBillingDto> BillAsync(Guid orderId, long? revision = null, CancellationToken ct = default)
+    public async Task<ServiceBillingDto> BillAsync(Guid orderId, long? revision = null, bool again = false, CancellationToken ct = default)
     {
         _scope.Demand(ServiceModule.Read, ServiceModule.Bill, ServiceModule.ReadInvoices, ServiceModule.WriteInvoices);
         Db.ChangeTracker.Clear();
-        var (invoice, existing) = await _scope.Documents.TogetherAsync((work, token) => MakeAsync(orderId, revision, work, token), ct);
+        var (invoice, existing) = await _scope.Documents.TogetherAsync((work, token) => MakeAsync(orderId, revision, again, work, token), ct);
         return new ServiceBillingDto(await _orders.FindAsync(orderId, ct) ?? throw ServiceScope.NotFound(), invoice, existing);
     }
 
     /// <summary>The draft with the mark at the order, in the transaction of the document core. A refusal leaves nothing.</summary>
-    private async Task<(Guid Invoice, bool Existing)> MakeAsync(Guid orderId, long? revision, DocumentWorkContext work, CancellationToken ct)
+    private async Task<(Guid Invoice, bool Existing)> MakeAsync(Guid orderId, long? revision, bool again, DocumentWorkContext work, CancellationToken ct)
     {
         await using var db = await _scope.Services.JoinAsync<ServiceDbContext>(work.Connection, work.Transaction, ct);
 
@@ -100,6 +127,19 @@ public sealed class ServiceBillingService
             throw ServiceScope.At(nameof(order.ContactId), "contact_locked", "service.Error.ContactLocked");
         }
 
+        var material = items.Select(i => i.ItemId).OfType<Guid>().Distinct().ToList();
+        if (await _scope.MarginGoodsAsync(material, ct) is [var used, ..])
+        {
+            throw ServiceScope.At(nameof(ServiceOrderDto.Items), "used_item", "service.Error.UsedItem", items.First(i => i.ItemId == used).Description ?? string.Empty);
+        }
+
+        if (!again && await OtherInvoiceAsync(order.Number, ct) is { } other)
+        {
+            throw other.Number is { } number
+                ? new BizException("invoice_exists", "service.Error.InvoiceExists", number)
+                : new BizException("invoice_exists", "service.Error.InvoiceExists.Draft");
+        }
+
         var invoice = await _scope.Documents.CreateAsync(InvoicingDocuments.Invoice, await InvoiceAsync(order, customer, items, ct), ct);
         (order.InvoiceId, order.InvoiceNumber, order.Status) = (invoice.Id, null, ServiceOrderStatus.Billed);
         await PublishAsync(db, order, items, ServiceEvents.Billed, ct);
@@ -114,7 +154,7 @@ public sealed class ServiceBillingService
     private async Task<DocumentInput> InvoiceAsync(ServiceOrder order, Guid customer, List<ServiceOrderItem> items, CancellationToken ct)
     {
         const string type = InvoicingDocuments.Invoice;
-        var input = await _scope.Editor.ApplyContactAsync(type, await _scope.Editor.NewAsync(type, ct: ct), customer, ct: ct);
+        var input = await _scope.Editor.ApplyContactAsync(type, await _scope.Editor.NewAsync(type, _scope.Services.GetRequiredService<IInvoiceDefaults>().Invoice, ct), customer, ct: ct);
         var snapshot = await _scope.Contacts.SnapshotAsync(customer, ct: ct);
         if (snapshot?.TaxCase is not { Length: > 0 } own || own != input.TaxCase)
         {
@@ -210,6 +250,11 @@ public sealed class ServiceBillingService
         }
     }
 }
+
+/// <summary>An invoice that names an order (<see cref="ServiceBillingService.OtherInvoiceAsync(ServiceOrderDto, CancellationToken)"/>).</summary>
+/// <param name="Id">The invoice or its draft.</param>
+/// <param name="Number">Its number; null for a draft.</param>
+public sealed record ServiceInvoiceRef(Guid Id, string? Number);
 
 /// <summary>What the module invoicing and the document core tell: every news only says which invoice to look at, so twice, late and in any order come to the same.</summary>
 internal sealed class ServiceBillingHandler(ServiceBillingService billing) : IEventHandler

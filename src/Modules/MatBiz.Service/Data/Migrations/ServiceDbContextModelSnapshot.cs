@@ -304,6 +304,9 @@ namespace MatBiz.Service.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<DateOnly?>("DoneBefore")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("DoneDate")
                         .HasColumnType("date");
 

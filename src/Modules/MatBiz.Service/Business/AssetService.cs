@@ -123,7 +123,10 @@ public sealed class AssetService
 
     // ------------------------------------------------------------------------------------------------------------- writing
 
-    /// <summary>Makes an installation with the next number, or changes the one with <paramref name="id"/>.</summary>
+    /// <summary>
+    /// Makes an installation with the next number, or changes the one with <paramref name="id"/>. When it gets another customer, its maintenance goes with it as long as nobody began it;
+    /// one in progress stays with the customer before, and so does all that is done.
+    /// </summary>
     /// <param name="input">What makes it.</param>
     /// <param name="id">The installation; null for a new one.</param>
     /// <param name="custom">The custom fields of a form (key to texts); null takes <see cref="AssetInput.CustomFields"/>.</param>
@@ -136,14 +139,44 @@ public sealed class AssetService
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.Demand(ServiceModule.Read, ServiceModule.Assets);
+        while (true)
+        {
+            if (await TrySaveAsync(input, id, custom, ct) is { } saved)
+            {
+                return await FindAsync(saved, ct) ?? throw ServiceScope.NotFound();
+            }
+        }
+    }
+
+    /// <summary>Saves it; null when a maintenance was planned or ended meanwhile, so it is read once more.</summary>
+    private async Task<Guid?> TrySaveAsync(AssetInput input, Guid? id, IReadOnlyDictionary<string, string[]>? custom, CancellationToken ct)
+    {
         Db.ChangeTracker.Clear();
-        Guid saved;
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             Asset asset;
+            ServiceOrder? maintenance = null;
             if (id is { } known)
             {
-                asset = await Db.Asset.FirstOrDefaultAsync(a => a.AppId == known, ct) is { } found && await Db.LockAsync(found, ct) ? found : throw ServiceScope.NotFound();
+                asset = await Db.Asset.FirstOrDefaultAsync(a => a.AppId == known, ct) ?? throw ServiceScope.NotFound();
+
+                // everybody takes the order before the installation, and once both are held nobody plans or ends one
+                maintenance = await ServiceScope.OpenMaintenanceAsync(Db, asset.Id, null, ct);
+                if (maintenance is not null && !await Db.LockAsync(maintenance, ct))
+                {
+                    return null;
+                }
+
+                if (!await Db.LockAsync(asset, ct))
+                {
+                    throw ServiceScope.NotFound();
+                }
+
+                if (await ServiceScope.Open(Db.ServiceOrder.AsNoTracking()).Where(o => o.AssetId == asset.Id && o.Kind == ServiceOrderKind.Maintenance).Select(o => (long?)o.Id).FirstOrDefaultAsync(ct) != maintenance?.Id)
+                {
+                    return null;
+                }
+
                 Db.ExpectRevision(asset, input.Revision);
             }
             else
@@ -155,6 +188,7 @@ public sealed class AssetService
                 }
             }
 
+            var before = asset.ContactId;
             await ApplyAsync(asset, input, custom, ct);
             if (id is null)
             {
@@ -162,12 +196,18 @@ public sealed class AssetService
                 Db.Add(asset);
             }
 
+            // one with a customer of its own (a landlord who pays) keeps it
+            if (asset.ContactId != before && maintenance is { Status: ServiceOrderStatus.New or ServiceOrderStatus.Scheduled } && maintenance.ContactId == before)
+            {
+                (maintenance.ContactId, maintenance.ContactName) = (asset.ContactId, asset.ContactName);
+                var items = await Db.ServiceOrderItem.AsNoTracking().Where(i => i.OrderId == maintenance.Id).OrderBy(i => i.WorkDate).ThenBy(i => i.Id).ToListAsync(ct);
+                Db.Publish(ServiceEvents.Updated, 1, await _scope.EventAsync(maintenance, asset.AppId, items, ct));
+            }
+
             await Db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            saved = asset.AppId;
+            return asset.AppId;
         }
-
-        return await FindAsync(saved, ct) ?? throw ServiceScope.NotFound();
     }
 
     private async Task ApplyAsync(Asset asset, AssetInput input, IReadOnlyDictionary<string, string[]>? custom, CancellationToken ct)
@@ -187,8 +227,9 @@ public sealed class AssetService
             throw ServiceScope.At(nameof(input.LastMaintenance), "in_future", "service.Error.LastInFuture");
         }
 
-        // a day that was only sent back does not hold up a new interval; one that was changed counts
-        var chosen = input.NextMaintenance is { } day && (day != asset.NextMaintenance || (input.IntervalMonths == asset.IntervalMonths && input.LastMaintenance == asset.LastMaintenance)) ? input.NextMaintenance : null;
+        // a day that was only sent back does not hold up a new interval or another day to count from; one that was changed counts
+        var sameStart = (input.LastMaintenance ?? input.InstalledOn) == (asset.LastMaintenance ?? asset.InstalledOn);
+        var chosen = input.NextMaintenance is { } day && (day != asset.NextMaintenance || (input.IntervalMonths == asset.IntervalMonths && sameStart)) ? input.NextMaintenance : null;
         if (chosen is not null && input.IntervalMonths is null)
         {
             throw ServiceScope.At(nameof(input.IntervalMonths), "interval_required", "service.Error.IntervalRequired");

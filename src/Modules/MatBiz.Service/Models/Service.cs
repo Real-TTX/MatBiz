@@ -92,7 +92,12 @@ internal sealed class ServiceOrder : CompanyEntity, IHasCustomValues
 
     public DateOnly? ScheduledDate { get; set; }
 
+    /// <summary>The day the work was done: the day of supply of the invoice.</summary>
     public DateOnly? DoneDate { get; set; }
+
+    /// <summary>The day it was done on before it was taken up again: suggested when it is done once more.</summary>
+    [NoAudit]
+    public DateOnly? DoneBefore { get; set; }
 
     public string? Description { get; set; }
 
@@ -175,9 +180,13 @@ internal sealed class OrderCompletion : CompanyEntity, INotAudited, INotInChange
 
     public string OrderNumber { get; set; } = string.Empty;
 
+    /// <summary>The day somebody said that it is done: the stock books on that day, also when the work was done before.</summary>
     public DateOnly DoneDate { get; set; }
 
-    /// <summary>Whether the module stock was on when the order was done: what was used without it is never booked later.</summary>
+    /// <summary>
+    /// Whether the stock follows it: it was on when the order was done, or goods of the order had left before and only wait to come back. What was used without the stock is never
+    /// booked later.
+    /// </summary>
     public bool BooksStock { get; set; }
 
     /// <summary>When the stock booked it (UTC); null while it has not.</summary>

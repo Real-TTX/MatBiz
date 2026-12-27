@@ -115,6 +115,7 @@ export default async function service({ page, base, view, check, shot, noOverflo
 
   // done: it asks what was done
   await go('[data-order-complete]');
+  check(await page.inputValue('[name="DoneDate"]') !== '', 'the day of the last work is suggested');
   await page.fill('[name="Resolution"]', 'Öl gewechselt, Dichtungen getauscht, Probelauf ohne Befund.');
   await sound('the completion');
   await picture('service-complete');

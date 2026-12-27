@@ -73,7 +73,7 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
     /// <summary>Whether articles can be chosen.</summary>
     public bool ItemsOn => modules.IsOn(ModuleIds.Items, _host.Actor.CompanyId) && Has("items.read");
 
-    public Task<IActionResult> OnGetAsync(DateOnly? day, CancellationToken ct) => TryAsync(
+    public Task<IActionResult> OnGetAsync(DateOnly? day, long? person, CancellationToken ct) => TryAsync(
         async () =>
         {
             if (await orders.FindAsync(Id, ct) is not { } order)
@@ -93,7 +93,7 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
             }
             else
             {
-                (WorkDate, Worker) = (day ?? await orders.TodayAsync(ct), PersonId);
+                (WorkDate, Worker) = (day ?? await orders.TodayAsync(ct), person ?? PersonId);
             }
 
             // nothing is booked on a closed order, whatever tab still shows the button
@@ -136,8 +136,15 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
                 async () =>
                 {
                     var made = (await orders.AddItemAsync(Id, input, ct)).Items.FirstOrDefault(i => i.Id == ChosenId);
+                    if (made is not null && !IsWhatWasSent(made, input))
+                    {
+                        // the answer to the first try got lost, and then something was changed: what is booked is shown, so the change is made there
+                        FlashError(Text.T("service.Error.BookedBefore", ServiceView.Quantity(made)));
+                        return Redirect(ServiceView.Item(Id, Kind, made.Id));
+                    }
+
                     Flash(Kind == ServiceItemKind.Labor ? Text.T("service.Flash.HoursBooked", ServiceView.Hours(input.Quantity)) : Text.T("service.Flash.MaterialBooked", made?.Description ?? string.Empty));
-                    return Redirect(next ? ServiceView.Item(Id, Kind, day: WorkDate) : ServiceView.Order(Id));
+                    return Redirect(next ? ServiceView.Item(Id, Kind, day: WorkDate, person: Kind == ServiceItemKind.Labor ? Worker : null) : ServiceView.Order(Id));
                 },
                 _ => Task.FromResult<IActionResult?>(null));
         },
@@ -168,6 +175,14 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
         });
     }
 
+    /// <summary>Whether a booking has what the form said; what the form left out was filled in and counts as said.</summary>
+    private static bool IsWhatWasSent(ServiceOrderItemDto made, ServiceOrderItemInput sent) =>
+        made.Kind == sent.Kind && made.Quantity == sent.Quantity && made.ItemId == sent.ItemId && (sent.WorkDate is null || made.WorkDate == sent.WorkDate)
+        && (sent.UnitPrice is null || made.UnitPrice == sent.UnitPrice) && (sent.PersonId is null || made.PersonId == sent.PersonId)
+        && (string.IsNullOrWhiteSpace(sent.Description) || Lines(made.Description) == Lines(sent.Description));
+
+    private static string? Lines(string? text) => text?.Trim().ReplaceLineEndings("\n");
+
     private static string Named(ItemRef item) => item.Number + " \u00b7 " + item.Name;
 
     private async Task<IActionResult> ShowAsync(CancellationToken ct)
@@ -185,10 +200,11 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
 
         if (Kind == ServiceItemKind.Labor)
         {
-            // an administrator who works here without being a member books hours of nobody
             var persons = await EditModel.PersonsAsync(orders, Item is null ? null : Worker, order.Items.FirstOrDefault(i => i.Id == Item)?.PersonName, ct);
-            Persons = persons;
             Worker = persons.Any(p => p.Value == Worker?.ToString(System.Globalization.CultureInfo.InvariantCulture)) ? Worker : null;
+
+            // only an administrator who works here without being a member books hours of nobody
+            Persons = Worker is null ? persons : [.. persons.Where(p => p.Value.Length > 0)];
         }
 
         NewKey();

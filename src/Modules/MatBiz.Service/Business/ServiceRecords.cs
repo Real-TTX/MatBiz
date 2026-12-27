@@ -10,6 +10,8 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
+using MatBiz.Service.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Service.Business;
 
@@ -27,6 +29,15 @@ internal sealed class ServiceOrderSource(IBizHost host, ServiceOrderService orde
 
     private RecordSummaryDto Summary(ServiceOrderDto found) => new(
         new RecordRef(RecordType, found.Id), found.Title, string.Join(" \u00b7 ", new[] { found.Number, found.ContactName }.Where(p => !string.IsNullOrEmpty(p))), ServiceModule.OrderIcon);
+}
+
+/// <summary>Whom a service order is for: what leaves the stock for one goes to its customer, so a recall names it.</summary>
+internal sealed class ServiceOrderContacts(ServiceDbContext db) : IRecordContacts
+{
+    public string RecordType => ServiceNames.OrderRecord;
+
+    public async Task<IReadOnlyDictionary<Guid, RecordContact>> ForAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.ServiceOrder.AsNoTracking().Where(o => ids.Contains(o.AppId) && o.ContactId != null).ToDictionaryAsync(o => o.AppId, o => new RecordContact(o.ContactId!.Value, o.ContactName), ct);
 }
 
 /// <summary>Installations as a kind of record (K-13): found by number, name, serial number, customer and place.</summary>

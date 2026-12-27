@@ -109,11 +109,11 @@ public sealed class ServiceApi : IModuleApi
             .RequireRight(ServiceModule.Write).Produces<ServiceOrderDto>();
 
         group.MapPost("/{id:guid}/status", (Guid id, ServiceStatusInput input, ServiceOrderService orders, CancellationToken ct) => ApiRevision.ChangeAsync(
-                async () => Results.Ok(await orders.SetStatusAsync(id, input.Status, input.Resolution, input.Revision, ct)), () => orders.FindAsync(id, ct)))
+                async () => Results.Ok(await orders.SetStatusAsync(id, input.Status, input.Resolution, input.Revision, input.DoneDate, ct)), () => orders.FindAsync(id, ct)))
             .RequireRight(ServiceModule.Write).Produces<ServiceOrderDto>();
 
-        group.MapPost("/{id:guid}/bill", (Guid id, [FromBody] ServiceRevisionInput? input, ServiceBillingService billing, ServiceOrderService orders, CancellationToken ct) => ApiRevision.ChangeAsync(
-                async () => Results.Ok(await billing.BillAsync(id, input?.Revision, ct)), () => orders.FindAsync(id, ct)))
+        group.MapPost("/{id:guid}/bill", (Guid id, [FromBody] ServiceBillInput? input, ServiceBillingService billing, ServiceOrderService orders, CancellationToken ct) => ApiRevision.ChangeAsync(
+                async () => Results.Ok(await billing.BillAsync(id, input?.Revision, input?.Again ?? false, ct)), () => orders.FindAsync(id, ct)))
             .RequireRight(ServiceModule.Bill).Produces<ServiceBillingDto>();
     }
 

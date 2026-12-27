@@ -16,7 +16,7 @@ namespace MatBiz.Web.Areas.Service.Pages.Assets;
 
 /// <summary>Makes or changes an installation (<c>/service/Assets/Edit</c>, <c>?id=</c> for one that exists, <c>?contact=</c> for a new one of a customer); deletes one without orders.</summary>
 [RequireRight(ServiceModule.Assets)]
-public sealed class EditModel(AssetService assets, ICustomFields fields, IContactReader contacts, IBizHost host) : ServicePageModel(host)
+public sealed class EditModel(AssetService assets, ServiceOrderService orders, ICustomFields fields, IContactReader contacts, IBizHost host) : ServicePageModel(host)
 {
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -112,11 +112,24 @@ public sealed class EditModel(AssetService assets, ICustomFields fields, IContac
                     IsActive = IsActive,
                     Notes = Notes,
                 };
-                return Id is { } id
-                    ? Done(await assets.SaveAsync(input, id, custom, ct), "service.Flash.AssetSaved")
-                    : await MakeAsync(
-                        async () => Done(await assets.SaveAsync(input, null, custom, ct), "service.Flash.AssetSaved"),
-                        async known => await assets.FindAsync(known, ct) is { } made ? Done(made, "service.Flash.AssetSavedBefore") : null);
+                if (Id is { } id)
+                {
+                    var before = await assets.FindAsync(id, ct);
+                    var saved = await assets.SaveAsync(input, id, custom, ct);
+
+                    // work that was begun stays with the customer before
+                    if (before is not null && before.ContactId != saved.ContactId && saved.OpenMaintenanceId is { } open && await orders.FindAsync(open, ct) is { } stays && stays.ContactId != saved.ContactId)
+                    {
+                        Flash(Text.T("service.Flash.AssetSavedStays", saved.Name, stays.Number, stays.ContactName ?? "\u2013"));
+                        return Redirect(ServiceView.Asset(saved.Id));
+                    }
+
+                    return Done(saved, "service.Flash.AssetSaved");
+                }
+
+                return await MakeAsync(
+                    async () => Done(await assets.SaveAsync(input, null, custom, ct), "service.Flash.AssetSaved"),
+                    async known => await assets.FindAsync(known, ct) is { } made ? Done(made, "service.Flash.AssetSavedBefore") : null);
             },
             async ex =>
             {

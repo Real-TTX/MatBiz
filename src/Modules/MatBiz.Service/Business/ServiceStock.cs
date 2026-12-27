@@ -89,8 +89,8 @@ internal sealed class ServiceStock(ServiceScope scope, ILogger<ServiceStock> log
     }
 
     /// <summary>
-    /// Every order the stock may not have followed: open ones with material, and those with something it still has to book. While a module was off nobody told it. One that fails is
-    /// tried again the next time and stops none of the others.
+    /// Every order the stock may not have followed: open ones with material, those with something it still has to book, and those it still holds goods for although they are done, given up
+    /// or gone. While a module was off nobody told it. One that fails is tried again the next time and stops none of the others.
     /// </summary>
     public async Task CatchUpAsync(CancellationToken ct)
     {
@@ -102,7 +102,8 @@ internal sealed class ServiceStock(ServiceScope scope, ILogger<ServiceStock> log
         var open = await ServiceScope.Open(Db.ServiceOrder.AsNoTracking()).Where(o => Db.ServiceOrderItem.Any(i => i.OrderId == o.Id && i.ItemId != null)).OrderBy(o => o.Id).Select(o => o.AppId).ToListAsync(ct);
         var waiting = await Db.OrderCompletion.AsNoTracking()
             .Where(c => c.BooksStock && ((c.ReopenedDate == null && c.BookedDate == null) || (c.ReopenedDate != null && c.ReversalBookedDate == null))).OrderBy(c => c.Id).Select(c => c.OrderAppId).ToListAsync(ct);
-        foreach (var order in waiting.Concat(open).Distinct())
+        var holding = await scope.Levels.HoldersAsync(ServiceNames.OrderRecord, ct);
+        foreach (var order in waiting.Concat(open).Concat(holding).Distinct())
         {
             try
             {

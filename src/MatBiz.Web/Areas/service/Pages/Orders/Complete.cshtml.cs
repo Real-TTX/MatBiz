@@ -23,6 +23,10 @@ public sealed class CompleteModel(ServiceOrderService orders, IBizHost host) : S
     [BindProperty]
     public string? Resolution { get; set; }
 
+    /// <summary>The day the work was done.</summary>
+    [BindProperty]
+    public DateOnly? DoneDate { get; set; }
+
     public ServiceOrderDto Order { get; private set; } = null!;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -32,32 +36,42 @@ public sealed class CompleteModel(ServiceOrderService orders, IBizHost host) : S
             return NotFound();
         }
 
-        (Order, Resolution, Revision) = (order, order.Resolution, order.Revision);
+        (Order, Resolution, Revision, DoneDate) = (order, order.Resolution, order.Revision, order.SuggestedDoneDate);
         return ServiceRules.CanFollow(order.Status, ServiceOrderStatus.Done) ? Page() : Redirect(ServiceView.Order(Id));
     }
 
     public Task<IActionResult> OnPostAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
+            if (!ModelState.IsValid)
+            {
+                return await ShowAsync(ct);
+            }
+
             if (string.IsNullOrWhiteSpace(Resolution))
             {
                 // an empty field takes back what stood there, it never counts as the text of before
                 throw new BizException("resolution_required", "service.Error.ResolutionRequired") { Field = nameof(Resolution) };
             }
 
-            Flash(Text.T("service.Flash.Completed", (await orders.SetStatusAsync(Id, ServiceOrderStatus.Done, Resolution, Revision, ct)).Number));
+            Flash(Text.T("service.Flash.Completed", (await orders.SetStatusAsync(Id, ServiceOrderStatus.Done, Resolution, Revision, DoneDate, ct)).Number));
             return Redirect(ServiceView.Order(Id));
         },
-        async ex =>
+        ex =>
         {
-            if (await orders.FindAsync(Id, ct) is not { } order)
-            {
-                return NotFound();
-            }
-
-            Order = order;
-            Revision = order.Revision;
-            AddError(ex.Field == nameof(Resolution) ? ex.Field : null, Said(ex));
-            return Page();
+            AddError(ex.Field is nameof(Resolution) or nameof(DoneDate) ? ex.Field : null, Said(ex));
+            return ShowAsync(ct);
         });
+
+    /// <summary>The form with what stands in it.</summary>
+    private async Task<IActionResult> ShowAsync(CancellationToken ct)
+    {
+        if (await orders.FindAsync(Id, ct) is not { } order)
+        {
+            return NotFound();
+        }
+
+        (Order, Revision) = (order, order.Revision);
+        return Page();
+    }
 }

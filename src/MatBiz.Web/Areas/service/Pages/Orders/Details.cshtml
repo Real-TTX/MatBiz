@@ -34,7 +34,15 @@
         <form method="post" asp-page-handler="Bill" asp-route-id="@o.Id">
             <input type="hidden" name="Id" value="@o.Id" />
             <input type="hidden" name="Revision" value="@o.Revision" />
-            <button type="submit" class="mat-btn mat-btn--primary" data-order-bill>@UiHtml.Icon("currency")<span>@L["service.Action.Bill"]</span></button>
+            @if (Model.OtherInvoice is { } other)
+            {
+                <input type="hidden" name="Again" value="true" />
+                <button type="submit" class="mat-btn mat-btn--primary" data-order-bill data-confirm="@(other.Number is { } standing ? L["service.Action.Bill.Again", standing] : L["service.Action.Bill.Again.Draft"])" data-confirm-ok="@L["service.Action.Bill"]">@UiHtml.Icon("currency")<span>@L["service.Action.Bill"]</span></button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" data-order-bill>@UiHtml.Icon("currency")<span>@L["service.Action.Bill"]</span></button>
+            }
         </form>
     }
     @if (o.InvoiceId is { } invoice)
@@ -195,6 +203,11 @@
                     {
                         <dt>@L["service.Fact.Invoice"]</dt>
                         <dd><a href="@ServiceView.Invoice(billed)">@(o.InvoiceNumber ?? L["service.Fact.Draft"].Value)</a></dd>
+                        @if (o.InvoiceAmount is { } net && (net != o.Amount || o.InvoiceCurrency != o.Currency))
+                        {
+                            <dt>@L["service.Fact.InvoiceAmount"]</dt>
+                            <dd class="mat-nowrap" data-invoice-amount>@ServiceView.Money(net, o.InvoiceCurrency ?? o.Currency)</dd>
+                        }
                     }
                 </dl>
             </div>

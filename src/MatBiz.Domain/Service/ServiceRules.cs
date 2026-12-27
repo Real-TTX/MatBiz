@@ -127,6 +127,18 @@ public static class ServiceRules
     /// <summary>The last day a maintenance is due when it is told <paramref name="dueDays"/> days before.</summary>
     public static DateOnly DueUntil(DateOnly today, int dueDays) => today.AddDays(Math.Max(0, dueDays));
 
+    /// <summary>
+    /// The day the work of an order was done, as long as nobody names it: the one it had before it was taken up again, else the last day something was booked for, else today. It is the
+    /// day of supply of the invoice, not the day somebody pressed a button.
+    /// </summary>
+    /// <param name="before">The day it was done on before it was taken up again; null for the first time.</param>
+    /// <param name="lastWork">The last day hours or material were booked for; null for none.</param>
+    /// <param name="today">Today in the company: work booked ahead was not done yet.</param>
+    public static DateOnly DoneDay(DateOnly? before, DateOnly? lastWork, DateOnly today) => (before ?? lastWork) is { } day && day < today ? day : today;
+
+    /// <summary>Whether an order can have been done on <paramref name="day"/>.</summary>
+    public static bool IsDoneDay(DateOnly day, DateOnly today) => day >= FirstDay && day <= today;
+
     /// <summary>Whether <paramref name="hours"/> is a number of whole quarters of an hour, more than 0 and at most a day.</summary>
     public static bool AreHours(decimal hours) => hours is > 0m and <= HoursPerDay && hours * 4m == decimal.Truncate(hours * 4m);
 

@@ -42,6 +42,13 @@ public sealed class DetailsModel(
     /// <summary>The page of the customer; null for whoever may not open it.</summary>
     public string? ContactHref { get; private set; }
 
+    /// <summary>The invoice that names this order already although the order does not stand on it: billing it once more is asked for.</summary>
+    public ServiceInvoiceRef? OtherInvoice { get; private set; }
+
+    /// <summary>Whether the person said yes to a second invoice.</summary>
+    [BindProperty]
+    public bool Again { get; set; }
+
     /// <summary>Whether the one who acts may bill orders.</summary>
     public bool MayBill => billing.MayBill;
 
@@ -53,6 +60,7 @@ public sealed class DetailsModel(
         }
 
         Order = order;
+        OtherInvoice = await billing.OtherInvoiceAsync(order, ct);
         var record = new RecordRef(ServiceNames.OrderRecord, Id);
         ContactHref = order.ContactId is { } contact ? links.HrefOf(new RecordRef(ServiceTabs.ContactType, contact)) : null;
         CustomValues = await fields.DisplayAsync(ServiceNames.OrderRecord, order.CustomFields?.GetRawText(), ct);
@@ -71,7 +79,7 @@ public sealed class DetailsModel(
     public Task<IActionResult> OnPostBillAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
-            var result = await billing.BillAsync(Id, Revision, ct);
+            var result = await billing.BillAsync(Id, Revision, Again, ct);
             Flash(Text.T(result.Existing ? "service.Flash.BilledBefore" : "service.Flash.Billed", result.Order.Number));
             return Redirect(ServiceView.Invoice(result.InvoiceId));
         },

@@ -39,6 +39,29 @@ public sealed class ServiceRulesTests
     public void Only_an_open_order_takes_items(ServiceOrderStatus status, bool open) => Assert.Equal(open, ServiceRules.IsOpen(status));
 
     [Theory]
+    [InlineData(null, null, 0)]
+    [InlineData(null, -12, -12)]
+    [InlineData(null, 0, 0)]
+    [InlineData(null, 3, 0)] // booked ahead: not done yet
+    [InlineData(-12, null, -12)]
+    [InlineData(-12, -2, -12)] // corrected two months later: the day of supply stays
+    public void The_day_it_was_done_is_the_one_before_or_the_last_day_of_work(int? before, int? lastWork, int expected)
+    {
+        Assert.Equal(Today.AddDays(expected), ServiceRules.DoneDay(Day(before), Day(lastWork), Today));
+
+        static DateOnly? Day(int? days) => days is { } d ? Today.AddDays(d) : null;
+    }
+
+    [Fact]
+    public void Nothing_is_done_after_today()
+    {
+        Assert.True(ServiceRules.IsDoneDay(Today, Today));
+        Assert.True(ServiceRules.IsDoneDay(ServiceRules.FirstDay, Today));
+        Assert.False(ServiceRules.IsDoneDay(Today.AddDays(1), Today));
+        Assert.False(ServiceRules.IsDoneDay(ServiceRules.FirstDay.AddDays(-1), Today));
+    }
+
+    [Theory]
     [InlineData(null, true)]
     [InlineData(1, true)]
     [InlineData(120, true)]

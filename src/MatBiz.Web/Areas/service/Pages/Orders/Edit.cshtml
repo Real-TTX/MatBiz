@@ -44,7 +44,7 @@
             {
                 <mat-field name="AssetId" kind="picker" label="@L["service.Field.Asset"]" value="@Model.AssetId" options="Model.Assets" picker="source-url=/service/Assets?handler=Pick" clearable full />
             }
-            <mat-field name="ContactId" kind="picker" label="@L["service.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" hint="@L["service.Field.Contact.Hint"]" clearable full />
+            <mat-field name="ContactId" kind="picker" label="@L["service.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" hint="@(isDone ? null : L["service.Field.Contact.Hint"].Value)" clearable full />
             <mat-field name="TechnicianId" kind="select" label="@L["service.Field.Technician"]" value="@Model.TechnicianId" options="Model.Persons" />
             <mat-field name="ScheduledDate" kind="date" label="@L["service.Field.Scheduled"]" value="@DocumentFormat.Iso(Model.ScheduledDate)" />
             <mat-field name="Description" kind="textarea" label="@L["service.Field.Description"]" value="@Model.Description" maxlength="4000" full />

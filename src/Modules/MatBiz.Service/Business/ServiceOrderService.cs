@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
@@ -132,11 +133,21 @@ public sealed class ServiceOrderService
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         var today = await _scope.TodayAsync(ct);
         var invoices = _scope.Actor.Has(ServiceModule.ReadInvoices);
+        var billed = new Dictionary<Guid, DocumentDto>();
+        foreach (var id in full && invoices ? orders.Select(o => o.InvoiceId).OfType<Guid>() : [])
+        {
+            if (await _scope.Documents.GetAsync(id, ct) is { } invoice)
+            {
+                billed[id] = invoice;
+            }
+        }
+
         return
         [
             .. orders.Select(o =>
             {
                 var own = items[o.Id].ToList();
+                var invoice = o.InvoiceId is { } made ? billed.GetValueOrDefault(made) : null;
                 return new ServiceOrderDto
                 {
                     Id = o.AppId,
@@ -157,6 +168,7 @@ public sealed class ServiceOrderService
                     ScheduledDate = o.ScheduledDate,
                     IsLate = ServiceRules.IsOpen(o.Status) && o.ScheduledDate < today,
                     DoneDate = o.DoneDate,
+                    SuggestedDoneDate = full && ServiceRules.IsOpen(o.Status) ? DoneDay(o, own, today) : null,
                     Description = full ? o.Description : null,
                     Resolution = full ? o.Resolution : null,
                     Hours = ServiceRules.Hours(own.Select(i => (i.Kind, i.Quantity))),
@@ -166,6 +178,8 @@ public sealed class ServiceOrderService
                     ItemCount = own.Count,
                     InvoiceId = invoices ? o.InvoiceId : null,
                     InvoiceNumber = invoices ? o.InvoiceNumber : null,
+                    InvoiceAmount = invoice?.Totals.Net,
+                    InvoiceCurrency = invoice?.Currency,
                     Items = !full ? [] : [.. own.Select(i => new ServiceOrderItemDto
                     {
                         Id = i.AppId,
@@ -287,8 +301,9 @@ public sealed class ServiceOrderService
             throw ServiceScope.At(nameof(input.TechnicianId), "not_member", "service.Error.NotMember");
         }
 
-        // a maintenance has the customer of its installation, everything else takes that when nobody names another one
-        var wanted = input.Kind == ServiceOrderKind.Maintenance ? asset?.ContactId ?? input.ContactId : input.ContactId ?? asset?.ContactId;
+        // an order keeps its own customer, whoever has the installation by now; only one without a customer takes the one of the installation, and a maintenance that is moved to another one
+        var moved = order.Id != 0 && input.Kind == ServiceOrderKind.Maintenance && asset is not null && asset.Id != order.AssetId && input.ContactId == order.ContactId;
+        var wanted = done ? input.ContactId ?? order.ContactId : moved ? asset!.ContactId ?? input.ContactId : input.ContactId ?? asset?.ContactId;
         var (contact, contactName) = wanted is not null && wanted == asset?.ContactId
             ? (wanted, (await _scope.Contacts.FindAsync(wanted.Value, ct))?.Name ?? asset!.ContactName)
             : await _scope.ContactAsync(wanted, order.ContactId, order.ContactName, ct);
@@ -375,20 +390,38 @@ public sealed class ServiceOrderService
     // ------------------------------------------------------------------------------------------------------------- the state
 
     /// <summary>
-    /// Moves an order to <paramref name="status"/>; one that stands there already stays as it is. A maintenance that is done moves the next one of its installation, and gives
-    /// the dates back when it is taken up again.
+    /// Moves an order to <paramref name="status"/>; one that stands there already stays as it is, but is refused when it is done and <paramref name="resolution"/> or
+    /// <paramref name="doneDate"/> say something else: that would be lost. A maintenance that is done moves the next one of its installation, and gives the dates back when it is taken up again.
     /// </summary>
+    /// <param name="id">The order.</param>
+    /// <param name="status">The state it gets.</param>
+    /// <param name="resolution">What was done; needed for done unless the order has it.</param>
+    /// <param name="revision">The revision the caller saw; null does not check.</param>
+    /// <param name="doneDate">The day the work was done; null takes the suggested one (<see cref="ServiceOrderDto.SuggestedDoneDate"/>).</param>
+    /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>status_not_allowed</c>, <c>date_required</c>, <c>resolution_required</c>, <c>too_long</c>, <c>maintenance_open</c>.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>status_not_allowed</c>, <c>date_required</c>, <c>resolution_required</c>, <c>too_long</c>, <c>maintenance_open</c>,
+    /// <c>day</c>, <c>order_done</c>.
     /// </exception>
-    public async Task<ServiceOrderDto> SetStatusAsync(Guid id, ServiceOrderStatus status, string? resolution = null, long? revision = null, CancellationToken ct = default)
+    public async Task<ServiceOrderDto> SetStatusAsync(
+        Guid id, ServiceOrderStatus status, string? resolution = null, long? revision = null, DateOnly? doneDate = null, CancellationToken ct = default)
     {
         _scope.Demand(ServiceModule.Read, ServiceModule.Write);
         Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             var order = await ServiceScope.HoldAsync(Db, id, ct);
-            if (order.Status != status)
+            var said = status == ServiceOrderStatus.Done ? ServiceScope.Clean(resolution, ServiceOrder.TextLength, nameof(ServiceStatusInput.Resolution)) : null;
+            if (order.Status == status)
+            {
+                // somebody else was first: what this one wrote is not in the order, so it does not hear that all is well
+                if (status == ServiceOrderStatus.Done && ((said is not null && !ServiceScope.SameText(said, order.Resolution)) || (doneDate is { } other && other != order.DoneDate)))
+                {
+                    Db.ExpectRevision(order, revision);
+                    throw ServiceScope.At(nameof(ServiceStatusInput.Resolution), "order_done", "service.Error.DoneBefore");
+                }
+            }
+            else
             {
                 Db.ExpectRevision(order, revision);
                 if (!ServiceRules.CanFollow(order.Status, status))
@@ -403,9 +436,8 @@ public sealed class ServiceOrderService
                     case ServiceOrderStatus.Scheduled when order.ScheduledDate is null:
                         throw ServiceScope.At(nameof(order.ScheduledDate), "date_required", "service.Error.DateRequired");
                     case ServiceOrderStatus.Done:
-                        order.Resolution = ServiceScope.Clean(resolution, ServiceOrder.TextLength, nameof(ServiceStatusInput.Resolution)) ?? order.Resolution
-                            ?? throw ServiceScope.At(nameof(ServiceStatusInput.Resolution), "resolution_required", "service.Error.ResolutionRequired");
-                        await FinishAsync(order, asset, items, ct);
+                        order.Resolution = said ?? order.Resolution ?? throw ServiceScope.At(nameof(ServiceStatusInput.Resolution), "resolution_required", "service.Error.ResolutionRequired");
+                        await FinishAsync(order, asset, items, doneDate, ct);
                         break;
                     case ServiceOrderStatus.InProgress when order.Status == ServiceOrderStatus.Done:
                         await TakeUpAsync(order, asset, ct);
@@ -423,20 +455,39 @@ public sealed class ServiceOrderService
         return await AfterAsync(id, ct);
     }
 
-    private async Task FinishAsync(ServiceOrder order, Asset? asset, List<ServiceOrderItem> items, CancellationToken ct)
+    private static DateOnly DoneDay(ServiceOrder order, List<ServiceOrderItem> items, DateOnly today) =>
+        ServiceRules.DoneDay(order.DoneBefore, items.Count == 0 ? null : items.Max(i => i.WorkDate), today);
+
+    private async Task FinishAsync(ServiceOrder order, Asset? asset, List<ServiceOrderItem> items, DateOnly? wanted, CancellationToken ct)
     {
         var today = await _scope.TodayAsync(ct);
-        order.DoneDate = today;
+        var day = wanted ?? DoneDay(order, items, today);
+        if (!ServiceRules.IsDoneDay(day, today))
+        {
+            throw ServiceScope.At(nameof(ServiceStatusInput.DoneDate), "day", "service.Error.DoneDay");
+        }
+
+        (order.DoneDate, order.DoneBefore) = (day, null);
         if (order.Kind == ServiceOrderKind.Maintenance && asset is not null)
         {
             (order.AssetLastBefore, order.AssetNextBefore) = (asset.LastMaintenance, asset.NextMaintenance);
-            (asset.LastMaintenance, asset.NextMaintenance) = (today, ServiceRules.NextAfter(today, asset.IntervalMonths));
+
+
+            // one that is entered late does not turn the installation back behind a later maintenance
+            if (asset.LastMaintenance is null || day >= asset.LastMaintenance)
+            {
+                (asset.LastMaintenance, asset.NextMaintenance) = (day, ServiceRules.NextAfter(day, asset.IntervalMonths));
+            }
+
             order.AssetNextSet = asset.NextMaintenance;
         }
 
         if (items.Any(i => i.ItemId is not null))
         {
-            Db.Add(new OrderCompletion { AppId = Guid.CreateVersion7(), OrderAppId = order.AppId, OrderNumber = order.Number, DoneDate = today, BooksStock = _scope.Stock.Available });
+            // goods that left before and wait to come back leave again, also when the stock is off just now: they were counted
+            var follows = _scope.Stock.Available
+                || await Db.OrderCompletion.AnyAsync(c => c.OrderAppId == order.AppId && c.BooksStock && c.ReopenedDate != null && c.ReversalBookedDate == null, ct);
+            Db.Add(new OrderCompletion { AppId = Guid.CreateVersion7(), OrderAppId = order.AppId, OrderNumber = order.Number, DoneDate = today, BooksStock = follows });
         }
     }
 
@@ -454,8 +505,12 @@ public sealed class ServiceOrderService
             {
                 (asset.LastMaintenance, asset.NextMaintenance) = (order.AssetLastBefore, order.AssetNextBefore);
             }
+
+            // this order is the plan for that day again; the next one counts as not planned, also when the job had planned it and somebody gave that up
+            asset.PlannedFor = asset.NextMaintenance;
         }
 
+        order.DoneBefore = order.DoneDate;
         (order.DoneDate, order.AssetLastBefore, order.AssetNextBefore, order.AssetNextSet) = (null, null, null, null);
         var today = await _scope.TodayAsync(ct);
         foreach (var completion in await Db.OrderCompletion.Where(c => c.OrderAppId == order.AppId && c.ReopenedDate == null).ToListAsync(ct))
@@ -469,7 +524,7 @@ public sealed class ServiceOrderService
     /// <summary>Books hours or material on an open order; an item with an id the order has already is not booked again.</summary>
     /// <exception cref="BizException">
     /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>order_closed</c>, <c>hours</c>, <c>quantity</c>, <c>price</c>, <c>day</c>, <c>required</c>, <c>too_long</c>, <c>item_not_found</c>,
-    /// <c>not_member</c>, <c>too_many</c>, <c>id_taken</c>.
+    /// <c>not_member</c>, <c>used_item</c>, <c>too_many</c>, <c>id_taken</c>.
     /// </exception>
     public Task<ServiceOrderDto> AddItemAsync(Guid orderId, ServiceOrderItemInput input, CancellationToken ct = default)
     {
@@ -613,9 +668,25 @@ public sealed class ServiceOrderService
         else
         {
             var known = input.ItemId is { } id ? await _scope.Items.FindAsync(id, ct) : null;
+            var another = known is not null && item.Id != 0 && input.ItemId != item.ItemId;
             if (input.ItemId is not null && known is null && input.ItemId != item.ItemId)
             {
                 throw ServiceScope.At(nameof(input.ItemId), "item_not_found", "service.Error.ItemNotFound");
+            }
+
+            if (known is not null && input.ItemId != item.ItemId && (await _scope.MarginGoodsAsync([known.AppId], ct)).Count > 0)
+            {
+                throw ServiceScope.At(nameof(input.ItemId), "used_item", "service.Error.UsedItem", known.Name);
+            }
+
+            // a form sends back what stood there: only what a person changed holds against another article
+            description = another && ServiceScope.SameText(description, item.Description) ? null : description;
+            var price = another && input.UnitPrice == item.UnitPrice ? null : input.UnitPrice;
+            if (price is not null && !another && item.Id != 0 && known is not null && price == item.UnitPrice && input.Quantity != item.Quantity
+                && await PriceAsync(order, known.AppId, item.Quantity, item.WorkDate, ct) == price)
+            {
+                // it was the price of the article for the quantity before; one a person made stays
+                price = null;
             }
 
             description ??= known is null ? null : known.Name.Length <= ServiceOrderItem.DescriptionLength ? known.Name : known.Name[..ServiceOrderItem.DescriptionLength];
@@ -636,7 +707,7 @@ public sealed class ServiceOrderService
             }
 
             item.ItemId = input.ItemId;
-            item.UnitPrice = input.UnitPrice ?? (input.ItemId is { } article ? await PriceAsync(order, article, input.Quantity, day, ct) : null);
+            item.UnitPrice = price ?? (input.ItemId is { } article ? await PriceAsync(order, article, input.Quantity, day, ct) : null);
         }
 
         item.WorkDate = day;
@@ -646,7 +717,8 @@ public sealed class ServiceOrderService
 
     private async Task WorkerAsync(ServiceOrderItem item, long? wanted, CancellationToken ct)
     {
-        var person = wanted ?? item.PersonId ?? _scope.Actor.PersonId;
+        // left out, new hours are those of who books; hours that are changed stay whose they are, also when they are nobody's
+        var person = wanted ?? (item.Id == 0 ? _scope.Actor.PersonId : item.PersonId);
         if (person is null || (person == item.PersonId && item.PersonName is not null))
         {
             return;

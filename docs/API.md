@@ -490,7 +490,7 @@ nicht, ist die Bewegung trotzdem gebucht und wartet unter `open`. Je Lagerort er
 | `GET batches`, `GET/PUT batches/{id}`, `POST batches` | Liste (K-12): `state` (`stocked`, `expiring`, `blocked`, `empty`), `item`, `q`; eine Charge mit Bestand je Lagerort. `POST` legt eine leere an, der Bestand kommt nur aus dem Lager |
 | `POST batches/{id}/block` (`{ "reason" }`), `…/unblock?revision=` | sperren (Grund ist Pflicht), freigeben |
 | `GET batches/{id}/trace`, `GET serials/{id}/trace` | der Weg: `received`, `issued`, `moved`; `returned` ist, was davon zurückkam; `open` zählt Bewegungen des Artikels ohne Nummer, die dazugehören könnten |
-| `GET batches/{id}/recipients` | wer etwas davon hat, als CSV; braucht auch `transfer.export` und das Leserecht für jede Belegart darin. Die letzte Spalte sagt `bestätigt` oder `noch offen`: Lieferungen, die auf Nummern warten oder noch nicht ausgebucht sind |
+| `GET batches/{id}/recipients` | wer etwas davon hat, als CSV; braucht auch `transfer.export` und das Leserecht für jede Belegart darin. Die letzte Spalte sagt `bestätigt` oder `noch offen`: Lieferungen, die auf Nummern warten oder noch nicht ausgebucht sind. Auch wer Ware mit einem Datensatz für einen Kontakt bekam (Material eines Serviceauftrags), steht darin |
 | `GET serials`, `GET serials/{id}`, `GET serials/find?number=&item=` | Liste, eine Nummer, genau diese Nummer (für Scanner) |
 | `GET suggest?item=&location=&quantity=` | was zu nehmen ist: was zuerst abläuft zuerst, nie Gesperrtes und nichts, was ein ausgestellter Lieferschein schon nennt; `missing` ist, was fehlt |
 | `GET open?item=&page=` | Bewegungen ohne Nummern; eine Umbuchung steht einmal da. `isConflict` mit `reason` und `wanted`: die genannte Nummer passte nicht |
@@ -742,12 +742,17 @@ und Intervalle), `.bill` (dazu `invoicing.read` und `invoicing.write`).
 | `GET orders` | Liste (K-12): `status` (`open`, `late`, `unbilled` oder ein Status), `kind`, `technician` (`me` oder eine Person), `contact`, `asset`, `q`, `sort` |
 | `POST orders`, `GET/PUT/DELETE orders/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur ohne Positionen: `order_has_items`) |
 | `POST orders/{id}/items`, `PUT/DELETE orders/{id}/items/{itemId}` | Stunden (`Labor`) oder Material (`Material`) buchen (darf die `id` wählen: zweimal gesendet ist es einmal da), ändern, entfernen |
-| `POST orders/{id}/status` | `status`, `resolution`, `revision`; `Done` braucht `resolution`, `Scheduled` einen Termin |
-| `POST orders/{id}/bill` | den Rechnungsentwurf anlegen; noch einmal gerufen kommt derselbe mit `existing: true` |
+| `POST orders/{id}/status` | `status`, `resolution`, `revision`, `doneDate`; `Done` braucht `resolution`, `Scheduled` einen Termin. `doneDate` ist der Tag, an dem gearbeitet wurde (nicht nach heute: `day`); fehlt er, gilt `suggestedDoneDate` |
+| `POST orders/{id}/bill` | `revision`, `again`; den Rechnungsentwurf anlegen; noch einmal gerufen kommt derselbe mit `existing: true`. Nennt schon eine andere Rechnung den Auftrag als Bezug: `422 invoice_exists`, mit `again: true` geht es trotzdem |
 | `GET summary` | wie viele Aufträge offen, meine, überfällig, nicht berechnet und wie viele Wartungen fällig sind |
 
 - Ein `unitPrice` von `null` heißt: nicht bekannt. Dann ist auch `amount` `null`, und die Abrechnung antwortet `422 price_missing`. `0` ist kostenlos.
 - Fehlt `unitPrice` beim Buchen, schlägt der Server ihn vor: den Stundensatz der Einstellungen oder den Preis des Artikels für den Kunden.
+- Bekommt eine Buchung einen anderen Artikel, gelten der alte Text und der alte Preis als weggelassen: Beides kommt vom neuen Artikel. Ebenso ein Preis, der von der Menge abhängt, wenn sich die Menge ändert.
+- Gebrauchtware mit Differenzbesteuerung nimmt ein Auftrag nicht: `422 used_item`.
+- Ein Auftrag behält seinen Kunden. Fehlt `contactId`, gilt der Kunde der Anlage, bei einem erledigten Auftrag der bisherige. Bekommt die Anlage einen anderen Kunden, zieht nur ihre noch nicht begonnene Wartung mit.
+- Ist ein Auftrag schon erledigt und kommt `Done` mit einem anderen Text oder Tag, antwortet der Server `422 order_done` (mit alter `revision` `409 conflict`): Der Text ginge sonst verloren.
+- `invoiceAmount` ist der Nettobetrag der Rechnung. Er weicht von `amount` ab, wenn jemand den Entwurf geändert hat.
 - `Billed` setzt nur die Abrechnung. Wird der Entwurf gelöscht oder die Rechnung storniert, steht der Auftrag wieder auf `Done`.
 - Eine alte `revision` antwortet `409 conflict` mit dem jetzigen Stand in `current`.
 

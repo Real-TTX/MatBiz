@@ -140,6 +140,7 @@ public sealed class ServiceModule : BizModule
         .RecordType(ServiceNames.AssetRecord, "service.Record.Asset", AssetIcon, AssetPages + "/Details?id={id}", Read)
         .RecordSource<ServiceOrderSource>()
         .RecordSource<AssetSource>()
+        .RecordContacts<ServiceOrderContacts>(ServiceNames.OrderRecord)
         .RecordTabs<ContactAssetsTab>()
         .RecordTabs<ContactOrdersTab>()
         .RecordTabs<InvoiceOrderTab>()

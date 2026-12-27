@@ -113,9 +113,10 @@ public static class ServiceView
     /// <summary>The page that asks what was done.</summary>
     public static string Complete(Guid id) => ServiceModule.OrderPages + "/Complete?id=" + id.ToString("D");
 
-    /// <summary>The page of hours or material of an order; of new ones without <paramref name="item"/>.</summary>
-    public static string Item(Guid order, ServiceItemKind kind, Guid? item = null, DateOnly? day = null) =>
-        ServiceModule.OrderPages + "/Item?id=" + order.ToString("D") + (item is { } i ? "&item=" + i.ToString("D") : "&kind=" + kind) + (day is { } d ? "&day=" + DocumentFormat.Iso(d) : string.Empty);
+    /// <summary>The page of hours or material of an order; of new ones without <paramref name="item"/>, for the day and the person of the one before.</summary>
+    public static string Item(Guid order, ServiceItemKind kind, Guid? item = null, DateOnly? day = null, long? person = null) =>
+        ServiceModule.OrderPages + "/Item?id=" + order.ToString("D") + (item is { } i ? "&item=" + i.ToString("D") : "&kind=" + kind) + (day is { } d ? "&day=" + DocumentFormat.Iso(d) : string.Empty)
+        + (person is { } p ? "&person=" + p.ToString(CultureInfo.InvariantCulture) : string.Empty);
 
     /// <summary>The page of an installation.</summary>
     public static string Asset(Guid id) => ServiceModule.AssetPages + "/Details?id=" + id.ToString("D");
