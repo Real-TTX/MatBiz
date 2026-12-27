@@ -228,7 +228,9 @@ public sealed class AssetService
         }
 
         // a day that was only sent back does not hold up a new interval or another day to count from; one that was changed counts
-        var sameStart = (input.LastMaintenance ?? input.InstalledOn) == (asset.LastMaintenance ?? asset.InstalledOn);
+        // another day of installation moves only the day that was calculated from it, never one a person chose
+        var sameStart = (input.LastMaintenance ?? input.InstalledOn) == (asset.LastMaintenance ?? asset.InstalledOn)
+            || (input.LastMaintenance == asset.LastMaintenance && asset.NextMaintenance != ServiceRules.NextAfter(asset.InstalledOn, asset.IntervalMonths));
         var chosen = input.NextMaintenance is { } day && (day != asset.NextMaintenance || (input.IntervalMonths == asset.IntervalMonths && sameStart)) ? input.NextMaintenance : null;
         if (chosen is not null && input.IntervalMonths is null)
         {

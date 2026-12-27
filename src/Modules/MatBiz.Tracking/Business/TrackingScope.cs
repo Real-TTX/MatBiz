@@ -161,6 +161,17 @@ internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext
             : services.GetRequiredService<IModules>().AllContributions<RecordTypeDefinition>().FirstOrDefault(t => t.Type == type && t.ModuleId != ModuleIds.Stock) is not { Right: { } right }
               || Actor.Has(right));
 
+    /// <summary>
+    /// Whether the actor may have the contacts of <paramref name="type"/> on a list for a recall. Nobody has the rights of a module that is off, but the goods are out there all the same:
+    /// then the right to read contacts is enough.
+    /// </summary>
+    public bool SeesForRecall(string type)
+    {
+        var modules = services.GetRequiredService<IModules>();
+        var owner = Types.Find(type)?.Definition.ModuleId ?? modules.AllContributions<RecordTypeDefinition>().FirstOrDefault(t => t.Type == type)?.ModuleId;
+        return owner is null || modules.IsOn(owner, Actor.CompanyId) ? Sees(type) : Actor.Has("contacts.read");
+    }
+
     /// <summary>A day in <paramref name="language"/>.</summary>
     public static string Day(DateOnly day, string? language) => day.ToString("d", CultureOf(language));
 

@@ -128,13 +128,28 @@ public static class ServiceRules
     public static DateOnly DueUntil(DateOnly today, int dueDays) => today.AddDays(Math.Max(0, dueDays));
 
     /// <summary>
-    /// The day the work of an order was done, as long as nobody names it: the one it had before it was taken up again, else the last day something was booked for, else today. It is the
-    /// day of supply of the invoice, not the day somebody pressed a button.
+    /// The day the work of an order was done, as long as nobody names it: the last day of work, or the one it had before it was taken up again when nothing was done later, else today. It is
+    /// the day of supply of the invoice, not the day somebody pressed a button.
     /// </summary>
     /// <param name="before">The day it was done on before it was taken up again; null for the first time.</param>
-    /// <param name="lastWork">The last day hours or material were booked for; null for none.</param>
+    /// <param name="lastWork">The last day of work (<see cref="LastWork"/>); null for none.</param>
     /// <param name="today">Today in the company: work booked ahead was not done yet.</param>
-    public static DateOnly DoneDay(DateOnly? before, DateOnly? lastWork, DateOnly today) => (before ?? lastWork) is { } day && day < today ? day : today;
+    public static DateOnly DoneDay(DateOnly? before, DateOnly? lastWork, DateOnly today) =>
+        (before is null || lastWork > before ? lastWork : before) is { } day && day < today ? day : today;
+
+    /// <summary>
+    /// The last day somebody worked on an order: the last one with hours. Without hours it is the last one of material, but not of material from before the appointment: that was only
+    /// put aside for it. Null when nothing says it.
+    /// </summary>
+    /// <param name="items">What is booked, with its day.</param>
+    /// <param name="scheduled">The day of the appointment; null for none.</param>
+    public static DateOnly? LastWork(IReadOnlyCollection<(ServiceItemKind Kind, DateOnly Day)> items, DateOnly? scheduled)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return Last(ServiceItemKind.Labor, null) ?? Last(ServiceItemKind.Material, scheduled);
+
+        DateOnly? Last(ServiceItemKind kind, DateOnly? from) => items.Where(i => i.Kind == kind && (from is null || i.Day >= from)).Max(i => (DateOnly?)i.Day);
+    }
 
     /// <summary>Whether an order can have been done on <paramref name="day"/>.</summary>
     public static bool IsDoneDay(DateOnly day, DateOnly today) => day >= FirstDay && day <= today;

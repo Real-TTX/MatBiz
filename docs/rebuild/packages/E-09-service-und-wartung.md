@@ -170,12 +170,16 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
   Bekommt die Anlage einen anderen Kunden, zieht ihre Wartung in derselben Transaktion mit, solange niemand begonnen hat und sie noch den bisherigen Kunden hat. Eine begonnene bleibt, und die Meldung nennt sie.
 - **Anderer Artikel, neuer Text und Preis.** Was im Formular noch so steht wie gespeichert, gilt als nicht eingetragen. Ein Staffelpreis folgt der Menge, ein von Hand gesetzter Preis bleibt.
 - **Gebrauchtware mit Differenzbesteuerung nimmt ein Auftrag nicht an** (`used_item`), wie die Kasse: beim Buchen und noch einmal bei der Abrechnung. Ihr Preis ist ein Endpreis, der Auftrag rechnet netto.
-- „Erledigt" schlägt den Tag vor: den von vor dem Wiederaufnehmen, sonst den letzten gebuchten Arbeitstag, sonst heute. In der API ist `doneDate` freiwillig.
+- „Erledigt" schlägt den letzten Tag mit Stunden vor, ohne Stunden den letzten mit Material, das nicht vor dem Termin gebucht ist (das war nur zurückgelegt), sonst heute. Nach dem Wiederaufnehmen
+  bleibt der frühere Tag, bis eine spätere Arbeit dazukommt. In der API ist `doneDate` freiwillig.
 - Eine Wartung, die spät eingetragen wird, setzt die Anlage nicht hinter eine spätere zurück.
 - Steht die Auftragsnummer als Bezug auf einer anderen Rechnung oder einem Entwurf, fragt die Seite einmal nach; die API antwortet `invoice_exists`, bis `again` mitkommt.
 - Der Auftrag zeigt „Rechnung netto" nur, wenn der Betrag vom eigenen abweicht (jemand hat den Entwurf geändert).
 - Ein zweites „Erledigt" mit anderem Text oder Tag wird abgelehnt, statt den Text zu verschlucken.
-- `autoPlan` plant jeden Termin einmal (`Asset.PlannedFor`): Wer den Auftrag storniert, bekommt ihn nicht am nächsten Tag wieder. Wird eine erledigte Wartung wieder aufgenommen, gilt der nächste Termin wieder als nicht geplant.
+- `autoPlan` plant jeden Termin einmal (`Asset.PlannedFor`): Wer den Auftrag storniert, bekommt ihn nicht am nächsten Tag wieder. Eine erledigte Wartung ist kein Plan für den nächsten Termin, auch wenn sie für den Tag der letzten oder einen
+  früheren eingetragen wird.
+- Ein anderer Tag der Inbetriebnahme verschiebt die nächste Wartung nur, wenn sie aus ihm berechnet war. Ein von Hand gewählter Tag bleibt.
+- Ist ein Modul aus, reicht für seine Zeilen in der Rückrufliste `contacts.read`: Die Ware ist trotzdem draußen.
 - Preise sieht jeder mit `service.read`: Wer Material bucht, muss sie kennen.
 - Symbole `sliders` und `server`; `wrench` gehört der Fertigung. Das Feature heißt `service.orders`, nie die bloße Modul-Id.
 - Techniker und Person sind Konten der Firma (`long`), wie in E-05, nicht `uuid`.
@@ -183,6 +187,8 @@ MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-servic
 ### Bekannte Grenzen
 
 - Material mit Serien- oder Chargennummern: Der Auftrag fragt nicht nach ihnen. Das Lager bucht trotzdem, die Bewegung wartet als offen unter `/tracking/Open`, und dort nennt jemand die Nummer. Das bleibt so.
+- Material ohne Stunden und ohne Termin gilt am Tag seiner Buchung als eingebaut; wer es nur zurücklegt, trägt den Tag beim Erledigen ein.
+- Eine Anlage ohne Inbetriebnahme zählt ab dem Tag, an dem sie angelegt wurde. Wird die Inbetriebnahme nachgetragen, bleibt die nächste Wartung stehen; das Feld leeren rechnet neu.
 - Die Frage nach einer zweiten Rechnung sieht nur, was die Auftragsnummer als Bezug trägt. Wer den Bezug ändert, wird nicht gefragt.
 - Kein CSV, keine Anhänge, kein `GET changes` für Aufträge und Anlagen. Für ein Telefon ohne Netz (X-02) muss `GET changes` dazukommen.
 - Gebucht wird am Standardlagerort.

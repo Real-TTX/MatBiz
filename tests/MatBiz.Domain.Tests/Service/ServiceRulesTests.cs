@@ -44,12 +44,28 @@ public sealed class ServiceRulesTests
     [InlineData(null, 0, 0)]
     [InlineData(null, 3, 0)] // booked ahead: not done yet
     [InlineData(-12, null, -12)]
-    [InlineData(-12, -2, -12)] // corrected two months later: the day of supply stays
-    public void The_day_it_was_done_is_the_one_before_or_the_last_day_of_work(int? before, int? lastWork, int expected)
+    [InlineData(-12, -14, -12)] // only a quantity was corrected: the day of supply stays
+    [InlineData(-12, -2, -2)] // worked once more after it was taken up again
+    [InlineData(-12, 3, 0)]
+    public void The_day_it_was_done_is_the_last_day_of_work_or_the_one_before(int? before, int? lastWork, int expected)
     {
         Assert.Equal(Today.AddDays(expected), ServiceRules.DoneDay(Day(before), Day(lastWork), Today));
 
         static DateOnly? Day(int? days) => days is { } d ? Today.AddDays(d) : null;
+    }
+
+    [Theory]
+    [InlineData("", null, null)]
+    [InlineData("L-9 L-5 M-2", null, -5)] // hours say it, whatever material came later
+    [InlineData("M-30", -3, null)] // reserved in November, fitted in December
+    [InlineData("M-30 L-3", -3, -3)]
+    [InlineData("M-30 M-3 M-2", -3, -2)]
+    [InlineData("M-20 M-18", null, -18)] // only material, marked done late
+    public void Work_is_hours_and_without_them_material_from_the_appointment_on(string booked, int? scheduled, int? expected)
+    {
+        var items = booked.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(b => (b[0] == 'L' ? ServiceItemKind.Labor : ServiceItemKind.Material, Today.AddDays(int.Parse(b[1..], CultureInfo.InvariantCulture)))).ToList();
+        Assert.Equal(expected is { } day ? Today.AddDays(day) : null, ServiceRules.LastWork(items, scheduled is { } s ? Today.AddDays(s) : null));
     }
 
     [Fact]

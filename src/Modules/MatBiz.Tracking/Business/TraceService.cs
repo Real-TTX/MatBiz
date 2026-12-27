@@ -47,7 +47,7 @@ public sealed class TraceService
     /// <summary>
     /// Everybody a batch went to, as a CSV file for a recall: contact, city, document, day, quantity. What came back with a cancelled delivery note is not in it, nor what a
     /// supplier or a stocktake took. Deliveries that may be of the batch but whose numbers nobody confirmed yet are in it too and say so. It needs the right to export and
-    /// the right to read every kind of document in it, so that no list is short without saying so.
+    /// the right to read every kind of document in it, so that no list is short without saying so; for a kind whose module is off, the right to read contacts.
     /// </summary>
     /// <returns>The name of the file and its content; null when there is no such batch.</returns>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
@@ -60,7 +60,7 @@ public sealed class TraceService
         }
 
         var went = await RecipientsAsync(batch, ct);
-        if (!went.TrueForAll(r => _scope.Sees(r.DocumentType)))
+        if (!went.TrueForAll(r => _scope.SeesForRecall(r.DocumentType)))
         {
             throw new BizException("forbidden", "kernel.Error.Forbidden");
         }
@@ -89,7 +89,7 @@ public sealed class TraceService
     public async Task<bool> MayExportAsync(Guid batchAppId, CancellationToken ct = default) =>
         _scope.Actor.Has(TrackingRights.Read) && _scope.Actor.Has(KernelRights.TransferExport)
         && await Db.Batch.AsNoTracking().FirstOrDefaultAsync(b => b.AppId == batchAppId, ct) is { } batch
-        && await RecipientsAsync(batch, ct) is { Count: > 0 } went && went.TrueForAll(r => _scope.Sees(r.DocumentType));
+        && await RecipientsAsync(batch, ct) is { Count: > 0 } went && went.TrueForAll(r => _scope.SeesForRecall(r.DocumentType));
 
     /// <summary>Who has something of a batch, or may have.</summary>
     /// <param name="IsConfirmed">Whether the numbers of the movement are known; else it waits for them, or the goods were not booked out yet.</param>

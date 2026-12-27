@@ -1,6 +1,7 @@
 using System.Text;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Production;
+using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Service;
 using MatBiz.Contracts.Stock;
 using MatBiz.Contracts.Tracking;
@@ -51,8 +52,24 @@ public sealed class TrackingRecordTests(TrackingFactory app)
         Assert.Contains("Pension Seeblick", await ListAsync(), StringComparison.Ordinal);
 
         // who may not read service orders gets no list that is short without a word
-        var seller = TestActors.Person(company.Id, TrackingRights.Read, "transfer.export", "contacts.read", "items.read");
+        var seller = TestActors.Person(company.Id, TrackingRights.Read, KernelRights.TransferExport, "contacts.read", "items.read");
         Assert.Equal("forbidden", await CodeAsync(() => app.TraceAsync(seller, t => t.RecipientsCsvAsync(batch.Id))));
+
+        // switched off, nobody has its right, and the recall goes on for whoever may read contacts; on again, its right is needed as before
+        var office = TestActors.Person(company.Id, TrackingRights.Read, KernelRights.TransferExport, "contacts.read");
+        var stranger = TestActors.Person(company.Id, TrackingRights.Read, KernelRights.TransferExport);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Service));
+        foreach (var who in new[] { admin, office })
+        {
+            Assert.True(await app.TraceAsync(who, t => t.MayExportAsync(batch.Id)));
+            Assert.Contains("Hotel Hafenblick", Encoding.UTF8.GetString((await app.TraceAsync(who, t => t.RecipientsCsvAsync(batch.Id)))!.Value.Content), StringComparison.Ordinal);
+        }
+
+        Assert.False(await app.TraceAsync(stranger, t => t.MayExportAsync(batch.Id)));
+        Assert.Equal("forbidden", await CodeAsync(() => app.TraceAsync(stranger, t => t.RecipientsCsvAsync(batch.Id))));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(ModuleIds.Service, withRequirements: true));
+        Assert.False(await app.TraceAsync(office, t => t.MayExportAsync(batch.Id)));
+        Assert.Equal("forbidden", await CodeAsync(() => app.TraceAsync(office, t => t.RecipientsCsvAsync(batch.Id))));
 
         // what came back is with nobody
         await app.AsAsync(admin, sp => sp.GetRequiredService<ServiceOrderService>().SetStatusAsync(unnamed.Id, ServiceOrderStatus.InProgress));

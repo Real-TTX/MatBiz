@@ -423,6 +423,87 @@ public sealed class ServiceReviewTests(ServiceFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_next_maintenance_is_planned_after_one_was_done_for_the_day_of_the_last()
+    {
+        var (company, admin) = await app.ServiceCompanyAsync();
+        await app.ConfigureAsync(company, (MatBiz.Service.ServiceModule.AutoPlanKey, "true"), (MatBiz.Service.ServiceModule.DueDaysKey, "100"));
+        var asset = await app.AssetAsync(admin, a => a with { InstalledOn = Today.AddMonths(-8), IntervalMonths = 3, LastMaintenance = Today.AddDays(-10) });
+        await app.JobAsync(company);
+        var planned = (await app.NowAsync(admin, asset)).OpenMaintenanceId!.Value;
+
+        // it was the one of that day, entered late
+        await app.OrdersAsync(admin, o => o.SetStatusAsync(planned, ServiceOrderStatus.Done, "Gewartet", doneDate: Today.AddDays(-10)));
+        await PlannedOnceAsync(company, admin, asset, Today.AddDays(-10).AddMonths(3));
+    }
+
+    [DatabaseFact]
+    public async Task The_next_maintenance_is_planned_after_an_older_one_was_corrected()
+    {
+        var (company, admin) = await app.ServiceCompanyAsync();
+        await app.ConfigureAsync(company, (MatBiz.Service.ServiceModule.DueDaysKey, "100"));
+        var asset = await app.AssetAsync(admin, a => a with { InstalledOn = Today.AddMonths(-8), IntervalMonths = 3 });
+        var older = await app.PlanAsync(admin, asset);
+        await app.OrdersAsync(admin, o => o.SetStatusAsync(older.Id, ServiceOrderStatus.Done, "Gewartet", doneDate: Today.AddDays(-20)));
+        var newer = await app.PlanAsync(admin, asset);
+        await app.OrdersAsync(admin, o => o.SetStatusAsync(newer.Id, ServiceOrderStatus.Done, "Gewartet", doneDate: Today.AddDays(-2)));
+
+        // a filter was forgotten on the older one
+        await app.StatusAsync(admin, older, ServiceOrderStatus.InProgress);
+        await app.StatusAsync(admin, older, ServiceOrderStatus.Done);
+        Assert.Equal(Today.AddDays(-20), (await app.NowAsync(admin, older)).DoneDate);
+        await app.ConfigureAsync(company, (MatBiz.Service.ServiceModule.AutoPlanKey, "true"), (MatBiz.Service.ServiceModule.DueDaysKey, "100"));
+        await PlannedOnceAsync(company, admin, asset, Today.AddDays(-2).AddMonths(3));
+    }
+
+    /// <summary>The job plans the maintenance of <paramref name="day"/> exactly once, however often it runs, and not again when somebody gives it up.</summary>
+    private async Task PlannedOnceAsync(long company, BizActor admin, AssetDto asset, DateOnly day)
+    {
+        var before = await CountAsync();
+        await Task.WhenAll(app.JobAsync(company), app.JobAsync(company));
+        await app.JobAsync(company);
+        var now = await app.NowAsync(admin, asset);
+        Assert.Equal((day, before + 1), (now.NextMaintenance, await CountAsync()));
+        await app.OrdersAsync(admin, o => o.SetStatusAsync(now.OpenMaintenanceId!.Value, ServiceOrderStatus.Cancelled));
+        await app.JobAsync(company);
+        Assert.Equal(before + 1, await CountAsync());
+
+        Task<int> CountAsync() => app.DbAsync(admin, db => db.ServiceOrder.AsNoTracking().CountAsync());
+    }
+
+    [DatabaseFact]
+    public async Task A_day_chosen_by_hand_stays_when_the_day_of_installation_is_filled_in()
+    {
+        var (_, admin) = await app.ServiceCompanyAsync();
+        var chosen = Today.AddDays(40);
+        var asset = await app.AssetAsync(admin, a => a with { InstalledOn = null, IntervalMonths = 12, NextMaintenance = chosen });
+        Assert.Equal(chosen, (await ChangeAssetAsync(admin, asset, a => a with { InstalledOn = Today.AddMonths(-5) })).NextMaintenance);
+        Assert.Equal(chosen, (await ChangeAssetAsync(admin, asset, a => a with { InstalledOn = Today.AddMonths(-7) })).NextMaintenance);
+        Assert.Equal(Today.AddMonths(-1), (await ChangeAssetAsync(admin, asset, a => a with { IntervalMonths = 6 })).NextMaintenance);
+    }
+
+    [DatabaseFact]
+    public async Task Work_after_an_order_was_taken_up_again_moves_its_day()
+    {
+        var (_, admin) = await app.ServiceCompanyAsync();
+        var order = await app.OrderAsync(admin);
+        await BookAsync(ServiceItemKind.Labor, Today.AddDays(-12));
+        Assert.Equal(Today.AddDays(-12), (await app.StatusAsync(admin, order, ServiceOrderStatus.Done, "Fertig")).DoneDate);
+        await app.StatusAsync(admin, order, ServiceOrderStatus.InProgress);
+        await CorrectAsync(admin, order, i => i with { Quantity = 2m });
+        Assert.Equal(Today.AddDays(-12), (await app.NowAsync(admin, order)).SuggestedDoneDate);
+        await BookAsync(ServiceItemKind.Labor, Today.AddDays(-2));
+        Assert.Equal(Today.AddDays(-2), (await app.NowAsync(admin, order)).SuggestedDoneDate);
+
+        // put aside long before the appointment: that was no work
+        order = await app.OrderAsync(admin, o => o with { ScheduledDate = Today.AddDays(-1) });
+        await BookAsync(ServiceItemKind.Material, Today.AddDays(-30));
+        Assert.Equal(Today, (await app.NowAsync(admin, order)).SuggestedDoneDate);
+
+        Task<ServiceOrderDto> BookAsync(ServiceItemKind kind, DateOnly day) =>
+            app.OrdersAsync(admin, o => o.AddItemAsync(order.Id, new ServiceOrderItemInput { Kind = kind, Quantity = 1m, UnitPrice = 80m, WorkDate = day, Description = "Dichtung" }));
+    }
+
+    [DatabaseFact]
     public async Task Another_day_of_installation_moves_the_next_maintenance()
     {
         var (_, admin) = await app.ServiceCompanyAsync();

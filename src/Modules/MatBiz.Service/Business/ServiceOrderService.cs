@@ -456,7 +456,7 @@ public sealed class ServiceOrderService
     }
 
     private static DateOnly DoneDay(ServiceOrder order, List<ServiceOrderItem> items, DateOnly today) =>
-        ServiceRules.DoneDay(order.DoneBefore, items.Count == 0 ? null : items.Max(i => i.WorkDate), today);
+        ServiceRules.DoneDay(order.DoneBefore, ServiceRules.LastWork([.. items.Select(i => (i.Kind, i.WorkDate))], order.ScheduledDate), today);
 
     private async Task FinishAsync(ServiceOrder order, Asset? asset, List<ServiceOrderItem> items, DateOnly? wanted, CancellationToken ct)
     {
@@ -472,7 +472,6 @@ public sealed class ServiceOrderService
         {
             (order.AssetLastBefore, order.AssetNextBefore) = (asset.LastMaintenance, asset.NextMaintenance);
 
-
             // one that is entered late does not turn the installation back behind a later maintenance
             if (asset.LastMaintenance is null || day >= asset.LastMaintenance)
             {
@@ -480,6 +479,12 @@ public sealed class ServiceOrderService
             }
 
             order.AssetNextSet = asset.NextMaintenance;
+
+            // an order that is done is no plan for the day that comes: the job plans that one
+            if (asset.PlannedFor == asset.NextMaintenance)
+            {
+                asset.PlannedFor = null;
+            }
         }
 
         if (items.Any(i => i.ItemId is not null))

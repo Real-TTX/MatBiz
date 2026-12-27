@@ -154,7 +154,8 @@ public sealed record ServiceOrderDto
     public DateOnly? DoneDate { get; init; }
 
     /// <summary>
-    /// The day that is taken when the order is done and nobody names one: the day it was done before it was taken up again, else the last day something was booked for, else today.
+    /// The day that is taken when the order is done and nobody names one: the last day with hours (without hours, of material that was not booked before the appointment), or the day it was
+    /// done before it was taken up again when that is later, else today.
     /// Null once it is not open any more, and in a list.
     /// </summary>
     public DateOnly? SuggestedDoneDate { get; init; }
