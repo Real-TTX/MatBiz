@@ -110,6 +110,9 @@ public static class KernelServices
         services.AddContractFallback<Contracts.Assistant.ITextSuggester, NullTextSuggester>();
         Ai.AiServices.AddAi(services);
 
+        // C-07: issued invoices as copies in MatPaper, receipts marked there fetched into a list; what makes a draft of one while the module purchasing is off
+        Archive.ArchiveServices.AddArchive(services);
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"

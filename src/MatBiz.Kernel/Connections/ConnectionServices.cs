@@ -25,13 +25,16 @@ public static class ConnectionServices
     /// The last check of the connection <paramref name="id"/> is kept (<see cref="ConnectionChecks"/>): declares its four settings
     /// <c>connections.&lt;id&gt;.checkedAt</c>, <c>.checkState</c>, <c>.checkMessage</c> and <c>.checkNote</c>, which no form shows.
     /// </summary>
-    public static IServiceCollection AddConnectionCheck(this IServiceCollection services, string id)
+    /// <param name="services">The services.</param>
+    /// <param name="id">The id of the connection.</param>
+    /// <param name="perCompany">Whether every company has a connection of its own (C-07): the result is kept for the company, and who may manage its connections may write it.</param>
+    public static IServiceCollection AddConnectionCheck(this IServiceCollection services, string id, bool perCompany = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         foreach (var key in ConnectionChecks.KeysOf(id))
         {
-            services.AddKernelSetting(new SettingDefinition(key, "connections.LastCheck", SettingType.Text) { Scope = SettingScope.Global, IsState = true });
+            services.AddKernelSetting(new SettingDefinition(key, "connections.LastCheck", SettingType.Text) { Scope = perCompany ? SettingScope.Company : SettingScope.Global, IsState = true });
         }
 
         return services;

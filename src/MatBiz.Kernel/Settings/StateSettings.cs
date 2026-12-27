@@ -7,18 +7,18 @@ using Npgsql;
 namespace MatBiz.Kernel.Settings;
 
 /// <summary>
-/// Writes what the kernel remembers by itself for the installation (<c>SettingDefinition.IsState</c>): the last check of a connection (C-04), the pause
+/// Writes what the kernel remembers by itself for the installation or a company (<c>SettingDefinition.IsState</c>): the last check of a connection (C-04), the pause
 /// of the mails through MatCloud (C-05). No form, no audit entry, no right: the service that owns the values checks who asks.
 /// </summary>
 internal static class StateSettings
 {
     /// <summary>
-    /// Writes <paramref name="values"/> (null: no value) and saves the context. False when somebody else wrote the same values at the same moment:
+    /// Writes <paramref name="values"/> (null: no value) of the installation, or of <paramref name="companyId"/> (C-07), and saves the context. False when somebody else wrote the same values at the same moment:
     /// those stay, they are as new as these.
     /// </summary>
-    public static async Task<bool> WriteAsync(KernelDbContext db, SettingsStore store, IReadOnlyDictionary<string, string?> values, CancellationToken ct)
+    public static async Task<bool> WriteAsync(KernelDbContext db, SettingsStore store, IReadOnlyDictionary<string, string?> values, CancellationToken ct, long? companyId = null)
     {
-        var rows = (await store.RowsForChangeAsync(null, KernelManifest.ModuleId, ct)).Where(r => values.ContainsKey(r.Key)).ToDictionary(r => r.Key, StringComparer.Ordinal);
+        var rows = (await store.RowsForChangeAsync(companyId, KernelManifest.ModuleId, ct)).Where(r => values.ContainsKey(r.Key)).ToDictionary(r => r.Key, StringComparer.Ordinal);
         foreach (var (key, value) in values)
         {
             if (rows.TryGetValue(key, out var row))
@@ -27,7 +27,7 @@ internal static class StateSettings
             }
             else if (value is not null)
             {
-                db.Add(new Setting { ModuleId = KernelManifest.ModuleId, Key = key, Value = value });
+                db.Add(new Setting { CompanyId = companyId, ModuleId = KernelManifest.ModuleId, Key = key, Value = value });
             }
         }
 
@@ -53,7 +53,7 @@ internal static class StateSettings
         }
         finally
         {
-            store.Forget(null, KernelManifest.ModuleId);
+            store.Forget(companyId, KernelManifest.ModuleId);
         }
     }
 }
