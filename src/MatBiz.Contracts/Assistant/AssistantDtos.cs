@@ -65,7 +65,7 @@ public sealed record TextSuggestionInput(ProposalKind Kind)
     /// <summary>The most lines that go along; the others are left out.</summary>
     public const int MostLines = 50;
 
-    /// <summary>The language of the text (<c>de</c>, <c>en</c>); null for the language of the one who asks.</summary>
+    /// <summary>The language of the text (<c>de</c>, <c>en</c>); null for the language of the company.</summary>
     public string? Language { get; init; }
 
     /// <summary>The name of the kind of document (<c>Angebot</c>).</summary>

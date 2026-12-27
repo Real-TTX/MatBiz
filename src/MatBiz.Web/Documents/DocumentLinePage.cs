@@ -193,6 +193,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         return await RedrawAsync(type, document, await BindAsync(type, document, ct), ct);
     }, ct);
 
+    /// <summary>The type of the record the lines belong to, for the history of a suggestion; null for the document.</summary>
+    protected virtual string? TargetType => null;
+
     /// <summary>"Text vorschlagen" at the text of the line (C-06): what the line is and what stands there is asked about, no price; nothing is saved.</summary>
     public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => RunAsync(async (type, document) =>
     {
@@ -205,7 +208,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
                 DocumentType = type.Name,
                 Subject = Line.IsText ? document.Subject : Line.Name,
                 Text = Line.IsText ? Line.Name : Line.Description,
-                TargetType = type.RecordType,
+                TargetType = TargetType ?? type.RecordType,
                 TargetId = document.Id,
             },
             text =>

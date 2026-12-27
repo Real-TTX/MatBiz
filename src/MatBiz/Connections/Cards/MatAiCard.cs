@@ -19,7 +19,8 @@ internal sealed class MatAiCard(AiConnectionService connection, IAiGateway gatew
     {
         var last = (await connection.GetAsync(ct)).LastCheck;
         var service = await gateway.ServiceAsync(ct);
-        var failed = service is not null && last?.MessageKey is not null;
+        var unusable = service is null && await gateway.IsFixedAsync(ct);
+        var failed = unusable || (service is not null && last?.MessageKey is not null);
         List<ConnectionFactDto> facts =
         [
             new("file-text", Text.T("connections.MatAi.Reads")),
@@ -33,12 +34,12 @@ internal sealed class MatAiCard(AiConnectionService connection, IAiGateway gatew
 
         return new ConnectionCardDto(
             Id, "connections.MatAi.Title", "connections.MatAi.Text", "sparkles",
-            service is null ? ConnectionState.NotConnected : failed ? ConnectionState.Problem : ConnectionState.Connected,
-            Text.T(service is null ? "connections.State.NotConnected" : failed ? "connections.State.CheckFailed" : "connections.State.Connected"),
-            Href, service is null ? "connections.Connect" : "connections.Open")
+            service is null && !unusable ? ConnectionState.NotConnected : failed ? ConnectionState.Problem : ConnectionState.Connected,
+            Text.T(service is null && !unusable ? "connections.State.NotConnected" : failed ? "connections.State.CheckFailed" : "connections.State.Connected"),
+            Href, service is null && !unusable ? "connections.Connect" : "connections.Open")
         {
             Facts = facts,
-            Hint = failed ? Text.T(last!.MessageKey!) : null,
+            Hint = unusable ? Text.T(AiConnectionService.UnusableAddress) : failed ? Text.T(last!.MessageKey!) : null,
             CanCheck = service is not null,
             CheckedAt = last?.At,
         };

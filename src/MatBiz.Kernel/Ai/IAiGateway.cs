@@ -13,6 +13,11 @@ public interface IAiGateway
     /// <summary>With what it is connected, without the key; null for nothing. Asks nobody outside.</summary>
     Task<AiService?> ServiceAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether the environment decides, so that nobody can change anything on a page: also when its address cannot be used and there is no <see cref="ServiceAsync"/>.
+    /// </summary>
+    Task<bool> IsFixedAsync(CancellationToken ct = default);
+
     /// <summary>Asks once and waits for the whole answer.</summary>
     /// <exception cref="AiException">It did not work, whatever the reason; it says which kind of trouble, never what the other side wrote.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> ended the waiting.</exception>
@@ -112,6 +117,8 @@ internal sealed class NoAiGateway : IAiGateway
     public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(false);
 
     public Task<AiService?> ServiceAsync(CancellationToken ct = default) => Task.FromResult<AiService?>(null);
+
+    public Task<bool> IsFixedAsync(CancellationToken ct = default) => Task.FromResult(false);
 
     public Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken ct = default) => throw new AiException(AiProblem.NotConnected);
 }

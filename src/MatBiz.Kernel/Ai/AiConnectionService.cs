@@ -21,6 +21,9 @@ public sealed class AiConnectionService
     /// <summary>The id of the connection (its card, its last check).</summary>
     public const string ConnectionId = "matai";
 
+    /// <summary>The sentence for an address of the environment that is none.</summary>
+    public const string UnusableAddress = "connections.MatAi.Error.Environment";
+
     private readonly IBizHost _host;
     private readonly KernelDbContext _db;
     private readonly SettingsStore _store;
@@ -48,14 +51,15 @@ public sealed class AiConnectionService
         Demand();
         var service = await _gateway.ServiceAsync(ct);
         var level = await _store.LevelAsync(null, KernelManifest.ModuleId, ct);
+        var isFixed = await _gateway.IsFixedAsync(ct);
         string? Value(string key) => _store.Plain(level.Values.GetValueOrDefault(key));
         var last = service is null ? null : await _checks.LastAsync(ConnectionId, ct);
         return new AiConnectionDto(
             service is not null,
-            service?.IsFixed == true,
-            service?.IsFixed == true ? service.Host : Value(AiSettings.Address),
+            isFixed,
+            isFixed ? service?.Host : Value(AiSettings.Address),
             !string.IsNullOrEmpty(Value(AiSettings.Key)),
-            service?.IsFixed == true ? service.Model : Value(AiSettings.Model),
+            isFixed ? service?.Model : Value(AiSettings.Model),
             AiSettings.All.Sum(d => level.Values.GetValueOrDefault(d.Key)?.Revision ?? 0))
         {
             // a check of another server says nothing about this one
@@ -158,7 +162,7 @@ public sealed class AiConnectionService
     private async Task DemandOpenAsync(CancellationToken ct)
     {
         Demand();
-        if (await _gateway.ServiceAsync(ct) is { IsFixed: true })
+        if (await _gateway.IsFixedAsync(ct))
         {
             throw new BizException("fixed", "connections.MatAi.Error.Fixed");
         }

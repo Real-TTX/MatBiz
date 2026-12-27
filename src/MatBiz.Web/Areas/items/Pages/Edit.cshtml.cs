@@ -23,6 +23,10 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
 
+    /// <summary>The id a new item will get, so that a suggestion taken before it is saved is in its history (C-06).</summary>
+    [BindProperty]
+    public Guid? NewId { get; set; }
+
     [BindProperty]
     public long? Revision { get; set; }
 
@@ -142,6 +146,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
             return Page();
         }
 
+        NewId = Guid.CreateVersion7();
         var defaults = await items.DefaultsAsync(ct);
         (RateClass, PriceMode) = (defaults.RateClass, defaults.PriceMode.ToString());
         if (Request.Query.TryGetValue("kind", out var kind) && kind == nameof(ItemKind.Service))
@@ -165,7 +170,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
 
         try
         {
-            var saved = Id is { } id ? await items.UpdateAsync(id, input, Revision, ct) : await items.CreateAsync(input, ct);
+            var saved = Id is { } id ? await items.UpdateAsync(id, input, Revision, ct) : await items.CreateAsync(input with { Id = await FreeIdAsync(ct) }, ct);
             Flash(Text.T(Id is null ? "items.Created" : "items.Saved", saved.Number));
             return Redirect("/items/Details?id=" + saved.Id);
         }
@@ -176,6 +181,9 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
         }
     }
 
+    /// <summary>The id of the form; null when it was saved before (Back, then saved again): that makes another item.</summary>
+    private async Task<Guid?> FreeIdAsync(CancellationToken ct) => NewId is { } id && await items.GetAsync(id, ct) is null ? id : null;
+
     /// <summary>"Text vorschlagen" at the description (C-06): name and text of the item are asked about; nothing is saved.</summary>
     public Task<IActionResult> OnPostSuggestAsync([FromQuery] string? act, [FromQuery] Guid? proposal, CancellationToken ct) => TextSuggestions.AnswerAsync(
         this, texts, nameof(Description), act, proposal,
@@ -184,7 +192,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
             Subject = Name,
             Text = string.IsNullOrWhiteSpace(Description) ? ShortDescription : Description,
             TargetType = ItemsModule.ItemType,
-            TargetId = Id,
+            TargetId = Id ?? NewId,
         },
         text => Description = text,
         () => AgainAsync(CustomFieldForm.Read(Request.Form), ct),

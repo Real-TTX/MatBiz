@@ -11,7 +11,7 @@
     };
     ViewData["Width"] = "narrow";
     var s = Model.Status;
-    var problem = s.LastCheck?.MessageKey;
+    var problem = s.IsFixed && !s.Connected ? MatBiz.Kernel.Ai.AiConnectionService.UnusableAddress : s.LastCheck?.MessageKey;
 }
 @section TopActions {
     @if (s.Connected)
@@ -39,10 +39,13 @@
         </div>
         <div class="mat-card__body mat-stack">
             <dl class="mat-kv">
-                <dt>@L["connections.MatAi.Address"]</dt>
-                <dd>@s.Address</dd>
-                <dt>@L["connections.MatAi.Model"]</dt>
-                <dd>@s.Model</dd>
+                @if (s.Connected)
+                {
+                    <dt>@L["connections.MatAi.Address"]</dt>
+                    <dd>@s.Address</dd>
+                    <dt>@L["connections.MatAi.Model"]</dt>
+                    <dd>@s.Model</dd>
+                }
                 @if (s.LastCheck is { } check)
                 {
                     <dt>@L["connections.LastCheck"]</dt>

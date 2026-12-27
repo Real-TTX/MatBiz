@@ -169,6 +169,7 @@
   "connections.MatAi.Error.KeyAnew": "Bitte gib den Schlüssel für den neuen Server ein.",
   "connections.MatAi.Error.Key": "Der Schlüssel hat Zeichen, die nicht erlaubt sind.",
   "connections.MatAi.Error.Fixed": "Die Verbindung ist über die Umgebung eingestellt.",
+  "connections.MatAi.Error.Environment": "MATAI_URL ist keine Adresse. Trage sie in der Umgebung mit http:// oder https:// ein.",
   "connections.MatAi.Error.Changed": "Die Verbindung wurde inzwischen geändert. Prüfe sie und speichere noch einmal.",
   "connections.MatAi.Check.NotConnected": "MatAi ist nicht verbunden.",
   "connections.MatAi.Check.Unreachable": "MatAi ist nicht erreichbar. Prüfe die Adresse und das Netz.",

@@ -12,7 +12,7 @@
     var empty = new EmptyStateModel("sparkles", L["assistant.Empty.Title"].Value, L["assistant.Empty.Text"].Value, false, null, null,
         Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
 }
-@if (Model.SeesAll)
+@if (Model.MaySet)
 {
     @section TopActions {
         <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@AssistantModule.SettingsPage" id="assistant-settings">@UiHtml.Icon("settings")<span>@L["assistant.Settings.Title"]</span></a>

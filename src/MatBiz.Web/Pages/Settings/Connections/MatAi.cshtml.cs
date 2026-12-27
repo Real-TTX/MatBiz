@@ -46,7 +46,11 @@ public sealed class MatAiModel(IBizHost host, AiConnectionService connection) : 
         }
         catch (BizConflictException)
         {
-            return await AgainAsync(null, Text.T("connections.MatAi.Error.Changed"), ct);
+            // what is stored now is on the page, with its revision, so that saving again works; the key has to be typed anew anyway
+            ModelState.Clear();
+            await OnGetAsync(ct);
+            AddError(null, Text.T("connections.MatAi.Error.Changed"));
+            return Page();
         }
         catch (BizException ex)
         {

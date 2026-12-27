@@ -18,6 +18,10 @@
     <button type="submit" class="mat-sr-only" formaction="@(suggest.Href)" tabindex="-1" aria-hidden="true">@L["items.Save"]</button>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Id is null)
+    {
+        <input type="hidden" name="NewId" value="@Model.NewId" />
+    }
     <input type="hidden" name="Shown" value="@Model.Shown" />
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">

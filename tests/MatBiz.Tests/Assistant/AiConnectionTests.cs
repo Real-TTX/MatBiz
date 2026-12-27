@@ -5,9 +5,11 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Host.Connections.Ai;
 using MatBiz.Kernel.Ai;
 using MatBiz.Kernel.Audit;
+using MatBiz.Tests.Documents.Editing;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Assistant;
@@ -138,6 +140,69 @@ public sealed class AiConnectionTests(PurchasingFactory app)
         Assert.Equal(new AiService("ai.test", "haus", true), await fixedApp.InScopeAsync(sp => sp.GetRequiredService<IAiGateway>().ServiceAsync()));
         Assert.Equal("fixed", (await Assert.ThrowsAsync<BizException>(() => fixedApp.AsAsync(TestActors.Administrator(), sp =>
             sp.GetRequiredService<AiConnectionService>().SaveAsync(new AiConnectionInput("https://elsewhere.test/v1", "x", null))))).Code);
+    }
+
+    [DatabaseFact]
+    public async Task An_address_of_the_environment_alone_decides_too()
+    {
+        await using var entered = await FakeAi.StartAsync();
+        await using var ai = await FakeAi.StartAsync("ok");
+        await app.ConnectAsync(entered.Address);
+        var log = app.Listen();
+        var environment = app.Services.GetRequiredService<IConfiguration>();
+        using var client = app.ClientAs(TestActors.Administrator());
+        try
+        {
+            // without a key the question goes there without one, and never to the server that was entered here before
+            foreach (var (address, usable) in new[] { (ai.Address, true), ("ai.local:8080/v1", false) })
+            {
+                environment["MATAI_URL"] = address;
+                var html = await client.AssertPageAsync(Page);
+                Assert.Contains("id=\"ai-fixed\"", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("id=\"ai-form\"", html, StringComparison.Ordinal);
+                Assert.Equal(!usable, html.Contains("MATAI_URL ist keine Adresse.", StringComparison.Ordinal));
+                Assert.Equal(usable, await app.InScopeAsync(sp => sp.GetRequiredService<IAiGateway>().IsAvailableAsync()));
+                Assert.Contains($"data-connection=\"matai\" data-state=\"{(usable ? "Connected" : "Problem")}\"", await client.AssertPageAsync("/Settings/Connections"), StringComparison.Ordinal);
+                Assert.Equal("fixed", (await Assert.ThrowsAsync<BizException>(() => app.ConnectAsync("https://elsewhere.test/v1"))).Code);
+                if (usable)
+                {
+                    await app.InScopeAsync(sp => sp.GetRequiredService<IAiGateway>().CompleteAsync(Question(null)));
+                    Assert.Equal((string.Empty, "default"), (Assert.Single(ai.Asked).Authorization, ai.Asked.Single().Model));
+                }
+                else
+                {
+                    Assert.Equal(AiProblem.NotConnected, await ProblemAsync());
+                    Assert.Single(log.Lines, l => l.Contains("MATAI_URL is no address", StringComparison.Ordinal));
+                }
+            }
+
+            Assert.Empty(entered.Asked);
+        }
+        finally
+        {
+            environment["MATAI_URL"] = null;
+        }
+    }
+
+    [DatabaseFact]
+    public async Task After_a_change_by_somebody_else_the_page_shows_it_and_saves_the_second_time()
+    {
+        await using var ai = await FakeAi.StartAsync("ok");
+        await app.ConnectAsync(ai.Address, model: "alt");
+        using var client = app.ClientAs(TestActors.Administrator());
+        var mine = EditorForms.FormAt(await client.GetStringAsync(new Uri(Page, UriKind.Relative)), "id=\"ai-form\"");
+        await app.ConnectAsync(ai.Address, model: "neu");
+
+        mine["AiModel"] = "meins";
+        using var refused = await client.PostFormAsync(Page, mine);
+        var html = WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync());
+        Assert.Contains("Die Verbindung wurde inzwischen ge\u00e4ndert.", html, StringComparison.Ordinal);
+        var again = EditorForms.FormAt(html, "id=\"ai-form\"");
+        Assert.Equal((ai.Address, "neu"), (again["Server"], again["AiModel"]));
+
+        again["AiModel"] = "meins";
+        using var saved = await client.PostFormAsync(Page, again);
+        Assert.Equal("meins", (await app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<AiConnectionService>().GetAsync())).Model);
     }
 
     private static AiRequest Question(TimeSpan? timeout) => new("Say hello.", [new AiMessage("Hello?")]) { Timeout = timeout ?? TimeSpan.FromSeconds(20) };

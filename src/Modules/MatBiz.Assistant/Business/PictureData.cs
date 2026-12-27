@@ -36,7 +36,7 @@ internal static class PictureData
         using var picture = new MemoryStream(content.Length);
         picture.Write([0xFF, 0xD8]);
         var at = 2;
-        while (at + 4 <= content.Length)
+        while (at + 2 <= content.Length)
         {
             if (content[at] != 0xFF)
             {
@@ -51,7 +51,14 @@ internal static class PictureData
                 continue;
             }
 
-            var length = BinaryPrimitives.ReadUInt16BigEndian(content[(at + 2)..]);
+            if (marker == 0xD9)
+            {
+                // the end of the picture; what a phone hangs behind it stays here
+                picture.Write([0xFF, 0xD9]);
+                return picture.ToArray();
+            }
+
+            var length = at + 4 <= content.Length ? BinaryPrimitives.ReadUInt16BigEndian(content[(at + 2)..]) : 0;
             if (length < 2 || at + 2 + length > content.Length)
             {
                 return null;
@@ -60,10 +67,8 @@ internal static class PictureData
             var segment = content.Slice(at, 2 + length);
             if (marker == 0xDA)
             {
-                // from here on it is the picture; what a phone hangs behind its end stays here
-                var end = content.LastIndexOf([(byte)0xFF, (byte)0xD9]);
-                picture.Write(end > at ? content[at..(end + 2)] : content[at..]);
-                return picture.ToArray();
+                // a scan: this segment, then the picture itself up to the next marker; a progressive one has several, with tables between them
+                segment = content.Slice(at, 2 + length + Scan(content[(at + 2 + length)..]));
             }
 
             if (marker == Exif && Orientation(segment[4..]) is { } turned)
@@ -71,7 +76,15 @@ internal static class PictureData
                 // the same marker with this one thing in it
                 picture.Write([0xFF, Exif, 0, 34, .. "Exif\0\0MM\0*"u8, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turned, 0, 0, 0, 0, 0, 0]);
             }
-            else if (marker is < 0xE0 or > 0xEF and not 0xFE or Jfif or Adobe)
+            else if (marker == Jfif)
+            {
+                // with its small preview, which may be the picture as it was before it was cut
+                if (segment.Length >= 18 && segment[4..].StartsWith("JFIF\0"u8))
+                {
+                    picture.Write([0xFF, Jfif, 0, 16, .. segment[4..16], 0, 0]);
+                }
+            }
+            else if (marker is >= 0xC0 and <= 0xCF or >= 0xDA and <= 0xDD or Adobe)
             {
                 picture.Write(segment);
             }
@@ -80,6 +93,22 @@ internal static class PictureData
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// How long the data of a scan are: up to the first marker that is one. In the data an FF is followed by a zero or by one of the marks that only divide them.
+    /// </summary>
+    private static int Scan(ReadOnlySpan<byte> data)
+    {
+        for (var i = 0; i + 1 < data.Length; i++)
+        {
+            if (data[i] == 0xFF && data[i + 1] is not (0x00 or 0xFF or >= 0xD0 and <= 0xD7))
+            {
+                return i;
+            }
+        }
+
+        return data.Length;
     }
 
     /// <summary>Which way is up (1 to 8) in the Exif data; null when it does not say or it is the usual way.</summary>

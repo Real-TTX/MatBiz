@@ -22,6 +22,9 @@ public sealed class LineModel(SubscriptionService subscriptions, IServiceProvide
 
     protected override bool HasExtensions => false;
 
+    // the template has the id of the subscription and is no invoice
+    protected override string TargetType => SubscriptionsNames.SubscriptionRecord;
+
     protected override async Task<DocumentDto?> LoadAsync(CancellationToken ct)
     {
         if (await subscriptions.GetAsync(Id, ct) is not { } subscription || await subscriptions.TemplateAsync(Id, ct) is not { } template)

@@ -2,7 +2,7 @@ namespace MatBiz.Contracts.Connections;
 
 /// <summary>The connection with a language model (MatAi or another service with the API of OpenAI, C-06) for its page; never the key.</summary>
 /// <param name="Connected">Whether there is one.</param>
-/// <param name="IsFixed">Whether the variables of the environment set it: then nothing can be changed here.</param>
+/// <param name="IsFixed">Whether the variables of the environment set it: then nothing can be changed here. Without <paramref name="Connected"/> their address cannot be used.</param>
 /// <param name="Address">The address as it was entered; only the host when it is fixed.</param>
 /// <param name="HasKey">Whether a key is kept.</param>
 /// <param name="Model">The model; null for the one of the service.</param>

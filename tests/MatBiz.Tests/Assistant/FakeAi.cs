@@ -116,13 +116,13 @@ internal static class AssistantKit
     }
 
     /// <summary>Connects the installation with <paramref name="address"/>, as an administrator does on the page.</summary>
-    public static Task ConnectAsync(this PurchasingFactory app, string address, string? key = FakeAi.Key, string? model = null) => app.AsAsync(TestActors.Administrator(), async sp =>
+    public static Task ConnectAsync(this BizFactory app, string address, string? key = FakeAi.Key, string? model = null) => app.AsAsync(TestActors.Administrator(), async sp =>
     {
         var connection = sp.GetRequiredService<AiConnectionService>();
         await connection.SaveAsync(new AiConnectionInput(address, key, model, (await connection.GetAsync()).Revision));
     });
 
-    public static Task DisconnectAsync(this PurchasingFactory app) => app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<AiConnectionService>().DisconnectAsync());
+    public static Task DisconnectAsync(this BizFactory app) => app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<AiConnectionService>().DisconnectAsync());
 
     /// <summary>Everything the app writes to its log from now on.</summary>
     public static CapturedLog Listen(this PurchasingFactory app)

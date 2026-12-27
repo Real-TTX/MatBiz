@@ -12,10 +12,11 @@ namespace MatBiz.Host.Connections.Ai;
 
 /// <summary>
 /// <see cref="IAiGateway"/> of the standalone MatBiz (C-06): the capability <c>ai.openai</c> of the platform (<c>MATAI_URL</c>, <c>MATAI_KEY</c>, <c>MATAI_MODEL</c>), else
-/// what an administrator entered (<see cref="AiSettings"/>). One question is one <c>POST {address}/chat/completions</c>, the whole answer within the time and up to a
+/// what an administrator entered (<see cref="AiSettings"/>). As soon as <c>MATAI_URL</c> is set the environment decides: without a key it is asked without one, and with an
+/// address that is none nobody is asked. What was entered here before never gets a question then. One question is one <c>POST {address}/chat/completions</c>, the whole answer within the time and up to a
 /// size. The key goes into the header and nowhere else: the log gets only the kind of trouble, and an answer that repeats the key loses it here.
 /// </summary>
-internal sealed class MatAiGateway(IHttpClientFactory clients, MatBindings bindings, IKernelSettings settings, ILogger<MatAiGateway> logger) : IAiGateway
+internal sealed class MatAiGateway(IHttpClientFactory clients, IConfiguration configuration, IKernelSettings settings, ILogger<MatAiGateway> logger) : IAiGateway
 {
     /// <summary>The name of the HTTP client (<see cref="HostConnectionServices"/> sets its limits).</summary>
     public const string HttpClientName = "MatBiz.Ai";
@@ -29,15 +30,20 @@ internal sealed class MatAiGateway(IHttpClientFactory clients, MatBindings bindi
     /// <summary>A key shorter than that would be found in ordinary words.</summary>
     private const int ShortestKey = 8;
 
-    public async Task<bool> IsAvailableAsync(CancellationToken ct = default) => await TargetAsync(ct) is not null;
+    /// <summary>One warning for the process: the menu asks on every page.</summary>
+    private static int _warned;
 
-    public async Task<AiService?> ServiceAsync(CancellationToken ct = default) =>
-        await TargetAsync(ct) is { } target ? new AiService(CloudAddress.Host(target.Address), target.Model, target.IsFixed) : null;
+    public Task<bool> IsAvailableAsync(CancellationToken ct = default) => Task.FromResult(TargetNow() is not null);
+
+    public Task<AiService?> ServiceAsync(CancellationToken ct = default) =>
+        Task.FromResult(TargetNow() is { } target ? new AiService(CloudAddress.Host(target.Address), target.Model, target.IsFixed) : null);
+
+    public Task<bool> IsFixedAsync(CancellationToken ct = default) => Task.FromResult(Variable(MatCapabilities.Url) is not null);
 
     public async Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await TargetAsync(ct) is not { } target)
+        if (TargetNow() is not { } target)
         {
             throw new AiException(AiProblem.NotConnected);
         }
@@ -80,14 +86,26 @@ internal sealed class MatAiGateway(IHttpClientFactory clients, MatBindings bindi
         return new AiException(problem);
     }
 
-    private async Task<Target?> TargetAsync(CancellationToken ct)
+    /// <summary>What the environment says for a value of the capability; null for nothing.</summary>
+    private string? Variable(string value) =>
+        configuration[MatCapabilities.Of(MatCapabilities.AiOpenAi).Values.First(v => v.Key == value).Variable]?.Trim() is { Length: > 0 } text ? text : null;
+
+    private Target? TargetNow()
     {
-        var binding = await bindings.GetAsync(MatCapabilities.AiOpenAi, ct);
-        if (binding.IsBound)
+        // not MatBindings: a capability that lacks one of its values is not bound there, and the question would go to the server entered here
+        if (Variable(MatCapabilities.Url) is { } wanted)
         {
-            return AiSettings.AddressOf(binding[MatCapabilities.Url]) is { } fixedAddress
-                ? new Target(fixedAddress, binding[MatCapabilities.Key], binding["model"] ?? AiRequest.DefaultModel, isFixed: true)
-                : null;
+            if (AiSettings.AddressOf(wanted) is { } fixedAddress)
+            {
+                return new Target(fixedAddress, Variable(MatCapabilities.Key), Variable("model") ?? AiRequest.DefaultModel, isFixed: true);
+            }
+
+            if (Interlocked.Exchange(ref _warned, 1) == 0)
+            {
+                logger.LogWarning("MATAI_URL is no address with http:// or https://: the assistant is not connected.");
+            }
+
+            return null;
         }
 
         return AiSettings.AddressOf(settings.Get(AiSettings.Address)) is { } address

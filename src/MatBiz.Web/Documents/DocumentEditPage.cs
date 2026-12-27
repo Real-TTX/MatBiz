@@ -324,7 +324,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 Lines = [.. binding.Input.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Name)).Select(l => new TextSuggestionLine(l.Name!, l.Kind == DocumentLineKind.Text ? null : l.Quantity, l.Unit))],
                 Text = closing ? Input.ClosingText : Input.IntroText,
                 TargetType = type.RecordType,
-                TargetId = Id,
+
+                // a new document has its key already, and is saved under it
+                TargetId = Id ?? (Guid.TryParse(Input.Id, out var key) ? key : null),
             },
             text => (Input.IntroText, Input.ClosingText) = closing ? (Input.IntroText, text) : (text, Input.ClosingText),
             () => RedrawAsync(type, binding, ct, keepForm: true),

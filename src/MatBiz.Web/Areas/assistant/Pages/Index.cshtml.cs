@@ -4,8 +4,10 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Assistant;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
+using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Documents;
 using MatBiz.Web.Hosting;
@@ -16,7 +18,7 @@ namespace MatBiz.Web.Areas.Assistant.Pages;
 
 /// <summary>The history of the assistant (<c>/assistant</c>): what was suggested to whom by which model, and what became of it. Only to read.</summary>
 [RequireRight(AssistantRights.Use)]
-public sealed class IndexModel(IBizHost host, AssistantService assistant, IPeopleReader people, IRecordLinks links) : UiPageModel
+public sealed class IndexModel(IBizHost host, AssistantService assistant, IPeopleReader people, IRecordLinks links, SettingsService settings) : UiPageModel
 {
     /// <summary>The most characters of a text in the list.</summary>
     private const int MostText = 240;
@@ -29,6 +31,9 @@ public sealed class IndexModel(IBizHost host, AssistantService assistant, IPeopl
 
     /// <summary>Whether everybody's proposals are here, not only one's own.</summary>
     public bool SeesAll => assistant.SeesAll;
+
+    /// <summary>Whether the settings open: they also need the right to the settings of the company.</summary>
+    public bool MaySet => SeesAll && (settings.MayChange(SettingScope.Company) || settings.MayChange(SettingScope.Global));
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
