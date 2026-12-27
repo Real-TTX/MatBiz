@@ -276,6 +276,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         var form = await Client(admin).AssertPageAsync("/items/Edit", "Neue Leistung");
         Assert.Matches("<option[^>]*value=\"Service\"[^>]*selected", form);
         Assert.Contains("Die Leistung bekommt L-00001", form, StringComparison.Ordinal);
+        Assert.Matches("<option[^>]*value=\"stunde\"[^>]*selected", form);
 
         var (customer, service, care) = await app.AsAsync(admin, async sp =>
         {
