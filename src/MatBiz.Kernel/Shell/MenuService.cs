@@ -122,7 +122,7 @@ public sealed class MenuService
                 continue;
             }
 
-            if (entry.Condition is { } type && !await ((IMenuCondition)_services.GetRequiredService(type)).IsVisibleAsync(actor, ct))
+            if (entry.Condition is { } type && !await IsVisibleAsync(entry, type, actor, ct))
             {
                 continue;
             }
@@ -131,6 +131,20 @@ public sealed class MenuService
         }
 
         return items;
+    }
+
+    /// <summary>The answer of the entry's condition; one that fails hides its entry, as the menu is drawn on every page (also on the one that says what is wrong).</summary>
+    private async Task<bool> IsVisibleAsync(KernelMenuEntry entry, Type condition, BizActor actor, CancellationToken ct)
+    {
+        try
+        {
+            return await ((IMenuCondition)_services.GetRequiredService(condition)).IsVisibleAsync(actor, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "The condition of the menu entry {Key} failed.", entry.Key);
+            return false;
+        }
     }
 
     /// <summary>The item of a module's entry; null when the person may not see it or when it is a parent without a visible child.</summary>

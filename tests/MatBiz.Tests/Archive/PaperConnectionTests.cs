@@ -49,10 +49,11 @@ public sealed class PaperConnectionTests(InvoicingFactory app)
         Assert.Contains("<dd>ERP</dd>", html, StringComparison.Ordinal);
         Assert.Contains("Das Modul Dokumente kannst du ausschalten; seine Dateien bleiben.", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/Settings/Modules\"", html, StringComparison.Ordinal);
-        Assert.Contains(">NAS</option>", html, StringComparison.Ordinal);
 
         // connecting changed none of the choices
         var status = await app.PaperStatusAsync(admin);
+        Assert.Equal(["Lokal", "NAS"], status.Locations.Select(l => l.Name));
+        Assert.Matches("<option[^>]*value=\"3\"[^>]*>\\s*NAS\\s*</option>", html);
         Assert.Equal((true, true, "Rechnung", "MatBiz", "MatBiz", 0, false), (status.Connected, status.IsFiling, status.Type, status.Tag, status.PullTag, status.PullHours, status.Common));
 
         await PostAsync(client, new()
@@ -254,7 +255,7 @@ public sealed class PaperConnectionTests(InvoicingFactory app)
         paper.Put();
         await app.PullAsync(admin);
         var entry = await MenuAsync(admin);
-        Assert.Equal(("Belege aus MatPaper", 1), (entry!.Title, entry.Badge!.Count));
+        Assert.Equal(("Belege aus MatPaper", "1"), (entry!.Title, entry.Badge!.Text));
         Assert.Null(await MenuAsync(TestActors.Person(company)));
         using var api = await client.PostAsync(new Uri(PaperKit.Api + "receipts/pull", UriKind.Relative), null);
         Assert.Equal(HttpStatusCode.OK, api.StatusCode);

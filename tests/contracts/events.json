@@ -1474,6 +1474,82 @@
     ]
   },
   {
+    "type": "kernel.archive.filed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "archive.Event.Filed",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "artifact",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "remoteId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "alreadyThere",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.archive.receipt.received",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "archive.Event.ReceiptReceived",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "remoteId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "facts",
+        "type": "object",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "kernel.company.changed",
     "version": 1,
     "moduleId": "kernel",

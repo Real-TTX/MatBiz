@@ -82,7 +82,8 @@ internal static class PaperKit
     /// <summary>An issued invoice as XRechnung or without an e-invoice of its own format.</summary>
     public static async Task<DocumentDto> InvoiceAsAsync(this InvoicingFactory app, BizActor admin, EInvoiceFormat format)
     {
-        var input = await app.InputAsync(admin, InvoicingDocuments.Invoice, await app.CustomerAsync(admin), InvoicingFactory.Line("Lautsprecher", 2m, 100m));
+        var customer = await app.CustomerAsync(admin, c => c with { Email = "rechnung@hamburg.example" });
+        var input = await app.InputAsync(admin, InvoicingDocuments.Invoice, customer, InvoicingFactory.Line("Lautsprecher", 2m, 100m));
         var draft = await app.DocsAsync(admin, d => d.CreateAsync(InvoicingDocuments.Invoice, input with { EInvoiceFormat = format, BuyerReference = format == EInvoiceFormat.XRechnung ? "04011000-12345-03" : null }));
         return await app.IssueAsync(admin, draft);
     }
