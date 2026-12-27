@@ -248,7 +248,7 @@ public sealed class ProjectBillingService
     private async Task<DocumentInput> InvoiceAsync(Project project, Guid customer, List<BillableTime> times, TimeGrouping grouping, decimal rate, CancellationToken ct)
     {
         const string type = InvoicingDocuments.Invoice;
-        var input = await _scope.Editor.ApplyContactAsync(type, await _scope.Editor.NewAsync(type, ct: ct), customer, ct: ct);
+        var input = await _scope.Editor.ApplyContactAsync(type, await _scope.Editor.NewAsync(type, _scope.Services.GetRequiredService<IInvoiceDefaults>().Invoice, ct), customer, ct: ct);
         if ((await _scope.Contacts.SnapshotAsync(customer, ct: ct))?.TaxCase is not { Length: > 0 } own || own != input.TaxCase)
         {
             var taxes = _scope.Services.GetRequiredService<ITaxProfiles>();

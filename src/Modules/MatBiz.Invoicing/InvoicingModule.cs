@@ -104,6 +104,7 @@ public sealed class InvoicingModule : BizModule
         .On<BalanceHandler>(PaymentsEvents.ItemChanged)
         .Database<InvoicingDbContext>()
         .Provides<IInvoiceReader, InvoiceReader>()
+        .Provides<IInvoiceDefaults, InvoicingDefaults>()
         .DocumentType<InvoicingHandler>(Invoice)
         .DocumentType<InvoicingHandler>(CreditNote)
         .DocumentMailTemplate(InvoicingDocuments.Invoice, "invoicing.Mail.Invoice")

@@ -20,6 +20,19 @@ namespace MatBiz.Tests.Projects;
 public sealed class ProjectBillingTests(ProjectsFactory app)
 {
     [DatabaseFact]
+    public async Task The_draft_has_the_standard_texts_of_the_company()
+    {
+        var company = await app.ProjectCompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.SetAsync(company, ("invoicing.priceMode", "Gross"), ("invoicing.introduction", "Vielen Dank."), ("invoicing.terms", "Bitte Nummer angeben."));
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 2m);
+        var invoice = await app.GetAsync(admin, (await app.BillAsync(admin, project.Id)).Run.DocumentId);
+        Assert.Equal(("Vielen Dank.", "Bitte Nummer angeben."), (invoice.IntroText, invoice.ClosingText));
+        Assert.Equal((Domain.PriceMode.Net, 180m), (invoice.PriceMode, invoice.Totals.Net));
+    }
+
+    [DatabaseFact]
     public async Task Unbilled_billable_hours_become_one_invoice_draft()
     {
         var company = await app.ProjectCompanyAsync();
