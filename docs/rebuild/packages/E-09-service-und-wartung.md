@@ -136,3 +136,40 @@ Regeln aus Generation 2, die bleiben: Eine Wartung gehört zu einer Anlage und �
   `stock` aus (`IStockBooking.Available` falsch), wird nichts gebucht; `stock` wird nicht aus diesem Branch geändert.
 - Entscheidung des Inhabers: Service als eigenes Modul oder später MatTicket anbinden. Der Plan rechnet mit dem eigenen Modul, weil
   MatTicket heute keine Plattform-API hat (Recherchebericht 08).
+
+## Umsetzung
+
+MatBiz.Contracts 0.70.0, MatBiz.Domain 0.41.0, Ablauf `tests/e2e/flows/85-service.mjs`, Beschreibung der API in `docs/API.md`.
+
+### Was es gibt
+
+- **Anlagen** mit Kunde, Standort, Seriennummer, Intervall (1 bis 120 Monate) und nächster Wartung, die sich aus letzter Wartung oder Inbetriebnahme ergibt oder von Hand gesetzt wird.
+- **Wartung einplanen**: ein Knopf an der Anlage, ein Punkt unter „Zu erledigen", oder von selbst (`autoPlan`, stündlicher Job). Höchstens eine offene Wartung je Anlage, das sichert auch ein eindeutiger Index.
+- **Serviceaufträge** `New` → `Scheduled` → `InProgress` → `Done` → `Billed`, daneben `Cancelled`. Stunden und Material haben eine eigene Seite mit „Speichern und nächste". Die Tabelle am Auftrag zeigt nur an.
+- **Rechnung anlegen**: ein Entwurf mit einer Zeile je Buchung, Auftragsnummer als Bezug, Tag der Erledigung als Leistungsdatum.
+- Reiter „Anlagen" und „Serviceaufträge" am Kontakt, „Serviceauftrag" an der Rechnung, Kachel, Suche, eigene Felder, Verlauf, Demo.
+
+### Wie abgerechnet und gebucht wird
+
+- Entwurf und Vermerk am Auftrag sind eine Transaktion (`IDocuments.TogetherAsync`) auf der gesperrten Zeile des Auftrags. Wer als Zweiter kommt, bekommt denselben Entwurf.
+- Entwurf gelöscht oder Rechnung storniert: Der Auftrag steht wieder auf `Done`. Es zählt immer, wie der Beleg jetzt steht, nicht die Reihenfolge der Ereignisse. Eine Gutschrift über einen Teil öffnet nichts.
+- `ServiceStock.SyncAsync` macht das Lager so, wie die Aufträge es sagen: Offenes Material ist reserviert, erledigtes geht einmal hinaus, wieder aufgenommenes kommt einmal zurück (`ReverseAsync`).
+  Es läuft gleich nach dem Speichern, mit jedem eigenen Ereignis, stündlich und beim Einschalten des Lagers. Schlüssel im Lager ist die Id der Erledigung (`OrderCompletion`), nicht die des Ereignisses.
+- Material, das bei ausgeschaltetem Lager verbraucht wurde, wird nie nachgebucht.
+
+### Entscheidungen
+
+- **Preis unbekannt ist `null`, nie 0.** Der Auftrag zeigt dann „Preis fehlt", hat keinen Betrag, und die Abrechnung sagt es. 0 heißt kostenlos. Der Einzelpreis hat vier Nachkommastellen wie bei Artikeln, nicht zwei.
+- `Scheduled` folgt dem Termin: Ein neuer Auftrag mit Termin ist geplant, ohne Termin wieder neu.
+- An einem erledigten Auftrag lassen sich noch Tag, Text und Preis einer Buchung und der Kopf ändern, nicht Menge, Artikel, Art und Anlage. Dafür nimmt man ihn wieder auf; dann bekommt auch die Anlage ihre Termine zurück.
+- Eine Anlage mit Aufträgen wird stillgelegt, nicht gelöscht. Ein Auftrag mit Buchungen wird storniert, nicht gelöscht.
+- `autoPlan` plant jeden Termin einmal (`Asset.PlannedFor`): Wer den Auftrag storniert, bekommt ihn nicht am nächsten Tag wieder.
+- Preise sieht jeder mit `service.read`: Wer Material bucht, muss sie kennen.
+- Symbole `sliders` und `server`; `wrench` gehört der Fertigung. Das Feature heißt `service.orders`, nie die bloße Modul-Id.
+- Techniker und Person sind Konten der Firma (`long`), wie in E-05, nicht `uuid`.
+
+### Bekannte Grenzen
+
+- Material mit Serien- oder Chargennummern: Der Auftrag fragt nicht nach ihnen. Verlangt der Artikel sie, lehnt das Lager die Buchung ab, sie wartet und steht im Protokoll (E-02 nennt es „nicht im Umfang").
+- Kein CSV, keine Anhänge, kein `GET changes` für Aufträge und Anlagen. Für ein Telefon ohne Netz (X-02) muss `GET changes` dazukommen.
+- Gebucht wird am Standardlagerort.

@@ -242,7 +242,7 @@ public sealed record ServiceOrderItemDto
     /// <summary>The hours, or how much of the material.</summary>
     public decimal Quantity { get; init; }
 
-    /// <summary>The unit in the language of the one who asks; for hours null.</summary>
+    /// <summary>The unit the article had when it was booked; for hours null.</summary>
     public string? Unit { get; init; }
 
     /// <summary>The price of one without tax; null while nobody knows it, 0 for free of charge.</summary>
