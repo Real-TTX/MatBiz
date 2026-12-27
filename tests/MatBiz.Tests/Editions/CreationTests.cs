@@ -176,13 +176,13 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
     {
         var choices = await app.AsAsync(TestActors.Nobody, sp => sp.GetRequiredService<CompanyCreationService>().ChoicesAsync());
 
-        Assert.Equal(["werkstatt", "muster", string.Empty], choices.Select(c => c.Id));
-        var werkstatt = choices[0];
+        Assert.Equal(["dienstleistung", "werkstatt", "muster", string.Empty], choices.Select(c => c.Id));
+        var werkstatt = choices[1];
         Assert.Equal(2, werkstatt.ModuleCount);
         var own = choices[^1];
         Assert.True(own.IsOwnChoice);
         Assert.Equal(("Eigene Auswahl", 2 + ProductModules.Core.Count), (own.Name, own.ModuleCount));
-        Assert.Equal(1, choices[1].ModuleCount); // muster: sample; the other id it names is never a module
+        Assert.Equal(1, choices[2].ModuleCount); // muster: sample; the other id it names is never a module
     }
 
     [DatabaseFact]

@@ -27,11 +27,11 @@ public sealed class DemoTests
         Assert.Equal(first.GetAppId("sample.note"), second.GetAppId("sample.note"));
         Assert.Single(afterSecond, n => n.Title == "Beispielfirma Klangwerk");
 
-        // the sample company is made once (K-02), and every later seeder worked in it; beside it one company per further country (X-04)
+        // the sample company is made once (K-02), and every later seeder worked in it; beside it one company per further country (X-04) and one per industry (B-02)
         Assert.Equal(first.CompanyId, second.CompanyId);
         Assert.Equal(first.Get(CompanyDemo.CompanyKey), first.CompanyId);
         var companies = await app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<CompanyService>().ListAsync(new CompanyQuery()));
-        Assert.Equal(["Alpenklang Handels GmbH", "Klangwerk HiFi GmbH", "Seeklang AG"], companies.Items.Select(c => c.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["Alpenklang Handels GmbH", "Klangwerk HiFi GmbH", "Nordkurs Beratung GmbH", "Seeklang AG"], companies.Items.Select(c => c.Name).Order(StringComparer.Ordinal));
         Assert.Equal(first.Get(CountryCompaniesDemo.SwitzerlandKey), second.Get(CountryCompaniesDemo.SwitzerlandKey));
         var swiss = await app.AsAsync(TestActors.System(first.Get(CountryCompaniesDemo.SwitzerlandKey)), sp => sp.GetRequiredService<ICompanyReader>().CurrentAsync());
         Assert.Equal(("CH", "CHF", "CH4431999123000889012"), (swiss.Country, swiss.Currency, Assert.Single(swiss.BankAccounts).Iban));

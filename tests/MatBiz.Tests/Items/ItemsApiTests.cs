@@ -126,6 +126,12 @@ public sealed class ItemsApiTests(ItemsFactory app)
         var defaults = await staff.GetJsonAsync<ItemDefaultsDto>(Api + "/defaults");
         Assert.Equal(("reduced", PriceMode.Gross, false), (defaults.RateClass, defaults.PriceMode, defaults.UsesPurchasePrices));
 
+        // the kind is a proposal for a form (B-02): an item sent without one stays goods
+        Assert.Equal(ItemKind.Goods, defaults.Kind);
+        await SetAsync(admin, (ItemsModule.DefaultKind, "Service"));
+        Assert.Equal(ItemKind.Service, (await staff.GetJsonAsync<ItemDefaultsDto>(Api + "/defaults")).Kind);
+        Assert.Equal(ItemKind.Goods, (await ItemsFactory.PostAsync(staff, new { name = "Kabel" })).Kind);
+
         // they are the ones the server takes itself for what nobody chose, and another company keeps its own
         var made = await ItemsFactory.PostAsync(staff, new { name = "Beratung", kind = "Service" });
         Assert.Equal((defaults.RateClass, defaults.PriceMode, defaults.ServiceUnit), (made.RateClass, made.PriceMode, made.Unit));

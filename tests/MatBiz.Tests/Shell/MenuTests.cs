@@ -68,6 +68,18 @@ public sealed class MenuTests
         Assert.Equal(["Module", "Verbindungen", "Einstellungen"], menu.Manage.Select(i => i.Title));
     }
 
+    /// <summary>The seam of the industries (B-02): an entry that is no use while a module is off is not drawn, and is there again with the module.</summary>
+    [Fact]
+    public async Task An_entry_is_left_out_while_the_module_it_needs_is_off()
+    {
+        var areas = new WithoutStock();
+        var without = await new MenuKit(on: ["shop", "money"], areas: areas).BuildAsync(TestActors.Admin(Company));
+        Assert.Equal(["/shop"], Hrefs(without, ModuleArea.Sales));
+
+        var with = await new MenuKit(on: ["shop", "money", "stock"], areas: areas).BuildAsync(TestActors.Admin(Company));
+        Assert.Equal(["/shop/Quotes", "/shop"], Hrefs(with, ModuleArea.Sales));
+    }
+
     [Fact]
     public async Task A_parent_without_a_visible_child_is_left_out()
     {
@@ -282,6 +294,14 @@ public sealed class MenuTests
             new(ModuleArea.Goods, "kernel.Area.Goods"),
             new(ModuleArea.Sales, "kernel.Area.Sales"),
         ]);
+    }
+
+    private sealed class WithoutStock : IMenuAreas
+    {
+        public Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct) => new FixedMenuAreas().AreasAsync(ct);
+
+        public Task<IReadOnlySet<string>> LeftOutAsync(IReadOnlyCollection<string> on, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<string>>(on.Contains("stock") ? new HashSet<string>() : new HashSet<string> { "shop.Menu.Quotes" });
     }
 
     private sealed class Pages(params string[] pages) : IMenuPages
