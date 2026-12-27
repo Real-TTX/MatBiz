@@ -40,8 +40,8 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     check(/^\d{4}-\d{2}$/.test(month ?? ''), `the next month to close is named (${month})`);
     check(await page.locator('#tax-lock-form').count() === 0, 'nothing is closed before the check');
     await picture('locks-start');
-    const draft = await draftIn(page, base, month);
-    check(draft.ok, `a draft dated in ${month} is written (${draft.status} ${draft.text})`);
+    const draft = await draftIn(page, base, go, `${month}-10`);
+    check(!!draft, `a draft dated in ${month} is written`);
 
     await open('/tax/Locks');
     await go('#tax-lock-check button');
@@ -57,9 +57,14 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     check(await page.locator(`[data-lock="${month}"]`).count() === 1, 'it stands in the list');
 
     // the invoice dated in it can no longer be issued
-    const refused = await post(page, base, `/api/apps/v1/invoicing/invoices/${draft.id}/actions/issue`, { revision: draft.revision });
-    check(refused.status >= 400 && refused.text.includes('period_locked'), `the invoice of the closed month is refused (${refused.status})`);
-    await open(`/invoicing/invoices/Details?id=${draft.id}`);
+    await open(`/invoicing/Invoices/Details?id=${draft}`);
+    const issue = page.locator('form[data-action="issue"] button').first();
+    if (await issue.count() && await issue.isEnabled()) {
+      await issue.click();
+      await page.waitForSelector('dialog[open] button[value="ok"]');
+      await go('dialog[open] button[value="ok"]');
+    }
+    check((await page.textContent('main')).includes('festgeschrieben') && await page.locator('form[data-action="issue"]').count() === 1, 'the invoice of the closed month cannot be issued, and the page says why');
     await picture('locked-invoice');
 
     await open('/tax/Locks');
@@ -129,22 +134,32 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
   check(files.has('README.txt') && files.has('data/documents.csv') && [...files.keys()].some(name => name.startsWith('documents/') && name.endsWith('.pdf')) && [...files.keys()].some(name => name.startsWith('procedure/')), 'tables, papers, description and documentation are in it');
 }
 
-async function post(page, base, path, body) {
-  return page.evaluate(async ([url, data]) => {
-    const answer = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    return { status: answer.status, ok: answer.ok, text: await answer.text() };
-  }, [base + path, body]);
+/** A draft of an invoice of the day, through the pages; answers with its id. */
+async function draftIn(page, base, go, day) {
+  const invoices = '/invoicing/Invoices';
+  await page.goto(`${base}${invoices}/Edit`, { waitUntil: 'networkidle' });
+  const contacts = await (await page.request.get(`${base}${invoices}/Edit?handler=Contacts&q=Hafenblick`)).json();
+  const contact = contacts.items.find(i => i.name.startsWith('Hotel Hafenblick')).value;
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), set(page, '#doc-form [name="Input.ContactId"]', contact)]);
+  await set(page, '#doc-form [name="Input.DocumentDate"]', day);
+  await set(page, '#doc-form [name="Input.SupplyDate"]', day);
+  await go('#doc-form [data-doc-add]');
+  const id = new URL(page.url()).searchParams.get('id');
+  await page.fill('#line-form [name="Line.Name"]', 'Beratung');
+  await page.fill('#line-form [name="Line.Quantity"]', '1');
+  await page.fill('#line-form [name="Line.UnitPrice"]', '90');
+  await go('#line-form [data-line-save]');
+  return id;
 }
 
-/** A draft of an invoice dated in the month. */
-async function draftIn(page, base, month) {
-  const contacts = await page.evaluate(async url => (await (await fetch(url)).json()).items, base + '/api/apps/v1/contacts?pageSize=50');
-  const customer = contacts.find(c => c.isCustomer) ?? contacts[0];
-  const answer = await post(page, base, '/api/apps/v1/invoicing/invoices', {
-    contactId: customer.id, documentDate: `${month}-10`, supplyDate: `${month}-10`, eInvoiceFormat: 'None', lines: [{ kind: 'Item', name: 'Beratung', quantity: 1, unit: 'Std.', unitPrice: 90, rateClass: 'standard' }],
-  });
-  const dto = answer.ok ? JSON.parse(answer.text) : {};
-  return { ok: answer.ok, status: answer.status, text: answer.ok ? '' : answer.text.slice(0, 300), id: dto.id, revision: dto.revision };
+/** Sets a field and says so to the page: also one a picker or a calendar hides. */
+async function set(page, selector, value) {
+  await page.evaluate(([sel, v]) => {
+    const input = document.querySelector(sel);
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [selector, value]);
 }
 
 async function download(page, selector) {
