@@ -463,12 +463,13 @@ public sealed class TaskSyncTests(BizFactory app)
         Assert.True(matDo.Tasks[1].IsCompleted);
         Assert.Single(matDo.Projects, p => p.Name == "MatBiz");
 
-        // another account has none of them: it gets the open ones, the first keeps its own
+        // another account has none of them: it gets the open ones in a project of its own, not in one of the name chosen for the first account
+        await office.TasksAsync(t => t.CreateProjectAsync("ERP"));
         await office.TasksAsync(t => t.DisconnectAsync());
         matDo.Account = "8";
         matDo.Projects.Single(p => p.Name == "MatBiz").IsDeleted = true;
         await office.ConnectAsync(matDo);
-        Assert.Equal("Anna 8", (await office.StatusAsync()).Account);
+        Assert.Equal(("Anna 8", "MatBiz"), await office.StatusAsync() is var other ? (other.Account, other.Project) : default);
         Assert.Equal((0, 2), await office.StatusAsync() is var s ? (s.Open, s.Waiting) : default);
     }
 

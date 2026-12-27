@@ -85,7 +85,7 @@ internal sealed class TaskSync(
             if (binding.OwnerNow != binding.Owner)
             {
                 await db.Set<TaskLink>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).ExecuteDeleteAsync(ct);
-                await store.WriteAsync(Values((TaskSettings.Owner, binding.OwnerNow), (TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, null)), binding, ct);
+                await store.WriteAsync(Values((TaskSettings.Owner, binding.OwnerNow), (TaskSettings.Project, null), (TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, null)), binding, ct);
             }
             else if (check && binding.ProjectId is { } project && !await board.HasProjectAsync(binding.Target, project, ct))
             {
