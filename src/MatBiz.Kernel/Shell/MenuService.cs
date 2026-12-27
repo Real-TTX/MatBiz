@@ -65,9 +65,11 @@ public sealed class MenuService
         // only a module with an entry that depends on a feature makes the menu ask for them
         var on = _modules.On(actor.CompanyId);
         var features = on.Any(m => m.Of<MenuEntry>().Any(e => e.Feature is not null)) ? await _modules.FeaturesAsync(actor.CompanyId, ct) : [];
+        var leftOut = await _areas.LeftOutAsync([.. on.Select(m => m.Id)], ct);
         var byArea = on
             .SelectMany(m => m.Of<MenuEntry>().Select((entry, index) => (Module: m, Entry: entry, Index: index)))
             .Where(x => x.Entry.Feature is not { } feature || features.Contains(feature))
+            .Where(x => !leftOut.Contains(x.Entry.TitleKey))
             .GroupBy(x => x.Module.Module.Area)
             .ToDictionary(g => g.Key, g => g.ToList());
         var groups = new List<MenuGroupDto>();

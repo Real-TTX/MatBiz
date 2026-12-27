@@ -15,6 +15,12 @@ public interface IMenuAreas
 {
     /// <summary>The areas in the order of the menu.</summary>
     Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct);
+
+    /// <summary>
+    /// The entries (their text keys) the menu leaves out while the modules <paramref name="on"/> are the ones that are on (B-02); none unless the
+    /// company's industry names some. Only the menu: the pages stay, with their rights.
+    /// </summary>
+    Task<IReadOnlySet<string>> LeftOutAsync(IReadOnlyCollection<string> on, CancellationToken ct) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
 }
 
 /// <summary>The fixed order of the areas: Sales, Goods, Finance, Operations.</summary>

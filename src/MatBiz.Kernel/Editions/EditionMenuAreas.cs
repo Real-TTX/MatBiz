@@ -6,20 +6,22 @@ namespace MatBiz.Kernel.Editions;
 /// <summary>
 /// The areas of the menu in the order of the company's industry (<c>menu.areaOrder</c>), replacing the fixed order of K-11; without an
 /// industry (or with "own choice") the fixed order. The titles stay the keys of the kernel (<c>kernel.Area.Operations</c>): an industry
-/// renames an area through its <c>terms</c> ("Baustellen" in the trades).
+/// renames an area through its <c>terms</c> ("Baustellen" in the trades). It also says what the menu leaves out while a module is off
+/// (<c>menu.without</c>, B-02): a service company without a stock has no use for "Wareneingang".
 /// </summary>
 internal sealed class EditionMenuAreas(IBizHost host, EditionState state, EditionCatalog catalog) : IMenuAreas
 {
     public async Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct)
     {
         var fixedAreas = FixedMenuAreas.Areas;
-        if (host.Actor.CompanyId is not { } company
-            || await state.EditionOfAsync(company, ct) is not { Length: > 0 } id
-            || catalog.Find(id)?.AreaOrder is not { } order)
-        {
-            return fixedAreas;
-        }
-
-        return [.. order.Select(area => fixedAreas.First(a => a.Area == area))];
+        return (await EditionAsync(ct))?.AreaOrder is { } order ? [.. order.Select(area => fixedAreas.First(a => a.Area == area))] : fixedAreas;
     }
+
+    public async Task<IReadOnlySet<string>> LeftOutAsync(IReadOnlyCollection<string> on, CancellationToken ct) =>
+        (await EditionAsync(ct))?.MenuWithout.Where(w => !on.Contains(w.Key, StringComparer.Ordinal)).SelectMany(w => w.Value).ToHashSet(StringComparer.Ordinal)
+        ?? new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>The industry of the company of the one who acts; null without one and with "own choice".</summary>
+    private async Task<EditionFile?> EditionAsync(CancellationToken ct) =>
+        host.Actor.CompanyId is { } company && await state.EditionOfAsync(company, ct) is { Length: > 0 } id ? catalog.Find(id) : null;
 }

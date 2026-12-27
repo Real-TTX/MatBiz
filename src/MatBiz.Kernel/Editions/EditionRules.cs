@@ -28,7 +28,7 @@ public static class EditionRules
     /// <summary>Per language a text key → a term (<c>"contacts.Title": "Gäste"</c>).</summary>
     public const string Terms = "terms";
 
-    /// <summary>The menu: <c>areaOrder</c>.</summary>
+    /// <summary>The menu: <c>areaOrder</c> and <c>without</c>.</summary>
     public const string Menu = "menu";
 
     /// <summary>The value lists: list → label and values.</summary>
@@ -54,6 +54,9 @@ public static class EditionRules
 
     /// <summary>The key of the order of the areas in <see cref="Menu"/>.</summary>
     public const string AreaOrder = "areaOrder";
+
+    /// <summary>The key of the entries <see cref="Menu"/> leaves out while a module is off: module → text keys of entries.</summary>
+    public const string Without = "without";
 
     /// <summary>The longest id of an industry (<c>CompanyEdition.EditionId</c>).</summary>
     public const int IdLength = 40;
@@ -120,7 +123,7 @@ public static class EditionRules
                     CheckTerms(value, known, Add);
                     break;
                 case Menu:
-                    CheckMenu(value, Add);
+                    CheckMenu(value, known, Add);
                     break;
                 case Lookups:
                     CheckLookups(value, Add);
@@ -216,19 +219,25 @@ public static class EditionRules
         }
     }
 
-    private static void CheckMenu(JsonElement section, Action<string> add)
+    private static void CheckMenu(JsonElement section, EditionKnown known, Action<string> add)
     {
         if (section.ValueKind != JsonValueKind.Object)
         {
-            add("'menu' must be an object with 'areaOrder'");
+            add("'menu' must be an object with 'areaOrder' and 'without'");
             return;
         }
 
         foreach (var property in section.EnumerateObject())
         {
+            if (property.Name == Without)
+            {
+                CheckWithout(property.Value, known, add);
+                continue;
+            }
+
             if (property.Name != AreaOrder)
             {
-                add($"'menu.{property.Name}' is unknown (known: {AreaOrder})");
+                add($"'menu.{property.Name}' is unknown (known: {AreaOrder}, {Without})");
                 continue;
             }
 
@@ -240,6 +249,37 @@ public static class EditionRules
             if (areas is null || areas.Any(a => a is null) || areas.Count != all.Length || areas.Distinct().Count() != all.Length)
             {
                 add($"'menu.{AreaOrder}' must name each of the four areas once ({string.Join(", ", all.Select(NameOf))})");
+            }
+        }
+    }
+
+    private static void CheckWithout(JsonElement section, EditionKnown known, Action<string> add)
+    {
+        if (section.ValueKind != JsonValueKind.Object)
+        {
+            add($"'menu.{Without}' must be an object: module → text keys of entries of the menu");
+            return;
+        }
+
+        foreach (var module in section.EnumerateObject())
+        {
+            if (!ModuleRules.IdPattern().IsMatch(module.Name))
+            {
+                add($"'menu.{Without}' names '{module.Name}', which is no id of a module");
+            }
+
+            if (module.Value.ValueKind != JsonValueKind.Array)
+            {
+                add($"'menu.{Without}.{module.Name}' must be a list of text keys");
+                continue;
+            }
+
+            foreach (var entry in module.Value.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.String || !BizLanguages.Codes.All(l => known.HasText(entry.GetString()!, l)))
+                {
+                    add($"'menu.{Without}.{module.Name}' names '{entry}', which is no key of the text catalogue");
+                }
             }
         }
     }

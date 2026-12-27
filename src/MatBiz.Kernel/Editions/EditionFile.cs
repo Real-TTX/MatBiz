@@ -25,6 +25,7 @@ public sealed class EditionFile
         Modules = ReadModules(Section(EditionRules.Modules));
         Terms = ReadTerms(Section(EditionRules.Terms));
         AreaOrder = ReadAreaOrder(Section(EditionRules.Menu));
+        MenuWithout = ReadWithout(Section(EditionRules.Menu));
     }
 
     /// <summary>Where the file came from (<c>handel.json</c>).</summary>
@@ -65,6 +66,12 @@ public sealed class EditionFile
 
     /// <summary>The order of the areas of the menu (<c>menu.areaOrder</c>); null when the file names none (or not all four).</summary>
     public IReadOnlyList<ModuleArea>? AreaOrder { get; }
+
+    /// <summary>
+    /// What the menu leaves out while a module is off (<c>menu.without</c>): module → the text keys of the entries, of whichever module they are
+    /// ("Lieferscheine" without the stock). Only the menu: the pages and the rights stay.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> MenuWithout { get; }
 
     /// <summary>The text key of the name of the industry <paramref name="id"/>.</summary>
     public static string NameKeyOf(string id) => "editions." + id + ".Name";
@@ -190,6 +197,22 @@ public sealed class EditionFile
         }
 
         return result;
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadWithout(JsonElement? section)
+    {
+        if (section is not { ValueKind: JsonValueKind.Object } menu || menu.Get(EditionRules.Without) is not { ValueKind: JsonValueKind.Object } without)
+        {
+            return new Dictionary<string, IReadOnlyList<string>>();
+        }
+
+        return without.EnumerateObject()
+            .Where(m => m.Value.ValueKind == JsonValueKind.Array)
+            .GroupBy(m => m.Name, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                IReadOnlyList<string> (g) => [.. g.SelectMany(m => m.Value.EnumerateArray()).Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct(StringComparer.Ordinal)],
+                StringComparer.Ordinal);
     }
 
     private static IReadOnlyList<ModuleArea>? ReadAreaOrder(JsonElement? section)

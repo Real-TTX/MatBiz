@@ -23,6 +23,7 @@
   "editions.Section.terms": "Begriffe",
   "editions.Section.menu": "Reihenfolge im Menü",
   "editions.Menu.Areas": "Bereiche",
+  "editions.Menu.Without": "Ausgeblendet ohne {0}",
   "editions.Kind.SwitchOn": "wird eingeschaltet",
   "editions.Kind.Create": "wird angelegt",
   "editions.Kind.Set": "wird gesetzt",
@@ -34,6 +35,8 @@
   "editions.NoChanges": "Nichts zu tun.",
   "editions.Unused.Title": "Von dieser Branche nicht gebraucht",
   "editions.Unused.Text": "Diese Kernmodule bleiben, wie sie sind. Ausschalten kannst du sie auf der Seite „Module“.",
+  "editions.dienstleistung.Name": "Dienstleistung",
+  "editions.dienstleistung.Text": "Projekte, Zeiten, Abos",
   "editions.muster.Name": "Musterbranche",
   "editions.muster.Text": "Nur in der Entwicklung: Begriffe, Menü, Werte und Felder zum Ausprobieren"
 }

@@ -154,8 +154,11 @@ internal sealed class TermsEditionStep(IBizHost host, EditionCatalog catalog, Ed
     public Task ApplyAsync(JsonElement section, CancellationToken ct) => Task.CompletedTask;
 }
 
-/// <summary>The section <c>menu</c>: the order of the areas, which holds while the industry is the company's (<see cref="EditionMenuAreas"/>).</summary>
-internal sealed class MenuEditionStep(IBizHost host, EditionCatalog catalog, EditionRun run) : IEditionStep
+/// <summary>
+/// The section <c>menu</c>: the order of the areas and what the menu leaves out while a module is off, both while the industry is the company's
+/// (<see cref="EditionMenuAreas"/>). The preview names the entries of a module that is, and stays, off (key <c>without:&lt;module&gt;</c>).
+/// </summary>
+internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCatalog catalog, EditionRun run) : IEditionStep
 {
     public string Section => EditionRules.Menu;
 
@@ -168,6 +171,22 @@ internal sealed class MenuEditionStep(IBizHost host, EditionCatalog catalog, Edi
             var same = catalog.Find(run.Current)?.AreaOrder is { } current && current.SequenceEqual(areas);
             var words = string.Join(", ", areas.Select(a => Text.In(host.Actor.Language, "kernel.Area." + a)));
             plan.Add(new EditionChangeDto(Section, same ? EditionChangeKind.Skip : EditionChangeKind.Set, EditionRules.AreaOrder, Text.In(host.Actor.Language, "editions.Menu.Areas"), words));
+        }
+
+        if (section.Get(EditionRules.Without) is { ValueKind: JsonValueKind.Object } without)
+        {
+            foreach (var module in without.EnumerateObject().Where(m => m.Value.ValueKind == JsonValueKind.Array && !run.WillBeOn.Contains(m.Name)))
+            {
+                var entries = module.Value.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
+                var same = catalog.Find(run.Current)?.MenuWithout.GetValueOrDefault(module.Name) is { } current && current.SequenceEqual(entries);
+                var name = modules.Find(module.Name) is { } known ? Text.In(host.Actor.Language, known.Module.NameKey) : module.Name;
+                plan.Add(new EditionChangeDto(
+                    Section,
+                    same ? EditionChangeKind.Skip : EditionChangeKind.Set,
+                    EditionRules.Without + ":" + module.Name,
+                    Text.In(host.Actor.Language, "editions.Menu.Without", name),
+                    string.Join(", ", entries.Select(e => Text.In(host.Actor.Language, e)))));
+            }
         }
 
         return Task.FromResult<IReadOnlyList<EditionChangeDto>>(plan);
