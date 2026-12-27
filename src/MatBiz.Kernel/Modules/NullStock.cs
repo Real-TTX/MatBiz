@@ -18,6 +18,8 @@ public sealed class NullStockReader : IStockReader
 
     public Task<IReadOnlyDictionary<Guid, decimal>> HeldByAsync(Guid referenceId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
+
+    public Task<IReadOnlyList<Guid>> HoldersAsync(string referenceType, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
 }
 
 /// <summary>The empty <see cref="IStockJournal"/> while the module <c>stock</c> is off in the company (or not installed): nothing was booked.</summary>

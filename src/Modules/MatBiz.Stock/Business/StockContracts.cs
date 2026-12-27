@@ -38,6 +38,9 @@ internal sealed class StockReader(StockContext context) : IStockReader
             ? new Dictionary<Guid, decimal>()
             : await context.Db.StockReservation.AsNoTracking().Where(r => r.OrderId == referenceId)
                 .GroupBy(r => r.ItemId).Select(g => new { g.Key, Sum = g.Sum(r => r.Quantity) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);
+
+    public async Task<IReadOnlyList<Guid>> HoldersAsync(string referenceType, CancellationToken ct = default) =>
+        context.Actor.CompanyId is null ? [] : await context.Db.StockReservation.AsNoTracking().Where(r => r.ReferenceType == referenceType).Select(r => r.OrderId).Distinct().ToListAsync(ct);
 }
 
 /// <summary>

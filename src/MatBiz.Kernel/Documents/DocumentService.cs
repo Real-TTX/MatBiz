@@ -155,6 +155,11 @@ internal sealed partial class DocumentService(
             }
         }
 
+        if (query.Reference is { Length: > 0 } reference)
+        {
+            matching = matching.Where(d => d.Reference == reference);
+        }
+
         if (query.State is { Length: > 0 } state)
         {
             matching = matching.Where(d => d.State == state);

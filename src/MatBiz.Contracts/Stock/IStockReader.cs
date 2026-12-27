@@ -32,4 +32,10 @@ public interface IStockReader
 
     /// <summary>What a record holds now, by item (E-08): for itself that is available too.</summary>
     Task<IReadOnlyDictionary<Guid, decimal>> HeldByAsync(Guid referenceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The records of the kind <paramref name="referenceType"/> that hold goods now (E-09). A module whose records could not let go while the stock was off looks here once
+    /// it is on again.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> HoldersAsync(string referenceType, CancellationToken ct = default);
 }

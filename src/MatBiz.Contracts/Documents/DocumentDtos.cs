@@ -654,6 +654,9 @@ public sealed record DocumentQuery(
     /// read documents of that type is needed.
     /// </summary>
     public string? OpenFor { get; init; }
+
+    /// <summary>Only documents with exactly this reference (E-09).</summary>
+    public string? Reference { get; init; }
 }
 
 /// <summary>How many documents match a query and what they add up to, per currency (<c>IDocuments.SummaryAsync</c>).</summary>
