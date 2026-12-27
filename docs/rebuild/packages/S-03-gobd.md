@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [S-01]
-status: in-arbeit
+status: fertig
 ---
 
 # S-03 · GoBD: Festschreibung, Verfahrensdokumentation, Prüfer-Export
@@ -158,7 +158,7 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
   mit Prüfsumme und bleibt.
 - **Prüfer-Export:** Ein eigener Hintergrunddienst schreibt ihn (die Aufträge der Module laufen nacheinander und müssten sonst warten). Ein Beleg nach dem anderen geht in eine temporäre Datei; erst wenn sie ganz ist, werden sie
   und der Stand `Done` in einer Transaktion abgelegt. Bricht er ab, gibt es keine Datei; nach zehn Minuten ohne Lebenszeichen übernimmt ein anderer Lauf, nach drei Versuchen steht `Failed`. Im Archiv: `data/*.csv`,
-  `documents/`, `procedure/`, `README.txt` (jede Tabelle, jede Spalte), `sha256.txt` (jede Datei).
+  `documents/`, `procedure/`, `README.txt` (jede Tabelle, jede Spalte), `sha256.txt` (jede Datei). Galt im Zeitraum noch keine Fassung der Verfahrensdokumentation, liegt die erste spätere bei, und die `README.txt` sagt es.
 - **Aufbewahrung:** `IRetention` sagt je Datensatz, bis wann er bleibt; ein Kontakt so lange wie der letzte Beleg, der ihn nennt. Kontakte lehnen das Löschen damit ab. Dieses Paket löscht nichts.
 
 ### Wer mit einem Datum bucht
@@ -193,6 +193,13 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 - Eine Bankbewegung mit einem Tag in einem festgeschriebenen Monat lässt sich nicht mehr zuordnen; die Zahlung muss von Hand mit einem offenen Tag gebucht werden.
 - Während `tax` aus ist, ist nichts gesperrt. Was in der Zeit in einen festgeschriebenen Monat kam, nennt das Nachrechnen der Kette danach.
 - Beim Schreiben braucht der Export vorübergehend etwa das Doppelte seiner Größe auf der Platte; das Verzeichnis des ZIP wächst im Speicher um rund ein halbes Kilobyte je Datei.
+- Speicher: Gelesen wird in Portionen von 100 Belegen (Test `A_long_period_is_read_in_portions`, 250 Belege). Mit einem wirklich großen Bestand wurde weder die Dauer noch der Speicher gemessen.
+- Name dessen, der ausgestellt hat: leer im Export, wenn die Person nicht mehr zur Firma gehört; im Verlauf des Belegs steht er.
+
+### Tests
+
+- Der Seitenlauf `84-gobd` schreibt in der letzten Ansicht (390 px) fest: Ein festgeschriebener Monat nähme den Belegen der anderen Abläufe (`76-tax`) sonst ihren Tag.
+- `PeriodGuard` steht wie `INumbers` in den Ausnahmen der Architekturtests: Er nimmt den Kontext dessen, der bucht, und hält den Monat in dessen Transaktion.
 
 ### Für die Steuerberatung (S-04)
 
