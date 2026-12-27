@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Service und Wartung" (id "service", E-09): installations at the customer with their maintenance, and service orders with hours and material that become invoices. -->
+
+</Project>

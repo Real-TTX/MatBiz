@@ -59,7 +59,8 @@ public sealed class ServiceRulesTests
     [InlineData(ServiceItemKind.Material, "1.005", "1", ServiceItemProblem.Quantity)]
     [InlineData(ServiceItemKind.Material, "1000000", "1", ServiceItemProblem.Quantity)]
     [InlineData(ServiceItemKind.Material, "1", "-0.01", ServiceItemProblem.Price)]
-    [InlineData(ServiceItemKind.Material, "1", "1.005", ServiceItemProblem.Price)]
+    [InlineData(ServiceItemKind.Material, "1", "0.0125", null)]
+    [InlineData(ServiceItemKind.Material, "1", "1.00005", ServiceItemProblem.Price)]
     public void Hours_come_in_quarters_and_material_in_hundredths(ServiceItemKind kind, string quantity, string? price, ServiceItemProblem? expected) =>
         Assert.Equal(expected, ServiceRules.Check(kind, Of(quantity), price is null ? null : Of(price), Today, Today));
 

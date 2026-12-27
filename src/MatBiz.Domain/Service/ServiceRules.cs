@@ -69,7 +69,7 @@ public enum ServiceItemProblem
     /// <summary>Nothing, more than <see cref="ServiceRules.MaxQuantity"/>, or with more than two decimals.</summary>
     Quantity,
 
-    /// <summary>Less than nothing, more than <see cref="ServiceRules.MaxPrice"/>, or with more than two decimals.</summary>
+    /// <summary>Less than nothing, more than <see cref="ServiceRules.MaxPrice"/>, or with more than four decimals.</summary>
     Price,
 
     /// <summary>The day is before <see cref="ServiceRules.FirstDay"/> or more than <see cref="ServiceRules.DaysAhead"/> days away.</summary>
@@ -148,7 +148,7 @@ public static class ServiceRules
             return ServiceItemProblem.Quantity;
         }
 
-        if (unitPrice is < 0m or > MaxPrice || (unitPrice is { } price && decimal.Round(price, 2) != price))
+        if (unitPrice is < 0m or > MaxPrice || (unitPrice is { } price && decimal.Round(price, 4) != price))
         {
             return ServiceItemProblem.Price;
         }
