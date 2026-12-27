@@ -423,6 +423,7 @@
   "tax.Audit.Readme.Findings": "Check of the period: with findings, see data/check.csv",
   "tax.Audit.Readme.Procedure": "The procedure documentation of the period is in procedure/.",
   "tax.Audit.Readme.NoProcedure": "There is no version of the procedure documentation for the period.",
+  "tax.Audit.Readme.LaterProcedure": "There is no version of the procedure documentation for the period. procedure/ holds the first later one, valid from {0}.",
   "tax.Audit.Readme.Folders": "data/ holds the tables, documents/ the files of the documents by month (PDF, XML, originals of the suppliers). sha256.txt has the checksum of every file. Incoming invoices are in data/documents.csv with PartnerNumber.",
   "tax.Audit.Readme.Format": "Tables: CSV, UTF-8, separated by semicolons, column names in the first line, decimal point, days as YYYY-MM-DD, times in UTC. An apostrophe at the start of a cell protects against formulas and is no part of the value.",
   "tax.Audit.Table.documents": "All issued documents, also cancelled ones and incoming invoices",

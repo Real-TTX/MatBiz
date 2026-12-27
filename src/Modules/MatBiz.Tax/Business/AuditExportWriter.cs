@@ -286,10 +286,19 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         }
     }
 
-    /// <summary>The versions of the procedure documentation that held on a day of the period; how many there are.</summary>
-    private async Task<int> ProcedureAsync(AuditArchive zip, AuditExport row, CancellationToken ct)
+    /// <summary>
+    /// The versions of the procedure documentation that held on a day of the period; how many there are. When there was none yet the first later one goes along, and <c>Later</c> says since when it holds.
+    /// </summary>
+    private async Task<(int Count, DateOnly? Later)> ProcedureAsync(AuditArchive zip, AuditExport row, CancellationToken ct)
     {
         var versions = await scope.Db.ProcedureVersion.AsNoTracking().Where(v => v.ValidFrom <= row.To).OrderBy(v => v.Number).ToListAsync(ct);
+        DateOnly? later = null;
+        if (versions.Count == 0 && await scope.Db.ProcedureVersion.AsNoTracking().OrderBy(v => v.Number).FirstOrDefaultAsync(ct) is { } first)
+        {
+            versions = [first];
+            later = first.ValidFrom;
+        }
+
         var files = scope.Services.GetRequiredService<IFiles>();
         var count = 0;
         for (var i = 0; i < versions.Count; i++)
@@ -311,11 +320,11 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
             }
         }
 
-        return count;
+        return (count, later);
     }
 
     /// <summary>The description: what is in the export, every table and every column, in the language of the one who asked.</summary>
-    private async Task<string> ReadmeAsync(AuditExport row, IntegrityDto check, IReadOnlyList<string> tables, int versions, int documents, CancellationToken ct)
+    private async Task<string> ReadmeAsync(AuditExport row, IntegrityDto check, IReadOnlyList<string> tables, (int Count, DateOnly? Later) versions, int documents, CancellationToken ct)
     {
         var culture = HomeClock.CultureOf(row.Language);
         var company = await scope.CompanyAsync(ct);
@@ -326,7 +335,12 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
         Line(scope.T("tax.Audit.Readme.Made", row.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), scope.Services.GetRequiredService<Kernel.Hosting.IInstallation>().Version ?? "\u2013"));
         Line(scope.T("tax.Audit.Readme.Documents", documents.ToString("N0", culture)));
         Line(scope.T(check.Passed ? "tax.Audit.Readme.Passed" : "tax.Audit.Readme.Findings"));
-        Line(versions == 0 ? scope.T("tax.Audit.Readme.NoProcedure") : scope.T("tax.Audit.Readme.Procedure"));
+        Line(versions switch
+        {
+            { Count: 0 } => scope.T("tax.Audit.Readme.NoProcedure"),
+            { Later: { } since } => scope.T("tax.Audit.Readme.LaterProcedure", since.ToString("d", culture)),
+            _ => scope.T("tax.Audit.Readme.Procedure"),
+        });
         Line();
         Line(scope.T("tax.Audit.Readme.Folders"));
         Line();

@@ -229,7 +229,7 @@
   "stock.Error.Quantity": "Die Menge darf nicht 0 sein und höchstens {0:#,0}.",
   "stock.Error.Counted": "Trage eine Menge von 0 bis {0:#,0} ein.",
   "stock.Error.DateFuture": "Das Datum darf nicht in der Zukunft liegen.",
-  "stock.Error.PeriodLocked": "Der Monat vom {0} ist abgeschlossen. Wähle einen späteren Tag.",
+  "stock.Error.PeriodLocked": "Der Monat vom {0} ist festgeschrieben. Wähle einen späteren Tag.",
   "stock.Error.StocktakeOpen": "Für „{0}“ läuft schon eine Inventur.",
   "stock.Error.StocktakeNotFound": "Diese Inventur gibt es nicht mehr.",
   "stock.Error.StocktakePosted": "Die Inventur ist abgeschlossen und ändert sich nicht mehr.",

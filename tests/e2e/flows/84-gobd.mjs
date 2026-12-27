@@ -1,5 +1,6 @@
 // Closing months and the tax audit (S-03): the check of the next month, its closing, an invoice dated in it that can no longer be issued, the chain of the closed months, the procedure documentation with what the company
-// adds, and the export for an auditor with its manifest. The view of 1360 px closes; the one of 390 px reads the same pages and exports again.
+// adds, and the export for an auditor with its manifest. The view of 390 px closes: it is the last one, and
+// a closed month takes no document of the other flows any more (76-tax writes into months before this one).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -32,14 +33,19 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
   };
   const phone = view.width < 720;
 
+  await open('/tax/Locks');
+  check((await look(page)) === 'airy', 'the page has the look of the app');
+  const month = await page.getAttribute('#tax-lock-next', 'data-month');
+  check(/^\d{4}-\d{2}$/.test(month ?? ''), `the next month to close is named (${month})`);
+  await picture('locks-start');
   if (!phone) {
-    // the draft is written before its month is closed
-    await open('/tax/Locks');
-    check((await look(page)) === 'airy', 'the page has the look of the app');
-    const month = await page.getAttribute('#tax-lock-next', 'data-month');
-    check(/^\d{4}-\d{2}$/.test(month ?? ''), `the next month to close is named (${month})`);
     check(await page.locator('#tax-lock-form').count() === 0, 'nothing is closed before the check');
-    await picture('locks-start');
+    await go('#tax-lock-check button');
+    await fits('the checked month');
+    check(await page.locator('#tax-lock-form').count() === 1, 'a month without a finding can be closed');
+    await picture('locks-checked');
+  } else {
+    // the draft is written before its month is closed
     const draft = await draftIn(page, base, go, `${month}-10`);
     check(!!draft, `a draft dated in ${month} is written`);
 
@@ -71,16 +77,11 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     await go('#tax-lock-verify-run');
     check(await page.getAttribute('#tax-lock-verify', 'data-passed') === 'true', 'the closed months are unchanged');
     await picture('locks');
-  } else {
-    await open('/tax/Locks?verify=true');
-    check(await page.locator('[data-lock]').count() > 0, 'the closed months are there on the phone');
-    await picture('locks');
   }
 
   // the return says it too
-  const closed = await page.getAttribute('#tax-locked-until', 'data-until');
-  await open(`/tax?period=${closed}&check=true`);
-  check(await page.getAttribute('#tax-lock', 'data-closed') === 'true', 'the return says that its month is closed');
+  await open(`/tax?period=${month}&check=true`);
+  check(await page.getAttribute('#tax-lock', 'data-closed') === String(phone), 'the return says whether its month is closed');
   check(await page.getAttribute('#tax-check [data-check="hashes"]', 'data-passed') === 'true', 'the check of the return knows the hashes');
   await picture('return', '#tax-check');
 
@@ -116,8 +117,8 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     await go('#audit-role button');
     check(await page.locator('#audit-role').count() === 0, 'the role for the auditor is made once');
   }
-  const [year, number] = closed.split('-').map(Number);
-  await page.fill('[name="From"]', `${closed}-01`);
+  const [year, number] = month.split('-').map(Number);
+  await page.fill('[name="From"]', `${month}-01`);
   await page.fill('[name="To"]', new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10));
   await picture('audit-form');
   await go('#audit-export button[type="submit"]');

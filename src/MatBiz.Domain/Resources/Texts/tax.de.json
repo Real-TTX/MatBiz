@@ -423,6 +423,7 @@
   "tax.Audit.Readme.Findings": "Prüfung des Zeitraums: mit Funden, siehe data/check.csv",
   "tax.Audit.Readme.Procedure": "Die Verfahrensdokumentation des Zeitraums liegt in procedure/.",
   "tax.Audit.Readme.NoProcedure": "Für den Zeitraum gibt es keine Fassung der Verfahrensdokumentation.",
+  "tax.Audit.Readme.LaterProcedure": "Für den Zeitraum gibt es keine Fassung der Verfahrensdokumentation. In procedure/ liegt die erste spätere, gültig ab {0}.",
   "tax.Audit.Readme.Folders": "data/ enthält die Tabellen, documents/ die Dateien der Belege nach Monaten (PDF, XML, Originale der Lieferanten). sha256.txt nennt die Prüfsumme jeder Datei. Eingangsrechnungen stehen in data/documents.csv mit PartnerNumber.",
   "tax.Audit.Readme.Format": "Tabellen: CSV, UTF-8, Trennzeichen Semikolon, erste Zeile mit Spaltennamen, Dezimalkomma, Tage als JJJJ-MM-TT, Zeiten in UTC. Ein Apostroph am Anfang einer Zelle schützt vor Formeln und gehört nicht zum Wert.",
   "tax.Audit.Table.documents": "Alle ausgestellten Belege, auch stornierte und Eingangsrechnungen",

@@ -194,6 +194,24 @@ public sealed class AuditExportTests(TaxFactory app)
     }
 
     [DatabaseFact]
+    public async Task Without_a_version_for_the_period_the_first_later_one_goes_along_and_the_description_says_so()
+    {
+        var (company, admin, contact) = await StartAsync();
+        await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        using (var none = await app.ZipAsync(admin, (await app.ExportMayAsync(company, admin)).Id))
+        {
+            Assert.DoesNotContain(none.Entries, e => e.FullName.StartsWith("procedure/", StringComparison.Ordinal));
+            Assert.Contains("gibt es keine Fassung der Verfahrensdokumentation.", none.Text("README.txt"), StringComparison.Ordinal);
+        }
+
+        await app.ProcedureAsync(admin, p => p.GenerateAsync(new ProcedureVersionInput(Today)));
+        await app.ProcedureAsync(admin, p => p.GenerateAsync(new ProcedureVersionInput(Today)));
+        using var zip = await app.ZipAsync(admin, (await app.ExportMayAsync(company, admin)).Id);
+        Assert.Equal("procedure/001.pdf", Assert.Single(zip.Entries, e => e.FullName.StartsWith("procedure/", StringComparison.Ordinal)).FullName);
+        Assert.Contains("ab 15.06.2026", zip.Text("README.txt"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task An_export_is_written_to_the_audit_log()
     {
         var (company, admin, contact) = await StartAsync();

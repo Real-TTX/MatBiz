@@ -370,7 +370,7 @@
   "purchasing.Error.PaymentDate": "Gib das Datum der Zahlung ein.",
   "purchasing.Error.PaymentFuture": "Gib ein Datum bis heute ein.",
   "purchasing.Error.PaymentNotFound": "Diese Buchung gibt es nicht.",
-  "purchasing.Error.PeriodLocked": "Der Monat vom {0} ist abgeschlossen. Wähle ein späteres Datum.",
+  "purchasing.Error.PeriodLocked": "Der Monat vom {0} ist festgeschrieben. Wähle ein späteres Datum.",
   "purchasing.Error.ReverseReason": "Gib den Grund an.",
   "purchasing.Error.SupplierMismatch": "Wähle eine Rechnung desselben Lieferanten.",
   "purchasing.Error.UnknownMethod": "Wähle eine Zahlart aus der Liste.",

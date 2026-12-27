@@ -203,7 +203,7 @@
   "payments.Error.InvalidAmount": "Gib einen Betrag über 0 mit höchstens zwei Nachkommastellen ein.",
   "payments.Error.DateMissing": "Wähle ein Datum.",
   "payments.Error.DateFuture": "Wähle heute oder einen früheren Tag.",
-  "payments.Error.PeriodLocked": "Der Monat vom {0} ist abgeschlossen. Wähle einen späteren Tag.",
+  "payments.Error.PeriodLocked": "Der Monat vom {0} ist festgeschrieben. Wähle einen späteren Tag.",
   "payments.Error.TooLong": "Schreib höchstens {0} Zeichen.",
   "payments.Error.ReasonRequired": "Gib einen Grund an.",
   "payments.Error.UnknownMethod": "Wähle eine Zahlungsart aus der Liste.",

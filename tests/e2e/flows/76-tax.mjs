@@ -92,7 +92,7 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
   await open(address);
   const payable = await number('#tax-payable', 'data-value');
   await go('#tax-check-run');
-  check(await page.locator('#tax-check [data-check]').count() === 6, 'the check has its six points');
+  check(await page.locator('#tax-check [data-check]').count() === 7, 'the check has its seven points');
   const [bar, top] = await page.evaluate(() => [document.querySelector('.mat-topbar')?.getBoundingClientRect().bottom ?? 0, document.querySelector('#tax-check').getBoundingClientRect().top]);
   check(bar > 0 && top >= bar, `the check stands below the bar of the app (${Math.round(top)} of ${Math.round(bar)})`);
   await fits('the check');
