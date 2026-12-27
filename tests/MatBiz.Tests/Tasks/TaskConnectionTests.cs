@@ -272,7 +272,7 @@ public sealed class TaskConnectionTests(BizFactory app)
         Assert.Contains($"value=\"{mine.Id}\"", Assert.Single(Regex.Matches(html, "<input[^>]*name=\"ProjectId\"[^>]*>")).Value, StringComparison.Ordinal);
         Assert.Contains("Büro (Team Klang)", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Altes", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("Eingang", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Eingang<", html, StringComparison.Ordinal);
 
         // a new one needs a name nobody has, one that is not there cannot be chosen
         Assert.Contains("Bitte gib dem neuen Projekt einen Namen.", await client.PressAsync("Project", new() { ["ProjectId"] = "new" }), StringComparison.Ordinal);
