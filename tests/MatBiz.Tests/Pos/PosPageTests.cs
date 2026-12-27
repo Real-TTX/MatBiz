@@ -224,6 +224,31 @@ public sealed class PosPageTests(PosFactory app)
     }
 
     [DatabaseFact]
+    public async Task Whoever_sends_the_sale_of_somebody_else_again_is_offered_no_receipt_that_does_not_open()
+    {
+        var (admin, till, _) = await app.OpenAsync();
+        var item = await app.ItemAsync(admin, "Kabel", 11.90m);
+        var form = new Dictionary<string, string>
+        {
+            ["Key"] = NewKey(),
+            ["Cart"] = JsonSerializer.Serialize(new { registerId = till.Id, total = 11.9m, lines = new[] { new { itemId = item.Id, quantity = "1" } }, payments = new[] { new { kind = "Cash", amount = "20" } } }),
+        };
+        async Task<(Guid Id, string? Receipt)> PayAsync(Kernel.Hosting.BizActor actor)
+        {
+            using var client = app.ClientAs(actor);
+            using var paid = await client.PostFormAsync("/pos", form, "/pos?handler=Pay");
+            Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+            using var answer = JsonDocument.Parse(await paid.Content.ReadAsStringAsync());
+            return (answer.RootElement.GetProperty("id").GetGuid(), answer.RootElement.TryGetProperty("receipt", out var receipt) ? receipt.GetString() : null);
+        }
+
+        var first = await PayAsync(admin);
+        Assert.NotNull(first.Receipt);
+        Assert.Equal((first.Id, null), await PayAsync(TestActors.Person(admin.CompanyId!.Value, PosRights.Sell)));
+        Assert.Equal(first, await PayAsync(TestActors.Person(admin.CompanyId!.Value, PosRights.Sell, PosRights.Read)));
+    }
+
+    [DatabaseFact]
     public async Task The_customer_at_the_till_can_be_taken_away_again()
     {
         var (admin, _, _) = await app.OpenAsync();

@@ -153,6 +153,9 @@ Modul `src/Modules/MatBiz.Pos`, Regeln `MatBiz.Domain/Pos/PosMath`, Verträge `M
   Abschließen einen anderen, zeigt sie ihn und wartet auf einen neuen Druck.
 - Ohne klare Antwort bleibt der Verkauf offen: Solange ändert nichts den Warenkorb, und die Frage „Noch einmal senden“ schließt nur mit der Antwort, auch nach dem Neuladen und für die nächste Person. Ein klares Nein
   ist nur `422` (und `403` beim ersten Versuch). Ein Warenkorb ohne offenen Verkauf gehört der Person, die ihn anlegte.
+  Der offene Verkauf liegt je Kasse auch im `localStorage`: Ist sein Tab zu (oder 35 Sekunden stumm), fragt die nächste Seite dieser Kasse, sendet aber nichts von selbst. Ein Verkauf wartet 30 Sekunden auf die
+  Antwort, Preis und Suche 10. Nach dem zweiten erfolglosen „Noch einmal senden“ (und bei einem übernommenen Verkauf sofort) lässt er sich nach einer Rückfrage verwerfen.
+- `key_reused` heißt auf der Seite: Dieser Korb ist schon verkauft (kopierter Tab). Sie nimmt einen neuen Schlüssel, sendet aber erst nach einem neuen Druck.
 - Einen Kassenbon legt nur die Kasse an (`PosReceiptHandler`): Der Belegkern lehnt Anlegen, Ausstellen und Stornieren außerhalb eines Verkaufs ab.
 - `Sale.AppId` ist die Id des Belegs; eine eigene Spalte `DocumentId` gibt es nicht. Verkauf, Zahlung, Bewegung und abgeschlossene Schicht lassen sich auch im Code nicht ändern (`PosDbContext`), nur der Stand der
   Lagerbuchung.

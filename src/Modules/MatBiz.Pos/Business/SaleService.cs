@@ -555,17 +555,17 @@ public sealed class SaleService
         };
     }
 
+    /// <summary>Whether the one who acts gets the receipt of a sale: every one with the right to read, else those of the own sales.</summary>
+    public async Task<bool> MayPrintAsync(Guid id, CancellationToken ct = default) =>
+        _scope.May(PosRights.Read) || (_scope.May(PosRights.Sell) && _scope.Actor.PersonId is { } me && await Db.Sale.AnyAsync(s => s.AppId == id && s.CreateUserId == me, ct));
+
     /// <summary>The receipt as a PDF on the roll of a till, 80 mm wide. Whoever sells hands out the receipts of the own sales; those of others need the right to read.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>.</exception>
     public async Task<DocumentFile> ReceiptPdfAsync(Guid id, CancellationToken ct = default)
     {
-        if (!_scope.May(PosRights.Read))
+        if (!await MayPrintAsync(id, ct))
         {
-            _scope.Demand(PosRights.Sell);
-            if (_scope.Actor.PersonId is not { } me || !await Db.Sale.AnyAsync(s => s.AppId == id && s.CreateUserId == me, ct))
-            {
-                _scope.Demand(PosRights.Read);
-            }
+            _scope.Demand(PosRights.Read);
         }
 
         using var receipts = _scope.WithReceipts();

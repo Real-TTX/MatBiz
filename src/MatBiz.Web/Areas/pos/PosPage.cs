@@ -22,6 +22,9 @@ public abstract class PosPage(IBizHost host) : UiPageModel
     /// <summary>Who stands at the till, for the script: the basket of somebody else is not taken over.</summary>
     public string Person => host.Actor.PersonId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
+    /// <summary>The company, for the script: a sale without an answer belongs to it.</summary>
+    public string Company => host.Actor.CompanyId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
     /// <summary>Whether the one who acts has <paramref name="right"/>.</summary>
     public bool Has(string right) => host.Actor.Has(right);
 

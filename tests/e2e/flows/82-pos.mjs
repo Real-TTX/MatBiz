@@ -1,5 +1,6 @@
 // The till (E-10): a till of its own with a quick key, the shift opened with counted cash, a sale of two items in cash with change (a price that changes meanwhile is shown before it is
-// sold), its receipt, a second sale whose answer gets lost twice, also over a reload (one sale, and no way around the question), a mixed payment, the cancellation by a counter receipt, a deposit, and the closing with a difference. In 1360 px and in 390 px, the till also in the width of a
+// sold), its receipt, a sale the server never takes and that is dropped, a second sale whose answer gets lost, also over a reload and a closed tab (one sale, and no way around the
+// question), a mixed payment, the cancellation by a counter receipt, a deposit, and the closing with a difference. In 1360 px and in 390 px, the till also in the width of a
 // tablet; each run has a till of its own, so both views run side by side on one database.
 
 /** The README pictures of this flow (shots.mjs). */
@@ -39,6 +40,26 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   const gateway = route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>gateway</p>' });
   // what somebody could still press while a dialog lies over the page
   const press = selector => page.evaluate(sel => document.querySelector(sel).click(), selector);
+  // the next answers to a sale, made up in the page: the console and the network stay clean. `hang` never answers
+  const pretend = answers => page.evaluate(queue => {
+    const real = window.fetch;
+    window.fetch = (address, options) => {
+      if (!String(address).includes('handler=Pay') || queue.length === 0) {
+        return real(address, options);
+      }
+
+      const { hang, status, type, body } = queue.shift();
+      return hang
+        ? new Promise((_, no) => options.signal.addEventListener('abort', () => no(options.signal.reason)))
+        : Promise.resolve(new Response(body, { status, headers: { 'content-type': type } }));
+    };
+  }, answers);
+  const broken = { status: 500, type: 'application/json', body: '{}' };
+  const reused = { status: 422, type: 'application/json', body: JSON.stringify({ code: 'key_reused', detail: 'x' }) };
+  const noRight = { status: 403, type: 'text/html', body: '<p>403</p>' };
+  const stored = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('matbiz.pos.open.')).length);
+  // the question whether a sale arrived, with something to press
+  const question = selector => page.waitForSelector(`[data-till-lost][open] ${selector}:visible`, { timeout: 10000 }).then(() => true, () => false);
   const ready = selector => page.waitForSelector(`${selector}:not([disabled])`, { timeout: 10000 });
 
   // the module is an extension: the demo switched it on beside the running app, which may not know it yet
@@ -132,6 +153,7 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   const kept = await page.locator('[data-line-field="flow.note"]').inputValue({ timeout: 3000 }).catch(() => 'no field');
   check(kept === 'SN-1', `the number typed before is still at the line (${kept})`);
   await page.click('[data-line-apply]');
+  await page.waitForSelector('[data-till-problem]', { state: 'hidden' });
   await ready('[data-till-pay]');
   check(last?.lines[0].fields[0]?.value === 'SN-1', 'and it is sent with the corrected line');
   await page.unroute(quoting);
@@ -195,18 +217,16 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   await ready('[data-pay-finish]');
   check(pays === 0, 'back to the first amount it asks for a press again');
 
-  // a copy of this tab sold with the key of this basket: it takes a key of its own and is sold
-  await page.evaluate(() => {
-    const real = window.fetch;
-    window.fetch = (address, options) => {
-      if (!String(address).includes('handler=Pay')) {
-        return real(address, options);
-      }
-
-      window.fetch = real;
-      return Promise.resolve(new Response(JSON.stringify({ code: 'key_reused', detail: 'x' }), { status: 422, headers: { 'content-type': 'application/json' } }));
-    };
-  });
+  // a copy of this tab sold with the key of this basket: only a person knows whether this is another customer
+  const keyOf = () => page.evaluate(() => JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.')))).key);
+  const before = await keyOf();
+  await pretend([reused]);
+  await page.click('[data-pay-finish]');
+  await page.waitForFunction(() => document.querySelector('[data-pay-problem]').textContent.includes('schon verkauft'), null, { timeout: 10000 }).catch(() => {});
+  await ready('[data-pay-finish]');
+  check((await text('[data-pay-problem]')).includes('schon verkauft') && pays === 0 && await stored() === 0, `a basket that is sold already is not sold again by itself (${pays})`);
+  check(await keyOf() !== before, 'it has a key of its own for another customer');
+  await shot('pos-pay-reused');
   await page.click('[data-pay-finish]');
   await page.waitForSelector('[data-till-done][open]');
   await page.unroute(paying);
@@ -228,6 +248,64 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   });
   await page.reload({ waitUntil: 'networkidle' });
   check(await lines() === 0, 'the basket of somebody else is gone');
+
+  // a price that does not come: said after its time, and "Bezahlen" asks again
+  await page.evaluate(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    window.limits = [];
+    AbortSignal.timeout = ms => {
+      window.limits.push(ms);
+      return real(ms / 50);
+    };
+  });
+  await page.route(quoting, () => {});
+  await page.click('[data-till-key]');
+  await page.waitForSelector('[data-till-problem]:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check((await text('[data-till-problem]')) !== '' && await page.isEnabled('[data-till-pay]'), `a price that does not come is said (${await text('[data-till-problem]')})`);
+  await page.unroute(quoting);
+  await page.evaluate(() => {
+    AbortSignal.timeout = ms => {
+      window.limits.push(ms);
+      const stop = new AbortController();
+      window.setTimeout(() => stop.abort(new DOMException('late', 'TimeoutError')), ms / 100);
+      return ms > 10000 ? stop.signal : new AbortController().signal;
+    };
+  });
+  await page.click('[data-till-pay]');
+  await page.waitForSelector('[data-till-paying][open]', { timeout: 10000 });
+  await ready('[data-pay-finish]');
+
+  // a server that never answers, then breaks each time: after the second time again there is a way out that says to check first
+  await pretend([{ hang: true }, broken, broken]);
+  await page.click('[data-pay-finish]');
+  check(await question('[data-lost-again]'), 'a sale without an answer ends in the question');
+  const limits = await page.evaluate(() => window.limits);
+  check(limits[0] === 10000 && limits.at(-1) === 30000, `a price waits 10 s, a sale 30 s (${limits})`);
+  const extras = () => page.locator('[data-lost-receipts]:visible, [data-lost-drop]:visible').count();
+  const again = async tries => {
+    await page.click('[data-lost-again]');
+    await page.waitForFunction(n => JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('matbiz.pos.')))).tries === n, tries, { timeout: 10000 });
+    await question('[data-lost-again]');
+  };
+  check(await extras() === 0, 'at first it can only be sent again');
+  await again(2);
+  check(await extras() === 0, 'and once more');
+  await again(3);
+  check(await extras() === 2, `then the receipts and dropping it are offered (${await extras()})`);
+  check(await noOverflow(page), `the question fits ${view.width} px`);
+  await shot('pos-lost-drop');
+  await page.click('[data-lost-drop]');
+  const sure = page.locator('dialog[open][role="alertdialog"]');
+  check((await sure.textContent()).includes('schon gebucht'), 'it says to check first');
+  await shot('pos-lost-sure');
+  await sure.locator('[data-dialog-close]').last().click();
+  check(await question('[data-lost-drop]') && await lines() === 1, 'who does not want to keeps the question');
+  await page.click('[data-lost-drop]');
+  await page.locator('dialog[open][role="alertdialog"] button[type="submit"]').click();
+  await page.waitForSelector('[data-till-lost]', { state: 'hidden' });
+  check(await lines() === 0 && await stored() === 0 && await page.locator('dialog[open]').count() === 0, 'dropped, the till is free');
+  await page.reload({ waitUntil: 'networkidle' });
+  check(await lines() === 0 && await page.locator('dialog[open]').count() === 0, 'also when it is loaded anew');
 
   // the answer of a sale gets lost on its way: asked again, it is one sale
   await page.click('[data-till-key]');
@@ -268,23 +346,48 @@ export default async function pos({ page, base, view, check, shot, noOverflow, l
   await page.evaluate(() => document.querySelector('[data-till-lost]').close());
   await page.waitForSelector('[data-till-lost][open]', { timeout: 5000 }).catch(() => {});
   check(await page.isVisible('[data-till-lost][open]'), 'the question stays');
+
+  // another tab of the same till is not held up while this one looks after the sale
+  const other = await page.context().newPage();
+  await other.goto(`${base}/pos?register=${till}`, { waitUntil: 'networkidle' });
+  check(await other.locator('dialog[open]').count() === 0, 'another tab sells on');
+  await other.close();
+
+  const asked = [];
+  const leaving = dialog => { asked.push(dialog.type()); dialog.accept(); };
+  page.on('dialog', leaving);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('[data-lost-reload]:visible, [data-lost-again]:visible', { timeout: 10000 });
+  check(asked[0] === 'beforeunload', `leaving the page is asked about (${asked})`);
+  check(await question('[data-lost-again]'), 'loaded anew the question is back');
   check(sent === 2, `loaded anew the page asks at once (${sent})`);
   await press('[data-till-key]');
   await press('[data-till-clear]');
   check(await lines() === 1 && await page.isVisible('[data-till-lost][open]'), 'until there is an answer the basket stays');
   await shot('pos-lost-reload');
-  if (await page.isVisible('[data-lost-reload]')) {
-    await page.click('[data-lost-reload]');
-  } else {
-    await page.click('[data-lost-again]');
-  }
 
+  // the tab is closed and the till opened anew: the question is there, and nothing goes out by itself
+  await page.goto(`${base}/pos/Shifts`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(`${base}/pos?register=${till}`, { waitUntil: 'networkidle' });
+  check(await question('[data-lost-again]') && await lines() === 1 && sent === 2, `the till opened anew asks and sends nothing (${sent})`);
+  check(await extras() === 2, 'and it can be dropped');
+
+  // a right or a module that is gone answers with a page: only loading anew helps, and that button is not asked about
+  await pretend([noRight]);
+  await page.click('[data-lost-again]');
+  check(await question('[data-lost-reload]') && !(await page.isVisible('[data-lost-again]')), 'a page of an error offers to load anew');
+  await shot('pos-lost-session');
+  asked.length = 0;
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.click('[data-lost-reload]')]);
+  check(asked.length === 0, `the button of the page is not asked about (${asked})`);
+  check(await question('[data-lost-again]'), 'and the question is back');
+  await page.click('[data-lost-again]');
   await page.waitForSelector('[data-till-done][open]');
+  page.off('dialog', leaving);
   const second = await text('[data-done-number]');
   await page.unroute(paying);
   check(sent === 3 && second !== first, `the same sale was sent three times (${sent}) and has a number of its own (${second})`);
+  check(await stored() === 0, 'a clear answer leaves nothing behind');
   await page.click('[data-done-next]');
 
   // the list: two sales of this till

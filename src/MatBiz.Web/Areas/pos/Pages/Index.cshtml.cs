@@ -118,7 +118,9 @@ public sealed class IndexModel(RegisterService registers, ShiftService shifts, S
             totalText = PosView.Money(sale.Total, sale.Currency),
             changeText = PosView.Money(sale.Change, sale.Currency),
             hasChange = sale.Change > 0m,
-            receipt = PosView.OwnReceipt(sale.Id),
+
+            // the words may come from somebody else (a till handed over with a sale without an answer): only a receipt that opens is offered
+            receipt = await sales.MayPrintAsync(sale.Id, ct) ? PosView.OwnReceipt(sale.Id) : null,
         };
     });
 

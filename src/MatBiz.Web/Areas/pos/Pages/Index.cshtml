@@ -78,11 +78,12 @@ else if (shift is null)
 }
 else
 {
-    <div class="biz-till" data-till="@register.Id" data-person="@Model.Person"
+    <div class="biz-till" data-till="@register.Id" data-person="@Model.Person" data-company="@Model.Company"
          data-text-lost="@L["pos.Js.Lost"]" data-text-notfound="@L["pos.Js.NotFound"]" data-text-problem="@L["pos.Js.Problem"]"
          data-text-session="@L["pos.Js.Session"]" data-text-remove="@L["pos.Js.Remove"]"
          data-text-changed="@L["pos.Error.TotalChanged", "{0}"]" data-text-sending="@L["pos.Js.Sending"]"
-         data-title-lost="@L["pos.Lost.Title"]" data-title-sending="@L["pos.Sending.Title"]">
+         data-title-lost="@L["pos.Lost.Title"]" data-title-sending="@L["pos.Sending.Title"]"
+         data-text-reused="@L["pos.Js.Reused"]" data-title-drop="@L["pos.Drop.Title"]" data-text-drop="@L["pos.Drop.Text"]" data-text-drop-yes="@L["pos.Action.Drop"]" data-text-drop-no="@L["pos.Action.Dismiss"]">
         <section class="biz-till__goods" aria-label="@L["pos.Till.Goods"]">
             <form class="biz-till__search" role="search" data-till-search novalidate>
                 <label class="mat-sr-only" for="till-q">@L["pos.Till.Search"]</label>
@@ -199,8 +200,15 @@ else
         <div class="mat-dialog__head"><h2 class="mat-dialog__title" id="till-lost-title" data-lost-title>@L["pos.Lost.Title"]</h2></div>
         <div class="mat-dialog__body"><p role="status" data-lost-text>@L["pos.Js.Lost"]</p></div>
         <div class="mat-dialog__foot" data-lost-foot>
-            <button type="button" class="mat-btn mat-btn--primary" data-lost-again>@L["pos.Action.Again"]</button>
-            <button type="button" class="mat-btn mat-btn--primary" data-lost-reload hidden>@L["pos.Action.Reload"]</button>
+            <div class="mat-btn-row">
+                <button type="button" class="mat-btn mat-btn--primary" data-lost-again>@L["pos.Action.Again"]</button>
+                <button type="button" class="mat-btn mat-btn--primary" data-lost-reload hidden>@L["pos.Action.Reload"]</button>
+                @if (Model.Has(PosRights.Read))
+                {
+                    <a class="mat-btn mat-btn--secondary" target="_blank" rel="noopener" href="@PosModule.SalesPage?register=@register.Id" data-lost-receipts hidden>@L["pos.Action.Receipts"]</a>
+                }
+                <button type="button" class="mat-btn mat-btn--ghost mat-text-danger" data-lost-drop hidden>@L["pos.Action.Drop"]</button>
+            </div>
         </div>
     </dialog>
 

@@ -3,7 +3,9 @@
 //
 // Selling: the basket gets a key with its first line. What is sent to ?handler=Pay is kept word for word (cart.pending) until the server gave a definite answer.
 // When the answer is lost (network, a restart, a session that ended), the same words go out again with the same key, also after the page was loaded anew: the
-// server then answers with the sale it made, never with a second one. Until then nothing in the basket changes and the question cannot be closed.
+// server then answers with the sale it made, never with a second one. Until then nothing in the basket changes and the question cannot be closed. A copy of
+// such a sale lies in localStorage: when its tab is gone (closed, crashed), the next page of this till asks the question. A tab that is still there keeps its
+// copy fresh (until), so that no other one takes it.
 //
 // The amount in the dialog to pay (shown) is the amount that is sent. When a new quote has another one, the dialog shows it and waits for another press.
 (() => {
@@ -37,9 +39,45 @@
     };
     // lost: an answer to these words did not come, so a sale with this key may be there
     const empty = () => ({ person: text.person, key: null, startedAt: null, contactId: null, contactName: null, lines: [], payments: [], pending: null, lost: false });
+
+    // every request has an end: a sale may take its time, a price or a search may not
+    const payLimit = 30000;
+    const askLimit = 10000;
+
+    // the sales without an answer of this till, each under its key; one is free when its tab said goodbye or was silent for longer than a sale may take
+    const openStore = 'matbiz.pos.open.' + text.company + '.' + text.till + '.';
+    const fresh = payLimit + 5000;
+    const openSales = () => {
+        try {
+            return Object.keys(window.localStorage).filter(k => k.startsWith(openStore)).map(k => JSON.parse(window.localStorage.getItem(k)))
+                .filter(o => o?.cart?.pending && o.cart.key && Array.isArray(o.cart.lines)).map(o => ({ ...o, free: !(o.until > Date.now() && o.until <= Date.now() + fresh) }));
+        } catch {
+            return [];
+        }
+    };
+    const keepOpen = until => {
+        if (cart.pending) {
+            try {
+                window.localStorage.setItem(openStore + cart.key, JSON.stringify({ until: until ?? Date.now() + fresh, cart }));
+            } catch {
+                // a full or forbidden store: the question lives as long as the tab
+            }
+        }
+    };
+    const answered = key => {
+        try {
+            window.localStorage.removeItem(openStore + key);
+        } catch {
+            // nothing was kept
+        }
+    };
     const load = () => {
         try {
             const kept = JSON.parse(window.sessionStorage.getItem(store) || 'null');
+            if (kept?.pending && openSales().some(o => o.cart.key === kept.key && !o.free)) {
+                // a copy of a tab that is still at it
+                return empty();
+            }
 
             // a basket somebody else left is not taken over, a sale without an answer is a question for everybody
             if (!kept || !Array.isArray(kept.lines) || (kept.person !== text.person && !kept.pending)) {
@@ -67,6 +105,8 @@
         } catch {
             // a full or forbidden store: the basket lives as long as the page
         }
+
+        keepOpen();
     };
 
     const toast = (message, tone = 'warning') => window.MatUi?.toast?.(message, { tone });
@@ -95,10 +135,13 @@
         Object.entries(fields).forEach(([name, value]) => data.set(name, value));
         const url = new URL(form.action, window.location.href);
         url.searchParams.set('handler', handler);
-        const response = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-        if (!(response.headers.get('content-type') || '').includes('json') || response.status === 401 || response.status === 400) {
+        const signal = AbortSignal.timeout(handler === 'Pay' ? payLimit : askLimit);
+        const response = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
+        const isJson = (response.headers.get('content-type') || '').includes('json');
+        if (!isJson || response.status === 401 || response.status === 400) {
+            // a page instead of an answer: of the sign-in, of a right or a module that is gone, or of something on the way
             const problem = new Error(text.textSession);
-            problem.session = response.redirected || response.status === 401 || response.status === 400;
+            problem.session = response.redirected || [400, 401, 403, 404].includes(response.status);
             throw problem;
         }
 
@@ -131,11 +174,15 @@
 
     let asked = 0;
     let asking = null;
+
+    // the last quote got no answer at all: the next press asks again
+    let failed = false;
     const ask = typed => {
         const mine = ++asked;
         const lines = cart.lines.map(l => l.id);
         const run = async () => {
             if (cart.lines.length === 0) {
+                failed = false;
                 quote = null;
                 draw();
                 return null;
@@ -147,6 +194,7 @@
                     return null;
                 }
 
+                failed = false;
                 if (ok) {
                     quote = { ...data, of: lines };
 
@@ -161,6 +209,7 @@
                 draw(data.detail || text.textProblem);
             } catch (problem) {
                 if (mine === asked) {
+                    failed = true;
                     quote = null;
                     draw(problem.said || (problem.session ? text.textSession : text.textProblem));
                 }
@@ -207,7 +256,7 @@
         $('[data-till-rounding-row]').hidden = !quote?.roundingText;
         $('[data-till-rounding]').textContent = quote?.roundingText || '';
         show($('[data-till-problem]'), problem || (quote?.problems || []).join(' '));
-        payButton.disabled = !quote?.canPay;
+        payButton.disabled = quote ? !quote.canPay : !failed || !some;
     };
 
     const changed = () => {
@@ -271,7 +320,7 @@
         const url = new URL(window.location.pathname, window.location.href);
         url.searchParams.set('handler', 'Search');
         url.searchParams.set('q', q);
-        const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: AbortSignal.timeout(askLimit) });
         if (!response.ok || !(response.headers.get('content-type') || '').includes('json')) {
             throw new Error(text.textProblem);
         }
@@ -482,6 +531,7 @@
 
         cart = empty();
         forget();
+        window.setTimeout(adopt);
 
         changed();
         search.focus();
@@ -504,7 +554,8 @@
 
     const drawPay = answer => {
         if (!answer) {
-            finish.disabled = true;
+            // no answer at all: the next press asks again
+            finish.disabled = !failed;
             show($('[data-pay-problem]'), $('[data-till-problem]').textContent || text.textProblem);
             return;
         }
@@ -591,8 +642,14 @@
 
         const before = missed;
         opening = true;
+        payButton.classList.add('is-loading');
         await settled();
+        if (failed) {
+            await ask();
+        }
+
         opening = false;
+        payButton.classList.remove('is-loading');
         if (stuck() || missed !== before || !quote?.canPay || lineDialog.open || payDialog.open) {
             return;
         }
@@ -671,6 +728,10 @@
         $('[data-lost-foot]').hidden = !button;
         $('[data-lost-again]').hidden = button !== 'again';
         $('[data-lost-reload]').hidden = button !== 'reload';
+
+        // sending does not help, or nobody knows this sale any more: look whether it is there, then drop it
+        const way = !!button && (cart.adopted || cart.tries > 2);
+        document.querySelectorAll('[data-lost-receipts], [data-lost-drop]').forEach(b => { b.hidden = !way; });
         if (!lostDialog.open) {
             lostDialog.showModal();
         }
@@ -715,9 +776,11 @@
         sending = false;
         if (problem) {
             cart.lost = true;
+            cart.tries = (cart.tries || 0) + 1;
             save();
             unanswered(problem);
         } else if (answer.ok) {
+            answered(key);
             cart = empty();
             quote = null;
             save();
@@ -726,11 +789,6 @@
             payDialog.close();
             draw();
             done(answer.data);
-        } else if (answer.data.code === 'key_reused' && !cart.lost) {
-            // a copy of this tab sold with the key first: these words were never sold and get a key of their own
-            cart.key = id();
-            save();
-            await send();
         } else {
             await refused(answer.data);
         }
@@ -738,10 +796,17 @@
 
     // a clear no: nothing was sold, the basket is open again
     const refused = async data => {
+        answered(cart.key);
         cart.pending = null;
+        cart.lost = cart.adopted = false;
+        cart.tries = 0;
+        let message = data.detail || text.textProblem;
+        if (data.code === 'key_reused') {
+            // a copy of this basket was sold already (a duplicated tab, one restored after a crash): whether this is another customer only a person knows
+            cart.key = id();
+            message = text.textReused;
+        }
 
-        // the key of a sale that may be there stays a key nothing else is sold with
-        cart.lost = data.code === 'key_reused';
         if (cart.person !== text.person) {
             cart = empty();
             forget();
@@ -752,15 +817,36 @@
         lostDialog.close();
         if (payDialog.open) {
             await payQuote();
-            show($('[data-pay-problem]'), data.detail || text.textProblem);
+            show($('[data-pay-problem]'), message);
         } else {
             cart.payments = [];
             await ask();
-            toast(data.detail || text.textProblem);
+            toast(message);
         }
     };
     $('[data-lost-again]').addEventListener('click', () => send());
-    $('[data-lost-reload]').addEventListener('click', () => window.location.reload());
+    let reloading = false;
+    $('[data-lost-reload]').addEventListener('click', () => {
+        reloading = true;
+        window.location.reload();
+    });
+    $('[data-lost-drop]').addEventListener('click', async () => {
+        const sure = await window.MatUi.confirm(text.textDrop, { danger: true, title: text.titleDrop, ok: text.textDropYes, cancel: text.textDropNo });
+        if (!sure || sending || !cart.pending) {
+            return;
+        }
+
+        answered(cart.key);
+        cart = empty();
+        quote = null;
+        save();
+        hold(false);
+        lostDialog.close();
+        payDialog.close();
+        forget();
+        ask();
+        window.setTimeout(adopt);
+    });
 
     // whether the sale is there is not known yet: this question does not go away, also when a browser closes it at the second Esc
     lostDialog.addEventListener('cancel', event => event.preventDefault());
@@ -771,23 +857,61 @@
         $('[data-done-change]').textContent = sale.changeText;
         $('[data-done-number]').textContent = sale.number;
         $('[data-done-total]').textContent = sale.totalText;
-        $('[data-done-receipt]').href = sale.receipt;
+        $('[data-done-receipt]').hidden = !sale.receipt;
+        $('[data-done-receipt]').href = sale.receipt || '';
         doneDialog.showModal();
         $('[data-done-next]').focus();
     };
     $('[data-done-next]').addEventListener('click', () => doneDialog.close());
     doneDialog.addEventListener('close', () => {
         forget();
+        adopt();
         search.focus();
+    });
+
+    // ---------------------------------------------------------------- a sale whose tab is gone
+
+    /** Asks about a sale without an answer that no tab looks after, as soon as nothing else is in the basket. */
+    let watching = 0;
+    const adopt = () => {
+        window.clearTimeout(watching);
+        const open = openSales();
+        if (cart.pending || cart.lines.length > 0 || open.length === 0) {
+            return;
+        }
+
+        const free = open.find(o => o.free);
+        if (!free) {
+            watching = window.setTimeout(adopt, Math.min(...open.map(o => o.until)) - Date.now() + 100);
+            return;
+        }
+
+        cart = { ...empty(), ...free.cart, payments: [], lost: true, adopted: true };
+        quote = null;
+        save();
+        draw();
+        unanswered({});
+    };
+    window.setInterval(() => keepOpen(), 10000);
+    window.addEventListener('pagehide', () => keepOpen(0));
+    window.addEventListener('pageshow', event => event.persisted && keepOpen());
+    window.addEventListener('beforeunload', event => {
+        if (cart.pending && !reloading) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
     });
 
     // ---------------------------------------------------------------- start
 
     save();
     draw();
-    if (cart.pending) {
+    if (cart.pending && cart.adopted) {
+        unanswered({});
+    } else if (cart.pending) {
         send();
     } else {
         ask();
+        adopt();
     }
 })();
