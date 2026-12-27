@@ -219,7 +219,7 @@ public sealed class AuditExportTests(TaxFactory app)
         await app.ProcedureAsync(admin, p => p.GenerateAsync(new ProcedureVersionInput(new DateOnly(2026, 1, 1))));
 
         // the text of the taxes of a document can no longer be read: the walk breaks in the middle
-        await app.TamperAsync(company, (_, db) => db.Database.ExecuteSqlRawAsync("UPDATE kernel.\"Document\" SET \"TaxLines\" = '{\"a\":1}'::jsonb WHERE \"CompanyId\" = {0}", company));
+        await app.TamperAsync(company, (_, db) => db.Database.ExecuteSqlRawAsync("UPDATE kernel.\"Document\" SET \"TaxLines\" = '{{\"a\":1}}'::jsonb WHERE \"CompanyId\" = {0}", company));
         var asked = await app.AuditAsync(admin, a => a.CreateAsync(InputOfMay));
         Assert.Equal("export_running", await InvoicingFactory.CodeAsync(() => app.AuditAsync(admin, a => a.CreateAsync(InputOfMay))));
         Assert.Equal(0, await app.WriteAsync(company));
@@ -286,7 +286,7 @@ public sealed class AuditExportTests(TaxFactory app)
     {
         var (company, admin, _) = await StartAsync();
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
-        Assert.Equal(role, await app.AuditAsync(admin, a => a.MakeRoleAsync()));
+        Assert.Equal(role.Id, (await app.AuditAsync(admin, a => a.MakeRoleAsync())).Id);
         Assert.Contains(TaxModule.Audit, role.Rights);
         Assert.Contains(TaxModule.Read, role.Rights);
         Assert.DoesNotContain(TaxModule.Lock, role.Rights);

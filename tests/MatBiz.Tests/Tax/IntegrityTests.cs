@@ -47,7 +47,7 @@ public sealed class IntegrityTests(TaxFactory app)
 
         await app.TamperAsync(company, async (d, db) =>
         {
-            await d.Where(x => x.AppId == changed.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContactName, "Jemand"));
+            await d.Where(x => x.AppId == changed.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.GrossTotal, 1m));
             await db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == bare.Id).ExecuteDeleteAsync();
             await db.Set<DocumentLine>().Where(l => d.Any(x => x.AppId == undecided.Id && x.Id == l.DocumentId)).ExecuteUpdateAsync(s => s.SetProperty(l => l.TaxCase, (string?)null));
             await db.Set<DocumentArtifact>().Where(a => a.DocumentAppId == gone.Id).ExecuteDeleteAsync();

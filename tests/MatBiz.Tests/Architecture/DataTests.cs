@@ -33,6 +33,9 @@ public sealed class DataTests
         "MatBiz.Kernel.Data.BizDbDependencies",
         "MatBiz.Kernel.Data.BizDesignTimeFactory`1",
         "MatBiz.Kernel.Data.BizDataServices",
+
+        // S-03: holds the month of a booking inside the transaction of the module that books; part of the module SDK's data part like LockAllAsync.
+        "MatBiz.Kernel.Data.PeriodGuard",
     ];
 
     /// <summary>Services (full names) whose public members may use a queryable, EF Core or data types. Each entry gets a comment why.</summary>
@@ -53,6 +56,9 @@ public sealed class DataTests
         // K-08: INumbers.NextAsync takes the caller's context (as the public base BizDbContext) to take the number on its connection and in
         // its transaction (ARCHITECTURE 5.2): a failed save gives the number back. Nothing of the context comes out.
         "MatBiz.Kernel.Numbers.INumbers",
+
+        // S-03: PeriodGuard takes the caller's context for the same reason: the month is held on its connection until its transaction ends.
+        "MatBiz.Kernel.Data.PeriodGuard",
 
         // K-10: the filters of custom fields in the database (jsonb @>) and the mapping of their column: no services, but the module SDK's
         // part for a module's Data/ and Business/, which apply them to their own queries and models (ARCHITECTURE 5.1).

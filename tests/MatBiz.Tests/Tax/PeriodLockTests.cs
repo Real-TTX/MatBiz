@@ -142,7 +142,7 @@ public sealed class PeriodLockTests(TaxFactory app)
         var (events, entries) = await app.AsAsync(admin, async sp =>
         {
             var db = sp.GetRequiredService<KernelDbContext>();
-            return (await db.OutboxMessage.CountAsync(m => m.CompanyId == company && m.Type == TaxEvents.PeriodLocked),
+            return (await sp.GetRequiredService<TaxDbContext>().OutboxMessage.CountAsync(m => m.CompanyId == company && m.Type == TaxEvents.PeriodLocked),
                 await db.Set<AuditLog>().CountAsync(a => a.CompanyId == company && a.Action == "locked" && a.RecordType == PeriodLockService.RecordType));
         });
         Assert.Equal((3, 3), (events, entries));

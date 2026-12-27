@@ -17823,37 +17823,53 @@
         }
       }
     },
-    "/api/apps/v1/assistant/status": {
+    "/api/apps/v1/tax/locks": {
       "get": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.getAssistantStatus",
+        "operationId": "tax.getTaxLocks",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AssistantStatusDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PeriodLockDto"
+                  }
                 }
               }
             }
           }
         }
-      }
-    },
-    "/api/apps/v1/assistant/suggestions/text": {
+      },
       "post": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.postAssistantSuggestionsText",
+        "operationId": "tax.postTaxLocks",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TextSuggestionInput"
+                "$ref": "#/components/schemas/PeriodLockInput"
               }
             }
           },
@@ -17865,7 +17881,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TextSuggestionDto"
+                  "$ref": "#/components/schemas/PeriodLockDto"
                 }
               }
             }
@@ -17873,19 +17889,42 @@
         }
       }
     },
-    "/api/apps/v1/assistant/suggestions/document": {
-      "post": {
+    "/api/apps/v1/tax/locks/next": {
+      "get": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.postAssistantSuggestionsDocument",
+        "operationId": "tax.getTaxLocksNext",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentSuggestionDto"
+                  "$ref": "#/components/schemas/NextPeriodDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/locks/verify": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxLocksVerify",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockVerificationDto"
                 }
               }
             }
@@ -17893,32 +17932,51 @@
         }
       }
     },
-    "/api/apps/v1/assistant/proposals": {
-      "get": {
+    "/api/apps/v1/tax/integrity": {
+      "post": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.getAssistantProposals",
+        "operationId": "tax.postTaxIntegrity",
         "parameters": [
           {
-            "name": "kind",
+            "name": "from",
             "in": "query",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/ProposalKind"
+              "type": "string",
+              "format": "date"
             }
           },
           {
-            "name": "person",
+            "name": "to",
             "in": "query",
+            "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
+              "type": "string",
+              "format": "date"
             }
-          },
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxIntegrity",
+        "parameters": [
           {
             "name": "page",
             "in": "query",
@@ -17950,7 +18008,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResultOfProposalDto"
+                  "$ref": "#/components/schemas/PageResultOfIntegrityDto"
                 }
               }
             }
@@ -17958,12 +18016,243 @@
         }
       }
     },
-    "/api/apps/v1/assistant/proposals/{id}/accept": {
+    "/api/apps/v1/tax/retention": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxRetention",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedure",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProcedureSectionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/texts/{section}": {
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxProcedureTextsBySection",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcedureTextInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/versions": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedureVersions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProcedureVersionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.postAssistantProposalsByIdAccept",
+        "operationId": "tax.postTaxProcedureVersions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProcedureVersionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureVersionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/versions/{id}/file": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedureVersionsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/audit-exports": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxAuditExports",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfAuditExportDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxAuditExports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditExportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/audit-exports/{id}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxAuditExportsById",
         "parameters": [
           {
             "name": "id",
@@ -17981,7 +18270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProposalDto"
+                  "$ref": "#/components/schemas/AuditExportDto"
                 }
               }
             }
@@ -17989,12 +18278,12 @@
         }
       }
     },
-    "/api/apps/v1/assistant/proposals/{id}/discard": {
-      "post": {
+    "/api/apps/v1/tax/audit-exports/{id}/file": {
+      "get": {
         "tags": [
-          "assistant"
+          "tax"
         ],
-        "operationId": "assistant.postAssistantProposalsByIdDiscard",
+        "operationId": "tax.getTaxAuditExportsByIdFile",
         "parameters": [
           {
             "name": "id",
@@ -18008,14 +18297,7 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProposalDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
@@ -19476,611 +19758,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/assets": {
-      "get": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.getServiceAssets",
-        "parameters": [
-          {
-            "name": "due",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfAssetDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceAssets",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssetInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssetDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/assets/{id}": {
-      "get": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.getServiceAssetsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssetDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.putServiceAssetsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssetInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AssetDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.deleteServiceAssetsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ServiceRevisionInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/assets/{id}/plan-maintenance": {
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceAssetsByIdPlanMaintenance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders": {
-      "get": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.getServiceOrders",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceOrders",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServiceOrderInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders/{id}": {
-      "get": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.getServiceOrdersById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.putServiceOrdersById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServiceOrderInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.deleteServiceOrdersById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ServiceRevisionInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders/{id}/items": {
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceOrdersByIdItems",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServiceOrderItemInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders/{id}/items/{itemId}": {
-      "put": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.putServiceOrdersByIdItemsByItemId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "itemId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServiceOrderItemInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.deleteServiceOrdersByIdItemsByItemId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "itemId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ServiceRevisionInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders/{id}/status": {
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceOrdersByIdStatus",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ServiceStatusInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceOrderDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/orders/{id}/bill": {
-      "post": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.postServiceOrdersByIdBill",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ServiceBillInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceBillingDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/service/summary": {
-      "get": {
-        "tags": [
-          "service"
-        ],
-        "operationId": "service.getServiceSummary",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceSummaryDto"
-                }
-              }
-            }
           }
         }
       }
@@ -22140,252 +21817,6 @@
         ],
         "description": "What a booking did to an item."
       },
-      "AssetDto": {
-        "required": [
-          "id",
-          "number",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The id of the installation (its \u0060AppId\u0060).",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The revision: give it back when changing or deleting.",
-            "format": "int64"
-          },
-          "number": {
-            "type": "string",
-            "description": "The number (\u0060A-00001\u0060), given by the server."
-          },
-          "name": {
-            "type": "string"
-          },
-          "serialNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer (a contact); null for none.",
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the customer when the installation was saved last."
-          },
-          "location": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Where it stands."
-          },
-          "installedOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "intervalMonths": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The months between two maintenances; null for none.",
-            "format": "int32"
-          },
-          "lastMaintenance": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "nextMaintenance": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of the next maintenance; null without an interval.",
-            "format": "date"
-          },
-          "isDue": {
-            "type": "boolean",
-            "description": "Whether the next maintenance is due: it is reached, or will be within the days of the setting \u0060service.dueDays\u0060."
-          },
-          "isOverdue": {
-            "type": "boolean",
-            "description": "Whether the day of the next maintenance has passed."
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether it is still looked after."
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "openMaintenanceId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The maintenance that is open now; null for none. There is one at most.",
-            "format": "uuid"
-          },
-          "openMaintenanceNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of Guid? AssetDto.OpenMaintenanceId."
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields; null in a list.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          },
-          "created": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updated": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "An installation at a customer that is looked after."
-      },
-      "AssetInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose for a new installation; null lets the server choose.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision the client saw; null does not check.",
-            "format": "int64"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "serialNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer, a contact of the module contacts.",
-            "format": "uuid"
-          },
-          "location": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "installedOn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "intervalMonths": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The months between two maintenances, 1 to 120; null for none.",
-            "format": "int32"
-          },
-          "lastMaintenance": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "nextMaintenance": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of the next maintenance; left out, it is worked out of the last one, the day of the installation or today, and the interval.",
-            "format": "date"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields; left out, they stay as they are.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          }
-        },
-        "description": "What makes an installation."
-      },
       "AssignmentInput": {
         "type": "object",
         "properties": {
@@ -22484,62 +21915,133 @@
         },
         "description": "Which numbers to take for a quantity: what expires first, first."
       },
-      "AssistantStatusDto": {
+      "AuditExportDto": {
         "required": [
-          "connected",
-          "texts",
-          "documents",
-          "usedToday",
-          "dailyLimit"
+          "id"
         ],
         "type": "object",
         "properties": {
-          "connected": {
-            "type": "boolean",
-            "description": "Whether the installation is connected with a service."
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "texts": {
-            "type": "boolean",
-            "description": "Whether texts can be suggested here: connected, switched on, and the person may."
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AuditExportState"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it holds; while it runs, how many are written.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many files are in the ZIP.",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The SHA-256 of the ZIP, lower case hex."
+          },
+          "hasFindings": {
             "type": "boolean",
-            "description": "Whether invoices can be read here: connected, switched on, and the person may."
+            "description": "Whether the check of the period found something; the export says what."
           },
-          "usedToday": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many questions the person asked today.",
-            "format": "int32"
-          },
-          "dailyLimit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many a person may ask a day.",
-            "format": "int32"
-          },
-          "model": {
+          "error": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The model that is asked; null without a connection."
-          },
-          "host": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The host the data go to, only for those who manage the assistant."
+            "description": "Why it failed, as a sentence."
           }
         },
-        "description": "How the assistant stands for the one who asks (\u0060GET assistant/status\u0060)."
+        "description": "An export for an auditor (S-03)."
+      },
+      "AuditExportInput": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day; at most a year after the first.",
+            "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the export gets: the same call again gives the same export. Null: a new one.",
+            "format": "uuid"
+          }
+        },
+        "description": "What to export for an auditor."
+      },
+      "AuditExportState": {
+        "enum": [
+          "Waiting",
+          "Running",
+          "Done",
+          "Failed"
+        ],
+        "description": "Where an export for an auditor stands."
       },
       "AutoMatchDto": {
         "required": [
@@ -28578,41 +28080,6 @@
         },
         "description": "Net and tax of one case and rate on the paper of a partner."
       },
-      "DocumentSuggestionDto": {
-        "required": [
-          "invoice"
-        ],
-        "type": "object",
-        "properties": {
-          "invoice": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The invoice; null when nothing could be read, which is no error.",
-                "$ref": "#/components/schemas/ReadInvoiceDto"
-              }
-            ]
-          },
-          "proposalId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The proposal in the history; null when the file itself said everything and no service was asked.",
-            "format": "uuid"
-          },
-          "model": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The model that was asked; null for none."
-          }
-        },
-        "description": "What was read in a file (\u0060POST assistant/suggestions/document\u0060)."
-      },
       "DocumentTaxLineDto": {
         "required": [
           "taxCase",
@@ -30618,6 +30085,102 @@
         },
         "description": "A holiday to add or to rename."
       },
+      "IntegrityDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "ranAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ranBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents were checked.",
+            "format": "int32"
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether no point that holds back the closing has a finding."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityFindingDto"
+            }
+          }
+        },
+        "description": "A run of the check of numbers and hashes (S-03)."
+      },
+      "IntegrityFindingDto": {
+        "required": [
+          "code",
+          "passed",
+          "blocks",
+          "title",
+          "count",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What was checked (IntegrityCodes)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether it is fine."
+          },
+          "blocks": {
+            "type": "boolean",
+            "description": "Whether a finding holds back the closing; a draft does not."
+          },
+          "title": {
+            "type": "string",
+            "description": "The result in one short sentence."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many things were found.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCheckItemDto"
+            },
+            "description": "The first of them (at most 20)."
+          }
+        },
+        "description": "A point of the check with what it found."
+      },
       "InvoiceBalanceDto": {
         "required": [
           "invoiceId",
@@ -32045,6 +31608,60 @@
         },
         "description": "A location to create or change."
       },
+      "LockVerificationDto": {
+        "type": "object",
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          },
+          "months": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many months are closed.",
+            "format": "int32"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The first month that no longer fits; null when all do.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents the month had when it was closed, and how many it has now.",
+            "format": "int32"
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Whether the closed months still are what they were."
+      },
       "LookupValueInput": {
         "required": [
           "key",
@@ -33074,6 +32691,47 @@
         },
         "description": "A line of the journal of the stock: never changed, never deleted."
       },
+      "NextPeriodDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isOver": {
+            "type": "boolean",
+            "description": "Whether the month is over: before, nothing can be closed."
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The last check of exactly this month; null when nobody checked it.",
+                "$ref": "#/components/schemas/IntegrityDto"
+              }
+            ]
+          },
+          "isOutdated": {
+            "type": "boolean",
+            "description": "Whether documents were issued in the month after IntegrityDto? NextPeriodDto.Check."
+          }
+        },
+        "description": "The month that would be closed next."
+      },
       "NoteInput": {
         "type": "object",
         "properties": {
@@ -34029,7 +33687,7 @@
         },
         "description": "A row of the overview of the one-stop shop."
       },
-      "PageResultOfAssetDto": {
+      "PageResultOfAuditExportDto": {
         "required": [
           "items",
           "total",
@@ -34042,7 +33700,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AssetDto"
+              "$ref": "#/components/schemas/AuditExportDto"
             },
             "description": "The rows of this page."
           },
@@ -34433,6 +34091,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FactDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfIntegrityDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityDto"
             },
             "description": "The rows of this page."
           },
@@ -35199,71 +34922,6 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfProposalDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProposalDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
       "PageResultOfPurchaseInvoiceListItem": {
         "required": [
           "items",
@@ -35538,71 +35196,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SerialDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
-      "PageResultOfServiceOrderDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceOrderDto"
             },
             "description": "The rows of this page."
           },
@@ -36779,6 +36372,129 @@
           "Custom"
         ],
         "description": "The period of a report."
+      },
+      "PeriodLockDto": {
+        "required": [
+          "id",
+          "digest"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents were issued in it, of every type.",
+            "format": "int32"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the company billed in it (invoices, credit notes, receipts of the till), in string PeriodLockDto.Currency.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "otherCurrency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many bills in another currency are not in the sums; they are in the count and in the digest.",
+            "format": "int32"
+          },
+          "digest": {
+            "type": "string",
+            "description": "The digest over the hashes of all its documents and the digest of the month before (SHA-256, lower case hex)."
+          },
+          "previousDigest": {
+            "type": "string",
+            "description": "The digest of the month before; empty for the first one."
+          },
+          "lockedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lockedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the one who closed it."
+          }
+        },
+        "description": "A month that is closed for good (S-03). It never changes, and there is no way back."
+      },
+      "PeriodLockInput": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The month (1 to 12).",
+            "format": "int32"
+          }
+        },
+        "description": "Which month to close: the one the person saw, so two who click at once close one month and not two."
       },
       "PersonRolesInput": {
         "required": [
@@ -38297,6 +38013,188 @@
         },
         "description": "A document in another price mode (\u0060POST price-mode\u0060)."
       },
+      "ProcedureSectionDto": {
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its key (\u0060company\u0060, \u0060modules\u0060 \u2026)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What MatBiz says about it, paragraph by paragraph."
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProcedureTableDto"
+            }
+          },
+          "ownText": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the company added; null for nothing."
+          },
+          "missing": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it has to say itself, for MatBiz cannot know it; null when nothing is missing."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision of string? ProcedureSectionDto.OwnText; 0 while there is none.",
+            "format": "int64"
+          }
+        },
+        "description": "A section of the procedure documentation."
+      },
+      "ProcedureTableDto": {
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The headings."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The rows, a value per column."
+          }
+        },
+        "description": "A table of a section."
+      },
+      "ProcedureTextInput": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text; empty takes it away."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision the person saw (long ProcedureSectionDto.Revision).",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "description": "What the company adds to a section."
+      },
+      "ProcedureVersionDto": {
+        "required": [
+          "id",
+          "fileName",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "The first day it holds; it holds until the day before the next one.",
+            "format": "date"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "description": "A version of the procedure documentation as it was made. It is kept and never changes."
+      },
+      "ProcedureVersionInput": {
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day; today when empty. Not before the one of the last version.",
+            "format": "date"
+          },
+          "after": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the last version the caller knows (0 for none): when there is a newer one, that one is the answer, so a call that comes twice makes one version. Null: always a new one.",
+            "format": "int32"
+          }
+        },
+        "description": "From when on a new version of the documentation holds."
+      },
       "ProductionConsumptionDto": {
         "required": [
           "itemId",
@@ -39089,126 +38987,6 @@
         ],
         "description": "Where a project stands."
       },
-      "ProposalDto": {
-        "required": [
-          "id",
-          "model"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ProposalKind"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ProposalStatus"
-          },
-          "targetType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The kind of record it was made for; null for none."
-          },
-          "targetId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The record it was made for; it may not have been saved.",
-            "format": "uuid"
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The person who asked.",
-            "format": "int64"
-          },
-          "personName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the person; null when it is no member any more."
-          },
-          "model": {
-            "type": "string",
-            "description": "The model that answered."
-          },
-          "tokensIn": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "tokensOut": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The text; null for an invoice."
-          },
-          "invoice": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What was read in an invoice; null for a text, and when nothing could be read.",
-                "$ref": "#/components/schemas/ReadInvoiceDto"
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decidedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it was accepted or discarded.",
-            "format": "date-time"
-          }
-        },
-        "description": "A proposal in the history of the company."
-      },
-      "ProposalKind": {
-        "enum": [
-          "DocumentIntro",
-          "DocumentClosing",
-          "LineText",
-          "ItemDescription",
-          "DunningText",
-          "IncomingInvoice"
-        ],
-        "description": "What a proposal of the assistant is for (C-06)."
-      },
-      "ProposalStatus": {
-        "enum": [
-          "Proposed",
-          "Accepted",
-          "Discarded"
-        ],
-        "description": "Where a proposal stands. Decided once, it does not change any more."
-      },
       "ProposedAllocationDto": {
         "required": [
           "item",
@@ -39903,14 +39681,6 @@
               "string"
             ],
             "description": "The notes of the supplier."
-          },
-          "isPartial": {
-            "type": "boolean",
-            "description": "Only the first pages of the file were looked at: lines and totals may be missing (C-06)."
-          },
-          "isTaxOpen": {
-            "type": "boolean",
-            "description": "A line or an amount at 0 % is one whose tax the reader does not know: the invoice names neither a tax nor a reason (C-06)."
           }
         },
         "description": "What was read of an invoice of a supplier (W-04): of its XML, of the text of a PDF, or by a recogniser (\u0060IInvoiceRecognizer\u0060). Everything may be\r\nmissing but the source; nothing is checked, nothing is worked out. The amounts are those of the file, those of a credit note negative."
@@ -41374,6 +41144,123 @@
         },
         "description": "Goods a confirmed order holds. Which order is there only for whoever may read orders (\u0060sales.orders.read\u0060); else its fields are null."
       },
+      "RetentionDto": {
+        "required": [
+          "years",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetentionYearDto"
+            },
+            "description": "Year by year, the newest first."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetentionRuleDto"
+            },
+            "description": "The rules the days come from."
+          }
+        },
+        "description": "The periods of retention and what they mean for the documents there are."
+      },
+      "RetentionRuleDto": {
+        "required": [
+          "key",
+          "label",
+          "years",
+          "legalYears",
+          "source",
+          "toCheck"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "\u0060vouchers\u0060, \u0060books\u0060 or \u0060letters\u0060."
+          },
+          "label": {
+            "type": "string",
+            "description": "What it is about."
+          },
+          "years": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many years, as the company set them.",
+            "format": "int32"
+          },
+          "legalYears": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many years the law says, as MatBiz knows it.",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where that was read."
+          },
+          "toCheck": {
+            "type": "boolean",
+            "description": "No tax adviser has confirmed it yet."
+          }
+        },
+        "description": "A rule of retention."
+      },
+      "RetentionYearDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "vouchers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Vouchers: bills and receipts, ours and those of partners.",
+            "format": "int32"
+          },
+          "vouchersUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "letters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Letters of trade: quotes, orders, delivery notes.",
+            "format": "int32"
+          },
+          "lettersUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "booksUntil": {
+            "type": "string",
+            "description": "Books and what is needed to understand them: the closed months, the procedure documentation.",
+            "format": "date"
+          }
+        },
+        "description": "How long the documents of a year have to be kept."
+      },
       "ReverseInput": {
         "required": [
           "reason"
@@ -42139,718 +42026,6 @@
           }
         },
         "description": "A point of a SeriesDto."
-      },
-      "ServiceBillingDto": {
-        "required": [
-          "order",
-          "invoiceId",
-          "existing"
-        ],
-        "type": "object",
-        "properties": {
-          "order": {
-            "description": "The order, billed.",
-            "$ref": "#/components/schemas/ServiceOrderDto"
-          },
-          "invoiceId": {
-            "type": "string",
-            "description": "The invoice, or its draft.",
-            "format": "uuid"
-          },
-          "existing": {
-            "type": "boolean",
-            "description": "Whether it was there already."
-          }
-        },
-        "description": "The invoice a service order stands on."
-      },
-      "ServiceBillInput": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision that was read; null does not check.",
-            "format": "int64"
-          },
-          "again": {
-            "type": "boolean",
-            "description": "Bills it although another invoice (or draft) names the order as its reference already, a copy of one that was cancelled for instance. Without it that is refused:\r\n\u0060invoice_exists\u0060.",
-            "default": false
-          }
-        },
-        "description": "Bills a service order."
-      },
-      "ServiceItemKind": {
-        "enum": [
-          "Labor",
-          "Material"
-        ],
-        "description": "What an item of a service order is."
-      },
-      "ServiceOrderDto": {
-        "required": [
-          "id",
-          "number",
-          "title",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The id of the order (its \u0060AppId\u0060).",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The revision: give it back when changing or deleting.",
-            "format": "int64"
-          },
-          "number": {
-            "type": "string",
-            "description": "The number (\u0060S-00001\u0060), given by the server."
-          },
-          "title": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ServiceOrderKind"
-          },
-          "priority": {
-            "$ref": "#/components/schemas/ServicePriority"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ServiceOrderStatus"
-          },
-          "nextStatuses": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceOrderStatus"
-            },
-            "description": "The states that can be chosen now (ServiceStatusInput)."
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer (a contact); null for none.",
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the customer when the order was saved last."
-          },
-          "assetId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The installation it is about; null for none.",
-            "format": "uuid"
-          },
-          "assetNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "assetName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "technicianId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who does it (\u0060BizActor.PersonId\u0060); null for nobody yet.",
-            "format": "int64"
-          },
-          "technicianName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of who does it; null when it is no member of the company any more."
-          },
-          "scheduledDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "isLate": {
-            "type": "boolean",
-            "description": "Whether it is open although its day has passed."
-          },
-          "doneDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day the work was done: the day of supply of its invoice.",
-            "format": "date"
-          },
-          "suggestedDoneDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day that is taken when the order is done and nobody names one: the last day with hours (without hours, of material that was not booked before the appointment), or the day it was\r\ndone before it was taken up again when that is later, else today.\r\nNull once it is not open any more, and in a list.",
-            "format": "date"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What is to be done."
-          },
-          "resolution": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What was done."
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The hours booked.",
-            "format": "double"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What the items come to without tax; null while the price of one is not known (int ServiceOrderDto.MissingPrices).",
-            "format": "double"
-          },
-          "missingPrices": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many items have no price yet.",
-            "format": "int32"
-          },
-          "currency": {
-            "type": "string",
-            "description": "The currency of the company."
-          },
-          "itemCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many items there are.",
-            "format": "int32"
-          },
-          "invoiceId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The invoice, or its draft; null while it is not billed, and for who may not read invoices.",
-            "format": "uuid"
-          },
-          "invoiceNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the invoice once it is issued; null for who may not read invoices."
-          },
-          "invoiceAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What the invoice (or its draft) comes to without tax: another amount than decimal? ServiceOrderDto.Amount when somebody changed the draft. Null without an invoice, for who may not read\r\ninvoices, and in a list.",
-            "format": "double"
-          },
-          "invoiceCurrency": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The currency of decimal? ServiceOrderDto.InvoiceAmount."
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceOrderItemDto"
-            },
-            "description": "Hours and material by their day; empty in a list."
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields; null in a list.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          },
-          "created": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updated": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "A service order. A list has it without its items and texts."
-      },
-      "ServiceOrderInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose for a new order; null lets the server choose.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision the client saw; null does not check.",
-            "format": "int64"
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ServiceOrderKind"
-          },
-          "priority": {
-            "$ref": "#/components/schemas/ServicePriority"
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer, a contact of the module contacts; left out, it is the one the installation has now. An order that is done keeps the customer it has when it is left out. A\r\nmaintenance that gets another installation gets the customer of that one with it, unless another one is named than it had.",
-            "format": "uuid"
-          },
-          "assetId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The installation; a maintenance needs one.",
-            "format": "uuid"
-          },
-          "technicianId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who does it: a member of the company.",
-            "format": "int64"
-          },
-          "scheduledDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is planned for; a new order with one is scheduled.",
-            "format": "date"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "resolution": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What was done; it can be corrected until the order is billed."
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields; left out, they stay as they are.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          }
-        },
-        "description": "What makes a service order. Its state has a call of its own (ServiceStatusInput)."
-      },
-      "ServiceOrderItemDto": {
-        "required": [
-          "id"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ServiceItemKind"
-          },
-          "workDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The hours, or how much of the material.",
-            "format": "double"
-          },
-          "unit": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The unit the article had when it was booked; for hours null."
-          },
-          "unitPrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The price of one without tax; null while nobody knows it, 0 for free of charge.",
-            "format": "double"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What it comes to without tax; null without a price.",
-            "format": "double"
-          },
-          "itemId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The article of the module items; null for material that is only described.",
-            "format": "uuid"
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who worked; null for material.",
-            "format": "int64"
-          },
-          "personName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of who worked."
-          }
-        },
-        "description": "Hours or material of a service order."
-      },
-      "ServiceOrderItemInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose for a new item: one the order has already is not booked again. Null lets the server choose.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision of the item the client saw; null does not check.",
-            "format": "int64"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ServiceItemKind"
-          },
-          "workDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What was done or used; material with an article takes its name when left out. When a booking gets another article, the text it had counts as left out, and so does the price it had:\r\nboth come from the new article."
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Hours in quarters, more than 0 and at most 24; of material at most two decimals.",
-            "format": "double"
-          },
-          "unitPrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The price of one without tax, 0 for free of charge. Left out, it is the price of the article for this quantity, or of an hour from the settings. The price of the quantity before counts as left out when the quantity changes.",
-            "format": "double"
-          },
-          "itemId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The article of material; used goods under the margin scheme are refused (\u0060used_item\u0060), they are sold with an invoice of their own.",
-            "format": "uuid"
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who worked; left out, the one who books, and later who it was before.",
-            "format": "int64"
-          }
-        },
-        "description": "What makes an item of a service order."
-      },
-      "ServiceOrderKind": {
-        "enum": [
-          "Repair",
-          "Maintenance",
-          "Installation",
-          "Other"
-        ],
-        "description": "What a service order is about."
-      },
-      "ServiceOrderStatus": {
-        "enum": [
-          "New",
-          "Scheduled",
-          "InProgress",
-          "Done",
-          "Billed",
-          "Cancelled"
-        ],
-        "description": "Where a service order stands."
-      },
-      "ServicePriority": {
-        "enum": [
-          "Low",
-          "Normal",
-          "High",
-          "Urgent"
-        ],
-        "description": "How pressing a service order is."
-      },
-      "ServiceRevisionInput": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision that was read; null does not check.",
-            "format": "int64"
-          }
-        },
-        "description": "A change that was made against Revision."
-      },
-      "ServiceStatusInput": {
-        "required": [
-          "status"
-        ],
-        "type": "object",
-        "properties": {
-          "status": {
-            "description": "One of IReadOnlyList\u0026lt;ServiceOrderStatus\u0026gt; ServiceOrderDto.NextStatuses.",
-            "$ref": "#/components/schemas/ServiceOrderStatus"
-          },
-          "resolution": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What was done; needed for ServiceOrderStatus.Done unless the order has it already."
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision that was read; null does not check.",
-            "format": "int64"
-          },
-          "doneDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day the work was done, not after today; left out, DateOnly? ServiceOrderDto.SuggestedDoneDate. Only for ServiceOrderStatus.Done.",
-            "format": "date"
-          }
-        },
-        "description": "Moves a service order to another state."
-      },
-      "ServiceSummaryDto": {
-        "required": [
-          "open",
-          "mine",
-          "late",
-          "unbilled",
-          "due",
-          "overdue"
-        ],
-        "type": "object",
-        "properties": {
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Orders that are not done.",
-            "format": "int32"
-          },
-          "mine": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Those of them the one who asks does.",
-            "format": "int32"
-          },
-          "late": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Those of them whose day has passed.",
-            "format": "int32"
-          },
-          "unbilled": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Orders that are done and on no invoice, without those that have nothing on them.",
-            "format": "int32"
-          },
-          "due": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Installations whose maintenance is due and not planned yet.",
-            "format": "int32"
-          },
-          "overdue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Those of them whose day has passed.",
-            "format": "int32"
-          }
-        },
-        "description": "What there is to do."
       },
       "SettingsInput": {
         "type": "object",
@@ -46265,128 +45440,6 @@
         ],
         "description": "How a part of a sale is paid. A fixed list: change and the money in the drawer hang on it. Stored and sent as text."
       },
-      "TextSuggestionDto": {
-        "required": [
-          "id",
-          "kind",
-          "text",
-          "model"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The proposal, to accept or discard.",
-            "format": "uuid"
-          },
-          "kind": {
-            "description": "Which field it is for.",
-            "$ref": "#/components/schemas/ProposalKind"
-          },
-          "text": {
-            "type": "string",
-            "description": "The text: plain, without any markup."
-          },
-          "model": {
-            "type": "string",
-            "description": "The model that wrote it."
-          }
-        },
-        "description": "A text the assistant suggests. It is saved nowhere but in the history until a person takes it and saves the form."
-      },
-      "TextSuggestionInput": {
-        "required": [
-          "kind"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "description": "Which field the text is for; not ProposalKind.IncomingInvoice.",
-            "$ref": "#/components/schemas/ProposalKind"
-          },
-          "language": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The language of the text (\u0060de\u0060, \u0060en\u0060); null for the language of the company."
-          },
-          "documentType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the kind of document (\u0060Angebot\u0060)."
-          },
-          "subject": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the text is about: the subject of the document, the name of the item or of the line, the name of the dunning level."
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TextSuggestionLine"
-            },
-            "description": "The lines of the document, without prices."
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What stands in the field now."
-          },
-          "targetType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The kind of record it is for (\u0060items.item\u0060); null for none."
-          },
-          "targetId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The record it is for; null for none.",
-            "format": "uuid"
-          }
-        },
-        "description": "What is on the screen of the one who asks for a text. Nothing else goes to the service, and the assistant looks nothing up. It has no place for a name of a\r\nperson or a price."
-      },
-      "TextSuggestionLine": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "What it is."
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "How much; null for a line of text.",
-            "format": "double"
-          },
-          "unit": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The unit."
-          }
-        },
-        "description": "A line of a document as the assistant sees it."
-      },
       "TillSaleKind": {
         "enum": [
           "Sale",
@@ -48630,9 +47683,6 @@
       "name": "tax"
     },
     {
-      "name": "assistant"
-    },
-    {
       "name": "reports"
     },
     {
@@ -48640,9 +47690,6 @@
     },
     {
       "name": "projects"
-    },
-    {
-      "name": "service"
     },
     {
       "name": "staff"

@@ -255,7 +255,9 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
             DueDate = d.DueDate,
             ContactId = d.ContactAppId,
             ContactNumber = party?.Number,
-            ContactName = d.ContactName,
+
+            // the one the hash covers, not the column the lists search in
+            ContactName = party?.Name ?? d.ContactName,
             ContactCountry = party?.Country,
             ContactVatId = party?.VatId,
             Currency = d.Currency,

@@ -6352,6 +6352,39 @@
     ]
   },
   {
+    "type": "tax.period.locked",
+    "version": 1,
+    "moduleId": "tax",
+    "descriptionKey": "tax.Event.PeriodLocked",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "year",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "month",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "documents",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "digest",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "tax.return.finalized",
     "version": 1,
     "moduleId": "tax",
