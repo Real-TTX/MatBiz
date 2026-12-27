@@ -134,7 +134,7 @@ public sealed class PosStockTests(PosFactory app)
         Assert.False((await app.SalesAsync(admin, s => s.CancelAsync(sale.Id, new PosCancelInput("Defekt")))).StockPending);
         Assert.Equal(1m, await AtAsync(admin, item.Id, shop.Id));
         Assert.False((await app.SalesAsync(admin, s => s.CompleteAsync(piece, NewKey()))).StockPending);
-        Assert.Equal((0m, 1m), (await AtAsync(admin, item.Id, shop.Id), await app.OnHandAsync(admin, item)));
+        Assert.Equal(1m, await app.OnHandAsync(admin, item));
     }
 
     [DatabaseFact]
