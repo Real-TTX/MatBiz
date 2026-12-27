@@ -206,7 +206,7 @@ public sealed partial class DatevExportTests
             var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id))!.Item;
             return await sp.GetRequiredService<IPaymentBooking>().RecordAsync("bank", "k1", new PaymentInput
             {
-                Date = InvoicingFactory.Today, PaidOn = InMay(28), Amount = 116.62m, Method = "transfer", Reference = new string('x', 80), Allocations = [new AllocationInput(item.Id, 116.62m, 2.38m)],
+                Date = Invoicing.InvoicingFactory.Today, PaidOn = InMay(28), Amount = 116.62m, Method = "transfer", Reference = new string('x', 80), Allocations = [new AllocationInput(item.Id, 116.62m, 2.38m)],
             });
         });
 

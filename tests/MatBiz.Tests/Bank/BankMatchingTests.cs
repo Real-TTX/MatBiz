@@ -1,11 +1,13 @@
 using MatBiz.Contracts.Bank;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Kernel.Demo;
 using MatBiz.Payments.Business;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Bank.BankFactory;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
@@ -350,7 +352,7 @@ public sealed class BankMatchingTests(BankFactory app)
         var payment = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().GetAsync(done.Allocations[0].PaymentId!.Value));
         Assert.Equal((Today, may), (payment!.Date, payment.PaidOn));
         var after = await app.ItemAsync(admin, invoice.Id);
-        Assert.Equal((0m, may), (after.Open, after.Item.PaidDate));
+        Assert.Equal((0m, (DateOnly?)may), (after.Open, await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Payments.Data.PaymentsDbContext>().OpenItem.Where(i => i.AppId == item.Item.Id).Select(i => i.PaidDate).SingleAsync())));
         Assert.Equal(may, Assert.Single(after.Bookings, b => b.AllocationKind == AllocationKind.Payment).PaidOn);
         Assert.Contains("28.05.2026", await client.GetStringAsync("/payments/Payments/Details?id=" + payment.Id), StringComparison.Ordinal);
 

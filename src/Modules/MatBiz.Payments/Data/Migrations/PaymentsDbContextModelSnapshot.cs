@@ -696,6 +696,9 @@ namespace MatBiz.Payments.Data.Migrations
                     b.Property<long?>("OriginId")
                         .HasColumnType("bigint");
 
+                    b.Property<DateOnly?>("PaidOn")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("date");
 

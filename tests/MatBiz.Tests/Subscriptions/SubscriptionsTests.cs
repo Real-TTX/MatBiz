@@ -26,14 +26,14 @@ public sealed class SubscriptionsTests(SubscriptionsFactory app)
         var company = await app.SubscriptionCompanyAsync(may);
         var admin = TestActors.Admin(company);
         await app.StartedAsync(admin);
-        await app.IssueAsync(admin, await app.DocsAsync(admin, async d => await d.CreateAsync(InvoicingDocuments.Invoice, await app.InputAsync(admin, InvoicingDocuments.Invoice, await app.CustomerAsync(admin), InvoicingFactory.Line("Anderes", 1m, 10m)) with { DocumentDate = may, SupplyDate = may })));
+        await app.IssueAsync(admin, await app.DocsAsync(admin, async d => await d.CreateAsync(InvoicingDocuments.Invoice, await app.InputAsync(admin, InvoicingDocuments.Invoice, await app.CustomerAsync(admin), Line("Anderes", 1m, 10m)) with { DocumentDate = may, SupplyDate = may })));
         app.GoTo(new DateOnly(2026, 6, 15));
         await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Tax.Business.PeriodLockService>().LockAsync(new Contracts.Tax.PeriodLockInput(2026, 5)));
         await app.PassAsync(company);
         var made = (await app.InvoicesAsync(admin)).Where(i => i.Lines[0].Name == "Wartung").OrderBy(i => i.SupplyDate).ToList();
         Assert.Equal(
             [(new DateOnly(2026, 6, 15), may, new DateOnly(2026, 5, 31)), (new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))],
-            made.Select(i => (i.DocumentDate!.Value, i.SupplyDate!.Value, i.SupplyDateTo!.Value)));
+            made.Select(i => (i.DocumentDate, i.SupplyDate!.Value, i.SupplyDateTo!.Value)));
         Assert.All(made, i => Assert.NotNull(i.Number));
     }
 

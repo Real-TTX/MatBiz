@@ -120,7 +120,7 @@ public sealed class PeriodLockTests(TaxFactory app)
         // person, day and reason are in the log; the digest, the margins, the tax and what goes to DATEV are what they were
         var entry = await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Set<AuditLog>().AsNoTracking()
             .Where(a => a.CompanyId == company && a.RecordId == voucher.Id).OrderByDescending(a => a.Id).ToListAsync());
-        Assert.Contains(entry, a => a.ActorId == TestActors.AdminId && DateOnly.FromDateTime(a.At) == Today && ((a.Summary ?? string.Empty) + a.Changes).Contains("zur\u00fcckgetreten", StringComparison.Ordinal));
+        Assert.Contains(entry, a => a.ActorId == TestActors.AdminId && DateOnly.FromDateTime(a.OccurredDate) == Today && ((a.Summary ?? string.Empty) + a.Changes).Contains("zur\u00fcckgetreten", StringComparison.Ordinal));
         Assert.True(await app.LocksAsync(admin, l => l.VerifyAsync()) is { Passed: true, FilesPassed: true });
         Assert.Equal(before, await StateAsync());
         Assert.Equal(3, closed.Documents);
@@ -134,10 +134,10 @@ public sealed class PeriodLockTests(TaxFactory app)
             foreach (var month in new[] { TaxFactory.May, June })
             {
                 parts.Add((await app.ReturnAsync(admin, month)).Fields.Where(f => f.Base != 0m || f.Tax != 0m).Select(f => $"{f.Key} {f.Base} {f.Tax}"));
-                var range = new Contracts.Tax.DatevRange(month.From, month.To);
+                var range = new Contracts.Tax.DatevRange(month.First, month.Last);
                 var preview = await app.AsAsync(admin, sp => sp.GetRequiredService<DatevExportService>().PreviewAsync(range));
-                parts.Add(new { preview.Records, preview.Bookings });
-                var book = await app.MarginAsync(admin, m => m.TotalsAsync(new Contracts.Used.MarginQuery(month.From, month.To)));
+                parts.Add(new { preview.Sources, preview.Bookings });
+                var book = await app.MarginAsync(admin, m => m.TotalsAsync(new Contracts.Used.MarginQuery(month.First, month.Last)));
                 parts.Add(new { book.Margin, book.MarginVat });
             }
 

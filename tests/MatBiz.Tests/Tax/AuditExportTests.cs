@@ -5,6 +5,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Tax;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
@@ -323,6 +324,7 @@ public sealed class AuditExportTests(TaxFactory app)
     public async Task The_role_for_an_auditor_reads_and_exports_and_changes_nothing()
     {
         var (company, admin, _) = await StartAsync();
+        await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Bank, withRequirements: true));
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());
         Assert.Equal(role.Id, (await app.AuditAsync(admin, a => a.MakeRoleAsync())).Id);
         Assert.Contains(TaxModule.Audit, role.Rights);

@@ -381,6 +381,9 @@ namespace MatBiz.Purchasing.Data.Migrations
                     b.Property<Guid?>("OffsetWith")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("PaidOn")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("PairKey")
                         .HasColumnType("uuid");
 
@@ -534,6 +537,9 @@ namespace MatBiz.Purchasing.Data.Migrations
                     b.Property<string>("ApprovalReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("BookedDate")
+                        .HasColumnType("date");
 
                     b.Property<bool>("Cancelled")
                         .HasColumnType("boolean");

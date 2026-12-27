@@ -196,7 +196,10 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 
 - Fehlt die letzte Nummer eines Kreises, fällt es erst auf, wenn eine spätere da ist.
 - Eine von Hand gebuchte Zahlung kennt nur ihren Buchungstag: `PaidOn` setzt nur die Bank.
-- Das Nachrechnen teilt nach Monaten: Ein einzelner Monat wird in einem Zug gelesen. MESSUNG
+- Das Nachrechnen teilt nach Monaten: Ein einzelner Monat wird in einem Zug gelesen. Gemessen (Test-Datenbank, eigene Rechnungen mit PDF und XML): 250 Belege 0,17 s,
+  500 Belege 0,26 s; hochgerechnet rund 2,5 s für 5.000. Größere PDF und Originale der Lieferanten, die einzeln aus der Ablage gelesen werden, dauern länger; damit wurde nicht gemessen.
+- Die Rolle „Prüfer" bekommt die Leserechte der Module, die beim Anlegen eingeschaltet sind; ein später eingeschaltetes Modul trägt man in der Rolle nach.
+- Ein Anhang einer Eingangsrechnung, den jemand entfernt hat, fehlt im Export (die Datei bleibt in der Ablage).
 - Während `tax` aus ist, ist nichts gesperrt. Was in der Zeit in einen festgeschriebenen Monat kam, nennt das Nachrechnen der Kette danach.
 - Beim Schreiben braucht der Export vorübergehend etwa das Doppelte seiner Größe auf der Platte; das Verzeichnis des ZIP wächst im Speicher um rund ein halbes Kilobyte je Datei.
 - Speicher: Gelesen wird in Portionen von 100 Belegen (Test `A_long_period_is_read_in_portions`, 250 Belege). Mit einem wirklich großen Bestand wurde weder die Dauer noch der Speicher gemessen.

@@ -125,7 +125,8 @@ public sealed class PeriodReviewTests(TaxFactory app)
         var item = Assert.Single(Point(await app.CheckMayAsync(admin), IntegrityCodes.Numbers).Items);
         Assert.Equal("order", item.Confirm!.Detail);
         await ConfirmAsync(admin, "Uhr des Servers", item.Confirm);
-        Assert.True((await app.CheckMayAsync(admin)).Passed);
+        var point = Point(await app.CheckMayAsync(admin), IntegrityCodes.Numbers);
+        Assert.Equal((true, 1), (point.Passed, point.Confirmed));
     }
 
     [DatabaseFact]
@@ -313,7 +314,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         {
             var documents = sp.GetRequiredService<IDocuments>();
             var input = Kernel.Documents.Editing.DocumentInputs.From(paper);
-            return await documents.UpdateAsync(paper.Id, input with { Fields = new Dictionary<string, JsonElement>(input.Fields) { [PurchasingDocuments.ReceivedDate] = JsonSerializer.SerializeToElement("1026-06-10") } }, paper.Revision);
+            return await documents.UpdateAsync(paper.Id, input with { Fields = new Dictionary<string, JsonElement>(input.Fields ?? new Dictionary<string, JsonElement>()) { [PurchasingDocuments.ReceivedDate] = JsonSerializer.SerializeToElement("1026-06-10") } }, paper.Revision);
         });
         Assert.Contains(changed.Problems, p => p is { Code: "date_too_early", Blocking: true } && p.Field == "Fields." + PurchasingDocuments.ReceivedDate);
 
@@ -355,7 +356,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         draft = await app.AsAsync(admin, async sp =>
         {
             var input = Kernel.Documents.Editing.DocumentInputs.From(draft);
-            return await sp.GetRequiredService<IDocuments>().UpdateAsync(draft.Id, input with { Fields = new Dictionary<string, JsonElement>(input.Fields) { [PurchasingDocuments.ReceivedDate] = JsonSerializer.SerializeToElement("2026-05-29") } }, draft.Revision);
+            return await sp.GetRequiredService<IDocuments>().UpdateAsync(draft.Id, input with { Fields = new Dictionary<string, JsonElement>(input.Fields ?? new Dictionary<string, JsonElement>()) { [PurchasingDocuments.ReceivedDate] = JsonSerializer.SerializeToElement("2026-05-29") } }, draft.Revision);
         });
         await app.LockAsync(admin, PeriodKit.May);
         Assert.Contains((await app.GetAsync(admin, draft.Id)).Problems, p => p is { Code: "period_late", Blocking: false });
@@ -383,7 +384,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         var (scanned, bare) = (await TypedAsync(admin, "T-1"), await TypedAsync(admin, "T-2"));
         var scan = "%PDF-1.4 scan"u8.ToArray();
         await app.AsAsync(admin, sp => sp.GetRequiredService<IAttachments>().AddAsync(
-            new Contracts.Records.RecordRef(DocumentRecord.Type, scanned.Id), new Contracts.Files.FileUpload("scan.pdf", scan.Length, new MemoryStream(scan)), null));
+            new Contracts.Records.RecordRef(PurchasingDocuments.Invoice, scanned.Id), new Contracts.Files.FileUpload("scan.pdf", scan.Length, new MemoryStream(scan)), null));
         var asked = await app.AuditAsync(admin, a => a.CreateAsync(new AuditExportInput(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))));
         await app.WriteAsync(company);
         var export = await app.AuditAsync(admin, a => a.GetAsync(asked.Id));
@@ -456,7 +457,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         var draft = await sp.GetRequiredService<IDocuments>().CreateAsync(PurchasingDocuments.Invoice, input with
         {
             DocumentDate = new DateOnly(2026, 6, 10), SupplyDate = new DateOnly(2026, 6, 5),
-            Fields = new Dictionary<string, JsonElement>(input.Fields) { [PurchasingDocuments.ExternalNumber] = JsonSerializer.SerializeToElement(number) },
+            Fields = new Dictionary<string, JsonElement>(input.Fields ?? new Dictionary<string, JsonElement>()) { [PurchasingDocuments.ExternalNumber] = JsonSerializer.SerializeToElement(number) },
             Lines = [new DocumentLineInput { Name = "Papier", Quantity = 1m, UnitPrice = 10m, Fields = new Dictionary<string, JsonElement> { [PurchasingDocuments.CostCategory] = JsonSerializer.SerializeToElement("office") } }],
         });
         return await sp.GetRequiredService<MatBiz.Purchasing.Business.IncomingInvoiceService>().ApproveAsync(draft.Id, null);
