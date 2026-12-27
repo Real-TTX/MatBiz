@@ -22,7 +22,7 @@ public sealed class JobsModel(IBizHost host, ArchiveService archive, PaperConnec
     public bool CanRetry { get; private set; }
 
     /// <summary>The page of the connection, for whoever may open it.</summary>
-    public string? Back => Host.Actor.Has(KernelRights.ConnectionsManage) ? PaperConnectionService.Page : null;
+    public string? ConnectionPage => Host.Actor.Has(KernelRights.ConnectionsManage) ? PaperConnectionService.Page : null;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {

@@ -8,7 +8,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["archive.Jobs.Title"].Value;
     ViewData["PageSub"] = L["archive.Jobs.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.Back), (L["archive.Jobs.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.ConnectionPage), (L["archive.Jobs.Title"].Value, null) };
     var list = Model.List;
     var canRetry = Model.CanRetry;
     var table = BizTable.Of(

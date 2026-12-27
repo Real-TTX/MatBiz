@@ -35,7 +35,7 @@ public sealed class ReceiptsModel(IBizHost host, PaperReceiptService receipts, P
     public bool CanTake => receipts.CanTake;
 
     /// <summary>The page of the connection, for whoever may open it.</summary>
-    public string? Back => Host.Actor.Has(KernelRights.ConnectionsManage) ? PaperConnectionService.Page : null;
+    public string? ConnectionPage => Host.Actor.Has(KernelRights.ConnectionsManage) ? PaperConnectionService.Page : null;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {

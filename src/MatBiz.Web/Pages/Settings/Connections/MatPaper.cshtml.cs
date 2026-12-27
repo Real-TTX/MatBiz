@@ -7,6 +7,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Hosting;
+using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Pages.Settings.Connections;

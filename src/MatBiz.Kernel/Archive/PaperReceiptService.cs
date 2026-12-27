@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Archive;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
@@ -54,14 +55,14 @@ public sealed class PaperReceiptService
     private readonly PaperConnectionService _connection;
     private readonly IPaperArchive _paper;
     private readonly FileService _files;
-    private readonly FileOptions _options;
+    private readonly Files.FileOptions _options;
     private readonly IReceiptTaker _taker;
     private readonly IRecordLinks _links;
     private readonly PaperPulls _pulls;
     private readonly ILogger<PaperReceiptService> _logger;
 
     internal PaperReceiptService(
-        IBizHost host, KernelDbContext db, PaperConnectionService connection, IPaperArchive paper, FileService files, FileOptions options, IReceiptTaker taker, IRecordLinks links,
+        IBizHost host, KernelDbContext db, PaperConnectionService connection, IPaperArchive paper, FileService files, Files.FileOptions options, IReceiptTaker taker, IRecordLinks links,
         PaperPulls pulls, ILogger<PaperReceiptService> logger)
     {
         _host = host;

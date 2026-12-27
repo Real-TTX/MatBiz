@@ -9,7 +9,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["archive.Receipts.Title"].Value;
     ViewData["PageSub"] = L["archive.Receipts.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.Back), (L["archive.Receipts.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["archive.Title"].Value, Model.ConnectionPage), (L["archive.Receipts.Title"].Value, null) };
     var list = Model.List;
     var language = MatBiz.Kernel.Texts.BizLanguages.Current;
     bool IsOpen(PaperReceiptDto r) => r.Status is PaperReceiptStatus.New or PaperReceiptStatus.Changed or PaperReceiptStatus.Postponed;
