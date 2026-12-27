@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-06, E-04, E-05]
-status: offen
+status: fertig
 ---
 
 # B-02 · Branche Dienstleistung
@@ -99,18 +99,18 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
 
 ## Fertig, wenn
 
-- [ ] Test `The_file_is_valid_and_names_only_known_modules_lists_fields_ranges_and_tiles`.
-- [ ] Test `Applying_to_an_empty_company_leaves_stock_off_and_shows_the_service_menu`: Verkauf: Kunden, Angebote, Aufträge,
+- [x] Test `The_file_is_valid_and_names_only_known_modules_lists_fields_ranges_and_tiles`.
+- [x] Test `Applying_to_an_empty_company_leaves_stock_off_and_shows_the_service_menu`: Verkauf: Kunden, Angebote, Aufträge,
       Rechnungen, Abos; „Leistungen" statt „Artikel"; Einkauf; Betrieb: Projekte, Meine Zeiten; Finanzen: Zahlungen, Steuer,
       Auswertungen; kein Eintrag „Lager" (prüfen: Bereich und Reihenfolge der Einträge aus den Manifesten von E-04 und E-05).
-- [ ] Test `A_company_that_already_uses_stock_keeps_it_after_applying` und `Applying_twice_changes_nothing`.
-- [ ] Test `The_terms_say_Leistungen_in_german_and_Services_in_english` (Menü, Seitentitel, „Neu"-Menü).
-- [ ] Test `The_home_page_starts_with_revenue_receivables_open_hours_and_recurring_revenue`.
-- [ ] Test `The_demo_company_has_a_project_over_budget_a_running_subscription_and_an_eu_service_invoice` (`--demo` zweimal: kein
+- [x] Test `A_company_that_already_uses_stock_keeps_it_after_applying` und `Applying_twice_changes_nothing`.
+- [x] Test `The_terms_say_Leistungen_in_german_and_Services_in_english` (Menü, Seitentitel, „Neu"-Menü).
+- [x] Test `The_home_page_starts_with_revenue_receivables_open_hours_and_recurring_revenue`.
+- [x] Test `The_demo_company_has_a_project_over_budget_a_running_subscription_and_an_eu_service_invoice` (`--demo` zweimal: kein
       Unterschied; die Rechnung an den Kunden in Österreich trägt den Hinweis der Steuerschuldnerschaft und keine Steuer).
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): neue Firma anlegen und dabei „Dienstleistung" wählen (K-22), Zeit buchen, Projekt abrechnen; Bild von
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): neue Firma anlegen und dabei „Dienstleistung" wählen (K-22), Zeit buchen, Projekt abrechnen; Bild von
       „Heute" bei 1360 px und 390 px ohne Querscrollen.
-- [ ] Name und Kurztext deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Name und Kurztext deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -131,7 +131,7 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
 `tests/MatBiz.Tests/Editions/EditionDienstleistungTests.cs`, Ablauf `tests/e2e/flows/89-dienstleistung.mjs`. MatBiz.Contracts 0.75.0
 (nur `ItemDefaultsDto.Kind`), Domain unverändert.
 
-### Zwei allgemeine Erweiterungen
+### Drei allgemeine Erweiterungen
 
 - **`menu.without`**: `{ "stock": ["sales.Menu.Deliveries", "purchasing.Menu.Receive"] }` lässt Einträge im Menü weg, solange das Modul aus
   ist und die Branche die der Firma ist. Nur das Menü: Seiten und Rechte bleiben, mit dem Modul sind die Einträge wieder da. Der Hinweis
@@ -139,7 +139,15 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
 - **Einstellung `items.defaultKind`** (Ware oder Leistung, Vorgabe Ware): womit das Formular eines neuen Artikels beginnt, samt Nummer und
   Einheit. Vorher begann es immer als Ware mit „Bestand führen“. Über die API bleibt ein Artikel ohne Angabe Ware.
 
+- **Module einer Firma aus einem anderen Prozess** (`ModuleStateHandler`): Das Register der Module kannte nur Firmen, die beim Start da waren oder
+  die der eigene Prozess schaltete. `--demo` neben der laufenden App machte Nordkurs, und die App zeigte dort Lager, Notizen und keine Projekte,
+  bis zum Neustart. Jetzt liest sie den Stand neu, wenn `kernel.module.enabled` oder `.disabled` ankommt und nicht zu ihrem Register passt
+  (Test `What_another_process_switched_is_read_when_its_event_arrives`). Vorher fiel es nicht auf, weil andere Beispielfirmen alle Kernmodule haben.
+
 ### Abweichungen vom Umfang
+
+- Der Menüpunkt heißt „Meine Stunden“ (so nennt ihn E-04), nicht „Meine Zeiten“.
+- Die Zeile einer Projektrechnung trägt „Std.“ aus den Texten von E-04, nicht die Einheit „Stunde“ der Leistung.
 
 - `invoicing.paymentTermDays` gibt es nicht. Zahlungsziele stehen in `kernel.PaymentTerm`, die Vorgabe jeder neuen Firma ist 14 Tage netto;
   der Test prüft die Fälligkeit.
@@ -163,7 +171,9 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
   Fall folgt der Art der Positionen.
 - „halber Tag“ hat in der E-Rechnung keinen eigenen Code und geht als „Stück“ (C62) hinaus.
 - Wählt man im Formular „Ware“, erscheint „Bestand führen“ auch ohne Lager.
-- Am Auftrag gibt es weiter den Schritt zum Lieferschein.
+- Am Auftrag gibt es weiter den Schritt zum Lieferschein, und „Nummernkreise“ nennt weiter alle Kreise, auch Ware, Lieferschein und Wareneingang.
+- Die laufende App merkt sich die Branche einer Firma beim ersten Lesen. Läse sie genau zwischen dem letzten Modul und dem Ende des Anwendens in einem
+  anderen Prozess, fehlten die Begriffe bis zum Neustart; gesehen wurde das nicht.
 
 ### Für B-01, B-03 und B-04
 
@@ -180,3 +190,11 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
 - **Beispielfirma:** Seeder in `src/MatBiz.Web/Demo`, Ordnung nach allen Modulen, eigener Scope als `BizActor.System(<Firma>)`, eigene
   Schlüssel `company.<name>`, nie `DemoContext.CompanyId` ändern. Rechnungen in der Reihenfolge ihrer Daten. Danach den Namen in
   `DemoTests` und die Karte in `CreationTests` ergänzen.
+- **Eine Rechnung braucht Stammdaten:** Eine neue Firma stellt erst aus, wenn Anschrift, Telefon, Steuernummer und Bankkonto da sind
+  (E-Rechnung). Test und Ablauf füllen sie zuerst; der Ablauf 89 zeigt, wie.
+- **Zahlen auf „Heute“** sammelt die App im Hintergrund: im Ablauf neu laden, bis sie da sind, im Test `ReportService.RebuildAsync()`.
+
+### Wünsche für CLAUDE.md
+
+- Im Absatz „A new industry (K-06)“: `menu.without`, `items.defaultKind` und als Vorlage `dienstleistung.json` mit `EditionDienstleistungTests` und
+  `DienstleistungDemo` (eigene Beispielfirma je Branche).

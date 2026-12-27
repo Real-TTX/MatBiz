@@ -1,4 +1,7 @@
+using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Events;
+using MatBiz.Contracts.Modules;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Support;
@@ -59,7 +62,15 @@ public sealed class StateTests(ModuleFactory app)
         Assert.True(registry.IsOn("alpha", company.Id));
         Assert.False(registry.IsOn("gamma", company.Id));
 
-        await app.Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync();
+        // the dispatcher may have delivered the events of the two switches already, so one of them comes here by hand
+        Assert.Equal(
+            [ModuleEvents.Disabled, ModuleEvents.Enabled],
+            app.Modules.Kernel.Of<EventSubscription>().Where(s => s.HandlerType == typeof(ModuleStateHandler)).Select(s => s.EventType).Order(StringComparer.Ordinal));
+        await app.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<ModuleStateHandler>().HandleAsync(
+            new EventEnvelope(
+                Guid.NewGuid(), ModuleEvents.Enabled, ModuleEvents.Version, app.Clock.GetUtcNow().UtcDateTime, null, null, "kernel", null,
+                JsonSerializer.SerializeToElement(new ModuleEventPayload("gamma"), BizJson.Options)),
+            CancellationToken.None));
         Assert.False(registry.IsOn("alpha", company.Id));
         Assert.True(registry.IsOn("gamma", company.Id));
     }
