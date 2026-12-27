@@ -29,7 +29,7 @@
             </div>
             @if (confirms && point.Items.Any(i => i.Confirm is not null))
             {
-                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.ConfirmPage?run=@Model.Id&amp;code=@point.Code" data-confirm-findings>@L["tax.Integrity.Confirm"]</a>
+                <div class="mat-item__aside"><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.ConfirmPage?run=@Model.Id&amp;code=@point.Code" data-confirm-findings>@L["tax.Integrity.Confirm"]</a></div>
             }
         </li>
     }

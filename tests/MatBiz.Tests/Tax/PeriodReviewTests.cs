@@ -293,7 +293,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         var last = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), TimeSpan.Zero, default));
         Assert.Equal((true, (int?)null), (last.Passed, last.NextMonth));
         using var client = app.ClientAs(admin);
-        Assert.Contains("Ab Mai 2026 ist alles unver\u00e4ndert.", WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05")), StringComparison.Ordinal);
+        Assert.Contains("Ab Mai 2026 sind alle Belege unver\u00e4ndert.", WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05")), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------------------------------------------------- days

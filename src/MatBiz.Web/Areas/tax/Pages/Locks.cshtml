@@ -106,9 +106,16 @@
                             {
                                 <p class="mat-muted" data-verified-until>@L["tax.Lock.Verify.Until", TaxView.Month(until.Year, until.Month)]</p>
                             }
-                            else if (found is { Passed: true, FilesPassed: true })
+                            else
                             {
-                                <p class="mat-muted">@(Model.VerifyFrom is { } from ? L["tax.Lock.Verify.OkFrom", TaxView.Month(from.Year, from.Month)] : L["tax.Lock.Verify.Ok"])</p>
+                                if (found.Passed)
+                                {
+                                    <p class="mat-muted" data-digest-ok>@(Model.VerifyFrom is { } from ? L["tax.Lock.Verify.OkFrom", TaxView.Month(from.Year, from.Month)] : L["tax.Lock.Verify.Ok"])</p>
+                                }
+                                if (found.FilesPassed)
+                                {
+                                    <p class="mat-muted" data-files-ok>@L["tax.Lock.Verify.Files.Ok"]</p>
+                                }
                             }
                         }
                     </div>

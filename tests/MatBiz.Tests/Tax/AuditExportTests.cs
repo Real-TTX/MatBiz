@@ -325,9 +325,9 @@ public sealed class AuditExportTests(TaxFactory app)
     {
         var (company, admin, _) = await StartAsync();
         await app.AsAsync(admin, sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Bank, withRequirements: true));
-        using (var english = app.ClientAs(admin with { Language = "en" }))
+        using (var page = app.ClientAs(admin))
         {
-            Assert.Contains("It does not see staff, automations or mails.", await english.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
+            Assert.Contains("Personal, Automationen und E-Mails sieht sie nicht.", await page.GetStringAsync("/tax/AuditExport"), StringComparison.Ordinal);
         }
 
         var role = await app.AuditAsync(admin, a => a.MakeRoleAsync());

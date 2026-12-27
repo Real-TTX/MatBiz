@@ -33,6 +33,15 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
   };
   const phone = view.width < 720;
 
+  // the month is closed only in the view of the phone: its pages are looked at on a desktop too
+  const both = async (name, selector) => {
+    await picture(name, selector);
+    await page.setViewportSize({ width: 1360, height: 900 });
+    check(await noOverflow(page), `${name} fits 1360 px too`);
+    await picture(`wide-${name}`, selector);
+    await page.setViewportSize({ width: view.width, height: view.height });
+  };
+
   await open('/tax/Locks');
   check((await look(page)) === 'airy', 'the page has the look of the app');
   const month = await page.getAttribute('#tax-lock-next', 'data-month');
@@ -49,6 +58,8 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     const draft = await draftIn(page, base, go, `${month}-10`);
     check(!!draft, `a draft dated in ${month} is written`);
 
+    let second = null;
+
     // the numbers jump: the page asks first, and the next invoice leaves a gap behind it
     const gap = month.slice(0, 4) === String(new Date().getFullYear());
     if (gap) {
@@ -59,24 +70,25 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
       await go(save);
       check(await page.locator('#number-skip').count() === 1, 'a jump over numbers asks first');
       await fits('the question about the gap');
-      await picture('numbers-skip');
+      await both('numbers-skip');
       await page.check('#number-skip input');
       await go(save);
-      const second = await draftIn(page, base, go, `${month}-11`);
-      await open(`/invoicing/Invoices/Details?id=${second}`);
+      await open(`/invoicing/Invoices/Details?id=${await draftIn(page, base, go, `${month}-11`)}`);
       await page.locator('form[data-action="issue"] button').first().click();
       await page.waitForSelector('dialog[open] button[value="ok"]');
       await go('dialog[open] button[value="ok"]');
       check(await page.locator('form[data-action="issue"]').count() === 0, 'the invoice after the gap is issued');
+      second = (await page.textContent('main')).match(/RE-\d{4}-\d{4}/)[0];
+      check(second.endsWith(String(now + 2).padStart(4, '0')), `it has the number after the gap (${second})`);
 
       await open('/tax/Locks');
       await go('#tax-lock-check button');
       check(await page.locator('#tax-lock-form').count() === 0, 'a month with a gap cannot be closed');
-      await picture('locks-gap');
+      await both('locks-gap');
       await go('[data-check="numbers"] [data-confirm-findings]');
       await fits('the form for a reason');
       await page.fill('[name="Reason"]', 'Nummern beim Umstieg \u00fcbersprungen.');
-      await picture('confirm');
+      await both('confirm');
       await go('#tax-confirm button[type="submit"]');
       check(await page.locator('[data-check="numbers"] [data-confirmation]').count() === 1, 'the gap has its reason');
     }
@@ -104,13 +116,38 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
       await go('dialog[open] button[value="ok"]');
     }
     check((await page.textContent('main')).includes('festgeschrieben') && await page.locator('form[data-action="issue"]').count() === 1, 'the invoice of the closed month cannot be issued, and the page says why');
-    await picture('locked-invoice');
+    await both('locked-invoice');
 
     await open('/tax/Locks');
     await go('#tax-lock-verify-run');
     check(await page.getAttribute('#tax-lock-verify', 'data-passed') === 'true', 'the closed months are unchanged');
     check(await page.getAttribute('#tax-lock-verify', 'data-files') === 'true', 'and their files are there');
-    await picture('locks');
+    await both('locks');
+
+    // what the bank booked in it is assigned today, and the page says so
+    if (second) {
+      const booked = `20.${month.slice(5)}.${month.slice(0, 4)}`;
+      const paid = 'Zahlung ohne Nummer';
+      await open('/Settings/Modules');
+      if (!await page.locator('main form[data-module="bank"] input[type="checkbox"]').isChecked()) {
+        await go('main form[data-module="bank"] .mat-switch');
+      }
+      await open('/bank/Import');
+      const statement = `Buchungstag;Beguenstigter/Zahlungspflichtiger;Kontonummer/IBAN;Verwendungszweck;Betrag;Waehrung\r\n${booked};Hafenblick;;${paid};107,10;EUR\r\n`;
+      await page.setInputFiles('input[type="file"][name="file"]', { name: 'umsaetze.csv', mimeType: 'text/csv', buffer: Buffer.from(statement, 'utf8') });
+      await go('#bank-import button[type="submit"]');
+      await go('#bank-import-do');
+      await go(`[data-movements] tbody tr:has-text("${paid}") a`);
+      await go('[data-movement-assign]');
+      await page.locator(`[data-choice="${second}"] input`).check();
+      await go('#bank-assign-choose .mat-btn--primary');
+      check((await page.textContent('[data-assign-later]')).includes(booked), 'the page says that it is booked today and counts as paid then');
+      await both('assign-later');
+      await go('#bank-assign-do');
+      await go(`main a:has-text("${second}")`);
+      check((await page.textContent('main')).includes(booked), 'the invoice shows the day it was paid');
+      await both('paid-later');
+    }
   }
 
   // the return says it too
