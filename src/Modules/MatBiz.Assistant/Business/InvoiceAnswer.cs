@@ -67,6 +67,12 @@ internal static class InvoiceAnswer
             CashDiscountPercent = discount,
             CashDiscountDays = days,
         };
+        if (read is { Totals: { } said, Taxes.Count: > 0 })
+        {
+            // a paper with several rates seldom prints the sum of its taxes
+            read = read with { Totals = said with { Net = said.Net ?? SumOf(read.Taxes, t => t.Net, check), Tax = said.Tax ?? SumOf(read.Taxes, t => t.Tax, check) } };
+        }
+
         if (read.SupplyDateTo < read.SupplyDate)
         {
             read = read with { SupplyDateTo = null };
@@ -85,11 +91,7 @@ internal static class InvoiceAnswer
 
         read = Rated(InvoiceTerms.Completed(InvoiceTerms.Signed(read), guess), omitted ? [] : [.. rows.Select(r => Percent(r, "taxPercent"))], category, reason);
         read = Net(read, Flag(root, "pricesIncludeTax"));
-        read = read with { IsPartial = partial, Totals = partial && !IsWhole(read.Totals, check) ? null : read.Totals };
-        if (read.Totals is { Gross: null, Net: { } net, Tax: { } tax })
-        {
-            read = read with { Totals = read.Totals with { Gross = net + tax } };
-        }
+        read = read with { IsPartial = partial, Totals = partial && !IsWhole(read, check) ? null : read.Totals };
 
         // a zero without a reason is what nobody knows, not a statement
         return read with
@@ -101,12 +103,18 @@ internal static class InvoiceAnswer
     }
 
     /// <summary>
-    /// Whether the totals in a text that is cut off are those of the invoice, with its terms behind them: net, tax and total are all printed and add up. Anything less may
-    /// be what is carried over to the next page.
+    /// Whether the totals in a text that is cut off are those of the invoice, with its terms behind them: net, tax (in one or per rate) and total are all printed and add up.
+    /// Anything less may be what is carried over to the next page.
     /// </summary>
-    private static bool IsWhole(ReadTotalsDto? totals, Check check) =>
-        totals is { Net: { } net, Tax: { } tax and not 0m, Gross: { } gross } && Same(gross, net + tax)
-        && check.Printed(totals.Net) is not null && check.Printed(totals.Tax) is not null && check.Printed(totals.Gross) is not null;
+    private static bool IsWhole(ReadInvoiceDto read, Check check) =>
+        check.Printed(read.Totals?.Gross) is { } gross
+        && (check.Printed(read.Totals?.Net) ?? SumOf(read.Taxes, t => t.Net, check)) is { } net
+        && (check.Printed(read.Totals?.Tax) ?? SumOf(read.Taxes, t => t.Tax, check)) is { } tax and not 0m
+        && Same(gross, net + tax);
+
+    /// <summary>The sum of what is printed per rate; null when one of the amounts is not.</summary>
+    private static decimal? SumOf(IReadOnlyList<ReadTaxDto> taxes, Func<ReadTaxDto, decimal> amount, Check check) =>
+        taxes.Count > 0 && taxes.All(t => check.Printed(amount(t)) is not null) ? taxes.Sum(amount) : null;
 
     /// <summary>Why there is no tax, as the paper says it: a category (UNTDID 5305) with its sentence. A case without a sentence that is printed is none.</summary>
     private static (string? Category, string? Reason) CaseOf(JsonElement root, Check check)

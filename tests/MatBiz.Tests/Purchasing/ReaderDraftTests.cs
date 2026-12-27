@@ -16,10 +16,25 @@ namespace MatBiz.Tests.Purchasing;
 public sealed class ReaderDraftTests(PurchasingFactory app)
 {
     /// <summary>What MatBiz alone makes of the papers of <see cref="TypicalInvoice.Papers"/>.</summary>
-    private static readonly string[] Alone = ["?", "?", "?", "?"];
+    private static readonly string[] Alone =
+    [
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Summe zu 19 %: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Summe zu 7 %: 1 x 50.00 = 50.00 input 7 | 50.00 + 3.50 = 53.50 pay 53.50 stated 53.50 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Summe zu 19 %: 1 x 200.00 = 200.00 input 19 | Summe zu 7 %: 1 x 50.00 = 50.00 input 7 | 250.00 + 41.50 = 291.50 pay 291.50 stated 291.50 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 2 % 14 of 0 days | Summe zu 19 %: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+    ];
 
     /// <summary>What it makes of the answers of InvoiceMesh.</summary>
-    private static readonly string[] OfInvoiceMesh = ["?", "?", "?", "?"];
+    private static readonly string[] OfInvoiceMesh =
+    [
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Buch: 1 x 50.00 = 50.00 input 7 | 50.00 + 3.50 = 53.50 pay 53.50 stated 53.50 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | Buch: 1 x 50.00 = 50.00 input 7 | 250.00 + 41.50 = 291.50 pay 291.50 stated 291.50 | guessed",
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+
+        // a rate at the totals only: the draft is the old one, exemption_reason_missing is the hint that came with C-06
+        "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 0 | 200.00 + 0.00 = 200.00 pay 200.00 stated 238.00 | exemption_reason_missing guessed stated_unusable total_guess_differs",
+    ];
 
     [DatabaseFact]
     public async Task MatBiz_alone_makes_the_draft_it_always_made()
@@ -39,7 +54,7 @@ public sealed class ReaderDraftTests(PurchasingFactory app)
     public async Task InvoiceMesh_makes_the_draft_it_always_made()
     {
         var made = new List<string>();
-        foreach (var paper in TypicalInvoice.Papers)
+        foreach (var paper in TypicalInvoice.Papers.Append(TypicalInvoice.RateAtTotals))
         {
             await using var mesh = await InvoiceMeshTests.Mesh.StartAsync(http =>
                 http.Request.Path.Value!.EndsWith("/extracted", StringComparison.Ordinal) ? Results.Text(TypicalInvoice.Extracted(paper), "application/json") : null);
@@ -59,6 +74,9 @@ internal static class TypicalInvoice
 {
     /// <summary>With 19 %, with 7 %, with both and with a cash discount.</summary>
     public static IReadOnlyList<string> Papers { get; } = ["19", "7", "both", "discount"];
+
+    /// <summary>With 19 %, which InvoiceMesh finds at the totals and at no line.</summary>
+    public const string RateAtTotals = "rate at the totals";
 
     private static readonly (string Name, decimal Net, decimal Percent)[] Cable = [("Kabel", 200m, 19m)];
 
@@ -85,7 +103,7 @@ internal static class TypicalInvoice
     public static string Extracted(string paper)
     {
         var items = Items(paper);
-        var lines = items.Select(i => $$"""{ "fields": { "BT-153": { "value": "{{i.Name}}" }, "BT-129": { "value": "1" }, "BT-146": { "value": "{{Point(i.Net)}}" }, "BT-131": { "value": "{{Point(i.Net)}}" }, "BT-151": { "value": "S" }, "BT-152": { "value": "{{Point(i.Percent)}}" } } }""");
+        var lines = items.Select(i => $$"""{ "fields": { "BT-153": { "value": "{{i.Name}}" }, "BT-129": { "value": "1" }, "BT-146": { "value": "{{Point(i.Net)}}" }, "BT-131": { "value": "{{Point(i.Net)}}" }, "BT-151": { "value": "S" }{{(paper == RateAtTotals ? string.Empty : $", \"BT-152\": {{ \"value\": \"{Point(i.Percent)}\" }}")}} } }""");
         var taxes = items.Select(i => $$"""{ "fields": { "BT-116": { "value": "{{Point(i.Net)}}" }, "BT-117": { "value": "{{Point(TaxOf(i))}}" }, "BT-118": { "value": "S" }, "BT-119": { "value": "{{Point(i.Percent)}}" } } }""");
         return $$"""
             { "corrected": { "fields": {

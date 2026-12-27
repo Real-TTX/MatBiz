@@ -111,7 +111,14 @@ public sealed class AssistantInvoiceTests(PurchasingFactory app)
             made.Add(await TypicalInvoice.DraftAsync(app, admin, paper, InvoiceCheckCodes.ReadPartly));
         }
 
-        Assert.Equal(["?", "?", "?", "?"], made);
+        // the lines of the paper with its amounts, and its cash discount
+        Assert.Equal(
+        [
+            "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+            "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Buch: 1 x 50.00 = 50.00 input 7 | 50.00 + 3.50 = 53.50 pay 53.50 stated 53.50 | guessed",
+            "2026-06-10 2026-06-05 EUR input | 0 % 0 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | Buch: 1 x 50.00 = 50.00 input 7 | 250.00 + 41.50 = 291.50 pay 291.50 stated 291.50 | guessed",
+            "2026-06-10 2026-06-05 EUR input | 2 % 14 of 0 days | Kabel: 1 x 200.00 = 200.00 input 19 | 200.00 + 38.00 = 238.00 pay 238.00 stated 238.00 | guessed",
+        ], made);
     }
 
     [DatabaseFact]

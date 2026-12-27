@@ -177,6 +177,13 @@ public sealed class InvoiceAnswerTests
         var read = Read(Json, Text, partial: true)!;
         Assert.Equal((true, 119m), (read.IsPartial, read.Totals?.Gross));
 
+        // with two rates the paper prints the tax of each and not their sum
+        read = Read("""
+            { "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 19 }, { "name": "B", "net": 50, "taxPercent": 7 } ],
+              "taxes": [ { "percent": 19, "net": 100, "tax": 19 }, { "percent": 7, "net": 50, "tax": 3.5 } ], "totals": { "net": 150, "tax": 22.5, "gross": 172.5 } }
+            """, "Rechnung 1 Netto 150,00 19 % auf 100,00 19,00 7 % auf 50,00 3,50 Gesamtbetrag 172,50", partial: true)!;
+        Assert.Equal((22.50m, 172.50m), (read.Totals!.Tax, read.Totals.Gross));
+
         // what is carried over is no total: without its tax, or with one that only MatBiz worked out
         Assert.Null(Read("""{ "number": "1", "totals": { "gross": 119 } }""", Text, partial: true)!.Totals);
         Assert.Null(Read("""{ "number": "1", "totals": { "net": 119, "tax": 0, "gross": 119 } }""", Text, partial: true)!.Totals);

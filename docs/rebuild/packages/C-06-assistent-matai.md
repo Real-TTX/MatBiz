@@ -179,7 +179,8 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
   Nennt ein Lieferant aus dem Ausland „steuerfrei" oder „Ausfuhr", bleibt der Steuerfall, den der Kontakt vorschlägt, und der Entwurf sagt es immer (`foreign_untaxed`).
 - **Was MatBiz selbst gelesen hat, ergänzt die Antwort des Assistenten** (`InvoiceTerms.Completed`): Es füllt, was sie auslässt; Skonto nur, wenn sie keines nennt. Eine andere
   Summe im Text gilt nur, wenn Netto und Steuer der Antwort nicht ihren Bruttobetrag ergeben. InvoiceMesh liest die ganze Datei und wird nicht ergänzt; seine Entwürfe und die
-  von MatBiz allein sind wie vor diesem Paket (`ReaderDraftTests`), dazu kommen nur Hinweise. Auch Summen, Name und Anschrift müssen im Text eines PDF stehen.
+  von MatBiz allein sind wie vor diesem Paket (`ReaderDraftTests`), dazu kommen Hinweise. Zwei Ausnahmen: der Steuerfall bei „steuerfrei" aus dem Ausland (oben), und
+  „30 Tage netto" zählt nicht mehr als Skontofrist; ohne eigene Frist gibt es kein Skonto. Auch Summen, Name und Anschrift müssen im Text eines PDF stehen.
 - **Lange Rechnungen:** weiterhin drei Seiten und 20 000 Zeichen. Der Entwurf sagt es (`read_partly`) und verlangt die Summe der Rechnung (`total_missing`, eine Abweichung),
   außer Netto, Steuer und Brutto stehen im gelesenen Teil und gehen auf (eine Seite Rechnung mit Bedingungen dahinter). Das gilt nur für den Assistenten;
   die zweite Prüfung gilt für jede Rechnung mit Positionen, deren Summe nicht gelesen ist.
