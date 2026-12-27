@@ -445,9 +445,12 @@ public sealed class PeriodReviewTests(TaxFactory app)
         Assert.NotEqual(lost.First, second.First);
         await ConfirmAsync(admin, "Auch auf der Platte", second);
         await ConfirmAsync(admin, "Zweimal gedr\u00fcckt", second);
+
+        // one line for a document, whatever it lost; each of the two files keeps the reason it was given first
         var settled = await JuneAsync();
-        Assert.Equal((true, 2), (settled.Passed, settled.Confirmed));
-        Assert.Equal(["Auch auf der Platte", "Platte defekt"], settled.Items.Select(i => i.Reason).Order(StringComparer.Ordinal));
+        Assert.Equal((true, 1), (settled.Passed, settled.Confirmed));
+        var reasons = await ConfirmAsync(admin, "x", lost, second);
+        Assert.Equal(["Platte defekt", "Auch auf der Platte"], reasons.Select(r => r.Reason));
 
         async Task<IntegrityFindingDto> JuneAsync() =>
             Point(await app.AsAsync(admin, sp => sp.GetRequiredService<IntegrityService>().CheckAsync(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))), IntegrityCodes.Papers);
