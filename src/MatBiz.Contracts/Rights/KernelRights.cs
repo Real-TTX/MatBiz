@@ -47,4 +47,13 @@ public static class KernelRights
 
     /// <summary>"Exportieren": the sources of the modules as CSV (<c>/transfer/export</c>, <c>GET /api/apps/v1/transfer/exports/{type}</c>; K-21), always with the right of the source.</summary>
     public const string TransferExport = "kernel.transfer.export";
+
+    /// <summary>Connect the company with MatPaper and end it (<c>/Settings/Connections/MatPaper</c>; C-07). The connections of the installation stay with its administrators.</summary>
+    public const string ConnectionsManage = "kernel.connections.manage";
+
+    /// <summary>See what was filed in MatPaper and the receipts fetched from there (<c>GET /api/apps/v1/archive/…</c>; C-07).</summary>
+    public const string ArchiveRead = "kernel.archive.read";
+
+    /// <summary>File again or afterwards, fetch receipts and decide about them (<c>/api/apps/v1/archive/…</c>; C-07).</summary>
+    public const string ArchiveManage = "kernel.archive.manage";
 }
