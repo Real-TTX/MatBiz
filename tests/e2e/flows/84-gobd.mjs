@@ -1,0 +1,168 @@
+// Closing months and the tax audit (S-03): the check of the next month, its closing, an invoice dated in it that can no longer be issued, the chain of the closed months, the procedure documentation with what the company
+// adds, and the export for an auditor with its manifest. The view of 1360 px closes; the one of 390 px reads the same pages and exports again.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+
+/** The README pictures of this flow (shots.mjs). */
+export const shots = [
+  { name: 'tax-locks', path: '/tax/Locks', width: 1360 },
+  { name: 'tax-locks-phone', path: '/tax/Locks', width: 390 },
+];
+
+export default async function gobd({ page, base, view, check, shot, noOverflow, look }) {
+  const go = target => Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), typeof target === 'string' ? page.click(target) : target.click()]);
+  const fits = async name => {
+    check(await noOverflow(page), `${name} fits ${view.width} px`);
+    check(await page.locator('table input:not([type="hidden"])').count() === 0, `${name}: nothing is typed inside a table`);
+  };
+  const open = async path => {
+    const response = await page.goto(base + path, { waitUntil: 'networkidle' });
+    check(response?.status() === 200, `${path} answers 200 (${response?.status()})`);
+    await fits(path);
+  };
+  const picture = async (name, selector) => {
+    await page.evaluate(sel => {
+      document.activeElement?.blur();
+      document.querySelectorAll('.mat-toast').forEach(toast => toast.remove());
+      if (sel) document.querySelector(sel).scrollIntoView({ block: 'start' });
+      else window.scrollTo(0, 0);
+    }, selector ?? null);
+    await shot(name);
+  };
+  const phone = view.width < 720;
+
+  if (!phone) {
+    // the draft is written before its month is closed
+    await open('/tax/Locks');
+    check((await look(page)) === 'airy', 'the page has the look of the app');
+    const month = await page.getAttribute('#tax-lock-next', 'data-month');
+    check(/^\d{4}-\d{2}$/.test(month ?? ''), `the next month to close is named (${month})`);
+    check(await page.locator('#tax-lock-form').count() === 0, 'nothing is closed before the check');
+    await picture('locks-start');
+    const draft = await draftIn(page, base, month);
+    check(draft.ok, `a draft dated in ${month} is written (${draft.status} ${draft.text})`);
+
+    await open('/tax/Locks');
+    await go('#tax-lock-check button');
+    await fits('the checked month');
+    const points = await page.locator('#tax-lock-next [data-check]').evaluateAll(rows => rows.map(r => [r.dataset.check, r.dataset.passed]));
+    check(JSON.stringify(points) === JSON.stringify([['numbers', 'true'], ['hashes', 'true'], ['papers', 'true'], ['cases', 'true'], ['drafts', 'false']]), `the check names every point, the draft too (${JSON.stringify(points)})`);
+    await picture('locks-checked');
+    await page.click('#tax-lock-form button');
+    await page.waitForSelector('dialog[open] button[value="ok"]');
+    await shot('locks-confirm');
+    await go('dialog[open] button[value="ok"]');
+    check(await page.getAttribute('#tax-locked-until', 'data-until') === month, `${month} is closed`);
+    check(await page.locator(`[data-lock="${month}"]`).count() === 1, 'it stands in the list');
+
+    // the invoice dated in it can no longer be issued
+    const refused = await post(page, base, `/api/apps/v1/invoicing/invoices/${draft.id}/actions/issue`, { revision: draft.revision });
+    check(refused.status >= 400 && refused.text.includes('period_locked'), `the invoice of the closed month is refused (${refused.status})`);
+    await open(`/invoicing/invoices/Details?id=${draft.id}`);
+    await picture('locked-invoice');
+
+    await open('/tax/Locks');
+    await go('#tax-lock-verify-run');
+    check(await page.getAttribute('#tax-lock-verify', 'data-passed') === 'true', 'the closed months are unchanged');
+    await picture('locks');
+  } else {
+    await open('/tax/Locks?verify=true');
+    check(await page.locator('[data-lock]').count() > 0, 'the closed months are there on the phone');
+    await picture('locks');
+  }
+
+  // the return says it too
+  const closed = await page.getAttribute('#tax-locked-until', 'data-until');
+  await open(`/tax?period=${closed}&check=true`);
+  check(await page.getAttribute('#tax-lock', 'data-closed') === 'true', 'the return says that its month is closed');
+  check(await page.getAttribute('#tax-check [data-check="hashes"]', 'data-passed') === 'true', 'the check of the return knows the hashes');
+  await picture('return', '#tax-check');
+
+  await open('/tax/Retention');
+  check(await page.locator('#retention-rules [data-rule]').count() === 3 && await page.locator('#retention-years [data-year]').count() > 0, 'the periods and the years are there');
+  await picture('retention');
+
+  // the procedure documentation
+  await open('/tax/AuditExport');
+  await go('#tax-procedure-open');
+  await fits('the procedure documentation');
+  if (!phone) {
+    check(await page.getAttribute('#procedure-control', 'data-missing') === 'true', 'it says what the company has to add');
+    await go('#procedure-control [data-section-edit]');
+    await fits('the form of a section');
+    await page.fill('[name="Text"]', 'Die Buchhaltung pr\u00fcft jede Rechnung.\nDie Gesch\u00e4ftsf\u00fchrung schreibt den Monat fest.');
+    await picture('procedure-text');
+    await go('#procedure-text button[type="submit"]');
+    check(await page.getAttribute('#procedure-control', 'data-missing') === 'false', 'the addition is in it');
+  }
+  const before = Number(await page.getAttribute('#procedure-current', 'data-version'));
+  await go('#procedure-generate button');
+  check(Number(await page.getAttribute('#procedure-current', 'data-version')) === before + 1, 'a version is made');
+  await picture('procedure');
+  await picture('procedure-roles', '#procedure-roles');
+  const pdf = await download(page, '[data-version-file] >> nth=0');
+  check(pdf.subarray(0, 5).toString() === '%PDF-', 'the version is a PDF');
+  check(crypto.createHash('sha256').update(pdf).digest('hex') === await page.locator('[data-sha256]').first().getAttribute('data-sha256'), 'its hash is the one that is noted');
+
+  // the export for an auditor
+  await open('/tax/AuditExport');
+  if (!phone && await page.locator('#audit-role button').count() === 1) {
+    await go('#audit-role button');
+    check(await page.locator('#audit-role').count() === 0, 'the role for the auditor is made once');
+  }
+  const [year, number] = closed.split('-').map(Number);
+  await page.fill('[name="From"]', `${closed}-01`);
+  await page.fill('[name="To"]', new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10));
+  await picture('audit-form');
+  await go('#audit-export button[type="submit"]');
+  await fits('the exports');
+  for (let i = 0; i < 60 && await page.locator('[data-export]').first().getAttribute('data-state') !== 'Done'; i++) {
+    await page.waitForTimeout(1000);
+    await page.goto(base + '/tax/AuditExport', { waitUntil: 'networkidle' });
+  }
+  check(await page.locator('[data-export]').first().getAttribute('data-state') === 'Done', 'the export is written in the background');
+  await picture('audit');
+  const files = unzip(await download(page, '[data-export-file] >> nth=0'));
+  const manifest = files.get('sha256.txt').toString('utf8').trim().split('\n').map(line => [line.slice(66), line.slice(0, 64)]);
+  check(manifest.length === files.size - 1 && manifest.every(([name, hash]) => crypto.createHash('sha256').update(files.get(name)).digest('hex') === hash), `the list has the hash of every file (${files.size})`);
+  check(files.has('README.txt') && files.has('data/documents.csv') && [...files.keys()].some(name => name.startsWith('documents/') && name.endsWith('.pdf')) && [...files.keys()].some(name => name.startsWith('procedure/')), 'tables, papers, description and documentation are in it');
+}
+
+async function post(page, base, path, body) {
+  return page.evaluate(async ([url, data]) => {
+    const answer = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    return { status: answer.status, ok: answer.ok, text: await answer.text() };
+  }, [base + path, body]);
+}
+
+/** A draft of an invoice dated in the month. */
+async function draftIn(page, base, month) {
+  const contacts = await page.evaluate(async url => (await (await fetch(url)).json()).items, base + '/api/apps/v1/contacts?pageSize=50');
+  const customer = contacts.find(c => c.isCustomer) ?? contacts[0];
+  const answer = await post(page, base, '/api/apps/v1/invoicing/invoices', {
+    contactId: customer.id, documentDate: `${month}-10`, supplyDate: `${month}-10`, eInvoiceFormat: 'None', lines: [{ kind: 'Item', name: 'Beratung', quantity: 1, unit: 'Std.', unitPrice: 90, rateClass: 'standard' }],
+  });
+  const dto = answer.ok ? JSON.parse(answer.text) : {};
+  return { ok: answer.ok, status: answer.status, text: answer.ok ? '' : answer.text.slice(0, 300), id: dto.id, revision: dto.revision };
+}
+
+async function download(page, selector) {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)]);
+  return fs.readFileSync(await file.path());
+}
+
+/** The files of a ZIP, from its directory at the end. */
+function unzip(bytes) {
+  const files = new Map();
+  const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  let at = bytes.readUInt32LE(end + 16);
+  for (let i = bytes.readUInt16LE(end + 10); i > 0; i--) {
+    const [method, size, name, extra, comment, local] = [bytes.readUInt16LE(at + 10), bytes.readUInt32LE(at + 20), bytes.readUInt16LE(at + 28), bytes.readUInt16LE(at + 30), bytes.readUInt16LE(at + 32), bytes.readUInt32LE(at + 42)];
+    const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+    const content = bytes.subarray(start, start + size);
+    files.set(bytes.subarray(at + 46, at + 46 + name).toString('utf8'), method === 0 ? content : zlib.inflateRawSync(content));
+    at += 46 + name + extra + comment;
+  }
+  return files;
+}

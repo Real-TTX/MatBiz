@@ -50,6 +50,28 @@ public sealed class LetterTests
     }
 
     [Fact]
+    public void A_letter_can_have_sections_with_tables_of_their_own()
+    {
+        var rows = Enumerable.Range(1, 80).Select(i => (IReadOnlyList<string>)[$"Recht {i:000}", "Buchhaltung"]).ToList();
+        var letter = Letter() with
+        {
+            Sections =
+            [
+                new PrintSection("1. Firma", "Die Firma f\u00fchrt ihre B\u00fccher selbst.", []),
+                new PrintSection("2. Rollen", null, [new PrintSectionTable([new PrintLetterColumn("Recht"), new PrintLetterColumn("Rolle")], rows)], "Mara Klang vergibt sie."),
+            ],
+        };
+        using var document = PdfDocument.Open(LetterPdf.Render(letter, Samples.Stationery()));
+        var pages = document.GetPages().Select(p => string.Join(' ', p.GetWords().Select(w => w.Text))).ToList();
+        Assert.True(pages.Count > 2);
+        Assert.All(rows, r => Assert.Single(pages, p => p.Contains(r[0], StringComparison.Ordinal)));
+        Assert.Contains("Recht Rolle", pages[^1], StringComparison.Ordinal);
+        Assert.Contains("Mara Klang vergibt sie.", pages[^1], StringComparison.Ordinal);
+        Assert.Contains("selbst.", string.Join(' ', pages), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => LetterPdf.Render(Letter() with { Sections = [new PrintSection("x", null, [new PrintSectionTable([], [["zu viel"]])])] }, Samples.Stationery()));
+    }
+
+    [Fact]
     public void A_letter_without_a_table_is_a_letter()
     {
         var text = Samples.Text(LetterPdf.Render(Letter() with { Columns = [], Rows = [], Sums = [] }, Samples.Stationery()));
