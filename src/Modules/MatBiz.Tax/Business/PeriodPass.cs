@@ -170,7 +170,8 @@ internal sealed class PeriodPass(TaxScope scope)
                 : null;
         }
 
-        if (OriginalOf(document) is not var (id, hash) || id == Guid.Empty)
+        var (id, hash) = OriginalOf(document);
+        if (id == Guid.Empty)
         {
             return null;
         }

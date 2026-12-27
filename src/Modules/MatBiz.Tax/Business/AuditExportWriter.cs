@@ -182,7 +182,8 @@ internal sealed class AuditExportWriter(TaxScope scope, IntegrityService integri
             await table.AddAsync(ct, d.Id, number, paper.Kind, name, paper.Sha256, now, now == paper.Sha256);
         }
 
-        if (PeriodPass.OriginalOf(d) is not var (id, hash) || id == Guid.Empty)
+        var (id, hash) = PeriodPass.OriginalOf(d);
+        if (id == Guid.Empty)
         {
             return;
         }

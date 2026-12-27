@@ -3,6 +3,7 @@ using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Tax;
 using MatBiz.Contracts.Todos;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
@@ -17,6 +18,7 @@ using MatBiz.Tests.Support;
 using MatBiz.Tests.Used;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
 using static MatBiz.Tests.Tax.TaxFactory;
 
 namespace MatBiz.Tests.Tax;
@@ -43,7 +45,7 @@ public sealed class PeriodLockTests(TaxFactory app)
 
         // the draft says so before anybody tries, and the issue is refused
         var seen = await app.GetAsync(admin, draft.Id);
-        Assert.Contains(seen.Problems, p => p.Code == PeriodGuard.Locked && p.Blocks);
+        Assert.Contains(seen.Problems, p => p.Code == PeriodGuard.Locked && p.Blocking);
         var refused = await Assert.ThrowsAsync<DocumentProblemsException>(() => app.IssueAsync(admin, seen));
         Assert.Contains(refused.Problems, p => p.Code == PeriodGuard.Locked);
         Assert.Null((await app.GetAsync(admin, draft.Id)).Number);
@@ -81,8 +83,8 @@ public sealed class PeriodLockTests(TaxFactory app)
         var (_, admin, contact) = await StartAsync();
         await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
         await app.LockAsync(admin, PeriodKit.May);
-        var item = await app.AsAsync(admin, async sp => (await sp.GetRequiredService<Items.Business.ItemService>().CreateAsync(new Contracts.Items.ItemInput { Name = "Verst\u00e4rker", SalesPrice = 10m, TracksStock = true })).Id);
-        Task BookAsync(DateOnly day) => app.AsAsync(admin, sp => sp.GetRequiredService<Stock.Business.StockService>().BookAsync(new Contracts.Stock.BookingInput { ItemId = item, Quantity = 1m, MovementDate = day }));
+        var item = await app.AsAsync(admin, async sp => (await sp.GetRequiredService<MatBiz.Items.Business.ItemService>().CreateAsync(new Contracts.Items.ItemInput { Name = "Verst\u00e4rker", SalesPrice = 10m, TracksStock = true })).Id);
+        Task BookAsync(DateOnly day) => app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Stock.Business.StockService>().BookAsync(new Contracts.Stock.BookingInput { ItemId = item, Quantity = 1m, MovementDate = day }));
         var refused = await Assert.ThrowsAsync<Contracts.BizException>(() => BookAsync(InMay(31)));
         Assert.Equal(("period_locked", "MovementDate"), (refused.Code, refused.Field));
         await BookAsync(new DateOnly(2026, 6, 1));
@@ -126,7 +128,7 @@ public sealed class PeriodLockTests(TaxFactory app)
         Assert.Equal([5, 4, 3], (await app.LocksAsync(admin, l => l.ListAsync(2026))).Select(l => l.Month));
 
         // neither changed nor deleted, whoever tries
-        foreach (var change in new Action<TaxDbContext, Models.PeriodLock>[] { (_, l) => l.Gross = 1m, (db, l) => db.Remove(l) })
+        foreach (var change in new Action<TaxDbContext, MatBiz.Tax.Models.PeriodLock>[] { (_, l) => l.Gross = 1m, (db, l) => db.Remove(l) })
         {
             await Assert.ThrowsAnyAsync<Exception>(() => app.AsAsync(admin, async sp =>
             {
@@ -268,7 +270,7 @@ public sealed class PeriodLockTests(TaxFactory app)
 
         async Task<List<TodoDto>> PointsAsync(BizActor actor)
         {
-            await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<TodoService>().RefreshAsync());
+            await app.Services.GetRequiredService<TodoRefresher>().RefreshAsync(company);
             return [.. (await app.AsAsync(actor, sp => sp.GetRequiredService<TodoService>().ListAsync(new TodoQuery()))).Items.Where(t => t.Kind == PeriodLockTodoSource.Kind)];
         }
     }

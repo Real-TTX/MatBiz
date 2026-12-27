@@ -18,6 +18,7 @@ using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
 using static MatBiz.Tests.Tax.TaxFactory;
 
 namespace MatBiz.Tests.Tax;
@@ -266,9 +267,11 @@ public sealed class AuditExportTests(TaxFactory app)
             var columns = await db.Database.SqlQueryRaw<string>(
                 "SELECT column_name::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'kernel' AND table_name = 'Document' AND column_name NOT IN ('Id', 'AppId', 'Number', 'NumberCounter')").ToListAsync();
             var list = string.Join(", ", columns.Select(c => "\"" + c + "\""));
+#pragma warning disable EF1003 // the names of the columns, no input
             await db.Database.ExecuteSqlRawAsync(
                 "INSERT INTO kernel.\"Document\" (\"AppId\", \"Number\", \"NumberCounter\", " + list + ") SELECT gen_random_uuid(), 'M-' || n, 100000 + n, " + list
                 + " FROM kernel.\"Document\", generate_series(1, 249) n WHERE \"AppId\" = {0}", invoice.Id);
+#pragma warning restore EF1003
         });
         app.Queries.Take();
         var export = await app.ExportMayAsync(company, admin);
@@ -363,7 +366,8 @@ public sealed class AuditExportTests(TaxFactory app)
         }
 
         using var reader = app.ClientAs(TestActors.Person(company, TaxModule.Read));
-        Assert.Equal([true, true, false, false, false], await Task.WhenAll(pages.Select(async p => (await reader.GetAsync(p)).StatusCode == HttpStatusCode.OK)));
+        var opened = await Task.WhenAll(pages.Select(async p => (await reader.GetAsync(p)).StatusCode == HttpStatusCode.OK));
+        Assert.Equal([true, true, false, false, false], opened);
 
         // who only reads the tax sees which months are closed, and no button
         var locks = await reader.GetStringAsync("/tax/Locks");

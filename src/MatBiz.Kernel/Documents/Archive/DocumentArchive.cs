@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.People;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Tax.Reporting;
@@ -221,7 +222,7 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         }
 
         var issuers = rows.Select(r => r.IssuedBy).OfType<long>().Distinct().ToList();
-        var names = issuers.Count == 0 ? [] : (await people.FindAsync(issuers, ct)).ToDictionary(p => p.Id, p => p.Name);
+        var names = issuers.Count == 0 ? [] : (await people.FindAsync(issuers, ct)).ToDictionary(p => p.PersonId, p => p.Name);
         return new Beside(papers, sources, history, names);
     }
 

@@ -58,28 +58,28 @@
     }
 </div>
 <div class="mat-stack mat-section" id="procedure-sections">
-        @foreach (var (section, index) in Model.Sections.Select((s, i) => (s, i + 1)))
+        @foreach (var (part, index) in Model.Sections.Select((s, i) => (s, i + 1)))
         {
-            <section class="mat-card mat-anchor" id="procedure-@section.Key" data-section="@section.Key" data-missing="@(section.Missing is null ? "false" : "true")">
+            <section class="mat-card mat-anchor" id="procedure-@part.Key" data-section="@part.Key" data-missing="@(part.Missing is null ? "false" : "true")">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title mat-flex-grow">@index. @section.Title</h2>
+                    <h2 class="mat-card__title mat-flex-grow">@index. @part.Title</h2>
                     @if (manage)
                     {
-                        <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@TaxView.ProcedureTextPage?section=@section.Key" data-section-edit>@UiHtml.Icon("edit")<span>@L[section.OwnText is null ? "tax.Procedure.Add" : "tax.Procedure.Change"]</span></a>
+                        <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@TaxView.ProcedureTextPage?section=@part.Key" data-section-edit>@UiHtml.Icon("edit")<span>@L[part.OwnText is null ? "tax.Procedure.Add" : "tax.Procedure.Change"]</span></a>
                     }
                 </div>
-                @if (section.Paragraphs.Count > 0 || section.OwnText is not null || section.Missing is not null)
+                @if (part.Paragraphs.Count > 0 || part.OwnText is not null || part.Missing is not null)
                 {
                     <div class="mat-card__body mat-stack">
-                        @foreach (var paragraph in section.Paragraphs)
+                        @foreach (var paragraph in part.Paragraphs)
                         {
                             <p>@paragraph</p>
                         }
-                        @if (section.Missing is { } missing)
+                        @if (part.Missing is { } missing)
                         {
                             <p class="mat-muted" data-missing-text>@missing</p>
                         }
-                        @if (section.OwnText is { } own)
+                        @if (part.OwnText is { } own)
                         {
                             <div class="mat-stack" data-own-text>
                                 @foreach (var line in own.Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -90,9 +90,9 @@
                         }
                     </div>
                 }
-                @foreach (var table in section.Tables)
+                @foreach (var table in part.Tables)
                 {
-                    <mat-table caption="@section.Title">
+                    <mat-table caption="@part.Title">
                         <thead><tr>@foreach (var column in table.Columns) { <th scope="col">@column</th> }</tr></thead>
                         <tbody>
                             @foreach (var row in table.Rows)

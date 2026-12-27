@@ -7,6 +7,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Kernel.Documents;
 
