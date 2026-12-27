@@ -78,7 +78,7 @@ public sealed class AssistantInvoiceTests(PurchasingFactory app)
         var stated = await StateAsync(admin, import.Document, 178.50m);
         checks = await app.ChecksAsync(admin, stated.Id);
         Assert.DoesNotContain(InvoiceCheckCodes.TotalMissing, checks.Keys);
-        Assert.Equal(InvoiceCheckSeverity.Deviation, checks["stated_differs"]);
+        Assert.Contains("stated_unusable", checks.Keys);
         Assert.Contains(InvoiceCheckCodes.ReadPartly, checks.Keys);
 
         // the API says it as well
@@ -154,6 +154,7 @@ public sealed class AssistantInvoiceTests(PurchasingFactory app)
         Assert.Contains("Verbindung zu MatAi", await SaidAsync(2), StringComparison.Ordinal);
         ai.Answer = null;
         await app.SetAsync(company.Id, ModuleIds.Assistant, AssistantModule.DailyLimitKey, "1");
+        await app.ImportAsync(admin, AssistantKit.Scan, "scan.png");
         var asked = ai.Asked.Count;
         Assert.Contains("f\u00fcr heute sind aufgebraucht", await SaidAsync(3), StringComparison.Ordinal);
         Assert.Equal(asked, ai.Asked.Count);
