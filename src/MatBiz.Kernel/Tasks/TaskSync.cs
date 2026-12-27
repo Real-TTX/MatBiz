@@ -559,7 +559,7 @@ internal sealed class TaskPhrases(string language, string? publicUrl, IReadOnlyL
     {
         var kind = todo.RecordType is null ? null : kinds.FirstOrDefault(k => k.Type == todo.RecordType);
         var title = todo.RecordType is not null && kind is not { IsPersonal: false }
-            ? Text.In(language, "tasks.Neutral", kind is null ? "MatBiz" : Text.In(language, kind.LabelKey))
+            ? kind is null ? Text.In(language, "tasks.Neutral.Unknown") : Text.In(language, "tasks.Neutral", Text.In(language, kind.LabelKey))
             : TaskWords.Clean(TodoService.TitleOf(todo, language), TaskLink.TitleLength);
         return title ?? "MatBiz";
     }

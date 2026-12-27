@@ -311,6 +311,10 @@ public sealed partial class FormCompanyTests(BizFactory app)
             Assert.True(FormCompanyGuard.Checks(new PageActionDescriptor { ViewEnginePath = "/Settings/Connections/" + name }, EndpointMetadataCollection.Empty));
         }
 
+        // but every company has its own MatDo (C-08)
+        Assert.Contains(pages, p => p.ViewEnginePath == "/Settings/Connections/MatDo");
+        Assert.True(FormCompanyGuard.Checks(new PageActionDescriptor { ViewEnginePath = "/Settings/Connections/MatDo" }, EndpointMetadataCollection.Empty));
+
         // a module's page is always checked, whatever its name
         Assert.True(FormCompanyGuard.Checks(new PageActionDescriptor { AreaName = "sample", ViewEnginePath = "/Account/Index" }, EndpointMetadataCollection.Empty));
 
