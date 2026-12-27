@@ -151,9 +151,12 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
 
     // another project: the open tasks move
     await go('#tasks-other-project');
-    check((await page.locator('#tasks-choose option').allTextContents()).map(t => t.trim()).join() === 'Büro (Team Klang),MatBiz,Neues Projekt', 'the projects to choose from');
     await picture('project');
-    await page.selectOption('[name="ProjectId"]', '9');
+    await page.click('#tasks-choose .mat-picker__trigger');
+    const panel = page.locator('.mat-picker__panel:not([hidden])');
+    const names = (await panel.locator('.mat-picker__option:not([hidden]) .mat-picker__name').allTextContents()).map(t => t.trim()).join();
+    check(names === 'Büro (Team Klang),MatBiz,Neues Projekt', `the projects to choose from (${names})`);
+    await panel.locator('.mat-picker__option:not([hidden])', { hasText: 'Büro' }).click();
     await go('#tasks-project-save');
     check((await text('#tasks-project')) === 'Büro (Team Klang)', 'the project is another one');
     await until('the task moved', () => task.projectId === '9');

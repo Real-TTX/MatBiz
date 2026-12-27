@@ -269,7 +269,7 @@ public sealed class TaskConnectionTests(BizFactory app)
         Assert.Empty(matDo.Tasks);
         using var client = app.ClientAs(office.Admin);
         var html = await client.AssertPageAsync(TaskKit.Page);
-        Assert.Contains($"value=\"{mine.Id}\"", Assert.Single(Regex.Matches(html, "<option[^>]*>"), o => o.Value.Contains("selected", StringComparison.Ordinal)).Value, StringComparison.Ordinal);
+        Assert.Contains($"value=\"{mine.Id}\"", Assert.Single(Regex.Matches(html, "<input[^>]*name=\"ProjectId\"[^>]*>")).Value, StringComparison.Ordinal);
         Assert.Contains("Büro (Team Klang)", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Altes", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Eingang", html, StringComparison.Ordinal);
