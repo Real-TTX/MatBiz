@@ -140,3 +140,34 @@ Schema `kernel`, beide Entitäten `internal`, Spalten nach ARCHITECTURE 5.1.
   (Festschreibung, S-03); eine Kopie in MatPaper ändert daran nichts und wird nirgends als Archiv im rechtlichen Sinn bezeichnet.
 - Wörter: `Matthix.Apps/docs/CONNECTIONS.md` führt „Ablage" nicht mehr als Namen für einen Ort. In der Oberfläche steht das Verb
   („In MatPaper ablegen", „abgelegt"), die Karte heißt „MatPaper", die Knöpfe „Verbinden", „Prüfen", „Trennen".
+
+## Umsetzung
+
+**Verbindung.** Je Firma, Recht `kernel.connections.manage`; die Karte zeigt die Firma, in der der Administrator gerade arbeitet, und dieselbe Seite steht für alle mit dem Recht
+unter den Einstellungen der Firma. Adresse und Schlüssel werden aus einem Lesevorgang genommen, ein Schlüssel trifft also nie eine andere Adresse. Eine andere Adresse verlangt den
+Schlüssel neu; einer Umleitung folgt der Client nicht. „Prüfen" merkt sich Person, Schlüsselname, Schreibrecht, Dokumentarten und Speicherorte; eine neue Adresse oder ein neuer
+Schlüssel vergisst das und versucht wartende und an der Verbindung gescheiterte Aufträge gleich. `AddConnectionCheck(id, perCompany: true)` hält das Ergebnis einer Prüfung je Firma.
+`FormCompanyGuard.WithCompany` nimmt die Seiten von MatPaper von der Regel aus, dass Verbindungen zu keiner Firma gehören.
+
+**Einmal ablegen.** Ein Auftrag je Beleg und Datei (eindeutig in der Datenbank). Ein Arbeiter nimmt ihn in einem Befehl für zehn Minuten an sich (`LeaseUntil`), ein Upload dauert
+höchstens drei. Ging die Antwort verloren oder starb der Prozess, schickt der nächste Versuch dieselben Bytes; MatPaper erkennt sie am Hash und nennt die Nummer (`duplicate`).
+Modul aus, Verbindung getrennt, Ablegen aus: Der Auftrag wartet, ohne dass ein Versuch zählt. Was vorübergehen kann, wird zehnmal mit wachsender Pause versucht; was MatPaper mit
+eigenen Worten ablehnt, endet gleich mit diesen Worten. Vor dem Senden wird der Hash der abgelegten Datei nachgerechnet.
+
+**Belege holen.** Erst die ganze Liste, dann die Dateien; passt die Liste nicht zusammen, wird sie noch einmal gelesen, danach ändert der Lauf nichts. Was MatBiz selbst abgelegt hat,
+trägt dasselbe Schlagwort und kommt nie als Beleg zurück (Nummer oder Hash). Von einer XRechnung kommt das XML, denn die Datei in MatPaper ist nur ein Bild davon. „Geändert" wird
+ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert haben; nur ein neuer Titel wird still übernommen. „Nicht mehr da" merkt sich den Zustand davor.
+
+**Abweichungen vom Text oben.**
+
+- `PaperReceipt` ist eindeutig je `CompanyId`, `Server`, `RemoteId`: Eine andere MatPaper zählt von vorn. Dieselbe MatPaper unter neuer Adresse behält ihre Belege (Nummer und Hash gleich).
+- Kein `changedSince`: Nur die ganze Liste sagt, was nicht mehr da ist.
+- „Bisherige Belege ablegen" hat eine kleine eigene Seite (`…/MatPaper/Backfill`) für den Zeitraum, höchstens ein Jahr auf einmal.
+- Der Test-MatPaper ist ein kleiner Webserver im Testprozess statt eines `HttpMessageHandler`: So gelten auch die Regeln des echten Clients (Umleitung, Zeit, Größe).
+- `purchasing` setzt `IReceiptTaker` um (`ReceiptTaker`, über `IncomingInvoiceService.ImportAsync`). Die Fakten aus MatPaper gehen nicht in den Entwurf, der eigene Leser entscheidet.
+- Fehlt die Dokumentart und ist der Schlüssel nicht der eines Administrators, sagt das die Seite schon nach „Prüfen".
+
+**Offen.** MatPaper legt jeden Upload in den Eingang der Person des Schlüssels; das lässt sich nur dort ändern (`docs/proposals/capability-documents-archive.md`). An einer echten
+MatPaper ist nichts geprüft. Der Eintrag im Verlauf wird nach dem Abschluss des Auftrags geschrieben (`IAuditLog` hat eine eigene Verbindung): Stirbt der Prozess genau dazwischen, fehlt er.
+
+**Wunsch für CLAUDE.md.** „Eine Verbindung je Firma: `AddConnectionCheck(id, perCompany: true)`, eigene Seite mit `[RequireRight]`, Eintrag in `FormCompanyGuard.WithCompany`."
