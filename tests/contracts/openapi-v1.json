@@ -18042,6 +18042,585 @@
         }
       }
     },
+    "/api/apps/v1/tax/locks": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxLocks",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PeriodLockDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxLocks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodLockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodLockDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/locks/next": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxLocksNext",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextPeriodDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/locks/verify": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxLocksVerify",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockVerificationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/integrity": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxIntegrity",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxIntegrity",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfIntegrityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/integrity/confirmations": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxIntegrityConfirmations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrityConfirmInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrityConfirmationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxIntegrityConfirmations",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrityConfirmationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/retention": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxRetention",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedure",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProcedureSectionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/texts/{section}": {
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.putTaxProcedureTextsBySection",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcedureTextInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/versions": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedureVersions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProcedureVersionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxProcedureVersions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProcedureVersionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureVersionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/procedure/versions/{id}/file": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxProcedureVersionsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/audit-exports": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxAuditExports",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfAuditExportDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.postTaxAuditExports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditExportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/audit-exports/{id}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxAuditExportsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/tax/audit-exports/{id}/file": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "operationId": "tax.getTaxAuditExportsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/assistant/status": {
       "get": {
         "tags": [
@@ -22945,6 +23524,134 @@
         },
         "description": "How the assistant stands for the one who asks (\u0060GET assistant/status\u0060)."
       },
+      "AuditExportDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AuditExportState"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it holds; while it runs, how many are written.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many files are in the ZIP.",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The SHA-256 of the ZIP, lower case hex."
+          },
+          "hasFindings": {
+            "type": "boolean",
+            "description": "Whether the check of the period found something; the export says what."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed, as a sentence."
+          }
+        },
+        "description": "An export for an auditor (S-03)."
+      },
+      "AuditExportInput": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day; at most a year after the first.",
+            "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the export gets: the same call again gives the same export. Null: a new one.",
+            "format": "uuid"
+          }
+        },
+        "description": "What to export for an auditor."
+      },
+      "AuditExportState": {
+        "enum": [
+          "Waiting",
+          "Running",
+          "Done",
+          "Failed"
+        ],
+        "description": "Where an export for an auditor stands."
+      },
       "AutoMatchDto": {
         "required": [
           "checked",
@@ -23378,6 +24085,14 @@
           "canCredit": {
             "type": "boolean",
             "description": "Whether the rest may stay as a credit of the customer: only of money that came in for invoices to one customer."
+          },
+          "bookedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it would be booked on when the month of the movement is closed; null when that is the day of the movement.",
+            "format": "date"
           }
         },
         "description": "What a movement would settle of the items a person chose: a proposal, nothing is booked."
@@ -31022,6 +31737,323 @@
         },
         "description": "A holiday to add or to rename."
       },
+      "IntegrityConfirmationDto": {
+        "required": [
+          "id",
+          "code",
+          "detail",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The point (IntegrityCodes)."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What was found, as in string IntegrityConfirmItem.Detail."
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The document it was found at.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "The day that document was booked.",
+            "format": "date"
+          },
+          "numberRange": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number range and the period of its counter; null for a file."
+          },
+          "numberPeriod": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "first": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "last": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many numbers are missing; 1 for everything else.",
+            "format": "int64"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The file that is missing: \u0060PDF\u0060, \u0060XML\u0060 or the id of the original; null for numbers."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A confirmed finding. It is kept and never changes; another gap needs another one."
+      },
+      "IntegrityConfirmInput": {
+        "required": [
+          "items",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityConfirmItem"
+            },
+            "description": "What is confirmed (at most 40)."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is so; the auditor reads it."
+          }
+        },
+        "description": "Confirms findings nobody can heal any more: missing numbers and lost files. A document that was changed is never confirmed."
+      },
+      "IntegrityConfirmItem": {
+        "required": [
+          "documentId",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The document it was found at.",
+            "format": "uuid"
+          },
+          "detail": {
+            "type": "string",
+            "description": "\u0060gap\u0060, \u0060order\u0060, \u0060no_pdf\u0060, \u0060no_xml\u0060, \u0060no_original\u0060 or \u0060no_scan\u0060 (an attachment)."
+          },
+          "first": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first missing number, or the number out of order; the id of the file for an attachment, null for every other file."
+          },
+          "last": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last one."
+          }
+        },
+        "description": "Exactly what is confirmed."
+      },
+      "IntegrityDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "ranAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ranBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents were checked.",
+            "format": "int32"
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether no point that holds back the closing has a finding."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityFindingDto"
+            }
+          }
+        },
+        "description": "A run of the check of numbers and hashes (S-03)."
+      },
+      "IntegrityFindingDto": {
+        "required": [
+          "code",
+          "passed",
+          "blocks",
+          "title",
+          "count",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What was checked (IntegrityCodes)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether it is fine."
+          },
+          "blocks": {
+            "type": "boolean",
+            "description": "Whether a finding holds back the closing; a draft does not."
+          },
+          "title": {
+            "type": "string",
+            "description": "The result in one short sentence."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many things were found, those somebody confirmed included.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityItemDto"
+            },
+            "description": "The first of them: at most 20 that are open, then at most 20 that were confirmed."
+          },
+          "confirmed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them somebody confirmed: they no longer hold back the closing.",
+            "format": "int32"
+          },
+          "unread": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many files of partners are there but were not read, for there are too many for one check: only their presence is certain. Checking the closed months (LockVerificationDto) reads them all.",
+            "format": "int32"
+          }
+        },
+        "description": "A point of the check with what it found."
+      },
+      "IntegrityItemDto": {
+        "required": [
+          "text",
+          "href"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What it is: a number, a gap, a document."
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of the document; null for none, or for somebody who may not read it."
+          },
+          "confirm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What to send to confirm it (IntegrityConfirmInput); null for what nobody can confirm, and for what is confirmed.",
+                "$ref": "#/components/schemas/IntegrityConfirmItem"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is as it is, as the one who confirmed it wrote; null while it is open."
+          },
+          "confirmedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "Something the check found."
+      },
       "InvoiceBalanceDto": {
         "required": [
           "invoiceId",
@@ -31839,6 +32871,14 @@
           "isReversed": {
             "type": "boolean",
             "description": "It was taken back."
+          },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the bank has booked the money when it is another one than DateOnly ItemBookingDto.Date; null when both are the same.",
+            "format": "date"
           }
         },
         "description": "A booking as it stands at an item."
@@ -32448,6 +33488,111 @@
           }
         },
         "description": "A location to create or change."
+      },
+      "LockVerificationDto": {
+        "type": "object",
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          },
+          "months": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many months are closed.",
+            "format": "int32"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The first month that no longer fits; null when all do.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents the month had when it was closed, and how many it has now.",
+            "format": "int32"
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "filesPassed": {
+            "type": "boolean",
+            "description": "Whether the files of the documents are there and unchanged as well: a result of its own, for the digest is made of the contents of the documents. A missing file somebody confirmed counts as fine."
+          },
+          "filesYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The first month with a missing or changed file; null when there is none.",
+            "format": "int32"
+          },
+          "filesMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "filesCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents of that month it is about.",
+            "format": "int32"
+          },
+          "nextYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The month to go on with when there was more to read than one call takes; null when all months were read.",
+            "format": "int32"
+          },
+          "nextMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Whether the closed months still are what they were."
       },
       "LookupValueInput": {
         "required": [
@@ -33478,6 +34623,58 @@
         },
         "description": "A line of the journal of the stock: never changed, never deleted."
       },
+      "NextPeriodDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isOver": {
+            "type": "boolean",
+            "description": "Whether the month is over: before, nothing can be closed."
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The last check of exactly this month; null when nobody checked it.",
+                "$ref": "#/components/schemas/IntegrityDto"
+              }
+            ]
+          },
+          "isOutdated": {
+            "type": "boolean",
+            "description": "Whether documents were issued in the month after IntegrityDto? NextPeriodDto.Check."
+          },
+          "start": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The document the first closing begins with when it lies more than two years back: a slip of the keyboard in its year is seen before anybody closes a hundred empty months. Null otherwise.",
+                "$ref": "#/components/schemas/PeriodStartDto"
+              }
+            ]
+          }
+        },
+        "description": "The month that would be closed next."
+      },
       "NoteInput": {
         "type": "object",
         "properties": {
@@ -33540,6 +34737,16 @@
               "string"
             ],
             "description": "The counter the range goes on at in the period of today; null leaves the counter as it is.",
+            "format": "int64"
+          },
+          "skipTo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The same as Next once somebody agreed to leave numbers out (S-03): after a document of the range was issued in this period, a jump forward leaves a gap in the numbers for good. Anything\r\nelse is refused with \u0060numbers_gap\u0060.",
             "format": "int64"
           }
         },
@@ -34498,6 +35705,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfAuditExportDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditExportDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfAssetDto": {
         "required": [
           "items",
@@ -34902,6 +36174,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FactDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfIntegrityDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityDto"
             },
             "description": "The rows of this page."
           },
@@ -36985,6 +38322,14 @@
             "type": "string",
             "format": "date"
           },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the bank has booked the money when it is another one than DateOnly PaymentDto.Date; null when both are the same.",
+            "format": "date"
+          },
           "amount": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
@@ -37131,6 +38476,14 @@
           "date": {
             "type": "string",
             "description": "The day the money came in; not after today.",
+            "format": "date"
+          },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the bank has booked the money when its month is closed and the payment is booked on a later DateOnly PaymentInput.Date: cash discount goes by it. Only a module that has the movement of the bank\r\n(IPaymentBooking) names it; null when both are the same.",
             "format": "date"
           },
           "amount": {
@@ -37422,6 +38775,156 @@
           "Custom"
         ],
         "description": "The period of a report."
+      },
+      "PeriodLockDto": {
+        "required": [
+          "id",
+          "digest"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents were issued in it, of every type.",
+            "format": "int32"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the company billed in it (invoices, credit notes, receipts of the till), in string PeriodLockDto.Currency.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "otherCurrency": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many bills in another currency are not in the sums; they are in the count and in the digest.",
+            "format": "int32"
+          },
+          "digest": {
+            "type": "string",
+            "description": "The digest over the hashes of all its documents and the digest of the month before (SHA-256, lower case hex)."
+          },
+          "previousDigest": {
+            "type": "string",
+            "description": "The digest of the month before; empty for the first one."
+          },
+          "lockedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lockedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the one who closed it."
+          }
+        },
+        "description": "A month that is closed for good (S-03). It never changes, and there is no way back."
+      },
+      "PeriodLockInput": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The month (1 to 12).",
+            "format": "int32"
+          }
+        },
+        "description": "Which month to close: the one the person saw, so two who click at once close one month and not two."
+      },
+      "PeriodStartDto": {
+        "required": [
+          "text",
+          "day",
+          "href"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "day": {
+            "type": "string",
+            "description": "The day it was booked.",
+            "format": "date"
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its page; null for somebody who may not read it."
+          }
+        },
+        "description": "The document the first closing begins with."
       },
       "PersonRolesInput": {
         "required": [
@@ -38939,6 +40442,188 @@
           }
         },
         "description": "A document in another price mode (\u0060POST price-mode\u0060)."
+      },
+      "ProcedureSectionDto": {
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its key (\u0060company\u0060, \u0060modules\u0060 \u2026)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What MatBiz says about it, paragraph by paragraph."
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProcedureTableDto"
+            }
+          },
+          "ownText": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the company added; null for nothing."
+          },
+          "missing": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it has to say itself, for MatBiz cannot know it; null when nothing is missing."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision of string? ProcedureSectionDto.OwnText; 0 while there is none.",
+            "format": "int64"
+          }
+        },
+        "description": "A section of the procedure documentation."
+      },
+      "ProcedureTableDto": {
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The headings."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The rows, a value per column."
+          }
+        },
+        "description": "A table of a section."
+      },
+      "ProcedureTextInput": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text; empty takes it away."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision the person saw (long ProcedureSectionDto.Revision).",
+            "format": "int64",
+            "default": 0
+          }
+        },
+        "description": "What the company adds to a section."
+      },
+      "ProcedureVersionDto": {
+        "required": [
+          "id",
+          "fileName",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "The first day it holds; it holds until the day before the next one.",
+            "format": "date"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "description": "A version of the procedure documentation as it was made. It is kept and never changes."
+      },
+      "ProcedureVersionInput": {
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day; today when empty. Not before the one of the last version.",
+            "format": "date"
+          },
+          "after": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the last version the caller knows (0 for none): when there is a newer one, that one is the answer, so a call that comes twice makes one version. Null: always a new one.",
+            "format": "int32"
+          }
+        },
+        "description": "From when on a new version of the documentation holds."
       },
       "ProductionConsumptionDto": {
         "required": [
@@ -42165,6 +43850,123 @@
           }
         },
         "description": "Goods a confirmed order holds. Which order is there only for whoever may read orders (\u0060sales.orders.read\u0060); else its fields are null."
+      },
+      "RetentionDto": {
+        "required": [
+          "years",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetentionYearDto"
+            },
+            "description": "Year by year, the newest first."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetentionRuleDto"
+            },
+            "description": "The rules the days come from."
+          }
+        },
+        "description": "The periods of retention and what they mean for the documents there are."
+      },
+      "RetentionRuleDto": {
+        "required": [
+          "key",
+          "label",
+          "years",
+          "legalYears",
+          "source",
+          "toCheck"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "\u0060vouchers\u0060, \u0060books\u0060 or \u0060letters\u0060."
+          },
+          "label": {
+            "type": "string",
+            "description": "What it is about."
+          },
+          "years": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many years, as the company set them.",
+            "format": "int32"
+          },
+          "legalYears": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many years the law says, as MatBiz knows it.",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where that was read."
+          },
+          "toCheck": {
+            "type": "boolean",
+            "description": "No tax adviser has confirmed it yet."
+          }
+        },
+        "description": "A rule of retention."
+      },
+      "RetentionYearDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "vouchers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Vouchers: bills and receipts, ours and those of partners.",
+            "format": "int32"
+          },
+          "vouchersUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "letters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Letters of trade: quotes, orders, delivery notes.",
+            "format": "int32"
+          },
+          "lettersUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "booksUntil": {
+            "type": "string",
+            "description": "Books and what is needed to understand them: the closed months, the procedure documentation.",
+            "format": "date"
+          }
+        },
+        "description": "How long the documents of a year have to be kept."
       },
       "ReverseInput": {
         "required": [
@@ -46373,6 +48175,14 @@
             "type": "string",
             "format": "date"
           },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the bank has booked the money when it is another one than DateOnly SupplierPaymentDto.Date; null when both are the same.",
+            "format": "date"
+          },
           "amount": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
@@ -46492,6 +48302,14 @@
               "string"
             ],
             "description": "The day the money went; not after today, null for today.",
+            "format": "date"
+          },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the bank has booked the money when its month is closed and the payment is booked on a later DateOnly? SupplierPaymentInput.Date: cash discount goes by it. Only a module that has the movement of the bank\r\n(IPayablesBooking) names it; null when both are the same.",
             "format": "date"
           },
           "amount": {
