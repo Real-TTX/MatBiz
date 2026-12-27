@@ -51,6 +51,9 @@ internal sealed class TrackingScope(IServiceProvider services, TrackingDbContext
 
     public IDocumentTypes Types => services.GetRequiredService<IDocumentTypes>();
 
+    /// <summary>The records of other modules that are no documents, and whom they are for.</summary>
+    public IRecordLinks Records => services.GetRequiredService<IRecordLinks>();
+
     /// <summary>How many days before a best before date people are told, for an item without a number of its own.</summary>
     public int WarnDays => settings.GetInt(TrackingModule.WarnDaysKey, TrackingModule.WarnDaysDefault);
 

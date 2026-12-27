@@ -206,6 +206,11 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
         _places ??= await scope.PlacesAsync(ct);
         var isPlace = movement.Kind == StockMovementKind.Transfer;
         var document = isPlace ? null : await DocumentAsync(movement.DocumentType, movement.DocumentId, ct);
+
+        // a record of another module that is for a contact names it itself
+        var contact = !isPlace && document is null && movement.DocumentId is { } record
+            ? (await scope.Records.ContactsAsync(movement.DocumentType, [record], ct)).GetValueOrDefault(record)
+            : null;
         return new TrackingEntry
         {
             MovementAppId = movement.MovementId,
@@ -218,8 +223,8 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
             DocumentType = isPlace ? null : movement.DocumentType,
             DocumentAppId = isPlace ? null : movement.DocumentId,
             DocumentNumber = isPlace ? null : Short(document?.Number ?? movement.ReferenceLabel, TrackingEntry.LabelLength),
-            ContactAppId = document?.ContactId,
-            ContactName = Short(document?.Contact?.Name, TrackingEntry.NameLength),
+            ContactAppId = document?.ContactId ?? contact?.ContactId,
+            ContactName = Short(document?.Contact?.Name ?? contact?.Name, TrackingEntry.NameLength),
             Booking = movement.Booking,
             MovementDate = movement.MovementDate,
             BookedAt = scope.Now,

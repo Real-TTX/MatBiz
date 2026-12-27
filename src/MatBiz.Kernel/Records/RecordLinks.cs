@@ -27,6 +27,15 @@ public interface IRecordLinks
 
     /// <summary>The kind <paramref name="type"/> while its module is on; null otherwise.</summary>
     RecordTypeDto? TypeOf(string? type);
+
+    /// <summary>Whether records of the kind <paramref name="type"/> are for a contact (<see cref="IRecordContacts"/>), also while their module is off; false for a document.</summary>
+    bool IsForContact(string? type);
+
+    /// <summary>
+    /// The contacts of the records <paramref name="ids"/> of a kind; empty when nobody answers the kind or its module is off. It checks no right: whoever shows them checks
+    /// the one to read the records.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, RecordContact>> ContactsAsync(string? type, IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -73,6 +82,18 @@ internal sealed class RecordSources(IBizHost host, IModules modules, IServicePro
         _sources[key] = found;
         return found;
     }
+
+    /// <summary>Whether a module, on or off, says whom records of <paramref name="type"/> are for.</summary>
+    public bool IsForContact(string? type) => type is not null && modules.AllContributions<RecordContactsDefinition>().Any(d => d.RecordType == type);
+
+    /// <summary>What says whom records of <paramref name="type"/> are for; null when nothing does or its module is off.</summary>
+    public IRecordContacts? ContactsOf(string type) =>
+        modules.Contributions<RecordContactsDefinition>(host.Actor.CompanyId).FirstOrDefault(d => d.RecordType == type) is { } found
+            ? RecordParts.Make<IRecordContacts>(services, found.Implementation)
+            : null;
+
+    /// <summary>Works as the system of the company.</summary>
+    public IDisposable AsSystem(long company) => host.RunAs(BizActor.System(company));
 
     /// <summary>The page of a record of <paramref name="definition"/> below the host's address.</summary>
     public string Href(RecordTypeDefinition definition, Guid id) =>
@@ -121,4 +142,18 @@ internal sealed class RecordLinks(RecordSources sources) : IRecordLinks
     public IReadOnlyList<RecordTypeDto> Types() => [.. sources.Definitions().Select(sources.Dto)];
 
     public RecordTypeDto? TypeOf(string? type) => sources.Definition(type) is { } definition ? sources.Dto(definition) : null;
+
+    public bool IsForContact(string? type) => sources.IsForContact(type);
+
+    public async Task<IReadOnlyDictionary<Guid, RecordContact>> ContactsAsync(string? type, IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (type is null || ids.Count == 0 || sources.Actor.CompanyId is not { } company || sources.ContactsOf(type) is not { } contacts)
+        {
+            return new Dictionary<Guid, RecordContact>();
+        }
+
+        using var system = sources.AsSystem(company);
+        return await contacts.ForAsync(ids, ct);
+    }
 }

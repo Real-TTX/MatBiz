@@ -50,10 +50,35 @@ public interface IRecordTabs
     Task<IReadOnlyList<RecordTabDto>> ForAsync(RecordRef record, CancellationToken ct);
 }
 
+/// <summary>
+/// Whom the records of a kind are for (E-09; <see cref="RecordManifest.RecordContacts{T}"/> in the manifest of the module that owns the kind): goods that leave the stock
+/// for such a record go to somebody outside the company, so a recall list names it. A kind without one (a production order) stays in the house. Documents need none,
+/// the core knows their contacts. It is asked as the system: whoever shows the answer checks the right to read the record.
+/// </summary>
+public interface IRecordContacts
+{
+    /// <summary>The kind it answers: one its module declared with <c>RecordType(…)</c>.</summary>
+    string RecordType { get; }
+
+    /// <summary>The contacts of the records <paramref name="ids"/> (their <c>AppId</c>); one that is gone or names nobody is left out.</summary>
+    Task<IReadOnlyDictionary<Guid, RecordContact>> ForAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+}
+
+/// <summary>Whom a record is for.</summary>
+/// <param name="ContactId">The contact (of the module contacts).</param>
+/// <param name="Name">Its name as the record keeps it.</param>
+public sealed record RecordContact(Guid ContactId, string? Name);
+
 /// <summary>A source of a kind of record in a manifest (<see cref="RecordManifest.RecordSource{TSource}"/>).</summary>
 /// <param name="Implementation">The <see cref="IRecordSource"/>.</param>
 /// <param name="ModuleId">The module.</param>
 public sealed record RecordSourceDefinition(Type Implementation, string ModuleId);
+
+/// <summary>Whom the records of a kind are for, in a manifest (<see cref="RecordManifest.RecordContacts{T}"/>).</summary>
+/// <param name="RecordType">The kind: known also while the module is off.</param>
+/// <param name="Implementation">The <see cref="IRecordContacts"/>.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record RecordContactsDefinition(string RecordType, Type Implementation, string ModuleId);
 
 /// <summary>Actions on records of another module in a manifest (<see cref="RecordManifest.RecordActions{T}"/>).</summary>
 /// <param name="Implementation">The <see cref="IRecordActions"/>.</param>
@@ -77,6 +102,15 @@ public static class RecordManifest
     {
         ArgumentNullException.ThrowIfNull(module);
         return module.Add(new RecordSourceDefinition(typeof(TSource), module.ModuleId));
+    }
+
+    /// <summary>Records of the kind <paramref name="recordType"/> are for a contact: what leaves the stock for one goes to it.</summary>
+    public static ModuleBuilder RecordContacts<TContacts>(this ModuleBuilder module, string recordType)
+        where TContacts : class, IRecordContacts
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentException.ThrowIfNullOrWhiteSpace(recordType);
+        return module.Add(new RecordContactsDefinition(recordType, typeof(TContacts), module.ModuleId));
     }
 
     /// <summary>Actions on records (of another module), offered while the module is on.</summary>

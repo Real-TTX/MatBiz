@@ -7,6 +7,7 @@ using MatBiz.Contracts.Tracking;
 using MatBiz.Domain.Tax;
 using MatBiz.Domain.Transfer;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Tracking.Data;
 using MatBiz.Tracking.Models;
@@ -92,12 +93,17 @@ public sealed class TraceService
 
     /// <summary>Who has something of a batch, or may have.</summary>
     /// <param name="IsConfirmed">Whether the numbers of the movement are known; else it waits for them, or the goods were not booked out yet.</param>
-    private sealed record Recipient(string DocumentType, string? DocumentNumber, Guid? ContactId, string? ContactName, DateOnly? Date, decimal Quantity, bool IsConfirmed);
+    private sealed record Recipient(string DocumentType, string? DocumentNumber, Guid? ContactId, string? ContactName, DateOnly? Date, decimal Quantity, bool IsConfirmed)
+    {
+        /// <summary>The document or record the goods left with.</summary>
+        public Guid? RecordId { get; init; }
+    }
 
     private async Task<List<Recipient>> RecipientsAsync(Batch batch, CancellationToken ct)
     {
-        // a customer is who gets goods with a document of ours: neither the supplier who took back his own nor a stocktake
-        bool Goes(TrackingEntry entry) => entry is { Quantity: < 0m, ReversalOfId: null } && _scope.Types.Find(entry.DocumentType) is { } type && type.Definition.Direction != TaxDirection.Input;
+        // a customer is who gets goods with a document of ours, or with a record that is for a contact: neither the supplier who took back his own nor a stocktake or the production
+        bool Goes(TrackingEntry entry) => entry is { Quantity: < 0m, ReversalOfId: null }
+            && (_scope.Types.Find(entry.DocumentType) is { } type ? type.Definition.Direction != TaxDirection.Input : _scope.Records.IsForContact(entry.DocumentType));
 
         var entries = await EntriesAsync(e => e.Where(t => t.BatchId == batch.Id), ct);
         var back = entries.Where(e => e.ReversalOfId is not null).GroupBy(e => e.ReversalOfId!.Value).ToDictionary(g => g.Key, g => Math.Abs(g.Sum(e => e.Quantity)));
@@ -120,10 +126,20 @@ public sealed class TraceService
             found.Add(new Recipient(SalesDocuments.Delivery, note.First().DocumentNumber, document?.ContactId, document?.Contact?.Name, document?.DocumentDate, note.Sum(c => c.Quantity), false));
         }
 
-        return found;
+        // unlike a document, a record of another module may get another contact after the goods left; while its module is off, the one of the day it left stands
+        var now = new Dictionary<Guid, RecordContact>();
+        foreach (var kind in found.Where(r => r.RecordId is not null && _scope.Records.IsForContact(r.DocumentType)).GroupBy(r => r.DocumentType))
+        {
+            foreach (var (id, contact) in await _scope.Records.ContactsAsync(kind.Key, [.. kind.Select(r => r.RecordId!.Value).Distinct()], ct))
+            {
+                now[id] = contact;
+            }
+        }
+
+        return [.. found.Select(r => r.RecordId is { } record && now.TryGetValue(record, out var contact) ? r with { ContactId = contact.ContactId, ContactName = contact.Name } : r)];
 
         static Recipient Of(TrackingEntry entry, decimal quantity, bool isConfirmed) =>
-            new(entry.DocumentType!, entry.DocumentNumber, entry.ContactAppId, entry.ContactName, entry.MovementDate, quantity, isConfirmed);
+            new(entry.DocumentType!, entry.DocumentNumber, entry.ContactAppId, entry.ContactName, entry.MovementDate, quantity, isConfirmed) { RecordId = entry.DocumentAppId };
     }
 
     /// <summary>The delivery note, whoever asks: whether it may be seen is decided for the file as a whole.</summary>
