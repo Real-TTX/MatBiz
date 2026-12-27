@@ -54,7 +54,7 @@
                        hint="@(!isLabor ? L["service.Field.Price.Hint"].Value : Model.HourlyRate is { } rate ? L["service.Field.HourPrice.Hint", ServiceView.Money(rate, o.Currency)].Value : L["service.Field.HourPrice.None"].Value)" full="@(!isLabor)" />
             @if (isLabor)
             {
-                <mat-field name="PersonId" kind="select" label="@L["service.Field.Person"]" value="@Model.PersonId" options="Model.Persons" />
+                <mat-field name="Worker" kind="select" label="@L["service.Field.Person"]" value="@Model.Worker" options="Model.Persons" />
             }
         </div>
     </div>

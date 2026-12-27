@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Service;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;

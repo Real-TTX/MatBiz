@@ -55,7 +55,7 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
     public string? Description { get; set; }
 
     [BindProperty]
-    public long? PersonId { get; set; }
+    public long? Worker { get; set; }
 
     public ServiceOrderDto Order { get; private set; } = null!;
 
@@ -89,11 +89,11 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
                 }
 
                 (Kind, Revision, ItemId, Quantity, UnitPrice) = (item.Kind, item.Revision, item.ItemId, ServiceView.QuantityField(item.Quantity), ServiceView.PriceField(item.UnitPrice));
-                (WorkDate, Description, PersonId) = (item.WorkDate, item.Description, item.PersonId);
+                (WorkDate, Description, Worker) = (item.WorkDate, item.Description, item.PersonId);
             }
             else
             {
-                (WorkDate, PersonId) = (day ?? await orders.TodayAsync(ct), _host.Actor.PersonId);
+                (WorkDate, Worker) = (day ?? await orders.TodayAsync(ct), PersonId);
             }
 
             // nothing is booked on a closed order, whatever tab still shows the button
@@ -122,7 +122,7 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
                 Quantity = quantity ?? 0m,
                 UnitPrice = price,
                 ItemId = Kind == ServiceItemKind.Material ? ItemId : null,
-                PersonId = Kind == ServiceItemKind.Labor ? PersonId : null,
+                PersonId = Kind == ServiceItemKind.Labor ? Worker : null,
             };
             if (Item is { } known)
             {
@@ -143,7 +143,7 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
         },
         ex =>
         {
-            AddError(ex is BizConflictException ? null : ex.Field, Said(ex));
+            AddError(ex is BizConflictException ? null : ex.Field == nameof(ServiceOrderItemInput.PersonId) ? nameof(Worker) : ex.Field, Said(ex));
             return ShowAsync(ct);
         });
 
@@ -186,9 +186,9 @@ public sealed class ItemModel(ServiceOrderService orders, IItemReader items, IMo
         if (Kind == ServiceItemKind.Labor)
         {
             // an administrator who works here without being a member books hours of nobody
-            var persons = await EditModel.PersonsAsync(orders, Item is null ? null : PersonId, order.Items.FirstOrDefault(i => i.Id == Item)?.PersonName, ct);
+            var persons = await EditModel.PersonsAsync(orders, Item is null ? null : Worker, order.Items.FirstOrDefault(i => i.Id == Item)?.PersonName, ct);
             Persons = persons;
-            PersonId = persons.Any(p => p.Value == PersonId?.ToString(System.Globalization.CultureInfo.InvariantCulture)) ? PersonId : null;
+            Worker = persons.Any(p => p.Value == Worker?.ToString(System.Globalization.CultureInfo.InvariantCulture)) ? Worker : null;
         }
 
         NewKey();

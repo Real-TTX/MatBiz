@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Service;
 using MatBiz.Domain.Service;

@@ -5,6 +5,8 @@ using MatBiz.Contracts.Service;
 using MatBiz.Domain.Service;
 using MatBiz.Kernel.Events;
 using MatBiz.Service;
+using MatBiz.Tests.Client;
+using MatBiz.Tests.Filing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;

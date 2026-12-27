@@ -4,6 +4,8 @@ using System.Text.Json;
 using MatBiz.Contracts.Modules;
 using MatBiz.Domain.Service;
 using MatBiz.Service;
+using MatBiz.Tests.Client;
+using MatBiz.Tests.Filing;
 using MatBiz.Tests.Support;
 
 namespace MatBiz.Tests.Service;
