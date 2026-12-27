@@ -21,7 +21,11 @@ public sealed record TillCart
 
     public IReadOnlyList<TillLine> Lines { get; init; } = [];
 
+    /// <summary>The payments that stand.</summary>
     public IReadOnlyList<TillMoney> Payments { get; init; } = [];
+
+    /// <summary>The one somebody is still typing: it counts for the change only. A sale has none.</summary>
+    public TillMoney? Typed { get; init; }
 
     /// <summary>Reads what the page sent.</summary>
     /// <exception cref="BizException"><c>invalid</c>.</exception>
@@ -53,8 +57,14 @@ public sealed record TillCart
             DiscountPercent = Number(l.Discount, language, "invalid_discount", "pos.Error.Discount") ?? 0m,
             Extensions = Extensions(l.Fields, language),
         })],
-        Payments = [.. (Payments ?? []).Select(p => new PosTenderInput(p.Kind, Number(p.Amount, language, "invalid_amount", "pos.Error.Amount") ?? 0m, p.Reference))],
+        Payments = [.. (Payments ?? []).Select(p => Tender(p, language))],
     };
+
+    /// <summary>The payment somebody is still typing.</summary>
+    /// <exception cref="BizException"><c>invalid_amount</c>.</exception>
+    public PosTenderInput? ToTyped(string language) => Typed is null ? null : Tender(Typed, language);
+
+    private static PosTenderInput Tender(TillMoney money, string language) => new(money.Kind, Number(money.Amount, language, "invalid_amount", "pos.Error.Amount") ?? 0m, money.Reference);
 
     private static decimal? Number(string? text, string language, string code, string key) => string.IsNullOrWhiteSpace(text)
         ? null

@@ -73,17 +73,26 @@ public sealed class ShiftService
         return shift.ClosingData is { } written ? InMyWords(PosScope.Read<PosShiftReportDto>(written)) : await WorkOutAsync(shift, ct);
     }
 
-    /// <summary>The report as a CSV file (sums per way to pay and per rate), for the bookkeeping.</summary>
+    /// <summary>
+    /// The report as a CSV file (sums per way to pay and per rate), for the bookkeeping. Every row names the till, the closing and its times (as the clocks of the company show them), so
+    /// that the files of several tills and days can be put together; the name of the file has the till and the day the shift began.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>.</exception>
     public async Task<(string FileName, byte[] Content)> CsvAsync(Guid id, CancellationToken ct = default)
     {
         var report = await ReportAsync(id, ct);
+        var code = await Db.Shift.Where(s => s.AppId == id).Select(s => s.Register.Code).FirstAsync(ct);
+        var zone = (await _scope.CompanyAsync(ct)).TimeZone;
+        DateTime Local(DateTime utc) => HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), zone);
+        string? Time(DateTime? utc) => utc is { } at ? Local(at).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : null;
+        var number = report.Shift.ClosingNumber?.ToString(CultureInfo.InvariantCulture);
+        string?[] shift = [report.Shift.RegisterName, code, number, Time(report.Shift.OpenedAt), Time(report.Shift.ClosedAt)];
         var culture = HomeClock.CultureOf(_scope.Actor.Language);
         string T(string key) => Text.In(_scope.Actor.Language, key);
         string Money(decimal amount) => amount.ToString("0.00", culture);
         var rows = new List<IReadOnlyList<string?>>();
         void Row(string group, string label, decimal? net, decimal? tax, decimal amount) =>
-            rows.Add([group, label, net is { } n ? Money(n) : null, tax is { } t ? Money(t) : null, Money(amount), report.Shift.Currency]);
+            rows.Add([.. shift, group, label, net is { } n ? Money(n) : null, tax is { } t ? Money(t) : null, Money(amount), report.Shift.Currency]);
         foreach (var tax in report.Taxes)
         {
             Row(T("pos.Report.Taxes"), $"{tax.Label} {tax.Percent.ToString("0.##", culture)} %", tax.Net, tax.Tax, tax.Gross);
@@ -112,8 +121,11 @@ public sealed class ShiftService
             Row(T("pos.Report.Cash"), T("pos.Report.Difference"), null, null, report.Shift.Difference ?? 0m);
         }
 
-        var name = string.Create(CultureInfo.InvariantCulture, $"{T("pos.Report.FileName")}-{report.Shift.ClosingNumber ?? 0}.csv");
-        return (name, Csv.Write([T("pos.Report.Column.Group"), T("pos.Report.Column.Label"), T("pos.Report.Net"), T("pos.Report.Tax"), T("pos.Report.Column.Amount"), T("pos.Report.Column.Currency")], rows));
+        var till = string.Concat(code.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+        var day = Local(report.Shift.OpenedAt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var name = string.Join('-', new[] { T("pos.Report.FileName"), till, day, number }.Where(p => p is not null)) + ".csv";
+        string[] columns = [T("pos.Column.Register"), T("pos.Field.Code"), T("pos.Column.Closing"), T("pos.Column.Opened"), T("pos.Column.Closed")];
+        return (name, Csv.Write([.. columns, T("pos.Report.Column.Group"), T("pos.Report.Column.Label"), T("pos.Report.Net"), T("pos.Report.Tax"), T("pos.Report.Column.Amount"), T("pos.Report.Column.Currency")], rows));
     }
 
     // ------------------------------------------------------------------------------------------------------------- opening, cash, closing

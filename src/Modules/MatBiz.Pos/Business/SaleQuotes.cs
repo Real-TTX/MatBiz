@@ -26,8 +26,7 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
     /// <summary>A basket as a receipt.</summary>
     /// <param name="Input">What the core of the documents gets; every line has an id.</param>
     /// <param name="Problems">What stops the sale, by line (null: the whole sale).</param>
-    /// <param name="Profile">The tax profile of the company.</param>
-    public sealed record Basket(DocumentInput Input, IReadOnlyList<(Guid? Line, string Code, string Text)> Problems, TaxProfile Profile);
+    public sealed record Basket(DocumentInput Input, IReadOnlyList<(Guid? Line, string Code, string Text)> Problems);
 
     /// <summary>The receipt of <paramref name="sale"/>, not saved.</summary>
     /// <exception cref="BizException"><c>no_lines</c>, <c>too_many</c>, <c>invalid_quantity</c>, <c>invalid_amount</c>, <c>invalid_discount</c>, <c>not_found</c>, <c>contact_locked</c>.</exception>
@@ -102,7 +101,7 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
             made.Add(row with { Id = id, Quantity = line.Quantity, DiscountPercent = line.DiscountPercent, Description = null, Extensions = line.Extensions });
         }
 
-        return new Basket(input with { Lines = made }, problems, profile);
+        return new Basket(input with { Lines = made }, problems);
     }
 
     /// <summary>The customer of a sale: the one named, else the one of the settings, else none.</summary>
@@ -132,8 +131,8 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
             : null;
     }
 
-    /// <summary>What <paramref name="sale"/> would be, with everything that stops it; nothing is saved.</summary>
-    public async Task<PosQuoteDto> QuoteAsync(PosSaleInput sale, CancellationToken ct)
+    /// <summary>What <paramref name="sale"/> would be, with everything that stops it; nothing is saved. Its payments stand, <paramref name="typed"/> is still being typed.</summary>
+    public async Task<PosQuoteDto> QuoteAsync(PosSaleInput sale, PosTenderInput? typed, CancellationToken ct)
     {
         var basket = await BasketAsync(sale, ct);
         var draft = await scope.Service<IDocuments>().CalculateAsync(PosNames.Receipt, basket.Input, ct);
@@ -165,8 +164,9 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
             };
         }).ToList();
         var payable = draft.Totals.Payable;
-        var paid = PosMath.Settle(Math.Max(payable, 0m), Parts(sale.Payments), basket.Profile.CashRounding);
-        var left = Math.Max(payable, 0m) - (sale.Payments ?? []).Where(p => p.Kind != TenderKind.Cash).Sum(p => p.Amount);
+        var standing = sale.Payments ?? [];
+        IReadOnlyList<PosTenderInput> given = typed is null ? standing : [.. standing, typed];
+        var paid = PosMath.Settle(Math.Max(payable, 0m), Parts(given), CashStep(draft.Currency));
         return new PosQuoteDto
         {
             Currency = draft.Currency,
@@ -179,8 +179,8 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
             Notes = NotesOf(draft),
             Missing = paid.Missing,
             Change = paid.Change,
-            Suggestions = PosMath.Suggest(left),
-            PaymentProblem = sale.Payments is { Count: > 0 } && paid.Problem != TenderProblem.None ? Refusal(paid, draft.Currency, basket.Profile).Say() : null,
+            Suggestions = PosMath.Suggest(Math.Max(payable, 0m) - standing.Sum(p => p.Amount)),
+            PaymentProblem = given.Count > 0 && paid.Problem != TenderProblem.None ? Refusal(paid, draft.Currency).Say() : null,
             Problems = [.. problems.Where(p => p.Line is null).Select(p => p.Text).Distinct(StringComparer.Ordinal)],
             CanPay = problems.Count == 0,
         };
@@ -189,12 +189,15 @@ internal sealed class SaleQuotes(PosScope scope, RegisterService registers)
     /// <summary>What the sale names as money, as the arithmetic takes it.</summary>
     public static List<TenderPart> Parts(IReadOnlyList<PosTenderInput>? payments) => [.. (payments ?? []).Select(p => new TenderPart(p.Kind, p.Amount))];
 
+    /// <summary>The smallest coin: the one of the currency of the receipt, which is rounded by it too, whatever the country of the company.</summary>
+    public static decimal CashStep(string currency) => TaxProfiles.CashRoundingOf(currency);
+
     /// <summary>The words for money that does not fit.</summary>
-    public (string Code, string Key, object[] Args) Refusal(TenderResult paid, string currency, TaxProfile profile) => paid.Problem switch
+    public (string Code, string Key, object[] Args) Refusal(TenderResult paid, string currency) => paid.Problem switch
     {
         TenderProblem.TooLittle => ("too_little", "pos.Error.TooLittle", [PosScope.Money(paid.Missing, currency, scope.Actor.Language)]),
         TenderProblem.TooMuch => ("too_much", "pos.Error.TooMuch", []),
-        TenderProblem.Coins => ("coins", "pos.Error.Coins", [PosScope.Money(profile.CashRounding, currency, scope.Actor.Language)]),
+        TenderProblem.Coins => ("coins", "pos.Error.Coins", [PosScope.Money(CashStep(currency), currency, scope.Actor.Language)]),
         _ => ("invalid_amount", "pos.Error.Amount", []),
     };
 

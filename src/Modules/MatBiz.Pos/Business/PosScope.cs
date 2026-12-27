@@ -58,6 +58,12 @@ internal sealed class PosScope(IServiceProvider services, PosDbContext db, IBizH
         }
     }
 
+    /// <summary>
+    /// Acts as the same person who may also read receipts, until the result is disposed: whoever sells makes a receipt, and the core of the documents works none out, issues or prints none
+    /// for somebody who may not read its type. Only around calls the till has allowed itself; what others sold stays behind <see cref="PosRights.Read"/>.
+    /// </summary>
+    public IDisposable? WithReceipts() => Actor.Has(PosRights.Read) ? null : host.RunAs(Actor with { Rights = new HashSet<string>(Actor.Rights, StringComparer.Ordinal) { PosRights.Read } });
+
     /// <summary>Whether the one who acts belongs to a company and has <paramref name="right"/>.</summary>
     public bool May(string right) => Actor.CompanyId is not null && Actor.Has(right);
 

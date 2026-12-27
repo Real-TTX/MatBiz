@@ -100,7 +100,7 @@ public sealed class PosApi : IModuleApi
 
         // what a basket costs, what stops it and the change: nothing is saved
         module.MapPost("/sales/quote", (PosSaleInput input, SaleService sales, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await sales.QuoteAsync(input, ct))))
+            Results.Ok(await sales.QuoteAsync(input, ct: ct))))
             .RequireRight(PosRights.Sell)
             .Produces<PosQuoteDto>();
 

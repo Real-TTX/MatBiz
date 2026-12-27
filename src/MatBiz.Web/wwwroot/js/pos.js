@@ -1,9 +1,11 @@
 // The till (E-10, without a build step). The basket lives in the browser (sessionStorage, one per till), every figure comes from the server: after each change
 // the basket goes to ?handler=Quote, and what comes back is written into the page.
 //
-// Selling: the basket gets a key when it starts. What is sent to ?handler=Pay is kept word for word until the server gave a definite answer. When the answer is
-// lost (network, a restart, a session that ended), the same words go out again with the same key, also after the page was loaded anew: the server then answers
-// with the sale it made, never with a second one.
+// Selling: the basket gets a key with its first line. What is sent to ?handler=Pay is kept word for word (cart.pending) until the server gave a definite answer.
+// When the answer is lost (network, a restart, a session that ended), the same words go out again with the same key, also after the page was loaded anew: the
+// server then answers with the sale it made, never with a second one. Until then nothing in the basket changes and the question cannot be closed.
+//
+// The amount in the dialog to pay (shown) is the amount that is sent. When a new quote has another one, the dialog shows it and waits for another press.
 (() => {
     const root = document.querySelector('[data-till]');
     if (!root) {
@@ -33,11 +35,26 @@
         const bytes = window.crypto.getRandomValues(new Uint8Array(16));
         return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
     };
-    const empty = () => ({ key: id(), startedAt: null, contactId: null, contactName: null, lines: [], payments: [], pending: null });
+    // lost: an answer to these words did not come, so a sale with this key may be there
+    const empty = () => ({ person: text.person, key: null, startedAt: null, contactId: null, contactName: null, lines: [], payments: [], pending: null, lost: false });
     const load = () => {
         try {
             const kept = JSON.parse(window.sessionStorage.getItem(store) || 'null');
-            return kept && Array.isArray(kept.lines) && kept.key ? kept : empty();
+
+            // a basket somebody else left is not taken over, a sale without an answer is a question for everybody
+            if (!kept || !Array.isArray(kept.lines) || (kept.person !== text.person && !kept.pending)) {
+                return empty();
+            }
+
+            kept.lines.forEach(l => { l.id ??= id(); });
+            kept.payments = [];
+            kept.lost = kept.lost || !!kept.pending;
+            if (!contact) {
+                // nobody sees the customer here, so none is sent
+                kept.contactId = kept.contactName = null;
+            }
+
+            return kept;
         } catch {
             return empty();
         }
@@ -79,19 +96,19 @@
         const url = new URL(form.action, window.location.href);
         url.searchParams.set('handler', handler);
         const response = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-        if (!(response.headers.get('content-type') || '').includes('json')) {
+        if (!(response.headers.get('content-type') || '').includes('json') || response.status === 401 || response.status === 400) {
             const problem = new Error(text.textSession);
             problem.session = response.redirected || response.status === 401 || response.status === 400;
             throw problem;
         }
 
         const answer = await response.json();
-        if (response.status >= 500) {
+        if (response.status >= 500 || response.status === 429 || response.status === 408) {
             throw new Error(text.textLost);
         }
 
-        if (response.status === 409) {
-            // the browser works in another company by now: whether an earlier try went through is not known here
+        if (!response.ok && response.status !== 422 && response.status !== 403) {
+            // not the till that answers (the browser works in another company by now, the module is off): whether an earlier try went through is not known here
             const problem = new Error(answer.detail || text.textProblem);
             problem.said = problem.message;
             throw problem;
@@ -100,20 +117,23 @@
         return { ok: response.ok, data: answer };
     };
 
-    const body = payments => ({
+    // payments stand; typed is the one still in the field
+    const body = (payments, typed) => ({
         registerId: text.till,
         contactId: cart.contactId,
         startedAt: cart.startedAt,
         lines: cart.lines.map(l => ({ itemId: l.itemId, quantity: l.quantity, price: l.price, discount: l.discount, fields: l.fields })),
         payments,
+        typed: typed || undefined,
     });
 
     // ---------------------------------------------------------------- the basket
 
     let asked = 0;
     let asking = null;
-    const ask = payments => {
+    const ask = typed => {
         const mine = ++asked;
+        const lines = cart.lines.map(l => l.id);
         const run = async () => {
             if (cart.lines.length === 0) {
                 quote = null;
@@ -122,13 +142,17 @@
             }
 
             try {
-                const { ok, data } = await post('Quote', { Cart: JSON.stringify(body(payments || cart.payments)) });
+                const { ok, data } = await post('Quote', { Cart: JSON.stringify(body(cart.payments, typed)) });
                 if (mine !== asked) {
                     return null;
                 }
 
                 if (ok) {
-                    quote = data;
+                    quote = { ...data, of: lines };
+
+                    // what modules ask for at a line is kept: the line can be corrected while there is no quote
+                    cart.lines.forEach(l => { l.known = rowOf(l)?.fields.map(f => ({ ...f, value: null })) ?? l.known; });
+                    save();
                     draw();
                     return data;
                 }
@@ -148,10 +172,16 @@
         return asking;
     };
 
+    /** What the last quote says of a line; nothing while there is none. */
+    const rowOf = line => {
+        const at = quote ? quote.of.indexOf(line.id) : -1;
+        return at < 0 ? undefined : quote.lines[at];
+    };
+
     const draw = problem => {
         const list = $('[data-till-lines]');
         list.replaceChildren(...cart.lines.map((line, index) => {
-            const row = quote?.lines[index];
+            const row = rowOf(line);
             const item = make('li');
             const button = make('button', 'biz-till__line');
             button.type = 'button';
@@ -160,7 +190,7 @@
             name.append(make('span', 'biz-till__how', row?.how || line.quantity));
             (row?.problems || []).forEach(p => name.append(make('span', 'mat-error', p)));
             button.append(name, make('strong', 'mat-nowrap', row?.amountText || ''));
-            button.addEventListener('click', () => openLine(index));
+            button.addEventListener('click', () => openLine(line));
             item.append(button);
             return item;
         }));
@@ -185,23 +215,47 @@
         return ask();
     };
 
+    /** While a sale has no answer nothing in the basket changes: its question comes back instead. */
+    const stuck = () => {
+        if (cart.pending && !lostDialog.open) {
+            if (sending) {
+                waiting();
+            } else {
+                unanswered({});
+            }
+        }
+
+        return !!cart.pending;
+    };
+
     const add = async (itemId, name) => {
+        if (stuck()) {
+            return;
+        }
+
+        if (payDialog.open) {
+            // the amount is on the table already
+            toast(text.textProblem);
+            return;
+        }
+
+        cart.key ??= id();
         cart.startedAt ??= new Date().toISOString();
-        const same = cart.lines.findIndex(l => l.itemId === itemId && !l.price && !l.discount && /^\d+$/.test(l.quantity));
-        let index = same;
-        if (same >= 0) {
-            cart.lines[same].quantity = String(Number(cart.lines[same].quantity) + 1);
+        const same = cart.lines.find(l => l.itemId === itemId && !l.price && !l.discount && /^\d+$/.test(l.quantity));
+        const line = same || { id: id(), itemId, name, quantity: '1', price: null, discount: null, fields: [] };
+        if (same) {
+            same.quantity = String(Number(same.quantity) + 1);
         } else {
-            index = cart.lines.push({ itemId, name, quantity: '1', price: null, discount: null, fields: [] }) - 1;
+            cart.lines.push(line);
         }
 
         draw();
         const answer = await changed();
-        const line = answer?.lines[index];
+        const row = answer && cart.lines.includes(line) && !cart.pending && !payDialog.open ? rowOf(line) : null;
 
         // what has to be said is asked at once: a serial number, a price nobody knows
-        if (line && cart.lines[index]?.itemId === itemId && (line.fields.some(f => f.required) || (line.problems.length > 0 && same < 0))) {
-            openLine(index);
+        if (row && (row.fields.some(f => f.required) || (row.problems.length > 0 && !same))) {
+            openLine(line);
         }
     };
 
@@ -268,6 +322,9 @@
 
     // a scanner types the number and Enter: one after the other, however fast it is
     let scans = Promise.resolve();
+
+    // how many of them did not end in the basket
+    let missed = 0;
     $('[data-till-search]').addEventListener('submit', event => {
         event.preventDefault();
         window.clearTimeout(timer);
@@ -285,11 +342,14 @@
                 if (answer.exact || answer.items.length === 1) {
                     await add(answer.items[0].id, answer.items[0].name);
                 } else if (answer.items.length > 0) {
+                    missed++;
                     offer(answer.items);
                 } else {
+                    missed++;
                     toast(text.textNotfound.replace('{0}', q));
                 }
             } catch {
+                missed++;
                 search.value = q;
                 toast(text.textProblem);
             }
@@ -297,6 +357,13 @@
     });
 
     document.querySelectorAll('[data-till-key]').forEach(key => key.addEventListener('click', () => add(key.dataset.tillKey, $('.biz-till__label', key).textContent)));
+
+    /** No customer in the field any more. */
+    const forget = () => {
+        if (contact) {
+            window.MatUi?.picker?.set(contact, '');
+        }
+    };
 
     if (contact) {
         if (cart.contactId && window.MatUi?.picker) {
@@ -310,6 +377,11 @@
                 return;
             }
 
+            if (stuck()) {
+                window.MatUi?.picker?.set(contact, cart.contactId || '');
+                return;
+            }
+
             cart.contactId = chosen;
             cart.contactName = chosen && $('.mat-picker__option[data-value="' + CSS.escape(chosen) + '"] .mat-picker__name', contact.closest('.mat-picker'))?.textContent;
             changed();
@@ -318,23 +390,25 @@
 
     // ---------------------------------------------------------------- a line
 
-    let open = -1;
+    let open = null;
     const field = name => $('[name="' + name + '"]');
-    const openLine = index => {
-        const line = cart.lines[index];
-        const row = quote?.lines[index];
-        if (!line || lineDialog.open) {
+    const openLine = line => {
+        if (stuck() || !cart.lines.includes(line) || lineDialog.open) {
             return;
         }
 
-        open = index;
+        // without a quote (another line is wrong, the network is away) the fields are the ones known from before; what stands in the basket goes before both
+        const row = rowOf(line);
+        const own = key => line.fields.find(f => f.key === key)?.value;
+        const fields = (row?.fields || line.known || []).filter(f => f.type !== 'Info').map(f => ({ ...f, value: own(f.key) || f.value }));
+        open = line;
         $('[data-line-title]').textContent = row?.name || line.name;
         field('line-quantity').value = line.quantity;
         field('line-price').value = line.price ?? row?.price ?? '';
         field('line-price').dataset.shown = field('line-price').value;
         field('line-discount').value = line.discount || '';
         show($('[data-line-problem]'), (row?.problems || []).join(' '));
-        $('[data-line-fields]').replaceChildren(...(row?.fields || []).filter(f => f.type !== 'Info').map((f, i) => {
+        $('[data-line-fields]').replaceChildren(...fields.map((f, i) => {
             const wrap = make('div', 'mat-field');
             const label = make('label', 'mat-label', f.title);
             label.htmlFor = 'line-extra-' + i;
@@ -372,28 +446,42 @@
 
     $('form', lineDialog).addEventListener('submit', event => {
         event.preventDefault();
-        const line = cart.lines[open];
-        if (line) {
+        const line = open;
+        if (stuck()) {
+            lineDialog.close();
+            return;
+        }
+
+        if (cart.lines.includes(line)) {
             const price = field('line-price');
             line.quantity = field('line-quantity').value.trim() || '1';
             line.price = price.value.trim() === price.dataset.shown ? line.price : price.value.trim() || null;
             line.discount = field('line-discount').value.trim() || null;
-            line.fields = [...lineDialog.querySelectorAll('[data-line-field]')].map(i => ({ key: i.dataset.lineField, type: i.dataset.type, value: i.value }));
+            if (rowOf(line) || line.known) {
+                line.fields = [...lineDialog.querySelectorAll('[data-line-field]')].map(i => ({ key: i.dataset.lineField, type: i.dataset.type, value: i.value }));
+            }
         }
 
         lineDialog.close();
         changed();
     });
     $('[data-line-remove]').addEventListener('click', () => {
-        cart.lines.splice(open, 1);
         lineDialog.close();
+        if (stuck()) {
+            return;
+        }
+
+        cart.lines = cart.lines.filter(l => l !== open);
+        draw();
         changed();
     });
     $('[data-till-clear]').addEventListener('click', () => {
-        cart = empty();
-        if (contact) {
-            window.MatUi?.picker?.set(contact, '');
+        if (stuck()) {
+            return;
         }
+
+        cart = empty();
+        forget();
 
         changed();
         search.focus();
@@ -405,15 +493,28 @@
     const reference = field('pay-reference');
     const kind = () => $('[name="pay-kind"]:checked').value;
 
-    // the money so far and the one in the field; an empty field means: exactly what is missing
-    const money = () => [...cart.payments, ...(amount.value.trim() ? [{ kind: kind(), amount: amount.value.trim(), reference: reference.value.trim() || null }] : [])];
+    const finish = $('[data-pay-finish]');
+
+    // the money in the field, beside the payments that stand; an empty field means: exactly what is missing
+    const typed = () => amount.value.trim() ? { kind: kind(), amount: amount.value.trim(), reference: reference.value.trim() || null } : null;
+
+    // the total the person sees in the dialog, and the word that it changed
+    let shown = null;
+    let note = '';
 
     const drawPay = answer => {
         if (!answer) {
+            finish.disabled = true;
             show($('[data-pay-problem]'), $('[data-till-problem]').textContent || text.textProblem);
             return;
         }
 
+        if (answer.total !== shown) {
+            note = text.textChanged.replace('{0}', answer.totalText);
+            shown = answer.total;
+        }
+
+        $('[data-pay-due]').textContent = answer.dueText;
         const cash = kind() === 'Cash';
         $('[data-pay-parts]').replaceChildren(...cart.payments.map((p, index) => {
             const row = make('li', 'biz-till__part');
@@ -436,23 +537,23 @@
             });
             return button;
         }));
-        const typed = amount.value.trim() !== '';
         reference.closest('.mat-field').hidden = cash;
         $('[data-pay-change-row]').hidden = !answer.hasChange;
         $('[data-pay-change]').textContent = answer.changeText;
 
         // a part is only offered for less than the rest: the rest itself ends the sale
-        const part = typed && answer.isMissing;
+        const part = !!typed() && answer.isMissing;
+        const problem = answer.isMissing ? '' : answer.paymentProblem;
         $('[data-pay-part]').hidden = !part;
-        $('[data-pay-finish]').hidden = part;
-        show($('[data-pay-problem]'), typed && !part ? answer.paymentProblem : '');
-        $('[data-pay-finish]').disabled = !answer.canPay || (typed && !!answer.paymentProblem);
+        finish.hidden = part;
+        show($('[data-pay-problem]'), problem || note);
+        finish.disabled = part || !answer.canPay || !!problem;
     };
 
     let payAsked = 0;
     const payQuote = async () => {
         const mine = ++payAsked;
-        const answer = await ask(money());
+        const answer = await ask(typed());
         if (mine === payAsked && payDialog.open) {
             drawPay(answer);
         }
@@ -465,25 +566,42 @@
         save();
         amount.value = '';
         reference.value = '';
-        const answer = await payQuote();
-        if (answer) {
-            $('[data-pay-due]').textContent = cart.payments.length > 0 ? answer.missingText : answer.totalText;
-        }
-
+        await payQuote();
         if (kind() === 'Cash') {
             amount.focus();
         }
     };
 
+    // what was scanned before the press belongs to this sale: first it is in the basket and has its price
+    const settled = async () => {
+        let last;
+        let price;
+        do {
+            [last, price] = [scans, asking];
+            await last;
+            await asking;
+        } while (last !== scans || price !== asking);
+    };
+
+    let opening = false;
     payButton.addEventListener('click', async () => {
-        await asking;
-        if (!quote?.canPay) {
+        if (opening || stuck()) {
+            return;
+        }
+
+        const before = missed;
+        opening = true;
+        await settled();
+        opening = false;
+        if (stuck() || missed !== before || !quote?.canPay || lineDialog.open || payDialog.open) {
             return;
         }
 
         cart.payments = [];
         $('[name="pay-kind"][value="Cash"]').checked = true;
+        [shown, note] = [quote.total, ''];
         $('[data-pay-due]').textContent = quote.totalText;
+        finish.disabled = true;
         payDialog.showModal();
         begin();
     });
@@ -492,15 +610,24 @@
     amount.addEventListener('input', () => {
         window.clearTimeout(typing);
         payAsked++;
-        $('[data-pay-finish]').disabled = true;
+        finish.disabled = true;
         typing = window.setTimeout(payQuote, 150);
     });
     $('[data-pay-part]').addEventListener('click', () => {
-        cart.payments = money().map(p => ({ ...p, label: p.label || $('[name="pay-kind"][value="' + p.kind + '"]').closest('label').textContent.trim() }));
-        begin();
+        const part = typed();
+        if (part) {
+            cart.payments.push({ ...part, label: $('[name="pay-kind"][value="' + part.kind + '"]').closest('label').textContent.trim() });
+            begin();
+        }
+    });
+    payDialog.addEventListener('cancel', event => {
+        if (cart.pending) {
+            event.preventDefault();
+        }
     });
     payDialog.addEventListener('close', () => {
-        if (!cart.pending) {
+        // a browser closes it at the second Esc whatever the page says: the sale is on its way all the same
+        if (!stuck()) {
             cart.payments = [];
             save();
             ask();
@@ -509,73 +636,135 @@
 
     $('form', payDialog).addEventListener('submit', async event => {
         event.preventDefault();
-        const finish = $('[data-pay-finish]');
-        if (finish.disabled || finish.hidden || cart.pending) {
+        if (finish.disabled || finish.hidden || stuck()) {
             return;
         }
 
+        const seen = shown;
+        note = '';
         finish.disabled = true;
         window.clearTimeout(typing);
         const answer = await payQuote();
-        if (!answer?.canPay || (amount.value.trim() && answer.paymentProblem)) {
+
+        // refused, closed or typed on meanwhile: the dialog says so. Another total is shown now and needs a press of its own
+        if (!answer || !payDialog.open || finish.disabled || finish.hidden || answer.total !== seen) {
             return;
         }
 
         // nothing typed: exactly the rest, in the chosen way (nothing at all for a sale that costs nothing)
         finish.disabled = true;
-        const parts = money().map(p => ({ kind: p.kind, amount: p.amount, reference: p.reference }));
-        if (!amount.value.trim() && answer.isMissing) {
+        const parts = [...cart.payments, typed()].filter(Boolean).map(p => ({ kind: p.kind, amount: p.amount, reference: p.reference }));
+        if (!typed() && answer.isMissing) {
             parts.push({ kind: kind(), amount: answer.missing, reference: reference.value.trim() || null });
         }
 
-        cart.pending = JSON.stringify({ ...body(parts), total: answer.total });
+        cart.key ??= id();
+        cart.pending = JSON.stringify({ ...body(parts), total: seen });
         save();
         await send();
     });
 
+    // the dialog of a sale without an answer: on its way (nothing to press), or the question whether it arrived
+    const tell = (title, message, button) => {
+        $('[data-lost-title]').textContent = title;
+        $('[data-lost-text]').textContent = message;
+        $('[data-lost-foot]').hidden = !button;
+        $('[data-lost-again]').hidden = button !== 'again';
+        $('[data-lost-reload]').hidden = button !== 'reload';
+        if (!lostDialog.open) {
+            lostDialog.showModal();
+        }
+    };
+    const waiting = () => tell(text.titleSending, text.textSending, null);
+
+    // signed out, or another company in the browser: sending again from this page changes nothing, loading it anew does
+    const unanswered = problem => tell(text.titleLost, problem.said || (problem.session ? text.textSession : text.textLost), problem.said || problem.session ? 'reload' : 'again');
+
+    // while the sale is on its way the dialog to pay takes nothing and does not close
+    const hold = on => {
+        payDialog.toggleAttribute('data-static', on);
+        $('form', payDialog).inert = on;
+        finish.classList.toggle('is-loading', on);
+    };
+
     let sending = false;
     const send = async () => {
-        if (sending) {
+        if (sending || !cart.pending) {
             return;
         }
 
+        const { key, pending } = cart;
+        let answer = null;
+        let problem = null;
         sending = true;
-        try {
-            const { ok, data } = await post('Pay', { Cart: cart.pending, Key: cart.key });
-            lostDialog.close();
-            if (ok) {
-                cart = empty();
-                quote = null;
-                save();
-                payDialog.close();
-                draw();
-                done(data);
-                return;
-            }
+        hold(true);
+        if (!payDialog.open || lostDialog.open) {
+            waiting();
+        }
 
-            // a clear no: nothing was sold, the basket is open again
-            cart.pending = null;
+        try {
+            answer = await post('Pay', { Cart: pending, Key: key });
+            if (cart.lost && answer.data.code === 'forbidden') {
+                // the right was taken away since: whether the earlier try went through is not said
+                problem = { said: answer.data.detail };
+            }
+        } catch (lost) {
+            problem = lost;
+        }
+
+        sending = false;
+        if (problem) {
+            cart.lost = true;
             save();
-            const answer = await ask(cart.payments);
-            if (payDialog.open) {
-                drawPay(answer);
-                show($('[data-pay-problem]'), data.detail || text.textProblem);
-            } else {
-                toast(data.detail || text.textProblem);
-            }
-        } catch (problem) {
-            show($('[data-lost-text]'), problem.said || (problem.session ? text.textSession : text.textLost));
-            if (!lostDialog.open) {
-                lostDialog.showModal();
-            }
-        } finally {
-            sending = false;
+            unanswered(problem);
+        } else if (answer.ok) {
+            cart = empty();
+            quote = null;
+            save();
+            hold(false);
+            lostDialog.close();
+            payDialog.close();
+            draw();
+            done(answer.data);
+        } else if (answer.data.code === 'key_reused' && !cart.lost) {
+            // a copy of this tab sold with the key first: these words were never sold and get a key of their own
+            cart.key = id();
+            save();
+            await send();
+        } else {
+            await refused(answer.data);
+        }
+    };
+
+    // a clear no: nothing was sold, the basket is open again
+    const refused = async data => {
+        cart.pending = null;
+
+        // the key of a sale that may be there stays a key nothing else is sold with
+        cart.lost = data.code === 'key_reused';
+        if (cart.person !== text.person) {
+            cart = empty();
+            forget();
+        }
+
+        save();
+        hold(false);
+        lostDialog.close();
+        if (payDialog.open) {
+            await payQuote();
+            show($('[data-pay-problem]'), data.detail || text.textProblem);
+        } else {
+            cart.payments = [];
+            await ask();
+            toast(data.detail || text.textProblem);
         }
     };
     $('[data-lost-again]').addEventListener('click', () => send());
+    $('[data-lost-reload]').addEventListener('click', () => window.location.reload());
 
-    // whether the sale is there is not known yet: this question does not go away
+    // whether the sale is there is not known yet: this question does not go away, also when a browser closes it at the second Esc
     lostDialog.addEventListener('cancel', event => event.preventDefault());
+    lostDialog.addEventListener('close', () => stuck());
 
     const done = sale => {
         $('[data-done-change-row]').hidden = !sale.hasChange;
@@ -588,10 +777,7 @@
     };
     $('[data-done-next]').addEventListener('click', () => doneDialog.close());
     doneDialog.addEventListener('close', () => {
-        if (contact) {
-            window.MatUi?.picker?.set(contact, '');
-        }
-
+        forget();
         search.focus();
     });
 

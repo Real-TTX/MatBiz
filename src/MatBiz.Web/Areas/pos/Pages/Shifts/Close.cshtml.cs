@@ -27,7 +27,7 @@ public sealed class CloseModel(ShiftService shifts, IBizHost host) : PosPage(hos
     /// <summary>The shift.</summary>
     public PosShiftDto Shift { get; private set; } = null!;
 
-    public Task<IActionResult> OnGetAsync(CancellationToken ct) => ShowAsync(ct);
+    public Task<IActionResult> OnGetAsync(CancellationToken ct) => ShowAsync(sent: false, ct);
 
     public Task<IActionResult> OnPostAsync(CancellationToken ct) => RunAsync(
         async () =>
@@ -36,13 +36,20 @@ public sealed class CloseModel(ShiftService shifts, IBizHost host) : PosPage(hos
             Flash(Text.T("pos.Flash.Closed", report.Shift.ClosingNumber ?? 0));
             return Redirect(PosView.Shift(Id));
         },
-        () => ShowAsync(ct));
+        () => ShowAsync(sent: true, ct));
 
-    private async Task<IActionResult> ShowAsync(CancellationToken ct)
+    private async Task<IActionResult> ShowAsync(bool sent, CancellationToken ct)
     {
         if (await shifts.FindAsync(Id, ct) is not { } shift)
         {
             return NotFound();
+        }
+
+        // whatever else was wrong with the form: the page takes the new number only together with the word that something came
+        var moved = Text.T("pos.Error.ShiftMoved");
+        if (sent && Entries != shift.Entries && !ModelState.Values.Any(v => v.Errors.Any(e => e.ErrorMessage == moved)))
+        {
+            AddError(null, moved);
         }
 
         Shift = shift;

@@ -63,8 +63,26 @@ internal sealed partial class PosStock(PosScope scope, ILogger<PosStock> logger)
         return all;
     }
 
+    /// <summary>
+    /// Where goods leave from or come back to: <paramref name="wanted"/> (where they left from), else the location of the till, else the default one; a location that is out of use
+    /// takes nothing any more. By its id, so that a cancellation brings them back there. While the stock is off it cannot be asked, then the first one named holds.
+    /// </summary>
+    public async Task<Guid?> LocationAsync(Guid? wanted, Guid? till, CancellationToken ct)
+    {
+        var stock = scope.Service<IStockReader>();
+        if (!stock.Available)
+        {
+            return wanted ?? till;
+        }
+
+        var locations = (await stock.LocationsAsync(ct)).Where(l => l.IsActive).ToList();
+        return (locations.Find(l => l.Id == wanted) ?? locations.Find(l => l.Id == till) ?? locations.Find(l => l.IsDefault))?.Id;
+    }
+
     private async Task BookAsync(IStockBooking booking, Sale sale, CancellationToken ct)
     {
+        // whoever sells lets goods go, also without the right to read receipts
+        using var receipts = scope.WithReceipts();
         if (await scope.Service<IDocuments>().GetAsync(sale.AppId, ct) is not { } receipt)
         {
             throw new InvalidOperationException($"The sale {sale.AppId} has no receipt.");
@@ -80,10 +98,11 @@ internal sealed partial class PosStock(PosScope scope, ILogger<PosStock> logger)
             {
                 await booking.BookAsync(source, Key, moves, ct);
             }
-            catch (BizException ex) when (ex.Code == "unknown_location" && source.LocationId is not null)
+            catch (BizException ex) when (ex.Code is "unknown_location" or "location_inactive" && source.LocationId is not null)
             {
-                // the location was closed since: the goods left from the default one
-                await booking.BookAsync(source with { LocationId = null }, Key, moves, ct);
+                // the location was closed since: the one of the till now, else the default one
+                var till = await scope.Db.Register.AsNoTracking().Where(r => r.Id == sale.RegisterId).Select(r => r.LocationAppId).FirstOrDefaultAsync(ct);
+                await booking.BookAsync(source with { LocationId = await LocationAsync(null, till, ct) }, Key, moves, ct);
             }
         }
 

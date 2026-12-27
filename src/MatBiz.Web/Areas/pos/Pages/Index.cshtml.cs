@@ -73,13 +73,15 @@ public sealed class IndexModel(RegisterService registers, ShiftService shifts, S
     /// <summary>What the basket costs, and the change.</summary>
     public Task<IActionResult> OnPostQuoteAsync(string? cart, CancellationToken ct) => AnswerAsync(async () =>
     {
-        var quote = await sales.QuoteAsync(TillCart.Read(cart).ToInput(Language) with { Total = null }, ct);
+        var basket = TillCart.Read(cart);
+        var input = basket.ToInput(Language) with { Total = null };
+        var quote = await sales.QuoteAsync(input, basket.ToTyped(Language), ct);
         string Money(decimal amount) => PosView.Money(amount, quote.Currency);
         return new
         {
             total = quote.Total,
             totalText = Money(quote.Total),
-            missingText = Money(quote.Missing),
+            dueText = Money(Math.Max(quote.Total - input.Payments.Sum(p => p.Amount), 0m)),
             missing = DocumentFormat.Amount(quote.Missing, Language),
             isMissing = quote.Missing > 0m,
             changeText = Money(quote.Change),
@@ -116,9 +118,12 @@ public sealed class IndexModel(RegisterService registers, ShiftService shifts, S
             totalText = PosView.Money(sale.Total, sale.Currency),
             changeText = PosView.Money(sale.Change, sale.Currency),
             hasChange = sale.Change > 0m,
-            receipt = PosView.Receipt(sale.Id),
+            receipt = PosView.OwnReceipt(sale.Id),
         };
     });
+
+    /// <summary>The receipt of a sale, for whoever sold it or may read all of them.</summary>
+    public Task<IActionResult> OnGetReceiptAsync(Guid id, CancellationToken ct) => ReceiptAsync(sales, id, ct);
 
     /// <summary>An answer for the script: what a service refuses is said with its code, so that the script knows that nothing was sold.</summary>
     private async Task<IActionResult> AnswerAsync(Func<Task<object>> action)

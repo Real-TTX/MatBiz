@@ -6,6 +6,7 @@ using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Pos;
+using MatBiz.Pos.Business;
 using MatBiz.Web.Documents;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,9 @@ public abstract class PosPage(IBizHost host) : UiPageModel
 {
     /// <summary>The language of the person.</summary>
     protected string Language => BizLanguages.Normalize(host.Actor.Language);
+
+    /// <summary>Who stands at the till, for the script: the basket of somebody else is not taken over.</summary>
+    public string Person => host.Actor.PersonId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
     /// <summary>Whether the one who acts has <paramref name="right"/>.</summary>
     public bool Has(string right) => host.Actor.Has(right);
@@ -55,6 +59,26 @@ public abstract class PosPage(IBizHost host) : UiPageModel
     /// <exception cref="BizException"><c>invalid_amount</c> at <paramref name="field"/>.</exception>
     protected decimal Typed(string? text, string field) =>
         DocumentFormat.TryRead(text, Language, out var amount) ? amount : throw new BizException("invalid_amount", "pos.Error.Amount") { Field = field };
+
+    /// <summary>The receipt of a sale, shown by the browser: from there it goes to the printer.</summary>
+    protected async Task<IActionResult> ReceiptAsync(SaleService sales, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(sales);
+        try
+        {
+            var file = await sales.ReceiptPdfAsync(id, ct);
+            Response.Headers.ContentDisposition = "inline; filename=\"" + string.Concat(file.FileName.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) + "\"";
+            return File(file.Content, file.ContentType);
+        }
+        catch (BizException ex) when (ex.Code == "forbidden")
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+        catch (BizException ex) when (ex.Code == "not_found")
+        {
+            return NotFound();
+        }
+    }
 
     private DateTime Local(DateTime utc) => HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), host.Actor.TimeZone);
 }
@@ -108,6 +132,9 @@ public static class PosView
 
     /// <summary>The receipt of a sale as a PDF.</summary>
     public static string Receipt(Guid id) => PosModule.SalePage + "?handler=Receipt&id=" + id.ToString("D");
+
+    /// <summary>The same for the one who sold it, at the till: it asks for no right to read what others sold.</summary>
+    public static string OwnReceipt(Guid id) => PosModule.Pages + "?handler=Receipt&id=" + id.ToString("D");
 
     /// <summary>The page of a shift.</summary>
     public static string Shift(Guid id) => PosModule.ShiftPage + "?id=" + id.ToString("D");

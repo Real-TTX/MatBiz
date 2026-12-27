@@ -78,9 +78,11 @@ else if (shift is null)
 }
 else
 {
-    <div class="biz-till" data-till="@register.Id"
+    <div class="biz-till" data-till="@register.Id" data-person="@Model.Person"
          data-text-lost="@L["pos.Js.Lost"]" data-text-notfound="@L["pos.Js.NotFound"]" data-text-problem="@L["pos.Js.Problem"]"
-         data-text-session="@L["pos.Js.Session"]" data-text-remove="@L["pos.Js.Remove"]">
+         data-text-session="@L["pos.Js.Session"]" data-text-remove="@L["pos.Js.Remove"]"
+         data-text-changed="@L["pos.Error.TotalChanged", "{0}"]" data-text-sending="@L["pos.Js.Sending"]"
+         data-title-lost="@L["pos.Lost.Title"]" data-title-sending="@L["pos.Sending.Title"]">
         <section class="biz-till__goods" aria-label="@L["pos.Till.Goods"]">
             <form class="biz-till__search" role="search" data-till-search novalidate>
                 <label class="mat-sr-only" for="till-q">@L["pos.Till.Search"]</label>
@@ -116,7 +118,7 @@ else
             <div class="mat-card__body">
                 @if (Model.AsksCustomer)
                 {
-                    <mat-field name="till-contact" kind="picker" label="@L["pos.Field.Customer"]" options="Array.Empty<Choice>()" picker="source-url=/contacts?handler=Pick" full />
+                    <mat-field name="till-contact" kind="picker" label="@L["pos.Field.Customer"]" options="Array.Empty<Choice>()" picker="source-url=/contacts?handler=Pick" clearable full />
                 }
                 <p class="mat-muted" data-till-empty>@L["pos.Basket.Empty"]</p>
                 <ul class="biz-till__lines" data-till-lines></ul>
@@ -193,10 +195,13 @@ else
         </form>
     </dialog>
 
-    <dialog class="mat-dialog" id="till-lost" aria-labelledby="till-lost-title" data-till-lost>
-        <div class="mat-dialog__head"><h2 class="mat-dialog__title" id="till-lost-title">@L["pos.Lost.Title"]</h2></div>
-        <div class="mat-dialog__body"><p data-lost-text>@L["pos.Js.Lost"]</p></div>
-        <div class="mat-dialog__foot"><button type="button" class="mat-btn mat-btn--primary" data-lost-again>@L["pos.Action.Again"]</button></div>
+    <dialog class="mat-dialog" id="till-lost" aria-labelledby="till-lost-title" data-static data-till-lost>
+        <div class="mat-dialog__head"><h2 class="mat-dialog__title" id="till-lost-title" data-lost-title>@L["pos.Lost.Title"]</h2></div>
+        <div class="mat-dialog__body"><p role="status" data-lost-text>@L["pos.Js.Lost"]</p></div>
+        <div class="mat-dialog__foot" data-lost-foot>
+            <button type="button" class="mat-btn mat-btn--primary" data-lost-again>@L["pos.Action.Again"]</button>
+            <button type="button" class="mat-btn mat-btn--primary" data-lost-reload hidden>@L["pos.Action.Reload"]</button>
+        </div>
     </dialog>
 
     <dialog class="mat-dialog" id="till-done" aria-labelledby="till-done-title" data-till-done>

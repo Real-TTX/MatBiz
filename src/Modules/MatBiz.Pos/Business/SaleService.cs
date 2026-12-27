@@ -84,13 +84,17 @@ public sealed class SaleService
         return await _scope.Service<IItemReader>().FindAsync(id, ct);
     }
 
-    /// <summary>What a sale would cost, what stops it, and the change; nothing is saved.</summary>
+    /// <summary>
+    /// What a sale would cost, what stops it, and the change; nothing is saved. The payments of <paramref name="input"/> stand; <paramref name="typed"/> is the one somebody is still typing: it
+    /// counts for the change, not for the suggestions.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, and what is wrong with the input itself.</exception>
-    public Task<PosQuoteDto> QuoteAsync(PosSaleInput input, CancellationToken ct = default)
+    public async Task<PosQuoteDto> QuoteAsync(PosSaleInput input, PosTenderInput? typed = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.Demand(PosRights.Sell);
-        return _quotes.QuoteAsync(input, ct);
+        using var receipts = _scope.WithReceipts();
+        return await _quotes.QuoteAsync(input, typed, ct);
     }
 
     /// <summary>
@@ -104,7 +108,7 @@ public sealed class SaleService
     public async Task<PosSaleDto> CompleteAsync(PosSaleInput input, string clientKey, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        _scope.Demand(PosRights.Sell, PosRights.Read);
+        _scope.Demand(PosRights.Sell);
         var key = PosScope.Clean(clientKey, Sale.KeyLength, "Key") ?? throw PosScope.At("key_required", "pos.Error.KeyRequired", "Key");
         if (key.StartsWith(CancelKey, StringComparison.Ordinal))
         {
@@ -116,13 +120,21 @@ public sealed class SaleService
         {
             if (await ExistingAsync(Db, key, fingerprint, ct) is { } done)
             {
+                // the first call may have stopped between the sale and its goods
+                await _stock.CatchUpAsync(done, ct: CancellationToken.None);
                 return await SavedAsync(done, ct);
             }
 
             try
             {
-                var id = await Documents.TogetherAsync((work, token) => SellAsync(input, key, fingerprint, work, token), ct);
-                await _stock.CatchUpAsync(id, ct: ct);
+                Guid id;
+                using (_scope.WithReceipts())
+                {
+                    id = await Documents.TogetherAsync((work, token) => SellAsync(input, key, fingerprint, work, token), ct);
+                }
+
+                // it is sold: a caller who hangs up now does not keep the goods back
+                await _stock.CatchUpAsync(id, ct: CancellationToken.None);
                 return await SavedAsync(id, ct);
             }
             catch (DbUpdateException ex) when (PosScope.Taken(ex) is not null && attempt < Attempts)
@@ -147,7 +159,7 @@ public sealed class SaleService
     /// again it answers with the cancellation that is there.
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>not_found</c>, <c>not_cancellable</c>, <c>required</c>, <c>too_long</c>, <c>no_open_shift</c>, <c>not_enough_cash</c>.
+    /// <c>forbidden</c>, <c>not_found</c>, <c>not_cancellable</c>, <c>required</c>, <c>too_long</c>, <c>no_open_shift</c>, <c>not_enough_cash</c>, <c>busy</c>.
     /// </exception>
     public async Task<PosSaleDto> CancelAsync(Guid id, PosCancelInput input, CancellationToken ct = default)
     {
@@ -165,8 +177,14 @@ public sealed class SaleService
         }
 
         var reason = PosScope.Clean(input.Reason, Sale.ReasonLength, nameof(input.Reason)) ?? throw PosScope.At("required", "pos.Error.CancelReason", nameof(input.Reason));
+        if (original.Goods == GoodsState.Pending && !await _stock.CatchUpAsync(original.AppId, ct: ct) && original.TrackedItems.Length > 0 && _scope.Service<IStockBooking>().Available)
+        {
+            // a piece with a number comes back only once the stock knows that it left
+            throw PosScope.Error("busy", "pos.Error.GoodsWaiting");
+        }
+
         var cancellation = await Documents.TogetherAsync((work, token) => TakeBackAsync(original, reason, work, token), ct);
-        await _stock.CatchUpAsync(cancellation, ct: ct);
+        await _stock.CatchUpAsync(cancellation, ct: CancellationToken.None);
         return await SavedAsync(cancellation, ct);
     }
 
@@ -222,10 +240,10 @@ public sealed class SaleService
             throw PosScope.At("invalid", "pos.Error.TenderKind", nameof(input.Payments));
         }
 
-        var paid = PosMath.Settle(payable, SaleQuotes.Parts(given), basket.Profile.CashRounding);
+        var paid = PosMath.Settle(payable, SaleQuotes.Parts(given), SaleQuotes.CashStep(draft.Currency));
         if (paid.Problem != TenderProblem.None)
         {
-            var (code, textKey, args) = _quotes.Refusal(paid, draft.Currency, basket.Profile);
+            var (code, textKey, args) = _quotes.Refusal(paid, draft.Currency);
             throw PosScope.At(code, textKey, nameof(input.Payments), args);
         }
 
@@ -268,7 +286,7 @@ public sealed class SaleService
             SignatureData = signature is null ? null : PosScope.Write(signature),
             IsTraining = training,
             Goods = await GoodsAsync(input, ct),
-            LocationAppId = await LocationAsync(shift.Register, ct),
+            LocationAppId = await _stock.LocationAsync(null, shift.Register.LocationAppId, ct),
             TrackedItems = tracked,
         };
         await AddAsync(db, sale, shift, null, payments, PosEvents.SaleCompleted, ct);
@@ -345,7 +363,7 @@ public sealed class SaleService
             IsTraining = training,
             Reason = reason,
             Goods = original.Goods == GoodsState.None ? GoodsState.None : GoodsState.Pending,
-            LocationAppId = original.LocationAppId,
+            LocationAppId = await _stock.LocationAsync(original.LocationAppId, shift.Register.LocationAppId, ct),
             TrackedItems = original.TrackedItems,
         };
         await AddAsync(db, sale, shift, original, payments, PosEvents.SaleCancelled, ct);
@@ -396,19 +414,6 @@ public sealed class SaleService
     /// <summary>Whether goods of a sale have to leave the stock.</summary>
     private async Task<GoodsState> GoodsAsync(PosSaleInput input, CancellationToken ct) =>
         _scope.Service<IStockBooking>().Available && (await _scope.ItemsAsync(input.Lines.Select(l => l.ItemId), ct)).Values.Any(i => i.TracksStock) ? GoodsState.Pending : GoodsState.None;
-
-    /// <summary>Where they leave from: the location of the till, else the default one, by its id, so that a cancellation brings them back there.</summary>
-    private async Task<Guid?> LocationAsync(Register register, CancellationToken ct)
-    {
-        var stock = _scope.Service<IStockReader>();
-        if (!stock.Available)
-        {
-            return register.LocationAppId;
-        }
-
-        var locations = await stock.LocationsAsync(ct);
-        return (locations.FirstOrDefault(l => l.Id == register.LocationAppId && l.IsActive) ?? locations.FirstOrDefault(l => l.IsDefault))?.Id;
-    }
 
     private async Task<ReceiptSignature?> SignAsync(
         Shift shift, TillSaleKind kind, Guid? original, DateTime started, string currency, decimal total, IReadOnlyList<PosTaxDto> taxes, IReadOnlyList<PosPaymentDto> payments, CancellationToken ct)
@@ -500,7 +505,15 @@ public sealed class SaleService
     public async Task<PosSaleDto?> FindAsync(Guid id, CancellationToken ct = default)
     {
         _scope.Demand(PosRights.Read);
+        return await SaleAsync(id, ct);
+    }
+
+    /// <summary>A sale with its receipt, for whoever may read it or has just made it.</summary>
+    private async Task<PosSaleDto?> SaleAsync(Guid id, CancellationToken ct)
+    {
+        var canCancel = _scope.Actor.Has(PosRights.Cancel) && _scope.Actor.Has(PosRights.Sell) && _scope.Actor.Has(PosRights.Read);
         var sale = await Db.Sale.AsNoTracking().FirstOrDefaultAsync(s => s.AppId == id, ct);
+        using var receipts = _scope.WithReceipts();
         if (sale is null || await Documents.GetAsync(id, ct) is not { } receipt)
         {
             return null;
@@ -538,15 +551,24 @@ public sealed class SaleService
             Taxes = PosScope.Read<List<PosTaxDto>>(sale.Taxes),
             Notes = SaleQuotes.NotesOf(receipt),
             StockPending = sale.Goods == GoodsState.Pending,
-            CanCancel = row is { Kind: TillSaleKind.Sale, CancelledById: null } && _scope.Actor.Has(PosRights.Cancel) && _scope.Actor.Has(PosRights.Sell),
+            CanCancel = row is { Kind: TillSaleKind.Sale, CancelledById: null } && canCancel,
         };
     }
 
-    /// <summary>The receipt as a PDF on the roll of a till, 80 mm wide.</summary>
+    /// <summary>The receipt as a PDF on the roll of a till, 80 mm wide. Whoever sells hands out the receipts of the own sales; those of others need the right to read.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>.</exception>
     public async Task<DocumentFile> ReceiptPdfAsync(Guid id, CancellationToken ct = default)
     {
-        _scope.Demand(PosRights.Read);
+        if (!_scope.May(PosRights.Read))
+        {
+            _scope.Demand(PosRights.Sell);
+            if (_scope.Actor.PersonId is not { } me || !await Db.Sale.AnyAsync(s => s.AppId == id && s.CreateUserId == me, ct))
+            {
+                _scope.Demand(PosRights.Read);
+            }
+        }
+
+        using var receipts = _scope.WithReceipts();
         return await Db.Sale.AnyAsync(s => s.AppId == id, ct) ? await _scope.Service<IDocumentOutput>().PdfAsync(id, ct: ct) : throw NotFound();
     }
 
@@ -572,7 +594,7 @@ public sealed class SaleService
         var zone = (await _scope.CompanyAsync(ct)).TimeZone;
         var (from, to) = (HomeClock.StartOfDayUtc(day, zone).UtcDateTime, HomeClock.StartOfDayUtc(day.AddDays(1), zone).UtcDateTime);
         var rows = Db.Sale.AsNoTracking().Where(s => s.FinishedDate >= from && s.FinishedDate < to && s.Currency == currency);
-        return (await rows.SumAsync(s => s.Total, ct), await rows.CountAsync(s => s.Kind == TillSaleKind.Sale, ct));
+        return (await rows.SumAsync(s => s.Total, ct), await rows.CountAsync(s => s.Kind == TillSaleKind.Sale && !Db.Sale.Any(c => c.OriginalId == s.Id), ct));
     }
 
     private async Task<ListSpec<Sale>> SpecAsync(ListRequest request, CancellationToken ct) =>
@@ -611,7 +633,7 @@ public sealed class SaleService
     private async Task<PosSaleDto> SavedAsync(Guid id, CancellationToken ct)
     {
         Db.ChangeTracker.Clear();
-        return await FindAsync(id, ct) ?? throw NotFound();
+        return await SaleAsync(id, ct) ?? throw NotFound();
     }
 
     private static string? Cut(string? text) => text is { Length: > Sale.TextLength } ? text[..Sale.TextLength] : text;

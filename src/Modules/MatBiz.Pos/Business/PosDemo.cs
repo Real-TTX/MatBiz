@@ -53,7 +53,7 @@ internal sealed class PosDemo(ModuleSwitchService modules, RegisterService regis
             }
 
             var basket = new PosSaleInput { RegisterId = register.Id, Lines = [new PosSaleLineInput { ItemId = item }] };
-            var total = (await sales.QuoteAsync(basket, ct)).Total;
+            var total = (await sales.QuoteAsync(basket, ct: ct)).Total;
             await sales.CompleteAsync(basket with { Total = total, Payments = [new PosTenderInput(kind, cash ?? total)] }, "demo-" + key, ct);
         }
 

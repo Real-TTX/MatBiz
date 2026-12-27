@@ -1,4 +1,3 @@
-using MatBiz.Contracts;
 using MatBiz.Contracts.Pos;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Pos.Business;
@@ -26,17 +25,5 @@ public sealed class DetailsModel(SaleService sales, IBizHost host) : PosPage(hos
     }
 
     /// <summary>The receipt, shown by the browser: from there it goes to the printer.</summary>
-    public async Task<IActionResult> OnGetReceiptAsync(Guid id, CancellationToken ct)
-    {
-        try
-        {
-            var file = await sales.ReceiptPdfAsync(id, ct);
-            Response.Headers.ContentDisposition = "inline; filename=\"" + string.Concat(file.FileName.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) + "\"";
-            return File(file.Content, file.ContentType);
-        }
-        catch (BizException ex) when (ex.Code == "not_found")
-        {
-            return NotFound();
-        }
-    }
+    public Task<IActionResult> OnGetReceiptAsync(Guid id, CancellationToken ct) => ReceiptAsync(sales, id, ct);
 }
