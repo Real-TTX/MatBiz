@@ -135,12 +135,26 @@ public sealed class InvoiceReaderProcessTests
     {
         using var reader = Reader(Program);
         var text = await reader.TextAsync(StrangerPdf.Invoice(null, "Rechnung RE-9001", "Gesamtbetrag 119,00 EUR"));
-        Assert.Contains("RE-9001", text, StringComparison.Ordinal);
-        Assert.Contains("119,00", text, StringComparison.Ordinal);
-        Assert.InRange((await reader.TextAsync(StrangerPdf.Invoice(null, [.. Enumerable.Repeat("Eine Zeile mit etwas Text", 3000)])))!.Length, 10_000, InvoiceReaderProcess.MostText);
+        Assert.Contains("RE-9001", text!.Text, StringComparison.Ordinal);
+        Assert.Contains("119,00", text.Text, StringComparison.Ordinal);
+        Assert.False(text.IsPartial);
+
+        // what is left out is said: more text than a question may have, and more pages than are looked at
+        var much = (await reader.TextAsync(StrangerPdf.Invoice(null, [.. Enumerable.Repeat("Eine Zeile mit etwas Text", 3000)])))!;
+        Assert.InRange(much.Text.Length, 10_000, InvoiceReaderProcess.MostText);
+        Assert.True(much.IsPartial);
+        Assert.False((await reader.TextAsync(StrangerPdf.Pages(["Rechnung"], ["Seite 2"], ["Seite 3"])))!.IsPartial);
+        var four = (await reader.TextAsync(StrangerPdf.Pages(["Rechnung"], ["Seite 2"], ["Seite 3"], ["Seite 4"])))!;
+        Assert.True(four.IsPartial);
+        Assert.Contains("Seite 3", four.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Seite 4", four.Text, StringComparison.Ordinal);
+
+        // one that carries an e-invoice says nothing more, also when that one is broken
+        Assert.Null(await reader.TextAsync(StrangerPdf.Invoice("<rsm:CrossIndustryInvoice xmlns:rsm=\"x\"><broken"u8.ToArray(), "Rechnung RE-9001")));
+        Assert.Null(await reader.TextAsync(StrangerPdf.Invoice("nothing of use"u8.ToArray(), "Rechnung RE-9001")));
 
         // a scan has none, and what is no PDF never gets there
-        Assert.True(string.IsNullOrWhiteSpace(await reader.TextAsync(StrangerPdf.Invoice(null))));
+        Assert.True(string.IsNullOrWhiteSpace((await reader.TextAsync(StrangerPdf.Invoice(null)))?.Text));
         Assert.Null(await reader.TextAsync("%PDF-1.7\nnothing"u8.ToArray()));
         Assert.Null(await reader.TextAsync([]));
         Assert.Empty(_log.Lines);

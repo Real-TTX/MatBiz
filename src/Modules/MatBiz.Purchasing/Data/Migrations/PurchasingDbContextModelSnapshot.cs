@@ -195,6 +195,10 @@ namespace MatBiz.Purchasing.Data.Migrations
                     b.Property<string>("Read")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("RecognizerMessage")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("RecognizerSilent")
                         .HasColumnType("boolean");
 

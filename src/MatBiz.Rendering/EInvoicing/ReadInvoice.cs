@@ -65,6 +65,9 @@ public sealed record ReadInvoice
 
     public ReadInvoiceTotals? Totals { get; init; }
 
+    /// <summary>A guess that did not see the whole file: it has more pages than are looked at (C-06).</summary>
+    public bool IsPartial { get; init; }
+
     /// <summary>The terms of payment in words, without the line a machine reads.</summary>
     public string? PaymentTerms { get; init; }
 

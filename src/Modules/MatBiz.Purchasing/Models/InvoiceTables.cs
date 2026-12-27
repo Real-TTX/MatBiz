@@ -20,6 +20,8 @@ internal sealed class InvoiceImport : CompanyEntity, INotAudited, INotInChangeLo
 
     public const int NameLength = 260;
 
+    public const int MessageLength = 100;
+
     /// <summary>The draft that was made of it.</summary>
     public Guid DocumentAppId { get; set; }
 
@@ -45,6 +47,9 @@ internal sealed class InvoiceImport : CompanyEntity, INotAudited, INotInChangeLo
 
     /// <summary>A connected recogniser did not answer when the file came in.</summary>
     public bool RecognizerSilent { get; set; }
+
+    /// <summary>The key of the sentence that says why and what to do (C-06); null for the usual one.</summary>
+    public string? RecognizerMessage { get; set; }
 
     /// <summary>What was read (<c>jsonb</c>, a <see cref="ReadInvoiceDto"/>); null when nothing was.</summary>
     public string? Read { get; set; }

@@ -170,6 +170,23 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
   noch nicht gibt; dort steht jetzt `nothere`, das nie eines wird.
 - **Status der API:** `assistant_not_connected`, `assistant_off`, `assistant_decided` 409, `assistant_limit` 429, `assistant_unreachable` und `assistant_failed` 422.
 
+### Nach der Durchsicht (27.12.2026)
+
+- **Was nicht bekannt ist, bleibt offen und steht als Hinweis am Entwurf.** Die Antwort nennt, warum keine Steuer ausgewiesen ist (Reverse-Charge, EU-Lieferung, Ausfuhr,
+  Kleinunternehmer, befreit), mit dem Satz der Rechnung; der muss im PDF stehen. Fehlt der Grund, gilt der Steuerfall, den der Kontakt vorschlägt, sonst „ohne Vorsteuer",
+  dazu `exemption_reason_missing`. Ein Satz, der nur an den Summen steht, gilt für die Positionen; bei mehreren stehen die Beträge je Satz statt der Positionen. Preise mit
+  Steuer werden herausgerechnet, wenn die Rechnung es sagt oder die Positionen genau den Bruttobetrag ergeben.
+- **Was MatBiz selbst gelesen hat, bleibt** (`InvoiceTerms.Completed`, für jeden Erkenner): Es füllt, was die Antwort auslässt, sein Skonto gilt, und nennt die Antwort eine
+  andere Summe als der Text, gilt die des Textes. Auch Summen, Name und Anschrift müssen im Text eines PDF stehen.
+- **Lange Rechnungen:** weiterhin drei Seiten und 20 000 Zeichen. Der Entwurf sagt es (`read_partly`) und verlangt die Summe der Rechnung (`total_missing`, eine Abweichung);
+  die zweite Prüfung gilt für jede Rechnung mit Positionen, deren Summe nicht gelesen ist.
+- **Ein PDF mit einer E-Rechnung darin** geht nie an das Modell, auch wenn sie kaputt ist. Ein JPEG endet an der Endmarke seines Bildes; was dahinter hängt, bleibt im Haus.
+- **`MATAI_URL` entscheidet allein:** ohne `MATAI_KEY` wird ohne Schlüssel gefragt, bei einer unbrauchbaren Adresse niemand; Karte und Seite sagen es.
+- **Nicht gelesen:** Der Entwurf nennt den Grund (Tageslimit, zu viele Anfragen, keine Antwort) statt Adresse und Schlüssel (`InvoiceImport.RecognizerMessage`).
+- **Texte** ohne eigene Sprache entstehen in der Sprache der Firma. Ein Vorschlag in einem neuen Beleg oder Artikel steht im Verlauf dessen, was gespeichert wird, einer an der
+  Position eines Abos beim Abo.
+- **Recht `assistant.manage`** heißt jetzt „Alle Vorschläge des Assistenten sehen"; die Einstellungen brauchen dazu das Recht an den Einstellungen der Firma.
+
 ## Abweichungen
 
 - Der Vorschlag einer Eingangsrechnung bleibt „Vorgeschlagen", wenn sie über den Einkauf kam: Übernommen wird dort der Entwurf, und Freigabe samt Audit sind Sache von W-04.

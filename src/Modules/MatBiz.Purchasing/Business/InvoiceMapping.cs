@@ -53,7 +53,9 @@ internal static class InvoiceMapping
         DateOnly? supplyTo = read.SupplyDateTo is { } to && read.SupplyDate is { } from && to > from ? to : null;
         var supply = SupplyDay.Of(date ?? DateOnly.MinValue, read.SupplyDate, supplyTo);
         var noInputTax = smallBusiness || IsForeign(read.Seller, profile);
-        PaperTax TaxOf(string? category, decimal percent) => InvoiceMapping.TaxOf(category, percent, profile, supply, noInputTax);
+        PaperTax TaxOf(string? category, decimal percent) => !read.Exact && IsUnknownTax(category, percent)
+            ? SuggestedOf(input.TaxCase, profile, supply)
+            : InvoiceMapping.TaxOf(category, percent, profile, supply, noInputTax);
 
         var lines = LinesOf(read, items, TaxOf, language, out var discount);
         var result = input with
@@ -104,6 +106,26 @@ internal static class InvoiceMapping
     }
 
     /// <summary>
+    /// Whether what was guessed says nothing of the tax (C-06): no tax and no reason why. In the data of an e-invoice the category is one, a guess only has the zero it
+    /// begins with.
+    /// </summary>
+    internal static bool IsUnknownTax(string? category, decimal percent) => percent == 0m && category is null or "" or "S";
+
+    /// <summary>Whether a part of a guess is without tax and without a reason.</summary>
+    internal static bool HasUnknownTax(ReadInvoiceDto read) => read.Lines.Count > 0
+        ? read.Lines.Any(l => l.Net != 0m && IsUnknownTax(l.TaxCategory, l.TaxPercent))
+        : read.Taxes.Any(t => t.Net != 0m && IsUnknownTax(t.Category, t.Percent));
+
+    /// <summary>
+    /// The tax of an amount nobody knows the tax of: what the supplier usually asks for when the buyer owes the tax (a supplier in the EU), else none. It is never input
+    /// tax at 0 %, which would be a statement; a check says that it is open.
+    /// </summary>
+    private static PaperTax SuggestedOf(string? suggested, TaxProfile profile, DateOnly supply) =>
+        suggested is TaxCaseKeys.InputReverseCharge or TaxCaseKeys.InputIntraEu && TaxEngine.Decide(profile, suggested, TaxRateClasses.Standard, supply).Value is { } owed
+            ? new PaperTax(suggested, TaxRateClasses.Standard, owed.Percent, false)
+            : new PaperTax(TaxCaseKeys.InputNone, TaxRateClasses.Standard, 0m, false);
+
+    /// <summary>
     /// Whether the tax on the paper of <paramref name="seller"/> is that of another country: its VAT id says so, or its address when it names none. The rate alone
     /// does not (Cyprus has 19 % too).
     /// </summary>
@@ -122,7 +144,8 @@ internal static class InvoiceMapping
         var (rounding, prepaid) = (read.Totals?.Rounding ?? 0m, read.Totals?.Prepaid ?? 0m);
         if (!read.Exact || read.Taxes.Count == 0)
         {
-            var gross = read.Totals?.Gross ?? (read.Taxes.Count > 0 ? read.Taxes.Sum(t => t.Net + t.Tax) : null);
+            // the total of the first pages may be what is carried over to the next: a person writes the one of the last page
+            var gross = read.IsPartial ? null : read.Totals?.Gross ?? (read.Totals?.Net + read.Totals?.Tax) ?? (read.Taxes.Count > 0 ? read.Taxes.Sum(t => t.Net + t.Tax) : null);
             return gross is null && rounding == 0m && prepaid == 0m ? null : new DocumentStatedDto { Gross = gross, Rounding = rounding, Prepaid = prepaid };
         }
 

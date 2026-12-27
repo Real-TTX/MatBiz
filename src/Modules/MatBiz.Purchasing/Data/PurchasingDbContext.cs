@@ -62,6 +62,7 @@ internal sealed class PurchasingDbContext(DbContextOptions<PurchasingDbContext> 
             e.Property(x => x.FileName).HasMaxLength(Models.InvoiceImport.NameLength);
             e.Property(x => x.Source).HasMaxLength(20);
             e.Property(x => x.SupplierBy).HasMaxLength(20);
+            e.Property(x => x.RecognizerMessage).HasMaxLength(Models.InvoiceImport.MessageLength);
             e.Property(x => x.Read).HasColumnType("jsonb");
         });
         modelBuilder.Entity<SupplierInvoice>(e =>

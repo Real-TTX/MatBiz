@@ -89,6 +89,9 @@ public sealed record ReadInvoiceDto
 
     /// <summary>The notes of the supplier.</summary>
     public string? Note { get; init; }
+
+    /// <summary>Only the first pages of the file were looked at: lines and totals may be missing (C-06).</summary>
+    public bool IsPartial { get; init; }
 }
 
 /// <summary>The supplier or the buyer in a <see cref="ReadInvoiceDto"/>.</summary>

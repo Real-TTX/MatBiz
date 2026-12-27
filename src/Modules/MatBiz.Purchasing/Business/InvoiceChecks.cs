@@ -52,6 +52,12 @@ public static class InvoiceCheckCodes
     /// <summary>A connected recogniser (InvoiceMesh) did not answer when the file came in.</summary>
     public const string RecognizerSilent = "recognizer_silent";
 
+    /// <summary>Only the first pages of the file were read: lines may be missing (C-06).</summary>
+    public const string ReadPartly = "read_partly";
+
+    /// <summary>A guess with lines and without the total of the paper: nothing says whether they are all of it (C-06).</summary>
+    public const string TotalMissing = "total_missing";
+
     /// <summary>The supplier was found by its name only.</summary>
     public const string SupplierByName = "supplier_by_name";
 
@@ -109,7 +115,7 @@ public static class InvoiceCheckCodes
         ? InvoiceCheckSeverity.Blocking
         : problem.Code switch
         {
-            "stated_differs" or "stated_line_differs" or TotalDiffers => InvoiceCheckSeverity.Deviation,
+            "stated_differs" or "stated_line_differs" or TotalDiffers or TotalMissing => InvoiceCheckSeverity.Deviation,
             "stated_rounded" or Guessed or NotRead or RecognizerSilent or SupplierByName or ForeignTax => InvoiceCheckSeverity.Info,
             _ => InvoiceCheckSeverity.Warning,
         };
@@ -178,7 +184,7 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
 
         if (import.RecognizerSilent)
         {
-            validation.Add(InvoiceCheckCodes.RecognizerSilent, "purchasing.Check.RecognizerSilent", blocking: false);
+            validation.Add(InvoiceCheckCodes.RecognizerSilent, import.RecognizerMessage ?? "purchasing.Check.RecognizerSilent", blocking: false);
         }
 
         if (read is null)
@@ -190,6 +196,11 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
         if (!read.Exact)
         {
             validation.Add(InvoiceCheckCodes.Guessed, "purchasing.Check.Guessed", blocking: false);
+        }
+
+        if (read.IsPartial)
+        {
+            validation.Add(InvoiceCheckCodes.ReadPartly, "purchasing.Check.ReadPartly", nameof(DocumentInput.Lines), blocking: false);
         }
 
         if (import is { SupplierBy: Contracts.Contacts.ContactMatch.ByName, SupplierId: { } proposed } && proposed == document.ContactId)
@@ -209,13 +220,42 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
                 args: PurchasingText.Money(part, document.Currency, context.Actor.Language));
         }
 
-        if ((read.Totals?.Payable ?? read.Totals?.Gross) is { } payable && payable != document.Totals.Payable && document.Lines.Count > 0)
+        if (document.Lines.Count == 0)
+        {
+            return;
+        }
+
+        var (paper, ours) = TotalOf(read, document.Totals);
+        if (paper is { } payable && payable != ours)
         {
             validation.Add(
                 read.Exact ? InvoiceCheckCodes.TotalDiffers : InvoiceCheckCodes.GuessDiffers, "purchasing.Check.TotalDiffers", nameof(DocumentInput.Stated), blocking: false,
-                args: [PurchasingText.Money(payable, document.Currency, context.Actor.Language), PurchasingText.Money(document.Totals.Payable, document.Currency, context.Actor.Language)]);
+                args: [PurchasingText.Money(payable, document.Currency, context.Actor.Language), PurchasingText.Money(ours, document.Currency, context.Actor.Language)]);
+        }
+
+        if (!read.Exact && paper is null && document.Stated is not ({ Gross: not null } or { Taxes.Count: > 0 }))
+        {
+            // the person writes the total of the paper into the draft, and the core compares it
+            validation.Add(InvoiceCheckCodes.TotalMissing, "purchasing.Check.TotalMissing", nameof(DocumentInput.Stated), blocking: false);
         }
     }
+
+    /// <summary>
+    /// The total of the paper and ours to hold against it: the amount to pay, else the one with tax, else the one without. What stands on the first of more pages is no total
+    /// of the paper but may be what is carried over.
+    /// </summary>
+    private static (decimal? Paper, decimal Ours) TotalOf(ReadInvoiceDto read, DocumentTotalsDto ours) => read switch
+    {
+        { IsPartial: true } => (null, ours.Payable),
+        { Totals: { Payable: { } payable, Gross: { } gross } } when payable == ours.Payable && !read.Exact && payable != gross => (gross, ours.Gross),
+        { Totals: { Payable: { } payable } } => (payable, ours.Payable),
+        { Totals.Gross: { } gross } => (gross, ours.Payable),
+        { Exact: true } => (null, ours.Payable),
+        { Totals: { Net: { } net, Tax: { } tax } } => (net + tax, ours.Gross),
+        { Taxes.Count: > 0 } => (read.Taxes.Sum(t => t.Net + t.Tax), ours.Gross),
+        { Totals.Net: { } net } => (net, ours.Net),
+        _ => (null, ours.Payable),
+    };
 
     /// <summary>What section 14 (4) UStG asks of an invoice (docs/rebuild/research, report 09).</summary>
     private async Task MandatoryAsync(DocumentValidationContext validation, ReadInvoiceDto? read, bool isCredit, CancellationToken ct)
@@ -227,6 +267,11 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
         if (read?.Taxes.Any(t => t.Tax != 0m && t.Percent != 0m && InvoiceMapping.IsForeign(read.Seller, profile)) == true)
         {
             Note(InvoiceCheckCodes.ForeignTax, "purchasing.Check.ForeignTax", nameof(DocumentInput.TaxCase));
+        }
+
+        if (read is { Exact: false } && InvoiceMapping.HasUnknownTax(read) && string.IsNullOrWhiteSpace(document.ExemptionReason))
+        {
+            Note(InvoiceCheckCodes.ExemptionReasonMissing, "purchasing.Check.ExemptionReasonMissing", nameof(DocumentInput.TaxCase));
         }
 
         if (read is { Exact: true } && read.Taxes.Any(t => t.Tax == 0m && t.Net != 0m && t.Category is not ("S" or "Z") && string.IsNullOrWhiteSpace(t.ExemptionReason)))

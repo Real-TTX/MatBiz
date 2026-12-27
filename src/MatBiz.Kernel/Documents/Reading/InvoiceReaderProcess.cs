@@ -16,7 +16,7 @@ namespace MatBiz.Kernel.Documents.Reading;
 /// <remarks>
 /// Input: four bytes (little endian) with the length of a JSON array of texts (what is the company's own), the array, the file until the end. Output: the
 /// JSON of a <see cref="ReadInvoiceDto"/>, or <c>null</c>, and the exit code 0. A length of zero (no array) asks for the text of the first pages (C-06): then the
-/// output is that text as a JSON string, or <c>null</c>.
+/// output is the JSON of a <see cref="PdfText"/>, or <c>null</c>.
 /// </remarks>
 public static class InvoiceReaderProcess
 {
@@ -106,7 +106,7 @@ public static class InvoiceReaderProcess
             }
 
             var answer = isText
-                ? JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Text(content.ToArray(), MostText), BizJson.Options)
+                ? JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Text(content.ToArray(), MostText) is { } text ? new PdfText(text.Text, text.IsPartial) : null, BizJson.Options)
                 : JsonSerializer.SerializeToUtf8Bytes(EInvoiceReader.Read(content.ToArray(), options) is { } invoice ? InvoiceFileReader.Dto(invoice) : null, BizJson.Options);
             output.Write(answer);
             output.Flush();
@@ -149,8 +149,8 @@ public static class InvoiceReaderProcess
 
     /// <summary>The text of the first pages of <paramref name="content"/> (C-06), under the same rules.</summary>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> ended the reading.</exception>
-    internal static Task<(string? Read, string? Failure)> TextAsync(InvoiceReaderProgram program, byte[] content, CancellationToken ct) =>
-        AnswerOfAsync<string>(program, content, own: null, ct);
+    internal static Task<(PdfText? Read, string? Failure)> TextAsync(InvoiceReaderProgram program, byte[] content, CancellationToken ct) =>
+        AnswerOfAsync<PdfText>(program, content, own: null, ct);
 
     private static async Task<(T? Read, string? Failure)> AnswerOfAsync<T>(InvoiceReaderProgram program, byte[] content, IReadOnlyList<string>? own, CancellationToken ct)
         where T : class

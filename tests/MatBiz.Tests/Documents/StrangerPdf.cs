@@ -27,7 +27,6 @@ internal static class StrangerPdf
     /// <summary>A form that draws ten, each of which draws ten …: a file of a few kilobytes that is never through.</summary>
     public static byte[] Endless()
     {
-        const string Font = "/Font <</F1 <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>";
         var forms = Enumerable.Range(0, 9).Select(i => i == 8
             ? Form("BT /F1 1 Tf (AAAAAAAAAA) Tj ET", Font)
             : Form(string.Concat(Enumerable.Repeat("/F Do ", 10)), $"/XObject <</F {i + 6} 0 R>>"));
@@ -55,25 +54,42 @@ internal static class StrangerPdf
     /// <summary>An ordinary one: a page of text with <paramref name="xml"/> inside (ZUGFeRD), or without.</summary>
     public static byte[] Invoice(byte[]? xml, params string[] lines)
     {
-        var text = new StringBuilder("BT /F1 11 Tf 14 TL 50 800 Td\n");
-        foreach (var line in lines)
-        {
-            text.Append(CultureInfo.InvariantCulture, $"({line.Replace("(", "\\(", StringComparison.Ordinal).Replace(")", "\\)", StringComparison.Ordinal)}) Tj T*\n");
-        }
-
-        const string Font = "/Font <</F1 <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>";
-        var content = Encoding.ASCII.GetBytes(text.Append("ET").ToString());
+        var content = Encoding.ASCII.GetBytes(Page(lines));
         return xml is null
             ? File(content: content, resources: Font)
             : File(content: content, resources: Font, catalog: "/Names <</EmbeddedFiles <</Names [(factur-x.xml) 5 0 R]>>>>",
                 more: ["<</Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /EF <</F 6 0 R>>>>", $"<</Type /EmbeddedFile /Length {xml.Length}>>\nstream\n{Encoding.Latin1.GetString(xml)}\nendstream"]);
     }
 
+    /// <summary>One of several pages of text.</summary>
+    public static byte[] Pages(params string[][] pages)
+    {
+        var more = pages.Skip(1).SelectMany((lines, i) => new[]
+        {
+            $"<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <<{Font}>> /Contents {(i * 2) + 6} 0 R>>",
+            $"<</Length {Page(lines).Length}>>\nstream\n{Page(lines)}\nendstream",
+        });
+        return File(content: Encoding.ASCII.GetBytes(Page(pages[0])), resources: Font, kids: ["3 0 R", .. pages.Skip(1).Select((_, i) => $"{(i * 2) + 5} 0 R")], more: [.. more]);
+    }
+
+    private const string Font = "/Font <</F1 <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>";
+
+    private static string Page(string[] lines)
+    {
+        var text = new StringBuilder("BT /F1 11 Tf 14 TL 50 800 Td\n");
+        foreach (var line in lines)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"({line.Replace("(", "\\(", StringComparison.Ordinal).Replace(")", "\\)", StringComparison.Ordinal)}) Tj T*\n");
+        }
+
+        return text.Append("ET").ToString();
+    }
+
     private static string Form(string content, string resources) =>
         $"<</Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources <<{resources}>> /Length {content.Length}>>\nstream\n{content}\nendstream";
 
-    /// <summary>A file of one page; <paramref name="more"/> are the objects from 5 on.</summary>
-    private static byte[] File(byte[]? content = null, string filter = "", string resources = "", string catalog = "", params string[] more)
+    /// <summary>A file whose first page is <paramref name="content"/>; <paramref name="kids"/> are its pages when it has more, <paramref name="more"/> the objects from 5 on.</summary>
+    private static byte[] File(byte[]? content = null, string filter = "", string resources = "", string catalog = "", string[]? kids = null, params string[] more)
     {
         content ??= [];
         using var file = new MemoryStream();
@@ -87,7 +103,8 @@ internal static class StrangerPdf
 
         Write("%PDF-1.7\n");
         Object($"<</Type /Catalog /Pages 2 0 R {catalog}>>");
-        Object("<</Type /Pages /Kids [3 0 R] /Count 1>>");
+        kids ??= ["3 0 R"];
+        Object($"<</Type /Pages /Kids [{string.Join(' ', kids)}] /Count {kids.Length}>>");
         Object($"<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <<{resources}>> /Contents 4 0 R>>");
         Object($"<</Length {content.Length} {filter}>>\nstream\n{Encoding.Latin1.GetString(content)}\nendstream");
         foreach (var text in more)

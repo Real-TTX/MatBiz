@@ -25,24 +25,38 @@ internal static class InvoicePdf
 
     /// <summary>What the PDF says; null when it is broken, locked, beyond a limit or has neither an invoice inside nor text.</summary>
     public static ReadInvoice? Read(byte[] content, EInvoiceReadOptions options, CancellationToken ct) => Open(
-        content, options, document => Embedded(document, options, ct) ?? InvoiceGuess.Of(Lines(document, ct).ToList(), options), ct);
+        content, options, document => Embedded(document, options, ct) ?? Guess(document, options, ct), ct);
 
-    /// <summary>The text of the first pages, cut to <paramref name="maxLength"/>; null when there is none or the PDF cannot be read.</summary>
-    public static string? Text(byte[] content, int maxLength, EInvoiceReadOptions options, CancellationToken ct) => Open(content, options, document =>
+    private static ReadInvoice? Guess(PdfDocument document, EInvoiceReadOptions options, CancellationToken ct) =>
+        InvoiceGuess.Of(Lines(document, ct).ToList(), options) is { } guess ? guess with { IsPartial = HasMore(document) } : null;
+
+    /// <summary>
+    /// The text of the first pages, cut to <paramref name="maxLength"/>; null when there is none, when the PDF cannot be read, and when it carries an e-invoice.
+    /// </summary>
+    public static InvoiceText? Text(byte[] content, int maxLength, EInvoiceReadOptions options, CancellationToken ct) => Open(content, options, document =>
     {
+        if (CarriesInvoice(document, options, ct))
+        {
+            return null;
+        }
+
         var text = new StringBuilder();
+        var cut = false;
         foreach (var line in Lines(document, ct).Where(l => l.Length > 0))
         {
             if (text.Length + line.Length + 1 > maxLength)
             {
+                cut = true;
                 break;
             }
 
             text.Append(line).Append('\n');
         }
 
-        return text.Length == 0 ? null : text.ToString();
+        return text.Length == 0 ? null : new InvoiceText(text.ToString(), cut || HasMore(document));
     }, ct);
+
+    private static bool HasMore(PdfDocument document) => document.NumberOfPages > EInvoiceReader.GuessPages;
 
     /// <summary>The lines of the first pages.</summary>
     private static IEnumerable<string> Lines(PdfDocument document, CancellationToken ct)
@@ -108,6 +122,23 @@ internal static class InvoicePdf
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether a file inside the PDF is an e-invoice by its name or by how it begins, however broken it is. A list of files that cannot be read, or is longer than
+    /// is looked at, counts as one: nobody knows what is in it.
+    /// </summary>
+    private static bool CarriesInvoice(PdfDocument document, EInvoiceReadOptions options, CancellationToken ct)
+    {
+        try
+        {
+            return document.Advanced.TryGetEmbeddedFiles(out var files)
+                && (files.Count > options.MaxAttachments || files.Any(f => KnownNames.Contains(f.Name, StringComparer.OrdinalIgnoreCase) || InvoiceXml.LooksLikeInvoice(f.Memory.Span)));
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return true;
+        }
     }
 
     /// <summary>

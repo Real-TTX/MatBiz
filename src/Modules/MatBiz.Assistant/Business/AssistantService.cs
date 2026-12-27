@@ -101,7 +101,9 @@ public sealed class AssistantService
         // a client may leave the list out
         input = input with { Lines = input.Lines ?? [] };
         var target = TargetOf(input);
-        var language = BizLanguages.Normalize(input.Language ?? _host.Actor.Language);
+
+        // a text belongs to a record of the company, so it is written in the company's language, whatever language the person reads MatBiz in
+        var language = BizLanguages.Normalize(input.Language ?? (await _companies.CurrentAsync(ct)).Language);
         var details = Prompts.Details(input, language);
         if (details.Length > MaxInput)
         {
@@ -156,7 +158,7 @@ public sealed class AssistantService
         }
 
         // what MatBiz guesses itself is left when the model has nothing
-        return await ReadInvoiceAsync(new RecognizerFile(name, kind.ContentType, content) { Own = own }, ct) is { } proposal
+        return await ReadInvoiceAsync(new RecognizerFile(name, kind.ContentType, content) { Own = own, Guess = read }, ct) is { } proposal
             ? new DocumentSuggestionDto(proposal.Invoice ?? read, proposal.Id, proposal.Model)
             : new DocumentSuggestionDto(read);
     }
@@ -228,17 +230,19 @@ public sealed class AssistantService
     {
         var (company, person) = await _access.DemandAsync(AssistantModule.DocumentsKey, ct);
         string? source = null;
+        var partial = false;
         byte[] sent;
         AiMessage message;
         if (file.ContentType == "application/pdf")
         {
-            source = await _files.TextAsync(file.Content.ToArray(), ct);
-            if (string.IsNullOrWhiteSpace(source))
+            // null for a PDF with the file of an e-invoice in it, also when that one could not be read
+            if (await _files.TextAsync(file.Content.ToArray(), ct) is not { } text || string.IsNullOrWhiteSpace(text.Text))
             {
                 return null;
             }
 
-            source = source.Length > MaxInput ? source[..MaxInput] : source;
+            partial = text.IsPartial || text.Text.Length > MaxInput;
+            source = text.Text.Length > MaxInput ? text.Text[..MaxInput] : text.Text;
             (sent, message) = (Encoding.UTF8.GetBytes(source), new AiMessage(source));
         }
         else
@@ -264,9 +268,9 @@ public sealed class AssistantService
             using var json = ModelText.Json(answer.Text);
             try
             {
-                if (json is not null && InvoiceAnswer.Read(json.RootElement, file.Own, source) is { } invoice)
+                if (json is not null && InvoiceAnswer.Read(json.RootElement, file.Own, source, file.Guess) is { } invoice)
                 {
-                    proposal.Result = JsonSerializer.Serialize(invoice, BizJson.Options);
+                    proposal.Result = JsonSerializer.Serialize(invoice with { IsPartial = invoice.IsPartial || partial }, BizJson.Options);
                 }
             }
             catch (InvalidOperationException)

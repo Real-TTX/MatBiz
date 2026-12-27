@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Kernel.Documents.Reading;
 using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Purchasing.Business;
@@ -34,14 +35,23 @@ internal sealed class InvoiceRecognition(
             return result;
         }
 
+        file = file with { Guess = result.Read };
         foreach (var recognizer in recognizers.OrderBy(r => r.Order))
         {
             var found = await AskAsync(recognizer, file, ct);
-            result = result with { Report = found?.Report ?? result.Report, ReportName = found?.ReportName ?? result.ReportName, Failed = result.Failed || found is { Failed: true } };
+            result = result with
+            {
+                Report = found?.Report ?? result.Report,
+                ReportName = found?.ReportName ?? result.ReportName,
+                Failed = result.Failed || found is { Failed: true },
+
+                // the first that failed is the one that was meant to read it
+                FailedKey = result.Failed ? result.FailedKey : found?.FailedKey,
+            };
             if (found?.Read is { } read)
             {
-                // a recogniser guesses, whatever it says of itself
-                return result with { Read = read with { Source = InvoiceSources.Recognized, Exact = false }, Failed = false };
+                // a recogniser guesses, whatever it says of itself; what it left out and MatBiz read stays
+                return result with { Read = InvoiceTerms.Completed(read, file.Guess) with { Source = InvoiceSources.Recognized, Exact = false }, Failed = false, FailedKey = null };
             }
         }
 

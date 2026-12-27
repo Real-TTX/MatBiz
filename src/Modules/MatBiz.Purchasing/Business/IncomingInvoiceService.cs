@@ -102,6 +102,7 @@ public sealed partial class IncomingInvoiceService
             SupplierId = supplier,
             ReportFileId = report,
             RecognizerSilent = found.Failed,
+            RecognizerMessage = found.Failed && found.FailedKey is { Length: <= InvoiceImport.MessageLength } why ? why : null,
             Read = read is null ? null : JsonSerializer.Serialize(read, BizJson.Options),
         };
         _context.Importing = import;

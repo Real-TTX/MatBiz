@@ -1,5 +1,10 @@
 namespace MatBiz.Rendering.EInvoicing;
 
+/// <summary>The text of a PDF as far as it is looked at (<see cref="EInvoiceReader.Text"/>).</summary>
+/// <param name="Text">The lines of the first pages.</param>
+/// <param name="IsPartial">The file has more pages, or more text, than that.</param>
+public sealed record InvoiceText(string Text, bool IsPartial);
+
 /// <summary>
 /// Reads the invoice of a supplier (W-04, taken over from MatBill's <c>EInvoice.Read</c> and widened to EN 16931): an XML in the syntax CII or UBL, the XML
 /// inside a PDF (ZUGFeRD, Factur-X), or, without one, what the text of the first pages looks like. The files come from strangers: no document type
@@ -22,12 +27,13 @@ public static class EInvoiceReader
     }
 
     /// <summary>
-    /// The text of the first pages of a PDF, line by line, for whoever reads it another way (C-06); null when there is none (a scan) or it cannot be read.
+    /// The text of the first pages of a PDF, line by line, for whoever reads it another way (C-06); null when there is none (a scan), when it cannot be read, and
+    /// for a PDF with the file of an e-invoice in it, whether or not that one can be read: its text goes nowhere.
     /// </summary>
     /// <param name="content">The bytes of the file.</param>
     /// <param name="maxLength">The most characters; what comes after them is left out.</param>
     /// <param name="ct">Ends the reading between two pages.</param>
-    public static string? Text(byte[] content, int maxLength, CancellationToken ct = default)
+    public static InvoiceText? Text(byte[] content, int maxLength, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLength);

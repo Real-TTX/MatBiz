@@ -18,12 +18,17 @@ public interface IInvoiceFileReader
 
     /// <summary>
     /// The text of the first pages of a PDF, line by line, at most 20 000 characters, for whoever reads it another way (C-06); null when there is none (a scan),
-    /// when it cannot be read, and for a file that is no PDF. The text is a stranger's.
+    /// when it cannot be read, for a PDF that carries an e-invoice (also a broken one), and for a file that is no PDF. The text is a stranger's.
     /// </summary>
     /// <param name="content">The bytes of the file.</param>
     /// <param name="ct">Stops waiting.</param>
-    Task<string?> TextAsync(byte[] content, CancellationToken ct = default);
+    Task<PdfText?> TextAsync(byte[] content, CancellationToken ct = default);
 }
+
+/// <summary>The text of a PDF as far as it is looked at (<see cref="IInvoiceFileReader.TextAsync"/>).</summary>
+/// <param name="Text">The lines of the first pages.</param>
+/// <param name="IsPartial">The file has more than that: whoever goes by the text says so.</param>
+public sealed record PdfText(string Text, bool IsPartial);
 
 /// <summary>
 /// <see cref="IInvoiceFileReader"/>. A PDF is read in a process of its own (<see cref="InvoiceReaderProcess"/>), for a harmful one ends the process it is read
@@ -53,12 +58,12 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
             ct);
     }
 
-    public Task<string?> TextAsync(byte[] content, CancellationToken ct = default)
+    public Task<PdfText?> TextAsync(byte[] content, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         return LimitedAsync(
             content,
-            limited => EInvoiceReader.IsPdf(content) ? PdfAsync(content, (p, c) => InvoiceReaderProcess.TextAsync(p, content, c), limited) : Task.FromResult<string?>(null),
+            limited => EInvoiceReader.IsPdf(content) ? PdfAsync(content, (p, c) => InvoiceReaderProcess.TextAsync(p, content, c), limited) : Task.FromResult<PdfText?>(null),
             ct);
     }
 
@@ -197,6 +202,7 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
         CashDiscountPercent = read.CashDiscountPercent,
         CashDiscountDays = read.CashDiscountDays,
         CashDiscountBase = read.CashDiscountBase,
+        IsPartial = read.IsPartial,
         Note = read.Note,
     };
 

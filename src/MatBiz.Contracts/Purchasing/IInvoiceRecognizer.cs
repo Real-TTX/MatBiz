@@ -27,6 +27,9 @@ public sealed record RecognizerFile(string Name, string ContentType, ReadOnlyMem
 {
     /// <summary>VAT ids, tax number, accounts and names of the own company: they are never the supplier's.</summary>
     public IReadOnlyList<string> Own { get; init; } = [];
+
+    /// <summary>What MatBiz read in the text of the file itself: it completes what a recogniser finds. Null for a file without text.</summary>
+    public ReadInvoiceDto? Guess { get; init; }
 }
 
 /// <summary>What an <see cref="IInvoiceRecognizer"/> came back with.</summary>
@@ -43,4 +46,7 @@ public sealed record RecognizedInvoice
 
     /// <summary>It is set up and did not answer: the draft says so.</summary>
     public bool Failed { get; init; }
+
+    /// <summary>With <see cref="Failed"/>: the key of the sentence that says why and what to do; null for the usual one.</summary>
+    public string? FailedKey { get; init; }
 }

@@ -29,7 +29,7 @@ internal sealed class AiInvoiceRecognizer(AssistantAccess access, AssistantServi
         catch (BizException ex) when (ex.Code is AssistantErrors.Limit or AssistantErrors.Unreachable or AssistantErrors.Failed)
         {
             logger.LogInformation("An incoming invoice was read without the assistant ({Reason}).", ex.Code);
-            return new RecognizedInvoice { Failed = true };
+            return new RecognizedInvoice { Failed = true, FailedKey = ex.TextKey switch { "assistant.Error.Limit" => "assistant.Unread.Limit", "assistant.Error.Busy" => "assistant.Unread.Busy", _ => "assistant.Unread.Failed" } };
         }
     }
 }

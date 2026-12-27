@@ -62,14 +62,14 @@ public sealed class AssistantTextTests
     [Fact]
     public void What_an_invoice_says_is_held_to_limits_and_to_its_text()
     {
-        const string Printed = "Rechnung RE-77 vom 10.06.2026, HiFi-Versand, USt-IdNr. DE 136 695 976, IBAN DE89 3704 0044 0532 0130 00, an Einkauf GmbH DE811569869";
+        const string Printed = "Rechnung RE-77 vom 10.06.2026, HiFi-Versand, USt-IdNr. DE 136 695 976, IBAN DE89 3704 0044 0532 0130 00, an Einkauf GmbH DE811569869, netto 2.469,00, 19 % USt 469,11";
         var read = Read(
             """
             { "number": "RE-77", "invoiceDate": "2026-06-10", "dueDate": "10.07.2026", "supplyDate": "irgendwann", "currency": "eur", "orderReference": "ERFUNDEN-1",
               "seller": { "name": "HiFi-Versand", "vatId": "DE136695976", "iban": "DE89 3704 0044 0532 0130 00", "country": "Deutschland", "taxNumber": "99/999/99999", "email": "kein" },
               "lines": [ { "name": "<b>Kabel</b>", "quantity": "2", "unitPrice": "1.234,50", "net": 2469, "taxPercent": 19 }, "unsinn" ],
               "taxes": [ { "percent": 19, "net": 2469, "tax": 469.11 }, { "percent": 7 } ],
-              "totals": { "net": 2469, "tax": 469.11, "gross": 1e40 } }
+              "totals": { "net": 2469, "tax": 469.11, "gross": 1e40, "payable": 2938.12 } }
             """, ["DE811569869", "Einkauf GmbH"], Printed)!;
         Assert.Equal((InvoiceSources.Recognized, false, "RE-77", "EUR"), (read.Source, read.Exact, read.Number, read.Currency));
         Assert.Equal((new DateOnly(2026, 6, 10), new DateOnly(2026, 7, 10), (DateOnly?)null), (read.InvoiceDate, read.DueDate, read.SupplyDate));
@@ -82,6 +82,7 @@ public sealed class AssistantTextTests
         Assert.Equal(("<b>Kabel</b>", 2m, 1234.5m, 2469m, 19m), (line.Name, line.Quantity, line.UnitPrice, line.Net, line.TaxPercent));
         Assert.Equal(new ReadTaxDto("S", 19m, 2469m, 469.11m, null), Assert.Single(read.Taxes));
         Assert.Equal((2469m, 469.11m, (decimal?)null), (read.Totals!.Net, read.Totals.Tax, read.Totals.Gross));
+        Assert.Null(read.Totals.Payable);
     }
 
     [Fact]
@@ -118,6 +119,22 @@ public sealed class AssistantTextTests
         Assert.Equal(6, bare[text.IndexOf("Exif", StringComparison.Ordinal) + 6 + 19]);
         Assert.Equal(picture, bare[^picture.Length..]);
         Assert.Equal([0xFF, 0xD8, .. picture], PictureData.Bare([0xFF, 0xD8, .. picture], "image/jpeg"));
+
+        // the picture ends where it ends: a second one with a place of its own, or a film that happens to have the mark of an end in it, stays here
+        byte[] start = [0xFF, 0xD8, .. picture];
+        Assert.Equal(start, PictureData.Bare([.. start, .. photo], "image/jpeg"));
+        Assert.Equal(start, PictureData.Bare([.. start, .. "ftypmp42 a film"u8, 0xFF, 0xD9, 1], "image/jpeg"));
+
+        // a progressive one has several scans with tables between them, zeros after an FF and marks that divide; a comment between them goes
+        byte[] first = [0xFF, 0xC2, 0, 3, 8, 0xFF, 0xC4, 0, 4, 1, 2, 0xFF, 0xDA, 0, 3, 9, 1, 0xFF, 0, 2, 0xFF, 0xD0, 3];
+        byte[] second = [0xFF, 0xC4, 0, 4, 3, 4, 0xFF, 0xDA, 0, 3, 9, 4, 0xFF, 0, 0xD9, 5, 0xFF, 0xD9];
+        Assert.Equal([0xFF, 0xD8, .. first, .. second], PictureData.Bare([0xFF, 0xD8, .. first, .. Segment(0xFE, "GPS 54.3"u8), .. second, .. "film"u8, 0xFF, 0xD9], "image/jpeg"));
+
+        // the small preview in the head goes, what comes before an end that never comes is no picture, and nothing of the like hangs behind a PNG
+        byte[] head = [.. "JFIF\0"u8, 1, 1, 0, 0, 1, 0, 1];
+        Assert.Equal([0xFF, 0xD8, .. Segment(0xE0, [.. head, 0, 0]), .. picture], PictureData.Bare([0xFF, 0xD8, .. Segment(0xE0, [.. head, 1, 1, 7, 7, 7]), .. picture], "image/jpeg"));
+        Assert.Null(PictureData.Bare(start.AsSpan(0, start.Length - 2), "image/jpeg"));
+        Assert.Equal(png, PictureData.Bare([.. AssistantKit.Scan, .. "film"u8, .. AssistantKit.Scan], "image/png"));
         Assert.Null(PictureData.Bare([0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 1], "image/jpeg"));
         Assert.Null(PictureData.Bare([0xFF, 0xD8, 1, 2, 3, 4], "image/jpeg"));
 

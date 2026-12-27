@@ -30,6 +30,14 @@ internal static partial class InvoiceXml
         return false;
     }
 
+    /// <summary>Whether <paramref name="content"/> begins with the element of an invoice, whatever comes after it: what is broken cannot be loaded to ask.</summary>
+    public static bool LooksLikeInvoice(ReadOnlySpan<byte> content)
+    {
+        // without its zeros UTF-16 reads as the letters it has
+        var head = Encoding.Latin1.GetString(content[..Math.Min(content.Length, 16 * 1024)]).Replace("\0", string.Empty, StringComparison.Ordinal);
+        return RootOfInvoice().IsMatch(head);
+    }
+
     /// <summary>What the XML says; null when it is broken, too large or no invoice.</summary>
     public static ReadInvoice? Read(byte[] xml, ReadInvoiceOrigin origin, EInvoiceReadOptions options, CancellationToken ct)
     {
@@ -562,6 +570,9 @@ internal static partial class InvoiceXml
 
     [GeneratedRegex("""^\s*<\?xml\s[^<>]*?encoding\s*=\s*["'](windows-1252|iso-8859-15)["']""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex OldEncoding();
+
+    [GeneratedRegex(@"<(?:[A-Za-z0-9_.-]{1,50}:)?(?:CrossIndustryInvoice|CrossIndustryDocument|Invoice|CreditNote)[\s>]", RegexOptions.CultureInvariant)]
+    private static partial Regex RootOfInvoice();
 
     [GeneratedRegex(@"#(?:SKONTO|VERZUG)#[A-Z0-9=.#-]*", RegexOptions.CultureInvariant)]
     private static partial Regex AnySkontoLine();
