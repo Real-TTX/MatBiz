@@ -97,9 +97,10 @@ public sealed class ServiceApiTests(ServiceFactory app)
         }
 
         using var stranger = app.ClientAs(TestActors.Person(company, "contacts.read"));
-        await RefusedAsync(stranger, HttpMethod.Get, Orders, null);
+        using var hidden = await stranger.GetAsync(new Uri(Orders, UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Forbidden, hidden.StatusCode);
 
-        static async Task RefusedAsync(HttpClient client, HttpMethod method, string url, object? body)
+        static async Task RefusedAsync(HttpClient client, HttpMethod method, string url, object body)
         {
             using var response = await client.SendJsonAsync(method, url, body);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

@@ -24,7 +24,7 @@ public sealed class ServiceTests(ServiceFactory app)
     [DatabaseFact]
     public async Task Maintenance_and_orders_follow_the_rules()
     {
-        var (_, admin) = await app.ServiceCompanyAsync();
+        var (company, admin) = await app.ServiceCompanyAsync();
         using var client = app.ClientAs(admin);
         var contact = await app.CustomerAsync(admin);
 
@@ -60,7 +60,7 @@ public sealed class ServiceTests(ServiceFactory app)
         Assert.Empty(await DueAsync(client));
         var after = await client.GetJsonAsync<JsonElement>($"{Assets}/{Text(press, "id")}");
         Assert.Equal(("2026-06-15", "2026-12-15", false), (Text(after, "lastMaintenance"), Text(after, "nextMaintenance"), after.GetProperty("isDue").GetBoolean()));
-        var told = await app.DbAsync(admin, db => db.OutboxMessage.AsNoTracking().Where(m => m.Type == ServiceEvents.Completed).Select(m => m.Payload).ToListAsync());
+        var told = await app.DbAsync(admin, db => db.OutboxMessage.AsNoTracking().Where(m => m.CompanyId == company && m.Type == ServiceEvents.Completed).Select(m => m.Payload).ToListAsync());
         Assert.Contains("Hydraulik\u00f6l", Assert.Single(told.Select(p => JsonSerializer.Deserialize<ServiceOrderEvent>(p, PageKit.Json)!)).Items.Select(i => i.Description).Last(), StringComparison.Ordinal);
     }
 

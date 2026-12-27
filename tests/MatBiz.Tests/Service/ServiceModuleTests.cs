@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Service;
 
-/// <summary>The module switched off with records in it, without the invoices it bills with, and the demo (E-09).</summary>
+/// <summary>The module switched off with records in it, for somebody without the right to invoices, and the demo (E-09).</summary>
 [Collection(ServiceCollection.Name)]
 public sealed class ServiceModuleTests(ServiceFactory app)
 {
@@ -54,19 +54,20 @@ public sealed class ServiceModuleTests(ServiceFactory app)
     }
 
     [DatabaseFact]
-    public async Task Without_invoices_orders_go_on()
+    public async Task Without_the_right_to_invoices_orders_go_on()
     {
         var (company, admin) = await app.ServiceCompanyAsync();
         var order = await app.DoneAsync(admin);
-        using var client = app.ClientAs(admin);
         var page = $"/service/Orders/Details?id={order.Id}";
-        Assert.Contains("data-order-bill", await client.TextAsync(page), StringComparison.Ordinal);
-        await app.WhileOffAsync(company, ModuleIds.Invoicing, async () =>
-        {
-            Assert.DoesNotContain("data-order-bill", await client.AssertPageAsync(page), StringComparison.Ordinal);
-            await client.AssertPageAsync("/service/Orders");
-            await app.DoneAsync(admin);
-        });
+        using var office = app.ClientAs(admin);
+        Assert.Contains("data-order-bill", await office.TextAsync(page), StringComparison.Ordinal);
+        using var technician = app.ClientAs(TestActors.Person(company, ServiceModule.Read, ServiceModule.Write, ServiceModule.Bill));
+        Assert.DoesNotContain("data-order-bill", await technician.AssertPageAsync(page), StringComparison.Ordinal);
+
+        // billed, the order says so, and says nothing about the invoice
+        await app.BillAsync(admin, order);
+        Assert.Contains("/Open/invoicing.invoice/", await office.AssertPageAsync(page), StringComparison.Ordinal);
+        Assert.DoesNotContain("/Open/invoicing.invoice/", await technician.AssertPageAsync(page), StringComparison.Ordinal);
     }
 
     [DatabaseFact]

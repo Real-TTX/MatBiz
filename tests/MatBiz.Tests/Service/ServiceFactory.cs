@@ -138,7 +138,11 @@ public sealed class ServiceFactory : InvoicingFactory
     {
         var item = await AsAsync(actor, sp => sp.GetRequiredService<ItemService>().CreateAsync(
             new ItemInput { Name = "Hydraulik\u00f6l " + Interlocked.Increment(ref _names), SalesPrice = 24.90m, TracksStock = true }));
-        await AsAsync(actor, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = item.Id, Quantity = stock, UnitCost = 10m }));
+        if (stock != 0m)
+        {
+            await AsAsync(actor, sp => sp.GetRequiredService<StockService>().BookAsync(new BookingInput { ItemId = item.Id, Quantity = stock, UnitCost = 10m }));
+        }
+
         return item;
     }
 
