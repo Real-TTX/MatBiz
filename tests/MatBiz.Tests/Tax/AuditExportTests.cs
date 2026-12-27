@@ -377,18 +377,20 @@ public sealed class AuditExportTests(TaxFactory app)
             Assert.Equal((path, HttpStatusCode.Forbidden), (path, (await auditor.GetAsync(path)).StatusCode));
         }
 
-        // and what everybody opens names nobody: the administrator finds the name there, so the test looks in the right place
+        // and what everybody opens names nobody: the administrator finds the employee there, so the test looks in the right place
         foreach (var (path, found) in new[]
                  {
-                     (api + "changes", true), (api + "search?q=" + name, true), ("/Search?q=" + name, true), (api + "records/staff.employee?q=" + name, true),
+                     (api + "changes", true), (api + "search?q=Quitten", true), ("/Search?q=Quitten", true), (api + "records/staff.employee?q=Quitten", true),
                      (api + "todos", false), ("/Todos", false), (api + "home", false), ("/", false), (api + "reports/facts", false), ("/reports", false), ("/reports/Facts", false),
                  })
         {
             using var answer = await auditor.GetAsync(path);
-            Assert.DoesNotContain(name, WebUtility.HtmlDecode(await answer.Content.ReadAsStringAsync()).Replace("q=" + name, string.Empty, StringComparison.Ordinal).Replace("value=\"" + name, string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            var body = WebUtility.HtmlDecode(await answer.Content.ReadAsStringAsync());
+            Assert.DoesNotContain(employee.Id.ToString(), body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(name, body, StringComparison.OrdinalIgnoreCase);
             if (found)
             {
-                Assert.Contains("Test " + name, WebUtility.HtmlDecode(await boss.GetStringAsync(path)), StringComparison.Ordinal);
+                Assert.Contains(employee.Id.ToString(), await boss.GetStringAsync(path), StringComparison.OrdinalIgnoreCase);
             }
         }
 
