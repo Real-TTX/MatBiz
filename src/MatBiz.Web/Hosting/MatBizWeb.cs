@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Api;
@@ -58,6 +59,9 @@ public static class MatBizWeb
         services.AddRateLimiter(ClientApi.AddRateLimits);
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddOpenApi(ClientApiDocument.Name, ClientApiDocument.Configure);
+
+        // B-02: the sample company of an industry needs the services of every module; only with --demo
+        services.AddDemoData<Demo.DienstleistungDemo>();
 
         return services;
     }
