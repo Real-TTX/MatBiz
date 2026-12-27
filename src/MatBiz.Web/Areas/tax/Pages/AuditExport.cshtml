@@ -1,0 +1,108 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.AuditExportModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Audit.Title"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Audit.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow"><h1>@L["tax.Audit.Title"]</h1></div>
+    <a class="mat-btn mat-btn--secondary" href="@TaxView.ProcedurePage" id="tax-procedure-open">@UiHtml.Icon("file")<span>@L["tax.Procedure.Title"]</span></a>
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Audit")' />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <form class="mat-card mat-form" method="post" asp-page-handler="Export" novalidate id="audit-export">
+            <input type="hidden" name="ExportId" value="@Model.ExportId" />
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Audit.New"]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <p class="mat-muted">@L["tax.Audit.New.Text"]</p>
+                <div class="mat-form__grid">
+                    <mat-field name="From" kind="date" label="@L["tax.Audit.From"]" value="@DocumentFormat.Iso(Model.From)" required />
+                    <mat-field name="To" kind="date" label="@L["tax.Audit.To"]" value="@DocumentFormat.Iso(Model.To)" required />
+                </div>
+            </div>
+            <div class="mat-card__foot"><button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("download")<span>@L["tax.Audit.Create"]</span></button></div>
+        </form>
+    </div>
+    @if (Model.CanMakeRole)
+    {
+        <div class="mat-col-12 mat-col-lg-4 mat-stack">
+            <section class="mat-card" id="audit-role">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Audit.Role.Title"]</h2></div>
+                <div class="mat-card__body"><p class="mat-muted">@L["tax.Audit.Role.Text"]</p></div>
+                <form class="mat-card__foot" method="post" asp-page-handler="Role"><button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("plus")<span>@L["tax.Audit.Role.Make"]</span></button></form>
+            </section>
+        </div>
+    }
+</div>
+<section class="mat-section mat-anchor" id="audit-exports">
+    <div class="mat-section__head">
+        <h2 class="mat-flex-grow">@L["tax.Audit.Exports"]</h2>
+        @if (Model.IsBusy)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.AuditPage" id="audit-refresh">@UiHtml.Icon("refresh")<span>@L["tax.Audit.Refresh"]</span></a>
+        }
+    </div>
+    <div class="mat-list">
+        @if (Model.Exports.Items.Count == 0)
+        {
+            <div class="mat-empty">
+                <span class="mat-empty__icon">@UiHtml.Icon("download")</span>
+                <div class="mat-empty__title">@L["tax.Audit.Empty"]</div>
+            </div>
+        }
+        else
+        {
+            <mat-table caption="@L["tax.Audit.Exports"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tax.Datev.Column.Period"]</th>
+                        <th scope="col">@L["tax.Audit.Column.State"]</th>
+                        <th scope="col">@L["tax.Datev.Column.Created"]</th>
+                        <th scope="col">@L["tax.Datev.Column.By"]</th>
+                        <th scope="col" class="mat-num">@L["tax.Lock.Column.Documents"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["tax.Datev.Download"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var export in Model.Exports.Items)
+                    {
+                        var (label, css) = TaxView.State(export.State);
+                        <tr data-export="@export.Id" data-state="@export.State" data-documents="@export.Documents">
+                            <td class="mat-table__primary mat-nowrap" data-label="@L["tax.Datev.Column.Period"]">@L["tax.Period.FromTo", TaxView.Day(export.From), TaxView.Day(export.To)]</td>
+                            <td data-label="@L["tax.Audit.Column.State"]">
+                                <span class="@css">@label</span>
+                                @if (export.Error is { } error)
+                                {
+                                    <span class="mat-muted mat-small">@error</span>
+                                }
+                                else if (export.HasFindings)
+                                {
+                                    <span class="mat-muted mat-small">@L["tax.Audit.Findings"]</span>
+                                }
+                            </td>
+                            <td class="mat-nowrap" data-label="@L["tax.Datev.Column.Created"]">@Model.Moment(export.CreatedAt)</td>
+                            <td data-label="@L["tax.Datev.Column.By"]">@(export.CreatedBy ?? "MatBiz")</td>
+                            <td class="mat-num mat-table__keep-label" data-label="@L["tax.Lock.Column.Documents"]">@export.Documents</td>
+                            <td class="mat-num" data-label="@L["tax.Datev.Download"]">
+                                @if (export.State == AuditExportState.Done)
+                                {
+                                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.AuditPage?handler=File&amp;id=@export.Id" data-export-file>@UiHtml.Icon("download")<span>ZIP</span></a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            <partial name="_MatPager" model="Model.Pager" />
+        }
+    </div>
+</section>

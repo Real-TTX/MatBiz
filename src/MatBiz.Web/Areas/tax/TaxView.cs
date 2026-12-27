@@ -47,7 +47,32 @@ public static class TaxView
     /// <summary>The numbers of the tax adviser.</summary>
     public const string DatevSettingsPage = DatevPage + "/Settings";
 
+    /// <summary>The closed months.</summary>
+    public const string LocksPage = TaxModule.LocksPage;
+
+    /// <summary>The export for an auditor.</summary>
+    public const string AuditPage = TaxModule.Pages + "/AuditExport";
+
+    /// <summary>The procedure documentation; one of its sections is <c>/tax/ProcedureText?section=</c>.</summary>
+    public const string ProcedurePage = TaxModule.Pages + "/Procedure";
+
+    /// <summary>The form of what the company adds to a section.</summary>
+    public const string ProcedureTextPage = TaxModule.Pages + "/ProcedureText";
+
+    /// <summary>How long papers are kept.</summary>
+    public const string RetentionPage = TaxModule.Pages + "/Retention";
+
     private static string Language => BizLanguages.Current;
+
+    /// <summary>Where the tax audit begins for whoever has these rights: one who only writes the documentation goes there; null for one who may do neither.</summary>
+    public static string? AuditHome(Func<string, bool> has)
+    {
+        ArgumentNullException.ThrowIfNull(has);
+        return has(TaxModule.Audit) ? AuditPage : has(TaxModule.Manage) ? ProcedurePage : null;
+    }
+
+    /// <summary>The name of a month.</summary>
+    public static string Month(int year, int month) => Period(new TaxPeriod(year, TaxPeriodKind.Month, month));
 
     /// <summary>Where the export begins for whoever has these rights: one who may only manage it goes to the accounts; null for one who may do neither.</summary>
     public static string? DatevHome(Func<string, bool> has)
@@ -129,6 +154,14 @@ public static class TaxView
         _ => DocumentTone.Neutral,
     }));
 
+    /// <summary>The state of an export for an auditor and its pill.</summary>
+    public static (string Label, string Css) State(AuditExportState state) => (Text.T("tax.Audit.State." + state), DocumentFormat.Pill(state switch
+    {
+        AuditExportState.Done => DocumentTone.Success,
+        AuditExportState.Failed => DocumentTone.Danger,
+        _ => DocumentTone.Info,
+    }));
+
     /// <summary>The share of <paramref name="part"/> in <paramref name="whole"/> in percent, rounded down: only all of them are 100.</summary>
     public static int Share(decimal part, decimal whole) => whole <= 0m ? 0 : (int)Math.Clamp(Math.Floor(part * 100m / whole), 0m, 100m);
 
@@ -137,7 +170,7 @@ public static class TaxView
 }
 
 /// <summary>The tabs of the module: the page that is open, and the period the others open with.</summary>
-/// <param name="Active">The active tab (<c>Return</c>, <c>Recapitulative</c>, <c>Oss</c>, <c>Rates</c>, <c>Cases</c>, <c>Datev</c>).</param>
+/// <param name="Active">The active tab (<c>Return</c>, <c>Recapitulative</c>, <c>Oss</c>, <c>Rates</c>, <c>Cases</c>, <c>Datev</c>, <c>Locks</c>, <c>Audit</c>).</param>
 /// <param name="Period">The period; null where a page has none.</param>
 public sealed record TaxTabs(string Active, TaxPeriod? Period = null);
 

@@ -28,6 +28,9 @@ public sealed class TaxApi : IModuleApi
         Returns(module);
         Statements(module);
         Datev(module);
+        Periods(module);
+        Procedure(module);
+        Audit(module);
     }
 
     private static void Rates(RouteGroupBuilder module)
@@ -177,6 +180,99 @@ public sealed class TaxApi : IModuleApi
         module.MapGet("/datev/exports/{id:guid}/file", (Guid id, HttpContext http, DatevExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
             FileDownload.Result(http, await exports.FileAsync(id, ct))))
             .RequireRight(TaxModule.Export)
+            .Produces(StatusCodes.Status200OK, contentType: "application/zip");
+    }
+
+    /// <summary>Closing months and the check of numbers and hashes. Who closes and who audits both may check: the services tell.</summary>
+    private static void Periods(RouteGroupBuilder module)
+    {
+        module.MapGet("/locks", (int year, PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await locks.ListAsync(year, ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IReadOnlyList<PeriodLockDto>>();
+
+        module.MapGet("/locks/next", (PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () => await locks.NextAsync(ct) is { } next ? Results.Ok(next) : Results.NoContent()))
+            .RequireRight(TaxModule.Read)
+            .Produces<NextPeriodDto>()
+            .Produces(StatusCodes.Status204NoContent);
+
+        module.MapPost("/locks", (PeriodLockInput input, PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await locks.LockAsync(input, ct))))
+            .RequireRight(TaxModule.Lock)
+            .Produces<PeriodLockDto>();
+
+        module.MapGet("/locks/verify", (PeriodLockService locks, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await locks.VerifyAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<LockVerificationDto>();
+
+        module.MapPost("/integrity", (DateOnly from, DateOnly to, IntegrityService integrity, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await integrity.CheckAsync(from, to, ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IntegrityDto>();
+
+        module.MapGet("/integrity", (int? page, int? pageSize, IntegrityService integrity, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await integrity.RunsAsync(new PageQuery(page ?? 1, pageSize ?? PageQuery.DefaultPageSize), ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<PageResult<IntegrityDto>>();
+
+        module.MapGet("/retention", (RetentionService retention, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await retention.OverviewAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<RetentionDto>();
+    }
+
+    /// <summary>The procedure documentation. Who audits reads it, who manages the tax writes it: the service tells.</summary>
+    private static void Procedure(RouteGroupBuilder module)
+    {
+        module.MapGet("/procedure", (ProcedureService procedure, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await procedure.OutlineAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IReadOnlyList<ProcedureSectionDto>>();
+
+        module.MapPut("/procedure/texts/{section}", (string section, ProcedureTextInput input, ProcedureService procedure, CancellationToken ct) => CompanyApi.Run(async () =>
+            {
+                await procedure.SaveTextAsync(section, input, ct);
+                return Results.NoContent();
+            }))
+            .RequireRight(TaxModule.Manage)
+            .Produces(StatusCodes.Status204NoContent);
+
+        module.MapGet("/procedure/versions", (ProcedureService procedure, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await procedure.VersionsAsync(ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces<IReadOnlyList<ProcedureVersionDto>>();
+
+        module.MapPost("/procedure/versions", (ProcedureVersionInput? input, ProcedureService procedure, CancellationToken ct) => CompanyApi.Run(async () =>
+            {
+                var version = await procedure.GenerateAsync(input, ct);
+                return Results.Created("/api/apps/v1/tax/procedure/versions/" + version.Id.ToString("D") + "/file", version);
+            }))
+            .RequireRight(TaxModule.Manage)
+            .Produces<ProcedureVersionDto>(StatusCodes.Status201Created);
+
+        module.MapGet("/procedure/versions/{id:guid}/file", (Guid id, HttpContext http, ProcedureService procedure, CancellationToken ct) => CompanyApi.Run(async () =>
+            FileDownload.Result(http, await procedure.FileAsync(id, ct))))
+            .RequireRight(TaxModule.Read)
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf");
+    }
+
+    /// <summary>The export for an auditor. It is written in the background: ask <c>GET …/{id}</c> until its state is <c>Done</c> or <c>Failed</c>.</summary>
+    private static void Audit(RouteGroupBuilder module)
+    {
+        module.MapGet("/audit-exports", (int? page, int? pageSize, AuditExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await exports.ListAsync(new PageQuery(page ?? 1, pageSize ?? PageQuery.DefaultPageSize), ct))))
+            .RequireRight(TaxModule.Audit)
+            .Produces<PageResult<AuditExportDto>>();
+
+        module.MapPost("/audit-exports", (AuditExportInput input, AuditExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            {
+                var export = await exports.CreateAsync(input, ct);
+                return Results.Accepted("/api/apps/v1/tax/audit-exports/" + export.Id.ToString("D"), export);
+            }))
+            .RequireRight(TaxModule.Audit)
+            .Produces<AuditExportDto>(StatusCodes.Status202Accepted);
+
+        module.MapGet("/audit-exports/{id:guid}", (Guid id, AuditExportService exports, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await exports.GetAsync(id, ct))))
+            .RequireRight(TaxModule.Audit)
+            .Produces<AuditExportDto>();
+
+        module.MapGet("/audit-exports/{id:guid}/file", (Guid id, HttpContext http, AuditExportService exports, CancellationToken ct) => CompanyApi.Run(async () =>
+            FileDownload.Result(http, await exports.FileAsync(id, ct))))
+            .RequireRight(TaxModule.Audit)
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
     }
 

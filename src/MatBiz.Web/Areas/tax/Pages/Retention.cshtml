@@ -1,0 +1,86 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.RetentionModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Retention.Title"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Tabs.Locks"].Value, TaxView.LocksPage), (L["tax.Retention.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Retention.Title"]</h1>
+        <p class="mat-page__sub">@L["tax.Retention.Earliest"]</p>
+    </div>
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Locks")' />
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        @if (Model.Overview.Years.Count == 0)
+        {
+            <div class="mat-list">
+                <div class="mat-empty">
+                    <span class="mat-empty__icon">@UiHtml.Icon("calendar")</span>
+                    <div class="mat-empty__title">@L["tax.Retention.Empty"]</div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="mat-list" id="retention-years">
+                <mat-table caption="@L["tax.Retention.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["tax.Retention.Column.Year"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Retention.Column.Vouchers"]</th>
+                            <th scope="col">@L["tax.Retention.Column.Until"]</th>
+                            <th scope="col" class="mat-num">@L["tax.Retention.Column.Letters"]</th>
+                            <th scope="col">@L["tax.Retention.Column.Until"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var year in Model.Overview.Years)
+                        {
+                            <tr data-year="@year.Year" data-vouchers="@year.Vouchers" data-vouchers-until="@year.VouchersUntil.ToString("yyyy-MM-dd")">
+                                <td class="mat-table__primary" data-label="@L["tax.Retention.Column.Year"]">@year.Year</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["tax.Retention.Column.Vouchers"]">@year.Vouchers</td>
+                                <td class="mat-nowrap mat-table__keep-label" data-label="@L["tax.Retention.Column.Until"]">@(year.Vouchers == 0 ? "\u2013" : TaxView.Day(year.VouchersUntil))</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["tax.Retention.Column.Letters"]">@year.Letters</td>
+                                <td class="mat-nowrap mat-table__keep-label" data-label="@L["tax.Retention.Column.Until"]">@(year.Letters == 0 ? "\u2013" : TaxView.Day(year.LettersUntil))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <section class="mat-card" id="retention-rules">
+            <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Retention.Rules"]</h2></div>
+            <ul class="mat-itemlist">
+                @foreach (var rule in Model.Overview.Rules)
+                {
+                    <li class="mat-item mat-item--wrap" data-rule="@rule.Key" data-years="@rule.Years">
+                        <div class="mat-item__main">
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@rule.Label</span>
+                                <span class="mat-item__text">@(rule.Years == rule.LegalYears ? L["tax.Retention.Years", rule.Years] : L["tax.Retention.Legal", rule.Years, rule.LegalYears]) · <a href="@rule.Source" target="_blank" rel="noopener noreferrer">@L["tax.Retention.Source"]</a></span>
+                            </span>
+                            @if (rule.ToCheck)
+                            {
+                                <span class="mat-pill mat-pill--warn">@L["tax.Retention.ToCheck"]</span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            @if (Model.CanChange)
+            {
+                <div class="mat-card__foot"><a class="mat-btn mat-btn--secondary mat-btn--sm" href="/Settings/Module?id=tax" id="retention-settings">@L["tax.Retention.Settings"]</a></div>
+            }
+        </section>
+    </div>
+</div>

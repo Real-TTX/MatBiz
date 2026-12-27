@@ -8,7 +8,7 @@
     var inEu = EuCountries.Contains((await Companies.CurrentAsync(Context.RequestAborted)).Country);
     string With(string page) => Model.Period is { } period ? TaxView.Of(page, period) : page;
 }
-@* The tabs of the module: each one a page of its own. S-03 (closing a period) adds its own here. *@
+@* The tabs of the module: each one a page of its own. *@
 <mat-tabs label="@L["tax.Tabs.Label"]">
     <mat-tab href="@With(TaxModule.Pages)" active="@(Model.Active == "Return")">@L["tax.Tabs.Return"]</mat-tab>
     @if (inEu)
@@ -21,5 +21,10 @@
     @if (TaxView.DatevHome(Host.Actor.Has) is { } datev)
     {
         <mat-tab href="@With(datev)" active="@(Model.Active == "Datev")">@L["tax.Tabs.Datev"]</mat-tab>
+    }
+    <mat-tab href="@TaxView.LocksPage" active="@(Model.Active == "Locks")">@L["tax.Tabs.Locks"]</mat-tab>
+    @if (TaxView.AuditHome(Host.Actor.Has) is { } audit)
+    {
+        <mat-tab href="@audit" active="@(Model.Active == "Audit")">@L["tax.Tabs.Audit"]</mat-tab>
     }
 </mat-tabs>

@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.ProcedureTextModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Now.Title;
+    ViewData["PageSub"] = L["tax.Procedure.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Procedure.Title"].Value, TaxView.ProcedurePage), (Model.Now.Title, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-section="@Model.Section" novalidate id="procedure-text">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Text" kind="textarea" rows="10" label="@L["tax.Procedure.Text"]" hint="@Model.Now.Missing" value="@Model.Text" maxlength="10000" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["tax.Procedure.Save"].Value" back="@(TaxView.ProcedurePage + "#procedure-" + Model.Section)" />
+</form>

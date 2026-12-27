@@ -1,0 +1,107 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.ProcedureModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Procedure.Title"].Value;
+    ViewData["OwnHead"] = true;
+    var audit = Model.Has(TaxModule.Audit);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Audit.Title"].Value, audit ? TaxView.AuditPage : null), (L["tax.Procedure.Title"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+    var manage = Model.Has(TaxModule.Manage);
+    var current = Model.Versions.Count == 0 ? null : Model.Versions[0];
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Procedure.Title"]</h1>
+        <p class="mat-page__sub" id="procedure-current" data-version="@(current?.Number ?? 0)">@(current is null ? L["tax.Procedure.NoVersion"] : L["tax.Procedure.Current", current.Number, TaxView.Day(current.ValidFrom)])</p>
+    </div>
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Audit")' />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<div class="mat-alert mat-alert--warning" role="status" data-to-check>@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Procedure.ToCheck"]</div></div>
+<div class="mat-cols">
+    @if (manage)
+    {
+        <div class="mat-col-12 mat-col-lg-4 mat-stack">
+            <form class="mat-card mat-form" method="post" asp-page-handler="Generate" novalidate id="procedure-generate">
+                <input type="hidden" name="After" value="@(current?.Number ?? 0)" />
+                <div class="mat-card__body"><mat-field name="ValidFrom" kind="date" label="@L["tax.Procedure.ValidFrom"]" value="@DocumentFormat.Iso(Model.ValidFrom)" required full /></div>
+                <div class="mat-card__foot"><button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("file")<span>@L["tax.Procedure.Generate"]</span></button></div>
+            </form>
+        </div>
+    }
+    @if (Model.Versions.Count > 0)
+    {
+        <div class="mat-col-12 mat-col-lg-8 mat-stack">
+            <section class="mat-card" id="procedure-versions">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Procedure.Versions"]</h2></div>
+                <ul class="mat-itemlist">
+                    @foreach (var version in Model.Versions)
+                    {
+                        <li class="mat-item" data-version="@version.Number" data-sha256="@version.Sha256">
+                            <div class="mat-item__main">
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@L["tax.Procedure.Current", version.Number, TaxView.Day(version.ValidFrom)]</span>
+                                    <span class="mat-item__text">@Model.Moment(version.GeneratedAt) · @(version.GeneratedBy ?? "MatBiz")</span>
+                                </span>
+                                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.ProcedurePage?handler=File&amp;id=@version.Id" data-version-file>@UiHtml.Icon("download")<span>PDF</span></a>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+    }
+</div>
+<div class="mat-stack mat-section" id="procedure-sections">
+        @foreach (var (section, index) in Model.Sections.Select((s, i) => (s, i + 1)))
+        {
+            <section class="mat-card mat-anchor" id="procedure-@section.Key" data-section="@section.Key" data-missing="@(section.Missing is null ? "false" : "true")">
+                <div class="mat-card__head">
+                    <h2 class="mat-card__title mat-flex-grow">@index. @section.Title</h2>
+                    @if (manage)
+                    {
+                        <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@TaxView.ProcedureTextPage?section=@section.Key" data-section-edit>@UiHtml.Icon("edit")<span>@L[section.OwnText is null ? "tax.Procedure.Add" : "tax.Procedure.Change"]</span></a>
+                    }
+                </div>
+                @if (section.Paragraphs.Count > 0 || section.OwnText is not null || section.Missing is not null)
+                {
+                    <div class="mat-card__body mat-stack">
+                        @foreach (var paragraph in section.Paragraphs)
+                        {
+                            <p>@paragraph</p>
+                        }
+                        @if (section.Missing is { } missing)
+                        {
+                            <p class="mat-muted" data-missing-text>@missing</p>
+                        }
+                        @if (section.OwnText is { } own)
+                        {
+                            <div class="mat-stack" data-own-text>
+                                @foreach (var line in own.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                                {
+                                    <p>@line</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                @foreach (var table in section.Tables)
+                {
+                    <mat-table caption="@section.Title">
+                        <thead><tr>@foreach (var column in table.Columns) { <th scope="col">@column</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var row in table.Rows)
+                            {
+                                <tr>@for (var i = 0; i < row.Count; i++) { <td class="@(i == 0 ? "mat-table__primary" : null)" data-label="@table.Columns[i]">@row[i]</td> }</tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </section>
+        }
+</div>

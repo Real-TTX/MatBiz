@@ -1,0 +1,145 @@
+@page
+@model MatBiz.Web.Areas.Tax.Pages.LocksModel
+@using MatBiz.Contracts.Tax
+@using MatBiz.Tax
+@using MatBiz.Web.Areas.Tax
+@using MatBiz.Domain.Tax.Reporting
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tax.Lock.Title"].Value;
+    ViewData["OwnHead"] = true;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["tax.Module.Name"].Value, TaxModule.Pages), (L["tax.Tabs.Locks"].Value, null) };
+    ViewData["ActiveHref"] = TaxModule.Pages;
+}
+<div class="mat-page__head mat-flex-wrap">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["tax.Lock.Title"]</h1>
+        <p class="mat-page__sub" id="tax-locked-until" data-until="@(Model.Last is { } l ? $"{l.Year:0000}-{l.Month:00}" : null)">@(Model.Last is { } last ? L["tax.Lock.Until", TaxView.Month(last.Year, last.Month)] : L["tax.Lock.None"])</p>
+    </div>
+    <a class="mat-btn mat-btn--secondary" href="@TaxView.RetentionPage" id="tax-retention-open">@UiHtml.Icon("calendar")<span>@L["tax.Retention.Title"]</span></a>
+</div>
+<partial name="_TaxTabs" model='new TaxTabs("Locks")' />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<div class="mat-cols">
+    @if (Model.Checks)
+    {
+        <div class="mat-col-12 mat-col-lg-8 mat-stack">
+            @if (Model.Next is { } next)
+            {
+                var period = new TaxPeriod(next.Year, TaxPeriodKind.Month, next.Month);
+                <section class="mat-card mat-anchor" id="tax-lock-next" data-month="@period" data-over="@(next.IsOver ? "true" : "false")" data-passed="@(next.Check is null ? null : next.Check.Passed ? "true" : "false")">
+                    <div class="mat-card__head mat-flex-wrap">
+                        <h2 class="mat-card__title mat-flex-grow">@L["tax.Lock.Next", TaxView.Period(period)]</h2>
+                        @if (next.Check is { } done)
+                        {
+                            <span class="mat-muted">@L["tax.Lock.Checked", Model.Moment(done.RanAt), TaxView.Documents(done.Documents)]</span>
+                        }
+                    </div>
+                    @if (next.Check is { } check)
+                    {
+                        <partial name="_Integrity" model="check" />
+                    }
+                    @if (!next.IsOver)
+                    {
+                        <div class="mat-card__body"><p class="mat-muted" id="tax-lock-not-over">@L["tax.Lock.NotOver", TaxView.Day(period.Last.AddDays(1))]</p></div>
+                    }
+                    else if (next.Check is null || next.IsOutdated)
+                    {
+                        <div class="mat-card__body"><p class="mat-muted" id="tax-lock-hint">@L[next.Check is null ? "tax.Lock.NotChecked" : "tax.Lock.Outdated"]</p></div>
+                    }
+                    @if (next.IsOver)
+                    {
+                        <div class="mat-card__foot mat-row mat-flex-wrap mat-gap-2">
+                            <form method="post" asp-page-handler="Check" id="tax-lock-check">
+                                <input type="hidden" name="Month" value="@period" />
+                                <button type="submit" class="mat-btn mat-btn--@(Model.CanLock ? "secondary" : "primary")">@UiHtml.Icon("check")<span>@L[next.Check is null ? "tax.Lock.Check" : "tax.Lock.CheckAgain"]</span></button>
+                            </form>
+                            @if (Model.CanLock)
+                            {
+                                <form method="post" asp-page-handler="Lock" id="tax-lock-form">
+                                    <input type="hidden" name="Month" value="@period" />
+                                    <button type="submit" class="mat-btn mat-btn--primary" data-confirm="@L["tax.Lock.Confirm", TaxView.Period(period)]">@UiHtml.Icon("lock")<span>@L["tax.Lock.Action"]</span></button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+            else
+            {
+                <div class="mat-list">
+                    <div class="mat-empty">
+                        <span class="mat-empty__icon">@UiHtml.Icon("lock")</span>
+                        <div class="mat-empty__title">@L["tax.Lock.None"]</div>
+                        <p class="mat-empty__text">@L["tax.Lock.Empty"]</p>
+                    </div>
+                </div>
+            }
+        </div>
+        @if (Model.Last is not null)
+        {
+            <div class="mat-col-12 mat-col-lg-4 mat-stack">
+                <section class="mat-card mat-anchor" id="tax-lock-verify" data-passed="@(Model.Verification is null ? null : Model.Verification.Passed ? "true" : "false")">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["tax.Lock.Verify.Title"]</h2></div>
+                    @if (Model.Verification is { Passed: false, Year: { } year, Month: { } month } broken)
+                    {
+                        <div class="mat-card__body mat-stack">
+                            <div class="mat-alert mat-alert--warning" role="status">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Lock.Verify.Broken", TaxView.Month(year, month)]</div></div>
+                            <p class="mat-muted">@L["tax.Lock.Verify.Count", broken.Documents, broken.Found]</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mat-card__body"><p class="mat-muted">@L[Model.Verification is null ? "tax.Lock.Verify.Text" : "tax.Lock.Verify.Ok"]</p></div>
+                    }
+                    <div class="mat-card__foot"><a class="mat-btn mat-btn--secondary" href="@TaxView.LocksPage?verify=true#tax-lock-verify" id="tax-lock-verify-run">@UiHtml.Icon("check")<span>@L["tax.Lock.Verify"]</span></a></div>
+                </section>
+            </div>
+        }
+    }
+</div>
+@if (Model.Locks.Count > 0)
+{
+    <section class="mat-section" id="tax-locks">
+        <div class="mat-section__head">
+            <h2 class="mat-flex-grow">@L["tax.Lock.List", Model.Year!.Value]</h2>
+            @if (Model.Years.Count > 1)
+            {
+                <nav class="mat-tabs mat-tabs--pills" aria-label="@L["tax.Retention.Column.Year"]" id="tax-lock-years">
+                    @foreach (var year in Model.Years)
+                    {
+                        <a class="mat-tab@(year == Model.Year ? " is-active" : null)" href="@TaxView.LocksPage?year=@year" aria-current="@(year == Model.Year ? "page" : null)">@year</a>
+                    }
+                </nav>
+            }
+        </div>
+        <div class="mat-list">
+            <mat-table caption="@L["tax.Lock.List", Model.Year!.Value]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["tax.Lock.Column.Month"]</th>
+                        <th scope="col" class="mat-num">@L["tax.Lock.Column.Documents"]</th>
+                        <th scope="col" class="mat-num">@L["tax.Lock.Column.Gross"]</th>
+                        <th scope="col">@L["tax.Lock.Column.At"]</th>
+                        <th scope="col">@L["tax.Lock.Column.By"]</th>
+                        <th scope="col">@L["tax.Lock.Column.Digest"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Locks)
+                    {
+                        <tr data-lock="@($"{row.Year:0000}-{row.Month:00}")" data-documents="@row.Documents" data-digest="@row.Digest">
+                            <td class="mat-table__primary mat-nowrap" data-label="@L["tax.Lock.Column.Month"]">@TaxView.Month(row.Year, row.Month)</td>
+                            <td class="mat-num mat-table__keep-label" data-label="@L["tax.Lock.Column.Documents"]">@row.Documents</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["tax.Lock.Column.Gross"]">@TaxView.Money(row.Gross, row.Currency)</td>
+                            <td class="mat-nowrap" data-label="@L["tax.Lock.Column.At"]">@Model.Moment(row.LockedAt)</td>
+                            <td data-label="@L["tax.Lock.Column.By"]">@(row.LockedBy ?? "MatBiz")</td>
+                            <td class="mat-nowrap mat-hide-sm" data-label="@L["tax.Lock.Column.Digest"]" title="@row.Digest"><code>@row.Digest[..12]</code></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    </section>
+}

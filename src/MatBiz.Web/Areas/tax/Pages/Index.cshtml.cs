@@ -20,7 +20,7 @@ namespace MatBiz.Web.Areas.Tax.Pages;
 /// period, the e-invoices and the check. <c>?check=true</c> runs the check, which changes nothing; the button below it keeps the return.
 /// </summary>
 [RequireRight(TaxModule.Read)]
-public sealed class IndexModel(VatReturnService returns, TaxReportService reports, ICompanyClock clock, IModules modules, IBizHost host) : TaxPageModel(host)
+public sealed class IndexModel(VatReturnService returns, TaxReportService reports, ICompanyClock clock, PeriodLockService locks, IModules modules, IBizHost host) : TaxPageModel(host)
 {
     /// <summary>The filters of the table, in their order.</summary>
     public static IReadOnlyList<string> Filters { get; } = ["all", "values", "output", "input"];
@@ -51,6 +51,9 @@ public sealed class IndexModel(VatReturnService returns, TaxReportService report
 
     /// <summary>The check; null while nobody asked for it.</summary>
     public TaxCheckDto? Points { get; private set; }
+
+    /// <summary>Whether every month of the period is closed for good (S-03).</summary>
+    public bool IsLocked { get; private set; }
 
     /// <summary>The tax cases of the sales.</summary>
     public IReadOnlyList<TaxCaseCountDto> Cases { get; private set; } = [];
@@ -123,6 +126,8 @@ public sealed class IndexModel(VatReturnService returns, TaxReportService report
         EInvoices = await reports.EInvoiceShareAsync(Period, ct);
         SmallBusiness = await reports.SmallBusinessAsync(ct);
         Kept = await returns.ListAsync(Period.Year, ct);
+        var closed = (await locks.ListAsync(Period.Year, ct)).Select(l => l.Month).ToHashSet();
+        IsLocked = Enumerable.Range(Period.First.Month, Period.Last.Month - Period.First.Month + 1).All(closed.Contains);
         Points = Check && Has(TaxModule.Returns) ? await returns.CheckAsync(Period, ct) : null;
         return Page();
     }

@@ -258,6 +258,16 @@
                 }
             </section>
         }
+        @if (Model.IsOver)
+        {
+            <section class="mat-card" id="tax-lock" data-closed="@(Model.IsLocked ? "true" : "false")">
+                <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.Tabs.Locks"]</h2></div>
+                <div class="mat-card__body mat-stack">
+                    <p class="mat-muted">@L[Model.IsLocked ? "tax.Lock.Card.Closed" : "tax.Lock.Card.Next", name]</p>
+                    <div><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@TaxView.LocksPage" id="tax-lock-open">@UiHtml.Icon("lock")<span>@L["tax.Lock.Card.Open"]</span></a></div>
+                </div>
+            </section>
+        }
         @if (Model.SmallBusiness is { Applies: true, CurrentYear: { } current, PreviousYear: { } before } limits)
         {
             <section class="mat-card" id="tax-small-business">

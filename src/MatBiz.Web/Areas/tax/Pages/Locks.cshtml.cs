@@ -1,0 +1,95 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Tax;
+using MatBiz.Domain.Tax.Reporting;
+using MatBiz.Kernel.Home;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
+using MatBiz.Tax;
+using MatBiz.Tax.Business;
+using MatBiz.Web.Hosting;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MatBiz.Web.Areas.Tax.Pages;
+
+/// <summary>Closing months (<c>/tax/Locks?year=2026</c>): the next one with its check, whether the closed ones are unchanged (<c>?verify=true</c>), and the closed months of a year.</summary>
+[RequireRight(TaxModule.Read)]
+public sealed class LocksModel(PeriodLockService locks, IntegrityService integrity, IBizHost host) : TaxPageModel(host)
+{
+    private readonly string _timeZone = host.Actor.TimeZone;
+
+    [BindProperty(SupportsGet = true)]
+    public int? Year { get; set; }
+
+    /// <summary>Whether to work out the closed months again.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Verify { get; set; }
+
+    /// <summary>The month the person saw (<c>2026-11</c>).</summary>
+    [BindProperty]
+    public string? Month { get; set; }
+
+    /// <summary>Whether the one who looks may check.</summary>
+    public bool Checks => Has(TaxModule.Lock) || Has(TaxModule.Audit);
+
+    /// <summary>The month that is closed next; null while nothing was issued, and for one who may not check.</summary>
+    public NextPeriodDto? Next { get; private set; }
+
+    /// <summary>The years with closed months.</summary>
+    public IReadOnlyList<int> Years { get; private set; } = [];
+
+    /// <summary>The closed months of the year.</summary>
+    public IReadOnlyList<PeriodLockDto> Locks { get; private set; } = [];
+
+    /// <summary>The last closed month of all; null for none.</summary>
+    public PeriodLockDto? Last { get; private set; }
+
+    /// <summary>What working out the closed months again found.</summary>
+    public LockVerificationDto? Verification { get; private set; }
+
+    /// <summary>Whether the next month can be closed now.</summary>
+    public bool CanLock => Has(TaxModule.Lock) && Next is { IsOver: true, IsOutdated: false, Check.Passed: true };
+
+    /// <summary>A moment, at the time of the one who looks.</summary>
+    public string Moment(DateTime utc) => HomeClock.Local(utc, _timeZone).ToString("g", HomeClock.CultureOf(Language));
+
+    public Task<IActionResult> OnGetAsync(CancellationToken ct) => RunAsync(() => ShowAsync(ct));
+
+    /// <summary>Checks the month.</summary>
+    public Task<IActionResult> OnPostCheckAsync(CancellationToken ct) => RunAsync(
+        async () =>
+        {
+            var period = MonthOf();
+            await integrity.CheckAsync(period.First, period.Last, ct);
+            return Redirect(TaxView.LocksPage + "#tax-lock-next");
+        },
+        () => ShowAsync(ct));
+
+    /// <summary>Closes the month.</summary>
+    public Task<IActionResult> OnPostLockAsync(CancellationToken ct) => RunAsync(
+        async () =>
+        {
+            var period = MonthOf();
+            await locks.LockAsync(new PeriodLockInput(period.Year, period.Number), ct);
+            Flash(Text.T("tax.Flash.Locked", TaxView.Period(period)));
+            return Redirect(TaxView.LocksPage);
+        },
+        () => ShowAsync(ct));
+
+    private TaxPeriod MonthOf() => TaxPeriod.TryParse(Month?.Trim(), out var period) && period.Kind == TaxPeriodKind.Month ? period : throw new BizException("period_invalid", "tax.Error.PeriodUnknown");
+
+    private async Task<IActionResult> ShowAsync(CancellationToken ct)
+    {
+        Next = Checks ? await locks.NextAsync(ct) : null;
+        Years = await locks.YearsAsync(ct);
+        if (Years.Count > 0)
+        {
+            var newest = await locks.ListAsync(Years[0], ct);
+            Last = newest[0];
+            Year = Years.Contains(Year ?? 0) ? Year : Years[0];
+            Locks = Year == Years[0] ? newest : await locks.ListAsync(Year!.Value, ct);
+            Verification = Verify && Checks ? await locks.VerifyAsync(ct) : null;
+        }
+
+        return Page();
+    }
+}

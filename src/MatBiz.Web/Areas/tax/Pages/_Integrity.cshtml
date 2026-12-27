@@ -1,0 +1,23 @@
+@model MatBiz.Contracts.Tax.IntegrityDto
+@* The points of a check of numbers and hashes with what they found. *@
+<ul class="mat-itemlist">
+    @foreach (var point in Model.Points)
+    {
+        <li class="mat-item mat-item--wrap mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")" data-count="@point.Count">
+            <div class="mat-item__main">
+                <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@(point.Passed ? "ok" : "warn")">@UiHtml.Icon(point.Passed ? "check" : "alert")</span></span>
+                <span class="mat-item__body">
+                    <span class="mat-item__title">@point.Title</span>
+                    @foreach (var item in point.Items)
+                    {
+                        <span class="mat-item__text">@if (item.Href is { } href) { <a href="@href">@item.Text</a> } else { @item.Text }</span>
+                    }
+                    @if (point.Items.Count > 0 && point.Count > point.Items.Count)
+                    {
+                        <span class="mat-item__text">@L["tax.Check.More", point.Count - point.Items.Count]</span>
+                    }
+                </span>
+            </div>
+        </li>
+    }
+</ul>
