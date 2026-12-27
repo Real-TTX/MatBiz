@@ -194,6 +194,19 @@ public sealed class InvoiceMeshTests(PurchasingFactory app)
     }
 
     [Fact]
+    public void A_rate_that_stands_at_the_totals_only_is_the_rate_of_the_lines()
+    {
+        const string Json = """
+            { "corrected": { "groups": {
+                "BG-25": [ { "fields": { "BT-153": { "value": "Kabel" }, "BT-131": { "value": "100.00" } } } ],
+                "BG-23": [ { "fields": { "BT-116": { "value": "100.00" }, "BT-117": { "value": "19.00" }, "BT-119": { "value": "19" } } } ] } } }
+            """;
+        Assert.Equal(19m, Assert.Single(Read(Json)!.Lines).TaxPercent);
+        var open = Read(Json.Replace("BT-119", "BT-000", StringComparison.Ordinal))!;
+        Assert.True(InvoiceMapping.HasUnknownTax(open));
+    }
+
+    [Fact]
     public void The_answer_is_held_to_what_an_invoice_can_be()
     {
         // a credit note takes back: its amounts are below zero, also when the paper writes them without a sign
