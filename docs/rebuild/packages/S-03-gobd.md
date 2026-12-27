@@ -110,19 +110,19 @@ Archiv. Aufbewahrungsfristen werden sichtbar: Was aufzubewahren ist, wird gesper
 
 ## Fertig, wenn
 
-- [ ] Test `A_locked_month_refuses_issuing_with_a_date_inside_and_a_counter_document_goes_to_the_open_month`.
-- [ ] Test `Months_are_locked_in_order_and_there_is_no_way_back` (kein Dienst, kein Endpunkt, `Update` und `Delete` brechen ab).
-- [ ] Test `A_lock_is_refused_while_a_number_is_missing_or_a_hash_is_broken` (eine Zeile per SQL geändert, eine Nummer übersprungen).
-- [ ] Test `The_chain_of_digests_names_the_first_month_that_was_tampered_with`.
-- [ ] Test `The_integrity_check_reports_each_point_with_its_documents` (fehlendes XML, Beleg ohne Steuerfall, Entwurf im Zeitraum).
-- [ ] Test `The_procedure_documentation_names_the_modules_ranges_and_roles_of_this_installation` und `Every_generated_version_is_kept`.
-- [ ] Test `The_auditor_export_holds_data_documents_description_and_a_manifest_whose_hashes_match` (übernimmt die Prüfweise aus
+- [x] Test `A_locked_month_refuses_issuing_with_a_date_inside_and_a_counter_document_goes_to_the_open_month`.
+- [x] Test `Months_are_locked_in_order_and_there_is_no_way_back` (kein Dienst, kein Endpunkt, `Update` und `Delete` brechen ab).
+- [x] Test `A_lock_is_refused_while_a_number_is_missing_or_a_hash_is_broken` (eine Zeile per SQL geändert, eine Nummer übersprungen).
+- [x] Test `The_chain_of_digests_names_the_first_month_that_was_tampered_with`.
+- [x] Test `The_integrity_check_reports_each_point_with_its_documents` (fehlendes XML, Beleg ohne Steuerfall, Entwurf im Zeitraum).
+- [x] Test `The_procedure_documentation_names_the_modules_ranges_and_roles_of_this_installation` und `Every_generated_version_is_kept`.
+- [x] Test `The_auditor_export_holds_data_documents_description_and_a_manifest_whose_hashes_match` (übernimmt die Prüfweise aus
       `The_export_holds_the_invoices_the_receipts_and_the_lists`); `An_export_is_written_to_the_audit_log`.
-- [ ] Test `A_record_inside_its_retention_period_reports_retained_until` und `With_the_module_off_nothing_is_locked`.
-- [ ] API-Tests: ohne `tax.lock` oder `tax.audit` 403; Modul aus 404 `module_off`; fremde Firma sieht nichts; Vertragstest aktualisiert.
-- [ ] Ende zu Ende (Playwright, Demodaten): Vormonat prüfen und festschreiben, eine Rechnung mit Datum im Vormonat lässt sich nicht
+- [x] Test `A_record_inside_its_retention_period_reports_retained_until` und `With_the_module_off_nothing_is_locked`.
+- [x] API-Tests: ohne `tax.lock` oder `tax.audit` 403; Modul aus 404 `module_off`; fremde Firma sieht nichts; Vertragstest aktualisiert.
+- [x] Ende zu Ende (Playwright, Demodaten): Vormonat prüfen und festschreiben, eine Rechnung mit Datum im Vormonat lässt sich nicht
       ausstellen, Verfahrensdokumentation erzeugen, Prüfer-Export laden; Seiten bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
