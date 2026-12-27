@@ -3,6 +3,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Tax;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Extensions;
@@ -41,6 +42,9 @@ internal sealed class StockContext(IServiceProvider services)
 
     /// <summary>What is ordered (W-03), asked anew each time as well.</summary>
     public IPurchaseReader Purchasing => services.GetRequiredService<IPurchaseReader>();
+
+    /// <summary>The months that are closed (S-03), asked anew each time as well.</summary>
+    public IPeriodLocks Periods => services.GetRequiredService<IPeriodLocks>();
 
     public BizActor Actor => Host.Actor;
 

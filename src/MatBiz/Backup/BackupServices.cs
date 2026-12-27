@@ -84,6 +84,9 @@ internal static class BackupServices
         services.TryAddScoped<IBackupPlans, BackupPlanService>();
         services.AddHostedService<BackupScheduler>();
 
+        // S-03: the procedure documentation names version and backup
+        services.Replace(ServiceDescriptor.Scoped<IInstallation, HostInstallation>());
+
         // C-01: the last backup as a tile of the platform, a failed scheduled run in its health
         services.AddPlatformStateSource<BackupPlatformValues>();
         services.AddPlatformHealthSource<BackupPlatformValues>();

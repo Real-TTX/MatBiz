@@ -7,6 +7,7 @@ using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Payments;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
@@ -158,7 +159,7 @@ public sealed class PayablesService
         await RowAsync(invoiceId, ct);
         try
         {
-            await BookAsync([invoiceId], books =>
+            await BookAsync([invoiceId], day, books =>
             {
                 var book = books.Single(b => b.Row.DocumentAppId == invoiceId);
                 CheckFresh(books, id);
@@ -217,7 +218,7 @@ public sealed class PayablesService
 
         try
         {
-            await BookAsync([creditId, input.InvoiceId], books =>
+            await BookAsync([creditId, input.InvoiceId], day, books =>
             {
                 CheckFresh(books, id);
                 var (credit, invoice) = (books.Single(b => b.Row.DocumentAppId == creditId), books.Single(b => b.Row.DocumentAppId == input.InvoiceId));
@@ -307,7 +308,7 @@ public sealed class PayablesService
         var day = await BookingDayAsync(input.Date, ct);
         var id = Guid.CreateVersion7();
         Guid? first = null;
-        await BookAsync([found.InvoiceId, .. found.OffsetWithId is { } other ? new[] { other } : []], books =>
+        await BookAsync([found.InvoiceId, .. found.OffsetWithId is { } other ? new[] { other } : []], day, books =>
         {
             var one = books.Single(b => b.Row.DocumentAppId == found.InvoiceId);
             var original = one.Payments.Single(p => p.AppId == paymentId);
@@ -409,7 +410,7 @@ public sealed class PayablesService
     /// Holds <paramref name="documents"/> with what was taken back of them, lets <paramref name="book"/> book, and saves rows, states and events together. The
     /// right to pay is checked before; that the core asks for the right to write its documents is no concern of the person who pays.
     /// </summary>
-    private async Task BookAsync(IReadOnlyList<Guid> documents, Action<IReadOnlyList<Book>> book, CancellationToken ct)
+    private async Task BookAsync(IReadOnlyList<Guid> documents, DateOnly day, Action<IReadOnlyList<Book>> book, CancellationToken ct)
     {
         var held = await FamilyAsync(_context.Db, documents, ct);
         using var rights = _context.With(PurchasingRights.InvoicesRead, PurchasingRights.InvoicesWrite);
@@ -418,6 +419,12 @@ public sealed class PayablesService
             async (follows, token) =>
             {
                 await using var db = await _context.JoinAsync(follows[0].Connection, follows[0].Transaction, token);
+                if (!await _context.Periods.HoldAsync(db, day, token))
+                {
+                    // somebody closed the month since the day was checked (S-03)
+                    throw PeriodLocked(day);
+                }
+
                 if ((await FamilyAsync(db, documents, token)).Except(held).Any())
                 {
                     // something was taken back between the look and the lock
@@ -515,9 +522,12 @@ public sealed class PayablesService
         }
 
         return await _context.Periods.IsLockedAsync(day, ct)
-            ? throw PurchasingError.Of("period_locked", "purchasing.Error.PeriodLocked", nameof(SupplierPaymentInput.Date), day.ToString("d", HomeClock.CultureOf(_context.Actor.Language)))
+            ? throw PeriodLocked(day)
             : day;
     }
+
+    private BizException PeriodLocked(DateOnly day) =>
+        PurchasingError.Of(PeriodGuard.Locked, "purchasing.Error.PeriodLocked", nameof(SupplierPaymentInput.Date), day.ToString("d", HomeClock.CultureOf(_context.Actor.Language)));
 
     private async Task<string?> MethodAsync(string? method, CancellationToken ct)
     {

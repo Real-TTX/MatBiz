@@ -10,7 +10,18 @@ public static class TaxEvents
 
     /// <summary>An export for DATEV was made (<see cref="DatevExportedEvent"/>).</summary>
     public const string DatevExported = "tax.datev.exported";
+
+    /// <summary>A month was closed for good (<see cref="PeriodLockedEvent"/>).</summary>
+    public const string PeriodLocked = "tax.period.locked";
 }
+
+/// <summary>A month that was closed for good (S-03).</summary>
+/// <param name="Id">The closing.</param>
+/// <param name="Year">The year.</param>
+/// <param name="Month">The month.</param>
+/// <param name="Documents">How many documents were issued in it.</param>
+/// <param name="Digest">The digest over them.</param>
+public sealed record PeriodLockedEvent(Guid Id, int Year, int Month, int Documents, string Digest);
 
 /// <summary>A VAT return that was finalized.</summary>
 public sealed record TaxReturnEvent

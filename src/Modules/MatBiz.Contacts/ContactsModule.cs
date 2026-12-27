@@ -4,6 +4,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
+using MatBiz.Contracts.Tax;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Client;
@@ -159,7 +160,8 @@ public sealed class ContactsModule : BizModule
             sp.GetServices<IContactUsage>(),
             sp.GetRequiredService<ITaxProfiles>(),
             sp.GetRequiredService<ICompanyReader>(),
-            sp.GetRequiredService<ICompanyClock>()));
+            sp.GetRequiredService<ICompanyClock>(),
+            sp.GetRequiredService<IRetention>));
         services.AddScoped(sp => new AddressService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>(), sp.GetRequiredService<IModuleSettings<ContactsModule>>(), sp.GetRequiredService<ICompanyReader>()));
         services.AddScoped(sp => new ContactLinkService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>()));
         services.AddScoped(sp => new ContactNoteService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>(), sp.GetRequiredService<IAccounts>()));

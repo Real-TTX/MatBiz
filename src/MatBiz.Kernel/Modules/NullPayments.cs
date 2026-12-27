@@ -41,3 +41,9 @@ public sealed class NullPeriodLocks : IPeriodLocks
 
     public Task<bool> IsLockedAsync(DateOnly date, CancellationToken ct = default) => Task.FromResult(false);
 }
+
+/// <summary>The empty <see cref="IRetention"/> while the module <c>tax</c> is off in the company (or not installed; S-03): nobody says how long a record has to be kept.</summary>
+public sealed class NullRetention : IRetention
+{
+    public Task<DateOnly?> RetainedUntilAsync(Contracts.Records.RecordRef record, CancellationToken ct = default) => Task.FromResult<DateOnly?>(null);
+}

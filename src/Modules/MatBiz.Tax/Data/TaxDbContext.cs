@@ -36,16 +36,27 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
 
     public DbSet<DatevExportItem> DatevExportItem => Set<DatevExportItem>();
 
+    public DbSet<PeriodLock> PeriodLock => Set<PeriodLock>();
+
+    public DbSet<IntegrityRun> IntegrityRun => Set<IntegrityRun>();
+
+    public DbSet<ProcedureText> ProcedureText => Set<ProcedureText>();
+
+    public DbSet<ProcedureVersion> ProcedureVersion => Set<ProcedureVersion>();
+
+    public DbSet<AuditExport> AuditExport => Set<AuditExport>();
+
     /// <exception cref="InvalidOperationException">Something would change a finalized return, a wording a document may name, or what the tax adviser has.</exception>
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Deleted))
         {
-            if (entry.Entity is Models.ReturnEntry or Models.CaseNote or Models.DatevParty or Models.DatevExport or Models.DatevExportItem
+            if (entry.Entity is Models.ReturnEntry or Models.CaseNote or Models.DatevParty or Models.DatevExport or Models.DatevExportItem or Models.PeriodLock or Models.IntegrityRun or Models.ProcedureVersion
+                || (entry.Entity is Models.AuditExport && (entry.State == EntityState.Deleted || entry.OriginalValues.GetValue<Contracts.Tax.AuditExportState>(nameof(Models.AuditExport.State)) is Contracts.Tax.AuditExportState.Done or Contracts.Tax.AuditExportState.Failed))
                 || (entry.Entity is Models.Return && (entry.State == EntityState.Deleted || entry.Properties.Any(p => p.IsModified && !Changeable.Contains(p.Metadata.Name, StringComparer.Ordinal)))))
             {
-                throw new InvalidOperationException($"{entry.Metadata.ClrType.Name}: what was finalized or exported never changes.");
+                throw new InvalidOperationException($"{entry.Metadata.ClrType.Name}: what was finalized, closed or exported never changes.");
             }
         }
 
@@ -102,6 +113,46 @@ internal sealed class TaxDbContext(DbContextOptions<TaxDbContext> options, BizDb
             e.Property(x => x.Field).HasMaxLength(Models.ReturnEntry.FieldLength);
             e.Property(x => x.Base).HasColumnType("numeric(18,2)");
             e.Property(x => x.Tax).HasColumnType("numeric(18,2)");
+        });
+        modelBuilder.Entity<PeriodLock>(e =>
+        {
+            // two who close at once: the lock lets one wait, the index holds whatever happens
+            e.HasIndex(x => new { x.CompanyId, x.Year, x.Month }).IsUnique();
+            e.Property(x => x.Net).HasColumnType("numeric(18,2)");
+            e.Property(x => x.Tax).HasColumnType("numeric(18,2)");
+            e.Property(x => x.Gross).HasColumnType("numeric(18,2)");
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Digest).HasMaxLength(64);
+            e.Property(x => x.PreviousDigest).HasMaxLength(64);
+            e.Property(x => x.LockedByName).HasMaxLength(Models.PeriodLock.NameLength);
+        });
+        modelBuilder.Entity<IntegrityRun>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.RanAt });
+            e.Property(x => x.RanByName).HasMaxLength(Models.PeriodLock.NameLength);
+            e.Property(x => x.Findings).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<ProcedureText>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Section }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.Property(x => x.Section).HasMaxLength(Models.ProcedureText.SectionLength);
+            e.Property(x => x.Text).HasMaxLength(Models.ProcedureText.TextLength);
+        });
+        modelBuilder.Entity<ProcedureVersion>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.Property(x => x.GeneratedByName).HasMaxLength(Models.PeriodLock.NameLength);
+            e.Property(x => x.FileName).HasMaxLength(Models.ProcedureVersion.FileNameLength);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+        });
+        modelBuilder.Entity<AuditExport>(e =>
+        {
+            e.HasIndex(x => new { x.CompanyId, x.CreatedAt });
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Language).HasMaxLength(10);
+            e.Property(x => x.CreatedByName).HasMaxLength(Models.PeriodLock.NameLength);
+            e.Property(x => x.FileName).HasMaxLength(Models.AuditExport.FileNameLength);
+            e.Property(x => x.Sha256).HasMaxLength(64);
         });
         modelBuilder.Entity<DatevSetting>(e => e.HasIndex(x => x.CompanyId).IsUnique().HasFilter("\"UpdateState\" <> 0"));
         modelBuilder.Entity<DatevAccount>(e =>

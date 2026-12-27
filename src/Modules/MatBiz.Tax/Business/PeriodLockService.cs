@@ -1,0 +1,247 @@
+using System.Globalization;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Tax;
+using MatBiz.Contracts.Todos;
+using MatBiz.Domain.Tax.Reporting;
+using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents.Archive;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Todos;
+using MatBiz.Tax.Data;
+using MatBiz.Tax.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tax.Business;
+
+/// <summary>
+/// Closing months for good (S-03). They are closed one after the other, only when they are over and the check finds nothing; a closed month takes no document, no payment and no booking of stock any more, and
+/// there is no way to open it: what was wrong is put right by a counter document in an open month.
+/// </summary>
+public sealed class PeriodLockService
+{
+    /// <summary>The kind of the record in the audit log.</summary>
+    public const string RecordType = "tax.periodLock";
+
+    private readonly TaxScope _scope;
+    private readonly IntegrityService _integrity;
+
+    internal PeriodLockService(TaxScope scope, IntegrityService integrity)
+    {
+        _scope = scope;
+        _integrity = integrity;
+    }
+
+    /// <summary>The closed months of a year, the newest first.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<IReadOnlyList<PeriodLockDto>> ListAsync(int year, CancellationToken ct = default)
+    {
+        _scope.Demand(TaxModule.Read);
+        return [.. (await _scope.Db.PeriodLock.AsNoTracking().Where(l => l.Year == year).OrderByDescending(l => l.Month).ToListAsync(ct)).Select(Dto)];
+    }
+
+    /// <summary>The years with closed months, the newest first.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<IReadOnlyList<int>> YearsAsync(CancellationToken ct = default)
+    {
+        _scope.Demand(TaxModule.Read);
+        return await _scope.Db.PeriodLock.AsNoTracking().Select(l => l.Year).Distinct().OrderByDescending(y => y).ToListAsync(ct);
+    }
+
+    /// <summary>The month that is closed next: the one after the last closed one, else the one of the first document; null while nothing was issued. With its last check.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<NextPeriodDto?> NextAsync(CancellationToken ct = default)
+    {
+        _integrity.DemandCheck();
+        if (await NextMonthAsync(ct) is not { } month)
+        {
+            return null;
+        }
+
+        var last = month.AddMonths(1).AddDays(-1);
+        var check = await _integrity.LastAsync(month, last, ct);
+        return new NextPeriodDto
+        {
+            Year = month.Year, Month = month.Month, IsOver = await _scope.TodayAsync(ct) > last, Check = check,
+            IsOutdated = check is not null && check.Documents != await CountAsync(month, last, ct),
+        };
+    }
+
+    /// <summary>
+    /// Closes a month: checks it, keeps count, sums and digest. A month that is closed already is the answer, so a second click changes nothing. The run of the check is kept in any case.
+    /// </summary>
+    /// <exception cref="BizException">
+    /// <c>forbidden</c>, <c>month_invalid</c>, <c>not_next</c> (another month comes first), <c>period_not_over</c>, <c>check_open</c> (the check found something), <c>busy</c> (somebody books in the month now).
+    /// </exception>
+    public async Task<PeriodLockDto> LockAsync(PeriodLockInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        _scope.Demand(TaxModule.Read);
+        _scope.Demand(TaxModule.Lock);
+        if (input.Month is < 1 or > 12 || input.Year is < 2000 or > 2999)
+        {
+            throw new BizException("month_invalid", "tax.Error.PeriodUnknown") { Field = nameof(PeriodLockInput.Month) };
+        }
+
+        var month = new DateOnly(input.Year, input.Month, 1);
+        var last = month.AddMonths(1).AddDays(-1);
+        var name = TaxScope.PeriodName(new TaxPeriod(input.Year, TaxPeriodKind.Month, input.Month), _scope.Language);
+        PeriodPass pass;
+        PeriodLock? row = null;
+        await using (var transaction = await _scope.Db.Database.BeginTransactionAsync(ct))
+        {
+            await _scope.Db.LockAllAsync<PeriodLock>(ct);
+            if (await _scope.Db.PeriodLock.AsNoTracking().FirstOrDefaultAsync(l => l.Year == input.Year && l.Month == input.Month, ct) is { } there)
+            {
+                return Dto(there);
+            }
+
+            if (await NextMonthAsync(ct) is not { } next || next != month)
+            {
+                throw new BizException("not_next", "tax.Lock.Error.NotNext", name);
+            }
+
+            if (await _scope.TodayAsync(ct) <= last)
+            {
+                throw new BizException("period_not_over", "tax.Error.PeriodNotOver", name);
+            }
+
+            // from here on nobody issues or books in the month: whoever began before is done, whoever comes waits and then hears that it is closed
+            await PeriodGuard.CloseAsync(_scope.Db, month, ct);
+            var previous = await _scope.Db.PeriodLock.AsNoTracking().OrderByDescending(l => l.Year).ThenByDescending(l => l.Month).Select(l => l.Digest).FirstOrDefaultAsync(ct) ?? string.Empty;
+            using var digest = new PeriodDigest((await _scope.CompanyAsync(ct)).Id, input.Year, input.Month, previous);
+            pass = new PeriodPass(_scope);
+            await pass.CheckAsync(month, last, digest, ct);
+            if (pass.Passed)
+            {
+                row = new PeriodLock
+                {
+                    AppId = Guid.CreateVersion7(), Year = input.Year, Month = input.Month, Documents = pass.Documents, Net = pass.Net, Tax = pass.Tax, Gross = pass.Gross, Currency = pass.Currency,
+                    OtherCurrency = pass.OtherCurrency, Digest = digest.Finish(pass.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency), PreviousDigest = previous, LockedAt = _scope.Now,
+                    LockedBy = _scope.Actor.PersonId, LockedByName = _scope.Actor.PersonId is null ? null : _scope.Actor.DisplayName,
+                };
+                _scope.Db.Add(row);
+                _scope.Db.Add(_integrity.RowOf(pass, month, last));
+                _scope.Db.Publish(TaxEvents.PeriodLocked, 1, new PeriodLockedEvent(row.AppId, row.Year, row.Month, row.Documents, row.Digest));
+                await _scope.Db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+        }
+
+        if (row is null)
+        {
+            await _integrity.KeepAsync(pass, month, last, ct);
+            throw new BizException("check_open", "tax.Lock.Error.CheckOpen", name);
+        }
+
+        await _scope.Services.GetRequiredService<IAuditLog>().WriteAsync(
+            "locked", new RecordRef(RecordType, row.AppId), _scope.T("tax.Lock.Audit", name, row.Documents.ToString(CultureInfo.InvariantCulture), row.Digest), CancellationToken.None);
+        return Dto(row);
+    }
+
+    /// <summary>Works out the digests of all closed months again, the oldest first, and names the first one that no longer fits.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<LockVerificationDto> VerifyAsync(CancellationToken ct = default)
+    {
+        _integrity.DemandCheck();
+        var rows = await _scope.Db.PeriodLock.AsNoTracking().OrderBy(l => l.Year).ThenBy(l => l.Month).ToListAsync(ct);
+        var company = (await _scope.CompanyAsync(ct)).Id;
+        var previous = string.Empty;
+        foreach (var row in rows)
+        {
+            var month = new DateOnly(row.Year, row.Month, 1);
+            using var digest = new PeriodDigest(company, row.Year, row.Month, previous);
+            var pass = new PeriodPass(_scope);
+            await pass.DigestAsync(month, month.AddMonths(1).AddDays(-1), digest, ct);
+
+            // the currency of the company may have been changed since: the sums are those of the one the month was closed with
+            var found = digest.Finish(row.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency);
+            if (found != row.Digest || row.PreviousDigest != previous || row.Documents != pass.Documents || row.Net != pass.Net || row.Tax != pass.Tax || row.Gross != pass.Gross)
+            {
+                return new LockVerificationDto { Passed = false, Months = rows.Count, Year = row.Year, Month = row.Month, Documents = row.Documents, Found = pass.Documents };
+            }
+
+            previous = row.Digest;
+        }
+
+        return new LockVerificationDto { Passed = true, Months = rows.Count };
+    }
+
+    /// <summary>The first day of the month that is closed next; null while nothing was issued.</summary>
+    internal async Task<DateOnly?> NextMonthAsync(CancellationToken ct)
+    {
+        if (await _scope.Db.PeriodLock.AsNoTracking().OrderByDescending(l => l.Year).ThenByDescending(l => l.Month).Select(l => new { l.Year, l.Month }).FirstOrDefaultAsync(ct) is { } last)
+        {
+            return new DateOnly(last.Year, last.Month, 1).AddMonths(1);
+        }
+
+        using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
+        {
+            return await _scope.Services.GetRequiredService<IDocumentArchive>().FirstDayAsync(ct) is { } first ? new DateOnly(first.Year, first.Month, 1) : null;
+        }
+    }
+
+    private async Task<int> CountAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        using (_scope.Host.RunAs(BizActor.System(_scope.RequireCompany())))
+        {
+            return await _scope.Services.GetRequiredService<IDocumentArchive>().CountAsync(from, to, ct);
+        }
+    }
+
+    internal static PeriodLockDto Dto(PeriodLock row) => new()
+    {
+        Id = row.AppId, Year = row.Year, Month = row.Month, Documents = row.Documents, Net = row.Net, Tax = row.Tax, Gross = row.Gross, Currency = row.Currency, OtherCurrency = row.OtherCurrency,
+        Digest = row.Digest, PreviousDigest = row.PreviousDigest, LockedAt = DateTime.SpecifyKind(row.LockedAt, DateTimeKind.Utc), LockedBy = row.LockedByName,
+    };
+}
+
+/// <summary><see cref="IPeriodLocks"/> while the module is on: everything up to the end of the last closed month is closed. It checks no right, for a booking is refused whoever books.</summary>
+internal sealed class PeriodLocks(TaxDbContext db) : IPeriodLocks
+{
+    public async Task<DateOnly?> LockedUntilAsync(CancellationToken ct = default) =>
+        await db.PeriodLock.AsNoTracking().OrderByDescending(l => l.Year).ThenByDescending(l => l.Month).Select(l => new { l.Year, l.Month }).FirstOrDefaultAsync(ct) is { } last
+            ? new DateOnly(last.Year, last.Month, 1).AddMonths(1).AddDays(-1)
+            : null;
+
+    public async Task<bool> IsLockedAsync(DateOnly date, CancellationToken ct = default) => await LockedUntilAsync(ct) is { } until && date <= until;
+}
+
+/// <summary>"Zu erledigen": the next month waits for its closing longer than the company wants. One point at a time: the months are closed in their order.</summary>
+internal sealed class PeriodLockTodoSource(TaxScope scope, PeriodLockService locks) : ITodoSource
+{
+    /// <summary>The kind of the points.</summary>
+    public const string Kind = "tax.lock.due";
+
+    /// <summary>The key of the point of a month.</summary>
+    public static string KeyOf(DateOnly month) => Kind + ":" + month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    public string Module => MatBiz.Contracts.Modules.ModuleIds.Tax;
+
+    public async Task RefreshAsync(ITodoSink sink, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        var live = new List<string>();
+        var due = scope.LockAfterDays is var days and > 0 && await locks.NextMonthAsync(ct) is { } month ? month : (DateOnly?)null;
+        if (due is { } next && await scope.TodayAsync(ct) is var today && today > next.AddMonths(1).AddDays(scope.LockAfterDays - 1))
+        {
+            live.Add(KeyOf(next));
+            await sink.RaiseAsync(
+                new TodoSignal(KeyOf(next), Module, Kind, "tax.Todo.Lock")
+                {
+                    // read in every language: a number, not a name
+                    Args = [next.ToString("MM'/'yyyy", CultureInfo.InvariantCulture)],
+                    ActionKey = "tax.Todo.Lock.Open",
+                    ActionHref = TaxModule.LocksPage,
+                    Icon = "lock",
+                    Severity = TodoSeverity.Warn,
+                    Permission = TaxModule.Lock,
+                },
+                ct);
+        }
+
+        await sink.ResolveMissingAsync(Module, Kind, live, ct);
+    }
+}

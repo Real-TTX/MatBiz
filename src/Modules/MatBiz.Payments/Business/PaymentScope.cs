@@ -85,10 +85,20 @@ internal sealed class PaymentScope(IServiceProvider services, PaymentsDbContext 
             throw new BizException("invalid", "payments.Error.DateMissing") { Field = nameof(PaymentInput.Date) };
         }
 
-        return await services.GetRequiredService<IPeriodLocks>().IsLockedAsync(day, ct)
-            ? throw new BizException("period_locked", "payments.Error.PeriodLocked", PaymentText.Day(day, Actor.Language)) { Field = nameof(PaymentInput.Date) }
-            : day;
+        return await services.GetRequiredService<IPeriodLocks>().IsLockedAsync(day, ct) ? throw PeriodLocked(day) : day;
     }
+
+    /// <summary>Keeps the month of <paramref name="day"/> open until the transaction that books ends (S-03): somebody may have closed it since <see cref="BookingDayAsync"/>.</summary>
+    /// <exception cref="BizException"><c>period_locked</c>.</exception>
+    public async Task HoldDayAsync(DateOnly day, CancellationToken ct)
+    {
+        if (!await services.GetRequiredService<IPeriodLocks>().HoldAsync(db, day, ct))
+        {
+            throw PeriodLocked(day);
+        }
+    }
+
+    private BizException PeriodLocked(DateOnly day) => new(PeriodGuard.Locked, "payments.Error.PeriodLocked", PaymentText.Day(day, Actor.Language)) { Field = nameof(PaymentInput.Date) };
 
     /// <summary>The names of the dunning levels.</summary>
     public async Task<IReadOnlyDictionary<int, string>> LevelNamesAsync(CancellationToken ct) =>

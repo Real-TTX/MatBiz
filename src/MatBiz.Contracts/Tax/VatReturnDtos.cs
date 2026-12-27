@@ -276,6 +276,9 @@ public static class TaxCheckCodes
     /// <summary>The numbers of the period have no gap.</summary>
     public const string Numbers = "numbers";
 
+    /// <summary>Every document of the period still is what it was at its issue, and the numbers were given in that order (S-03).</summary>
+    public const string Hashes = "hashes";
+
     /// <summary>Every document has a tax case with a field.</summary>
     public const string Cases = "cases";
 

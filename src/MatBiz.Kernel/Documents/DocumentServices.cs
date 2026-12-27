@@ -61,6 +61,13 @@ internal static class DocumentServices
             sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<IAuditLog>(),
             sp));
+        services.TryAddScoped<Archive.IDocumentArchive>(sp => new Archive.DocumentArchive(
+            sp.GetRequiredService<IBizHost>(),
+            sp.GetRequiredService<Data.KernelDbContext>(),
+            (DocumentService)sp.GetRequiredService<IDocuments>(),
+            sp.GetRequiredService<IDocumentTypes>(),
+            sp.GetRequiredService<IModules>(),
+            sp.GetRequiredService<Contracts.Rights.IPeopleReader>()));
         services.TryAddScoped<IDocumentOrigins>(sp => (DocumentService)sp.GetRequiredService<IDocuments>());
         services.TryAddScoped<IDocumentEditor>(sp => new DocumentEditor(
             sp.GetRequiredService<IBizHost>(),

@@ -78,6 +78,7 @@ public static class SupplierInvoiceTypes
         IsReceived = true,
         AllowOver = true,
         PartnerNumberField = PurchasingDocuments.ExternalNumber,
+        BookingDateField = PurchasingDocuments.ReceivedDate,
         CounterTypeId = counter,
         States =
         [

@@ -344,6 +344,18 @@ public abstract class BizDbContext : DbContext
         await command.ExecuteScalarAsync(ct);
     }
 
+    /// <summary>
+    /// Holds what <paramref name="key"/> names in the company until the running transaction ends: together with others (<paramref name="shared"/>) or alone. The key is one for every context of the
+    /// database, whatever its schema (<see cref="PeriodGuard"/>).
+    /// </summary>
+    internal async Task HoldKeyAsync(string key, bool shared, CancellationToken ct)
+    {
+        await using var command = LockCommand();
+        var name = key + ":" + CurrentCompanyId.ToString(CultureInfo.InvariantCulture);
+        command.CommandText = $"SELECT {(shared ? "pg_advisory_xact_lock_shared" : "pg_advisory_xact_lock")}(hashtextextended({Parameter(command, "key", 0, name, DbType.String)}, 0))";
+        await command.ExecuteScalarAsync(ct);
+    }
+
     private DbCommand LockCommand()
     {
         var transaction = Database.CurrentTransaction ?? throw new InvalidOperationException("A lock needs a transaction.");

@@ -6,6 +6,8 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Companies;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
@@ -48,6 +50,7 @@ public sealed class ContactService
     private readonly ITaxProfiles _taxes;
     private readonly ICompanyReader _companies;
     private readonly ICompanyClock _clock;
+    private readonly Func<IRetention> _retention;
 
     // the context is internal, so the constructor is too: the module registers a factory (ContactsModule.ConfigureServices)
     internal ContactService(
@@ -60,7 +63,8 @@ public sealed class ContactService
         IEnumerable<IContactUsage> usages,
         ITaxProfiles taxes,
         ICompanyReader companies,
-        ICompanyClock clock)
+        ICompanyClock clock,
+        Func<IRetention> retention)
     {
         _host = host;
         _db = db;
@@ -72,6 +76,7 @@ public sealed class ContactService
         _taxes = taxes;
         _companies = companies;
         _clock = clock;
+        _retention = retention;
     }
 
     /// <summary>
@@ -573,9 +578,14 @@ public sealed class ContactService
         return duplicate ? [DuplicateSuspected] : [];
     }
 
-    /// <summary>Whether a document within its retention period names the contact.</summary>
+    /// <summary>Whether a document within its retention period names the contact: the module <c>tax</c> says until when (S-03), without it the rule of this module.</summary>
     private async Task<bool> RetainedAsync(Guid appId, CancellationToken ct)
     {
+        if (await _retention().RetainedUntilAsync(new RecordRef(ContactsModule.ContactType, appId), ct) is { } until)
+        {
+            return await _clock.TodayAsync(ct) <= until;
+        }
+
         DateOnly? last = null;
         foreach (var usage in _usages)
         {
@@ -585,7 +595,7 @@ public sealed class ContactService
             }
         }
 
-        // kept until the end of the year RetentionYears after the document's year (S-03 will say it through IRetention)
+        // kept until the end of the year RetentionYears after the document's year
         return last is { } date && await _clock.TodayAsync(ct) <= new DateOnly(date.Year + RetentionYears, 12, 31);
     }
 

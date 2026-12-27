@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [S-01]
-status: offen
+status: in-arbeit
 ---
 
 # S-03 · GoBD: Festschreibung, Verfahrensdokumentation, Prüfer-Export

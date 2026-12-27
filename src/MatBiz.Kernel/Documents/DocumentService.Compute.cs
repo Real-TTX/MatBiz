@@ -30,6 +30,7 @@ internal sealed partial class DocumentService
     internal static class Codes
     {
         public const string LinesMissing = "lines_missing";
+        public const string PeriodLocked = Data.PeriodGuard.Locked;
         public const string BuyerVatIdByAmount = "tax_buyer_vat_id_amount";
         public const string PostalCodeCountry = "address_postal_code_country";
         public const string NoTaxProfile = "tax_no_profile";
@@ -366,6 +367,13 @@ internal sealed partial class DocumentService
         document.TaxTotal = totals.Tax;
         document.GrossTotal = totals.Gross;
         document.TaxLines = JsonSerializer.Serialize(totals.TaxLines, BizJson.Options);
+
+        // S-03: a closed month takes nothing more, whatever the type: its count holds every issued document
+        var day = BookingDay(document, type);
+        if (await services.GetRequiredService<Contracts.Tax.IPeriodLocks>().IsLockedAsync(day, ct))
+        {
+            Add(problems, Codes.PeriodLocked, HasBookingDate(document, type) ? "Fields." + type.BookingDateField : nameof(DocumentInput.DocumentDate), null, MonthName(day));
+        }
 
         // what the core needs before the issue
         if (!document.Lines.Any(l => l.Kind == DocumentLineKind.Item))
@@ -810,6 +818,21 @@ internal sealed partial class DocumentService
     };
 
     // ------------------------------------------------------------------------------------------------------------- small parts
+
+    /// <summary>The day <paramref name="document"/> is booked: the day a paper came in where its type has a field for it, else its date (S-03).</summary>
+    internal static DateOnly BookingDay(Document document, DocumentTypeDefinition? type) => BookingDate(document, type) ?? document.DocumentDate;
+
+    private static bool HasBookingDate(Document document, DocumentTypeDefinition type) => BookingDate(document, type) is not null;
+
+    private static DateOnly? BookingDate(Document document, DocumentTypeDefinition? type) =>
+        type?.BookingDateField is { } key
+        && Read<Dictionary<string, JsonElement>>(document.Fields) is { } fields
+        && fields.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String
+        && DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : null;
+
+    private string MonthName(DateOnly day) => day.ToString("MMMM yyyy", CultureInfo.GetCultureInfo(Actor.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en-GB" : "de-DE"));
 
     private static void SetDecision(DocumentLine line, TaxDecision? decision)
     {

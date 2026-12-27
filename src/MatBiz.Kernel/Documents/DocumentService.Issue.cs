@@ -129,6 +129,12 @@ internal sealed partial class DocumentService
         }
         else if (transition.Effect == DocumentEffect.Cancel)
         {
+            if (type.FinalWithPeriod && document.IssuedAt is not null
+                && !await Data.PeriodGuard.HoldAsync(services.GetRequiredService<Contracts.Tax.IPeriodLocks>(), db, BookingDay(document, type), ct))
+            {
+                throw new BizException(Data.PeriodGuard.Locked, "doc.Error.PeriodLocked", MonthName(BookingDay(document, type)));
+            }
+
             document.Phase = DocumentPhase.Cancelled;
         }
 
@@ -313,6 +319,8 @@ internal sealed partial class DocumentService
             document.SupplyDate = document.SupplyDateTo is { } until && until < document.DocumentDate ? until : document.DocumentDate;
         }
 
+        // from here to the end of the transaction nobody closes the month; whether it is closed already says the calculation
+        await db.HoldKeyAsync(Data.PeriodGuard.KeyOf(BookingDay(document, type)), shared: true, ct);
         var problems = await ComputeAsync(document, type, LineStage.Commit, [], ct);
         var blocking = problems.Where(p => p.Blocking).ToList();
         if (blocking.Count > 0)

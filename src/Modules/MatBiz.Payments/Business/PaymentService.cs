@@ -200,6 +200,7 @@ public sealed class PaymentService
 
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             if (source is not null)
             {
                 // the second of two calls at the same moment waits here and then finds the first one's payment
@@ -264,6 +265,7 @@ public sealed class PaymentService
         var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Allocation, PaymentDate = day };
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
             var wanted = OfRest(origin, allocations.Sum(a => a.Amount), nameof(AllocationInput.Amount));
@@ -310,6 +312,7 @@ public sealed class PaymentService
         var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Fee, PaymentDate = await _scope.BookingDayAsync(input.Date, ct) };
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
             var amount = OfRest(origin, input.Amount, nameof(FeeInput.Amount));
@@ -394,6 +397,7 @@ public sealed class PaymentService
         Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             // the payment a later booking used is older than it: both are held in the order of their ids. Who takes back one of its later bookings holds it too
             await _ledger.HoldPaymentsAsync([found.Id, .. found.OriginId is { } used ? new[] { used } : []], ct);
             if (await ReversalOfAsync(found.Id, ct) is { } first)
@@ -494,6 +498,7 @@ public sealed class PaymentService
         var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Offset, PaymentDate = day };
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var (credit, item) = (ItemOf(families, input.CreditItemId), ItemOf(families, input.ItemId));
@@ -545,6 +550,7 @@ public sealed class PaymentService
         {
             var invoices = await InvoicesOfAsync([itemId], ct);
             await using var transaction = await Db.Database.BeginTransactionAsync(ct);
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var item = ItemOf(families, itemId);
@@ -562,6 +568,7 @@ public sealed class PaymentService
         {
             var origin = await PaymentAsync(input.PaymentId!.Value, ct);
             await using var transaction = await Db.Database.BeginTransactionAsync(ct);
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
             var amount = OfRest(origin, input.Amount, nameof(RefundInput.Amount));
@@ -592,6 +599,7 @@ public sealed class PaymentService
         var invoices = await InvoicesOfAsync([itemId], ct);
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await _scope.HoldDayAsync(payment.PaymentDate, ct);
             await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var item = ItemOf(families, itemId);

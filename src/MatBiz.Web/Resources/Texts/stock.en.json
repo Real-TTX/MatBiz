@@ -229,6 +229,7 @@
   "stock.Error.Quantity": "The quantity must not be 0 and at most {0:#,0}.",
   "stock.Error.Counted": "Enter a quantity from 0 to {0:#,0}.",
   "stock.Error.DateFuture": "The date must not be in the future.",
+  "stock.Error.PeriodLocked": "The month of {0} is closed. Choose a later day.",
   "stock.Error.StocktakeOpen": "There is an open stocktake for “{0}” already.",
   "stock.Error.StocktakeNotFound": "This stocktake does not exist any more.",
   "stock.Error.StocktakePosted": "The stocktake is posted and never changes.",

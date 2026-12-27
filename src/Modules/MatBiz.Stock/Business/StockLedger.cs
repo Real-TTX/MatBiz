@@ -3,6 +3,8 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Stock;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Stock.Models;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +59,7 @@ internal sealed class StockLedger(StockContext context)
         }
 
         var db = context.Db;
+        source = await OpenDayAsync(source, ct);
         var active = await context.Sql.ShareLocationsAsync(lines.Select(l => l.Location.Id), ct);
         if (lines.FirstOrDefault(l => !active.Contains(l.Location.Id)) is { } gone)
         {
@@ -120,6 +123,28 @@ internal sealed class StockLedger(StockContext context)
 
         await db.SaveChangesAsync(ct);
         return movements;
+    }
+
+    /// <summary>
+    /// The day the booking gets (S-03). Who books by hand into a closed month is told so; what happened elsewhere (a goods receipt whose event came late) is booked today: the goods are there, and an event
+    /// that is refused for ever would leave them out of the stock.
+    /// </summary>
+    private async Task<LedgerSource> OpenDayAsync(LedgerSource source, CancellationToken ct)
+    {
+        if (await context.Periods.HoldAsync(context.Db, source.Date, ct))
+        {
+            return source;
+        }
+
+        if (source.QuantityField is not null)
+        {
+            throw StockError.Of(PeriodGuard.Locked, "stock.Error.PeriodLocked", nameof(BookingInput.MovementDate), source.Date.ToString("d", HomeClock.CultureOf(context.Actor.Language)));
+        }
+
+        // today is never closed: only a month that is over can be
+        var today = await context.TodayAsync(ct);
+        await context.Periods.HoldAsync(context.Db, today, ct);
+        return source with { Date = today };
     }
 
     /// <summary>Tells the others once that an item fell below its level; saved with the next <c>SaveChanges</c>.</summary>

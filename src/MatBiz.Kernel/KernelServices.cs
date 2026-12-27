@@ -75,7 +75,9 @@ public static class KernelServices
         // V-10: how money is booked and what is open while the module payments is off; what is locked while tax is (S-03)
         services.AddContractFallback<Contracts.Payments.IPaymentBooking, NullPaymentBooking>();
         services.AddContractFallback<Contracts.Payments.IReceivablesReader, NullReceivablesReader>();
+        services.TryAddScoped<IInstallation, UnknownInstallation>();
         services.AddContractFallback<Contracts.Tax.IPeriodLocks, NullPeriodLocks>();
+        services.AddContractFallback<Contracts.Tax.IRetention, NullRetention>();
 
         // S-02: the accounts the company assigned for DATEV while the module tax is off
         services.AddContractFallback<Contracts.Tax.IDatevAccounts, NullDatevAccounts>();

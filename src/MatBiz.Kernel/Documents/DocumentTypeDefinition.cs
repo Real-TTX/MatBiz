@@ -131,6 +131,18 @@ public sealed record DocumentTypeDefinition
     /// <summary>The field of the head (<see cref="Fields"/>) with the number the partner gave its own paper: lists show it and the search finds it. Null for none.</summary>
     public string? PartnerNumberField { get; init; }
 
+    /// <summary>
+    /// The field of the head (<see cref="Fields"/>, a date) with the day a paper of a partner came in: it says in which month the paper is booked, whatever date the partner wrote on it (S-03). Null:
+    /// the date of the document says it; so does it when the field is empty.
+    /// </summary>
+    public string? BookingDateField { get; init; }
+
+    /// <summary>
+    /// An issued document cannot be cancelled any more once its month is closed (S-03): it is cancelled without a counter document that could stand in an open month, so the closed one would change.
+    /// For papers that book money; an order or a delivery note that is cancelled takes nothing out of a closed month.
+    /// </summary>
+    public bool FinalWithPeriod { get; init; }
+
     /// <summary>Whether the document moves goods (delivery note, goods receipt); extensions of lines ask it (K-13).</summary>
     public bool MovesGoods { get; init; }
 
@@ -270,6 +282,11 @@ public sealed record DocumentTypeDefinition
         if (PaperPricesSetting is not null && PaperPricesPermission is null)
         {
             problems.Add($"The document type '{Id}' needs a right for the prices its setting puts on the paper.");
+        }
+
+        if (BookingDateField is { } bookingDate && !Fields.Any(f => f.Key == bookingDate && f.Type == DocumentFieldType.Date))
+        {
+            problems.Add($"The document type '{Id}' has no date field '{bookingDate}' for the day it is booked.");
         }
 
         if (PartnerNumberField is { } partnerNumber && !Fields.Any(f => f.Key == partnerNumber && f.Type == DocumentFieldType.Text))
