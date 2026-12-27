@@ -181,9 +181,8 @@ export default async function matpaper({ page, base, view, check, shot, noOverfl
 
     // the history of the invoice says it
     await open(`${invoices}/Details?id=${id}`);
-    const history = await page.locator('a:has-text("Verlauf")').first().getAttribute('href');
-    await page.goto(new URL(history, page.url()).href, { waitUntil: 'networkidle' });
-    check((await page.textContent('main')).includes('In MatPaper abgelegt'), 'the history says "In MatPaper abgelegt"');
+    check((await page.locator('.audit-history').textContent()).includes('In MatPaper abgelegt'), 'the history says "In MatPaper abgelegt"');
+    await page.locator('.audit-history').scrollIntoViewIfNeeded();
     await shot('matpaper-history');
 
     // receipts: none yet, then three
