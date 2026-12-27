@@ -17,6 +17,18 @@ public sealed record LetterColumn(string Heading, float Weight = 1f, bool Right 
 /// <param name="Value">The value.</param>
 public sealed record LetterFact(string Label, string Value);
 
+/// <summary>A table of a <see cref="LetterSection"/>.</summary>
+/// <param name="Columns">The columns.</param>
+/// <param name="Rows">The rows, a value per column.</param>
+public sealed record LetterTable(IReadOnlyList<LetterColumn> Columns, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>A section of a longer letter (S-03): a heading, a text and tables under it.</summary>
+/// <param name="Heading">The heading.</param>
+/// <param name="Text">The text; its line breaks are kept. Null for none.</param>
+/// <param name="Tables">The tables.</param>
+/// <param name="Closing">The text below the tables; null for none.</param>
+public sealed record LetterSection(string Heading, string? Text, IReadOnlyList<LetterTable> Tables, string? Closing = null);
+
 /// <summary>
 /// A letter of the company that is no document of the document core (V-10: a dunning letter). Every value is ready to print in <see cref="Language"/>; the letterhead comes from
 /// the company. It can be stored as JSON and drawn again.
@@ -55,6 +67,9 @@ public sealed record LetterInput
 
     /// <summary>The amount the letter asks for, under the sums; null for none.</summary>
     public LetterFact? Total { get; init; }
+
+    /// <summary>The sections after the sums; none for a letter without them.</summary>
+    public IReadOnlyList<LetterSection> Sections { get; init; } = [];
 
     /// <summary>The text after the sums; its line breaks are kept.</summary>
     public string? Closing { get; init; }
@@ -104,6 +119,11 @@ internal sealed class LetterOutput(IBizHost host, ICompanyReader companies, Stat
                 Columns = [.. letter.Columns.Select(c => new PrintLetterColumn(c.Heading, c.Weight, c.Right))],
                 Rows = letter.Rows,
                 Sums = [.. letter.Sums.Select(s => new PrintLetterSum(s.Label, s.Value)), .. letter.Total is { } total ? new[] { new PrintLetterSum(total.Label, total.Value, Strong: true) } : []],
+                Sections =
+                [
+                    .. letter.Sections.Select(s => new PrintSection(
+                        s.Heading, s.Text, [.. s.Tables.Select(t => new PrintSectionTable([.. t.Columns.Select(c => new PrintLetterColumn(c.Heading, c.Weight, c.Right))], t.Rows))], s.Closing)),
+                ],
                 ClosingText = letter.Closing,
             },
             letterhead);

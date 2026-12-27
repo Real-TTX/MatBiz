@@ -196,8 +196,9 @@ public sealed record ProcedureTableDto(IReadOnlyList<string> Columns, IReadOnlyL
 public sealed record ProcedureTextInput(string? Text, long Revision = 0);
 
 /// <summary>From when on a new version of the documentation holds.</summary>
-/// <param name="ValidFrom">The day; today when empty.</param>
-public sealed record ProcedureVersionInput(DateOnly? ValidFrom = null);
+/// <param name="ValidFrom">The day; today when empty. Not before the one of the last version.</param>
+/// <param name="After">The number of the last version the caller knows (0 for none): when there is a newer one, that one is the answer, so a call that comes twice makes one version. Null: always a new one.</param>
+public sealed record ProcedureVersionInput(DateOnly? ValidFrom = null, int? After = null);
 
 /// <summary>A version of the procedure documentation as it was made. It is kept and never changes.</summary>
 public sealed record ProcedureVersionDto

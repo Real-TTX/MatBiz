@@ -153,6 +153,14 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         ];
     }
 
+    public async Task<IReadOnlyList<ArchivedCase>> CasesAsync(CancellationToken ct = default)
+    {
+        Demand();
+        var cases = await db.Set<Document>().AsNoTracking().Where(d => d.IssuedAt != null).SelectMany(d => d.Lines).Where(l => l.Kind == DocumentLineKind.Item && l.TaxCase != null)
+            .GroupBy(l => new { l.TaxCase, l.TaxPercent }).Select(g => new { g.Key.TaxCase, g.Key.TaxPercent, Lines = g.Count() }).ToListAsync(ct);
+        return [.. cases.OrderBy(c => c.TaxCase, StringComparer.Ordinal).ThenByDescending(c => c.TaxPercent).Select(c => new ArchivedCase(c.TaxCase!, c.TaxPercent, c.Lines))];
+    }
+
     public async Task<DateOnly?> FirstDayAsync(CancellationToken ct = default)
     {
         Demand();

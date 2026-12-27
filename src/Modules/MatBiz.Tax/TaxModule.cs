@@ -18,7 +18,7 @@ namespace MatBiz.Tax;
 
 /// <summary>
 /// Taxes (id <c>tax</c>, S-01): the rates and tax cases of the company, the VAT return with the documents behind every figure, the recapitulative statement, the one-stop shop, the limits of the
-/// small business and the export for DATEV (S-02). It reads the documents of the other modules through their contracts and changes none of them.
+/// small business, the export for DATEV (S-02), and what the tax office wants to see kept (S-03): closed months, the procedure documentation, the export for an auditor. It reads the documents of the other modules through their contracts and changes none of them.
 /// </summary>
 public sealed class TaxModule : BizModule
 {
@@ -33,6 +33,12 @@ public sealed class TaxModule : BizModule
 
     /// <summary>Taking figures away as a file.</summary>
     public const string Export = "tax.export";
+
+    /// <summary>Closing months for good (S-03).</summary>
+    public const string Lock = "tax.lock";
+
+    /// <summary>Auditing: the check of numbers and hashes, the procedure documentation, the export for an auditor with everything of the company in it.</summary>
+    public const string Audit = "tax.audit";
 
     /// <summary>How long a period of the return is (<see cref="TaxPeriodKind"/>).</summary>
     public const string VatPeriod = "tax.vat.period";
@@ -49,11 +55,26 @@ public sealed class TaxModule : BizModule
     /// <summary>The net distance sales of a year up to which the tax stays at home.</summary>
     public const string OssThreshold = "tax.oss.threshold";
 
+    /// <summary>After how many days a month that is over is to be closed.</summary>
+    public const string LockRemindDays = "tax.lock.remindAfterDays";
+
+    /// <summary>How many years vouchers are kept.</summary>
+    public const string RetentionVouchers = "tax.retention.documentYears";
+
+    /// <summary>How many years books are kept.</summary>
+    public const string RetentionBooks = "tax.retention.bookYears";
+
+    /// <summary>How many years letters of trade are kept.</summary>
+    public const string RetentionLetters = "tax.retention.letterYears";
+
     /// <summary>The icon of the module.</summary>
     public const string TaxIcon = "percent";
 
     /// <summary>The page of the return.</summary>
     public const string Pages = "/tax";
+
+    /// <summary>The page of the closed months.</summary>
+    public const string LocksPage = Pages + "/Locks";
 
     public override string Id => ModuleIds.Tax;
 
@@ -75,6 +96,8 @@ public sealed class TaxModule : BizModule
         .Right(Returns, "tax.Right.Returns", RightLevel.Manager)
         .Right(Manage, "tax.Right.Manage", RightLevel.Manager)
         .Right(Export, "tax.Right.Export", RightLevel.Staff)
+        .Right(Lock, "tax.Right.Lock", RightLevel.Manager, "tax.Right.Lock.Hint")
+        .Right(Audit, "tax.Right.Audit", RightLevel.Manager, "tax.Right.Audit.Hint")
         .Menu(new MenuEntry("tax.Module.Name", Pages, TaxIcon, Read, Order: 80))
         .Setting(new SettingDefinition(VatPeriod, "tax.Setting.Period", SettingType.Select)
         {
@@ -85,9 +108,17 @@ public sealed class TaxModule : BizModule
         .Setting(new SettingDefinition(VatDueDay, "tax.Setting.DueDay", SettingType.Number) { Default = "10", Min = 1, Max = 31 })
         .Setting(new SettingDefinition(OssEnabled, "tax.Setting.Oss", SettingType.Bool) { Default = "false", HintKey = "tax.Setting.Oss.Hint" })
         .Setting(new SettingDefinition(OssThreshold, "tax.Setting.OssThreshold", SettingType.Number) { Default = "10000", Min = 0, Max = 1_000_000, HintKey = "tax.Setting.OssThreshold.Hint" })
+        .Setting(new SettingDefinition(LockRemindDays, "tax.Setting.LockRemind", SettingType.Number) { Default = "40", Min = 0, Max = 365, HintKey = "tax.Setting.LockRemind.Hint" })
+        .Setting(new SettingDefinition(RetentionVouchers, "tax.Setting.RetentionVouchers", SettingType.Number) { Default = "8", Min = 1, Max = 100, HintKey = "tax.Setting.Retention.Hint" })
+        .Setting(new SettingDefinition(RetentionBooks, "tax.Setting.RetentionBooks", SettingType.Number) { Default = "10", Min = 1, Max = 100, HintKey = "tax.Setting.Retention.Hint" })
+        .Setting(new SettingDefinition(RetentionLetters, "tax.Setting.RetentionLetters", SettingType.Number) { Default = "6", Min = 1, Max = 100, HintKey = "tax.Setting.Retention.Hint" })
         .Event<TaxReturnEvent>(TaxEvents.ReturnFinalized, 1, "tax.Event.ReturnFinalized", Read)
         .Event<DatevExportedEvent>(TaxEvents.DatevExported, 1, "tax.Event.DatevExported", Export)
+        .Event<PeriodLockedEvent>(TaxEvents.PeriodLocked, 1, "tax.Event.PeriodLocked", Read)
         .Provides<IDatevAccounts, DatevAccounts>()
+        .Provides<IPeriodLocks, PeriodLocks>()
+        .Provides<IRetention, Retention>()
+        .Job<AuditExportJob>(AuditExportJob.Every)
         .TaxProfileSource<CompanyTaxProfileSource>()
         .DocumentValidator<SmallBusinessValidator>();
 
@@ -102,6 +133,16 @@ public sealed class TaxModule : BizModule
         services.AddScoped(sp => new TaxSettingsService(sp.GetRequiredService<TaxScope>()));
         services.AddScoped(sp => new DatevSettingsService(sp.GetRequiredService<TaxScope>()));
         services.AddScoped(sp => new DatevExportService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<DatevSettingsService>()));
+        services.AddScoped(sp => new IntegrityService(sp.GetRequiredService<TaxScope>()));
+        services.AddScoped(sp => new PeriodLockService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<IntegrityService>()));
+        services.AddScoped(sp => new RetentionService(sp.GetRequiredService<TaxScope>()));
+        services.AddScoped(sp => new ProcedureService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<RetentionService>()));
+        services.AddScoped(sp => new AuditExportService(sp.GetRequiredService<TaxScope>(), sp.GetRequiredService<AuditExportSignal>()));
+        services.AddSingleton<AuditExportSignal>();
+        services.AddScoped<AuditExportWriter>();
+        services.AddScoped<AuditExportRunner>();
+        services.AddHostedService<AuditExportWorker>();
+        services.AddTodoSource<PeriodLockTodoSource>();
         services.AddEditionStep<TaxEditionStep>();
         services.AddTodoSource<ReturnTodoSource>();
         services.AddTodoSource<SmallBusinessTodoSource>();

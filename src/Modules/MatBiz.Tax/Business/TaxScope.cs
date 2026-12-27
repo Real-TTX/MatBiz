@@ -51,6 +51,18 @@ internal sealed class TaxScope(IServiceProvider services, TaxDbContext db, IBizH
     /// <summary>The net distance sales of a year from which on the goods are taxed where they go.</summary>
     public decimal OssThreshold => settings.GetDecimal(TaxModule.OssThreshold, 10_000m);
 
+    /// <summary>How many days after its end a month waits for its closing before it is a thing to do; 0 for never.</summary>
+    public int LockAfterDays => Math.Clamp(settings.GetInt(TaxModule.LockRemindDays, 40), 0, 365);
+
+    /// <summary>How many years papers of a rule are kept: what the company set, else the law as MatBiz knows it.</summary>
+    public int RetentionYears(RetentionRule rule) => Math.Clamp(
+        settings.GetInt(rule.Key switch { "books" => TaxModule.RetentionBooks, "letters" => TaxModule.RetentionLetters, _ => TaxModule.RetentionVouchers }, rule.Years), 1, 100);
+
+    /// <summary>
+    /// Acts as MatBiz itself in the company, in the language and time of the one who asked: for what is there whoever may see it. The caller checked its right before.
+    /// </summary>
+    public IDisposable AsMatBiz(string? language = null) => host.RunAs(BizActor.System(RequireCompany()) with { Language = language ?? Actor.Language, TimeZone = Actor.TimeZone });
+
     /// <summary>The value the company chose itself for a setting; null while it has none.</summary>
     public string? OwnSetting(string key) => settings.GetOwn(key);
 

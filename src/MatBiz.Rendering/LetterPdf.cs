@@ -16,6 +16,18 @@ public sealed record PrintLetterColumn(string Heading, float Weight = 1f, bool R
 /// <param name="Strong">Whether it is the total.</param>
 public sealed record PrintLetterSum(string Label, string Value, bool Strong = false);
 
+/// <summary>A table of a <see cref="PrintSection"/>.</summary>
+/// <param name="Columns">The columns.</param>
+/// <param name="Rows">The rows, a value per column.</param>
+public sealed record PrintSectionTable(IReadOnlyList<PrintLetterColumn> Columns, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>A section of a longer letter (S-03: the procedure documentation): a heading, a text and tables under it.</summary>
+/// <param name="Heading">The heading.</param>
+/// <param name="Text">The text; its line breaks are kept. Null for none.</param>
+/// <param name="Tables">The tables.</param>
+/// <param name="Closing">The text below the tables; null for none.</param>
+public sealed record PrintSection(string Heading, string? Text, IReadOnlyList<PrintSectionTable> Tables, string? Closing = null);
+
 /// <summary>
 /// A letter of the company that is no document of the document core (V-10: a dunning letter): title and facts beside the address, a text, a table, sums and a closing
 /// text. Every value arrives ready to print, in the language of the letter; the paper computes and formats nothing.
@@ -52,6 +64,9 @@ public sealed record PrintLetter
     /// <summary>The sums under the table.</summary>
     public IReadOnlyList<PrintLetterSum> Sums { get; init; } = [];
 
+    /// <summary>The sections after the sums; none for a letter without them.</summary>
+    public IReadOnlyList<PrintSection> Sections { get; init; } = [];
+
     /// <summary>The text after the sums; its line breaks are kept.</summary>
     public string? ClosingText { get; init; }
 }
@@ -77,7 +92,7 @@ public static class LetterPdf
     {
         ArgumentNullException.ThrowIfNull(letter);
         ArgumentNullException.ThrowIfNull(stationery);
-        if (letter.Rows.Any(r => r.Count != letter.Columns.Count))
+        if (letter.Rows.Any(r => r.Count != letter.Columns.Count) || letter.Sections.SelectMany(s => s.Tables).Any(t => t.Rows.Any(r => r.Count != t.Columns.Count)))
         {
             throw new ArgumentException("Every row has a value for every column.", nameof(letter));
         }
@@ -105,7 +120,7 @@ public static class LetterPdf
 
                 if (letter.Columns.Count > 0)
                 {
-                    col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Table(c, letter, design, accent));
+                    col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Table(c, letter.Columns, letter.Rows, design, accent));
                 }
 
                 if (letter.Sums.Count > 0)
@@ -126,6 +141,11 @@ public static class LetterPdf
                     });
                 }
 
+                foreach (var section in letter.Sections)
+                {
+                    Section(col, section, design, accent);
+                }
+
                 DocumentPdf.Closing(col, letter.ClosingText, stationery, accent);
             });
         }))
@@ -139,33 +159,53 @@ public static class LetterPdf
         });
     }
 
-    private static void Table(IContainer container, PrintLetter letter, string design, string accent) =>
+    private static void Section(ColumnDescriptor col, PrintSection section, string design, string accent)
+    {
+        // a heading never stands alone at the foot of a page
+        col.Item().PaddingTop(8, Unit.Millimetre).EnsureSpace(70).Text(section.Heading).SemiBold().FontSize(12);
+        if (!string.IsNullOrWhiteSpace(section.Text))
+        {
+            col.Item().PaddingTop(2, Unit.Millimetre).Text(section.Text.Trim());
+        }
+
+        foreach (var table in section.Tables)
+        {
+            col.Item().PaddingTop(3, Unit.Millimetre).Element(c => Table(c, table.Columns, table.Rows, design, accent));
+        }
+
+        if (!string.IsNullOrWhiteSpace(section.Closing))
+        {
+            col.Item().PaddingTop(3, Unit.Millimetre).Text(section.Closing.Trim());
+        }
+    }
+
+    private static void Table(IContainer container, IReadOnlyList<PrintLetterColumn> columns, IReadOnlyList<IReadOnlyList<string>> rows, string design, string accent) =>
         (design == DocumentDesigns.Accent ? container.Border(0.5f).BorderColor(LetterFrame.Line) : container).Table(table =>
         {
             table.ColumnsDefinition(c =>
             {
-                foreach (var column in letter.Columns)
+                foreach (var column in columns)
                 {
                     c.RelativeColumn(column.Weight);
                 }
             });
 
             // one cell over all columns, as in the positions of a document: one area without seams
-            table.Header(h => h.Cell().ColumnSpan((uint)letter.Columns.Count).Element(c => DocumentPdf.HeadCell(c, design, accent)).Row(r =>
+            table.Header(h => h.Cell().ColumnSpan((uint)columns.Count).Element(c => DocumentPdf.HeadCell(c, design, accent)).Row(r =>
             {
-                foreach (var column in letter.Columns)
+                foreach (var column in columns)
                 {
                     var cell = r.RelativeItem(column.Weight).PaddingHorizontal(1.5f, Unit.Millimetre);
                     (column.Right ? cell.AlignRight() : cell).Text(column.Heading);
                 }
             }));
 
-            foreach (var row in letter.Rows)
+            foreach (var row in rows)
             {
                 for (var i = 0; i < row.Count; i++)
                 {
                     var cell = table.Cell().Element(DocumentPdf.BodyCell);
-                    (letter.Columns[i].Right ? cell.AlignRight() : cell).Text(row[i]);
+                    (columns[i].Right ? cell.AlignRight() : cell).Text(row[i]);
                 }
             }
         });

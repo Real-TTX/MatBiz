@@ -37,6 +37,9 @@ public interface IDocumentArchive
     /// <summary>The issued documents per year of their booking day and direction.</summary>
     Task<IReadOnlyList<ArchivedYear>> YearsAsync(CancellationToken ct = default);
 
+    /// <summary>The tax cases issued documents were decided with, with their rates.</summary>
+    Task<IReadOnlyList<ArchivedCase>> CasesAsync(CancellationToken ct = default);
+
     /// <summary>The first booking day of all issued documents; null while there is none.</summary>
     Task<DateOnly?> FirstDayAsync(CancellationToken ct = default);
 
@@ -245,6 +248,12 @@ public enum NumberFlaw
 /// <param name="TypeId">The type of that document.</param>
 /// <param name="DocumentId">The document.</param>
 public sealed record NumberFinding(NumberFlaw Flaw, string First, string Last, long Count, string Before, string TypeId, Guid DocumentId);
+
+/// <summary>A tax case with a rate, as issued documents have it.</summary>
+/// <param name="TaxCase">The key of the case.</param>
+/// <param name="Percent">The rate.</param>
+/// <param name="Lines">How many lines have it.</param>
+public sealed record ArchivedCase(string TaxCase, decimal Percent, int Lines);
 
 /// <summary>When an issued document was booked.</summary>
 /// <param name="Day">Its booking day.</param>

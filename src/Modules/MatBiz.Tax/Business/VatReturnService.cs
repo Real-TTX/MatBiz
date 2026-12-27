@@ -179,6 +179,7 @@ public sealed class VatReturnService
         List<TaxCheckPointDto> points =
         [
             Point(TaxCheckCodes.Numbers, "Numbers", gaps.Count, [.. gaps.Take(MostItems).Select(g => new TaxCheckItemDto(g.First == g.Last ? g.First : g.First + " \u2013 " + g.Last, null))]),
+            await HashesAsync(period, ct),
             Point(TaxCheckCodes.Cases, "Cases", now.Unassigned.DistinctBy(e => e.DocumentId).Count(), await ItemsAsync(now.Unassigned.DistinctBy(e => e.DocumentId), profile, ct)),
             Point(TaxCheckCodes.Drafts, "Drafts", drafts.Count, drafts.Items),
             Point(TaxCheckCodes.VatIds, "VatIds", badIds.Count, await ItemsAsync(badIds, null, ct)),
@@ -563,6 +564,24 @@ public sealed class VatReturnService
 
     private TaxCheckPointDto Point(string code, string part, int count, IReadOnlyList<TaxCheckItemDto> items) =>
         new(code, count == 0, count switch { 0 => _scope.T("tax.Check." + part + ".Ok"), 1 => _scope.T("tax.Check." + part + ".One"), _ => _scope.T("tax.Check." + part + ".Many", count.ToString(HomeCulture)) }, count, items);
+
+    /// <summary>
+    /// Whether the documents of the period still are what they were at their issue, and whether their numbers were given in order (S-03). It is worked out now, not read from an old run. Gaps are the
+    /// point above it.
+    /// </summary>
+    private async Task<TaxCheckPointDto> HashesAsync(TaxPeriod period, CancellationToken ct)
+    {
+        var pass = new PeriodPass(_scope);
+        await pass.CheckAsync(period.First, period.Last, null, ct);
+        var found = pass.Findings.Where(f => f.Code is IntegrityCodes.Hashes or IntegrityCodes.Papers).ToList();
+        var items = new List<TaxCheckItemDto>();
+        foreach (var item in found.SelectMany(f => f.Items).Take(MostItems))
+        {
+            items.Add(new TaxCheckItemDto(item.Number ?? _scope.T("tax.Integrity.NoNumber"), item.DocumentId is { } id ? await _scope.HrefAsync(item.TypeId, id, ct) : null));
+        }
+
+        return Point(TaxCheckCodes.Hashes, "Hashes", found.Sum(f => f.Count), items);
+    }
 
     /// <summary>The gaps in the numbers of our invoices and credit notes that end at a document of the period.</summary>
     private async Task<List<NumberGap>> GapsAsync(TaxPeriod period, CancellationToken ct)
