@@ -35,9 +35,6 @@ internal static class InvoiceMeshAnswer
         var rows = Rows(data, "BG-25", MostLines + 1);
         var omitted = rows.Count is 0 or > MostLines;
         var supply = head.Date("BT-72");
-
-        // the rate often stands at the totals only
-        var only = Rows(data, "BG-23", MostRows).Select(r => r.Rate("BT-119")).Distinct().ToList() is [{ } single] ? single : 0m;
         var totals = new ReadTotalsDto(
             head.Amount("BT-106"), head.Amount("BT-109"), head.Amount("BT-110"), head.Amount("BT-112"), head.Amount("BT-113") ?? 0m, head.Amount("BT-114") ?? 0m, head.Amount("BT-115"));
         var read = new ReadInvoiceDto
@@ -76,7 +73,7 @@ internal static class InvoiceMeshAnswer
             OrderReference = head.Text("BT-13", 100),
             PrecedingInvoice = head.Text("BT-25", 100),
             Currency = head.Compact("BT-5", 3),
-            Lines = omitted ? [] : [.. rows.Select(r => LineOf(r, only))],
+            Lines = omitted ? [] : [.. rows.Select(LineOf)],
             LinesOmitted = omitted,
             Allowances =
             [
@@ -140,7 +137,7 @@ internal static class InvoiceMeshAnswer
     public static string? Text(JsonElement parent, string name, int max) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Clean(value.GetString(), max) : null;
 
-    private static ReadLineDto LineOf(Row row, decimal only)
+    private static ReadLineDto LineOf(Row row)
     {
         var net = row.Amount("BT-131");
         var quantity = row.Number("BT-129") ?? 1m;
@@ -159,7 +156,7 @@ internal static class InvoiceMeshAnswer
             PriceQuantity = per,
             Net = net ?? Cents(quantity * (price ?? 0m) / per),
             TaxCategory = row.Compact("BT-151", 3),
-            TaxPercent = row.Rate("BT-152") ?? only,
+            TaxPercent = row.Percent("BT-152"),
         };
     }
 
@@ -222,10 +219,7 @@ internal static class InvoiceMeshAnswer
 
         public decimal? Amount(string term) => Number(term) is { } number ? Cents(number) : null;
 
-        public decimal Percent(string term) => Rate(term) ?? 0m;
-
-        /// <summary>A rate; null when there is none, which is something else than zero.</summary>
-        public decimal? Rate(string term) => Number(term) is { } rate and >= 0m and <= 100m ? Cents(rate) : null;
+        public decimal Percent(string term) => Number(term) is { } rate and >= 0m and <= 100m ? Cents(rate) : 0m;
 
         public DateOnly? Date(string term) =>
             DateOnly.TryParseExact(values.GetValueOrDefault(term), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day.Year is >= 1990 and <= 2200 ? day : null;

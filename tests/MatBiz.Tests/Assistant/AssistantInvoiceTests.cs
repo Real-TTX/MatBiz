@@ -61,6 +61,60 @@ public sealed class AssistantInvoiceTests(PurchasingFactory app)
     }
 
     [DatabaseFact]
+    public async Task What_a_supplier_abroad_calls_exempt_is_checked_and_does_not_replace_the_case_of_the_contact()
+    {
+        await using var ai = await FakeAi.StartAsync();
+        await app.ConnectAsync(ai.Address);
+        var (_, admin) = await app.AssistedAsync();
+        await SupplierAsync(admin, "Emerald Software Ltd", "IE6388047V", "IE");
+        await SupplierAsync(admin, "Alpen Software", "CHE109322551", "CH");
+
+        var draft = await DraftAsync("ES-7", "exempt", "VAT exempt", "Emerald Software Ltd", "VAT IE6388047V");
+        var tax = Assert.Single(draft.Totals.TaxLines);
+        Assert.Contains(tax.TaxCase, new[] { TaxCaseKeys.InputReverseCharge, TaxCaseKeys.InputIntraEu });
+        Assert.Equal((190m, InvoiceCheckSeverity.Warning), (tax.SelfAssessedTax, (await app.ChecksAsync(admin, draft.Id))[InvoiceCheckCodes.ForeignUntaxed]));
+
+        // nothing is suggested for one from outside the EU: the hint alone
+        draft = await DraftAsync("AS-8", "export", "Export of services", "Alpen Software", "CHE-109.322.551");
+        Assert.Equal(TaxCaseKeys.InputNone, Assert.Single(draft.Totals.TaxLines).TaxCase);
+        Assert.Contains(InvoiceCheckCodes.ForeignUntaxed, (await app.ChecksAsync(admin, draft.Id)).Keys);
+
+        // one from here that is exempt is exempt
+        await app.VendorAsync(admin);
+        draft = await DraftAsync("HV-9", "exempt", "steuerfrei nach Par. 4 UStG", "HiFi-Versand", "USt-IdNr. DE136695976");
+        Assert.Equal(TaxCaseKeys.InputNone, Assert.Single(draft.Totals.TaxLines).TaxCase);
+        Assert.DoesNotContain(InvoiceCheckCodes.ForeignUntaxed, (await app.ChecksAsync(admin, draft.Id)).Keys);
+
+        async Task<DocumentDto> DraftAsync(string number, string says, string reason, string name, string vatId)
+        {
+            ai.Says = $$"""
+                { "number": "{{number}}", "noTaxCase": "{{says}}", "noTaxReason": "{{reason}}", "lines": [ { "name": "Licence", "net": 1000 } ],
+                  "totals": { "net": 1000, "tax": 0, "gross": 1000 } }
+                """;
+            var import = await app.ImportAsync(admin, StrangerPdf.Invoice(null, name, "Invoice No. " + number, vatId, "Licence 1.000,00", "Total 1.000,00 EUR", reason), number + ".pdf");
+            Assert.NotNull(import.Document.ContactId);
+            return import.Document;
+        }
+    }
+
+    [DatabaseFact]
+    public async Task An_ordinary_invoice_is_read_line_by_line_and_long_terms_cost_only_a_hint()
+    {
+        await using var ai = await FakeAi.StartAsync();
+        await app.ConnectAsync(ai.Address);
+        var made = new List<string>();
+        foreach (var paper in TypicalInvoice.Papers)
+        {
+            var (_, admin) = await app.AssistedAsync();
+            await app.VendorAsync(admin);
+            ai.Says = TypicalInvoice.Answer(paper);
+            made.Add(await TypicalInvoice.DraftAsync(app, admin, paper, InvoiceCheckCodes.ReadPartly));
+        }
+
+        Assert.Equal(["?", "?", "?", "?"], made);
+    }
+
+    [DatabaseFact]
     public async Task An_invoice_of_more_pages_than_are_read_says_so_and_asks_for_the_total()
     {
         await using var ai = await FakeAi.StartAsync("""{ "number": "GH-1", "lines": [ { "name": "Kabel", "net": 100, "taxPercent": 19 } ], "totals": { "gross": 119 } }""");

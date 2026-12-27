@@ -29,7 +29,8 @@ internal static class InvoiceAnswer
     /// <param name="own">What is the company's own: never the supplier's.</param>
     /// <param name="source">The text of the file; null for a picture.</param>
     /// <param name="guess">What MatBiz read in that text itself; null for nothing.</param>
-    public static ReadInvoiceDto? Read(JsonElement root, IReadOnlyList<string> own, string? source, ReadInvoiceDto? guess = null)
+    /// <param name="partial">The file has more than <paramref name="source"/>.</param>
+    public static ReadInvoiceDto? Read(JsonElement root, IReadOnlyList<string> own, string? source, ReadInvoiceDto? guess = null, bool partial = false)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -83,8 +84,29 @@ internal static class InvoiceAnswer
         }
 
         read = Rated(InvoiceTerms.Completed(InvoiceTerms.Signed(read), guess), omitted ? [] : [.. rows.Select(r => Percent(r, "taxPercent"))], category, reason);
-        return Net(read, Flag(root, "pricesIncludeTax"));
+        read = Net(read, Flag(root, "pricesIncludeTax"));
+        read = read with { IsPartial = partial, Totals = partial && !IsWhole(read.Totals, check) ? null : read.Totals };
+        if (read.Totals is { Gross: null, Net: { } net, Tax: { } tax })
+        {
+            read = read with { Totals = read.Totals with { Gross = net + tax } };
+        }
+
+        // a zero without a reason is what nobody knows, not a statement
+        return read with
+        {
+            IsTaxOpen = read.Lines.Count > 0
+                ? read.Lines.Any(l => l is { TaxPercent: 0m, TaxCategory: null } && l.Net != 0m)
+                : read.Taxes.Any(t => t is { Percent: 0m, Category: "S" } && t.Net != 0m),
+        };
     }
+
+    /// <summary>
+    /// Whether the totals in a text that is cut off are those of the invoice, with its terms behind them: net, tax and total are all printed and add up. Anything less may
+    /// be what is carried over to the next page.
+    /// </summary>
+    private static bool IsWhole(ReadTotalsDto? totals, Check check) =>
+        totals is { Net: { } net, Tax: { } tax and not 0m, Gross: { } gross } && Same(gross, net + tax)
+        && check.Printed(totals.Net) is not null && check.Printed(totals.Tax) is not null && check.Printed(totals.Gross) is not null;
 
     /// <summary>Why there is no tax, as the paper says it: a category (UNTDID 5305) with its sentence. A case without a sentence that is printed is none.</summary>
     private static (string? Category, string? Reason) CaseOf(JsonElement root, Check check)
@@ -166,9 +188,15 @@ internal static class InvoiceAnswer
         if (category is null || taxed || !untaxed)
         {
             var known = read.Taxes.Select(t => t.Percent).Distinct().ToList();
-            if (known.Count > 1 && rates.Any(r => r is null))
+            if (known.Count > 1)
             {
-                return read with { Lines = [], LinesOmitted = true };
+                // the zero of the form is no rate either, unless one of the totals is zero or the paper has a reason; a line without an amount has no tax to know
+                var zero = category is not null || known.Contains(0m);
+                rates = [.. rates.Select((r, i) => r is not null && (zero || r != 0m) ? r : read.Lines[i].Net == 0m ? (decimal?)known.Max() : null)];
+                if (rates.Any(r => r is null))
+                {
+                    return read with { Lines = [], LinesOmitted = true };
+                }
             }
 
             if (known is [var only])

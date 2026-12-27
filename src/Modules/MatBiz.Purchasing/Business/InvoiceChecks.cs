@@ -79,6 +79,9 @@ public static class InvoiceCheckCodes
     /// <summary>A part is without tax and the invoice does not say why (no. 8).</summary>
     public const string ExemptionReasonMissing = "exemption_reason_missing";
 
+    /// <summary>A supplier from abroad calls a part exempt or an export: the company may owe the tax all the same (C-06).</summary>
+    public const string ForeignUntaxed = "foreign_untaxed";
+
     /// <summary>The invoice is not made out to the company (no. 1).</summary>
     public const string BuyerDiffers = "buyer_differs";
 
@@ -241,12 +244,12 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
     }
 
     /// <summary>
-    /// The total of the paper and ours to hold against it: the amount to pay, else the one with tax, else the one without. What stands on the first of more pages is no total
-    /// of the paper but may be what is carried over.
+    /// The total of the paper and ours to hold against it: the amount to pay, else the one with tax, else the one without. The amounts per tax
+    /// on the first of more pages are none.
     /// </summary>
     private static (decimal? Paper, decimal Ours) TotalOf(ReadInvoiceDto read, DocumentTotalsDto ours) => read switch
     {
-        { IsPartial: true } => (null, ours.Payable),
+        { IsPartial: true, Totals: null } => (null, ours.Payable),
         { Totals: { Payable: { } payable, Gross: { } gross } } when payable == ours.Payable && !read.Exact && payable != gross => (gross, ours.Gross),
         { Totals: { Payable: { } payable } } => (payable, ours.Payable),
         { Totals.Gross: { } gross } => (gross, ours.Payable),
@@ -272,6 +275,12 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
         if (read is { Exact: false } && InvoiceMapping.HasUnknownTax(read) && string.IsNullOrWhiteSpace(document.ExemptionReason))
         {
             Note(InvoiceCheckCodes.ExemptionReasonMissing, "purchasing.Check.ExemptionReasonMissing", nameof(DocumentInput.TaxCase));
+        }
+
+        if (read is { Exact: false } && InvoiceMapping.HasUntaxed(read) && (InvoiceMapping.IsForeign(read.Seller, profile)
+            || InvoiceMapping.IsForeign(new ReadPartyDto { VatId = document.Contact?.VatId, Country = document.BillingAddress?.Country }, profile)))
+        {
+            Note(InvoiceCheckCodes.ForeignUntaxed, "purchasing.Check.ForeignUntaxed", nameof(DocumentInput.TaxCase));
         }
 
         if (read is { Exact: true } && read.Taxes.Any(t => t.Tax == 0m && t.Net != 0m && t.Category is not ("S" or "Z") && string.IsNullOrWhiteSpace(t.ExemptionReason)))

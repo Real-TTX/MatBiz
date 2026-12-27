@@ -36,11 +36,12 @@ internal static class PictureData
         using var picture = new MemoryStream(content.Length);
         picture.Write([0xFF, 0xD8]);
         var at = 2;
+        var scanned = false;
         while (at + 2 <= content.Length)
         {
             if (content[at] != 0xFF)
             {
-                return null;
+                break;
             }
 
             var marker = content[at + 1];
@@ -49,6 +50,12 @@ internal static class PictureData
                 // a byte that only fills
                 at++;
                 continue;
+            }
+
+            if (marker == 0xD8)
+            {
+                // another picture begins
+                break;
             }
 
             if (marker == 0xD9)
@@ -61,7 +68,7 @@ internal static class PictureData
             var length = at + 4 <= content.Length ? BinaryPrimitives.ReadUInt16BigEndian(content[(at + 2)..]) : 0;
             if (length < 2 || at + 2 + length > content.Length)
             {
-                return null;
+                break;
             }
 
             var segment = content.Slice(at, 2 + length);
@@ -69,6 +76,7 @@ internal static class PictureData
             {
                 // a scan: this segment, then the picture itself up to the next marker; a progressive one has several, with tables between them
                 segment = content.Slice(at, 2 + length + Scan(content[(at + 2 + length)..]));
+                scanned = true;
             }
 
             if (marker == Exif && Orientation(segment[4..]) is { } turned)
@@ -92,7 +100,14 @@ internal static class PictureData
             at += segment.Length;
         }
 
-        return null;
+        if (!scanned)
+        {
+            return null;
+        }
+
+        // cut off, or written by a program that forgets the end: what is there can be seen
+        picture.Write([0xFF, 0xD9]);
+        return picture.ToArray();
     }
 
     /// <summary>

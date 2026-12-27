@@ -25,10 +25,7 @@ internal static class InvoicePdf
 
     /// <summary>What the PDF says; null when it is broken, locked, beyond a limit or has neither an invoice inside nor text.</summary>
     public static ReadInvoice? Read(byte[] content, EInvoiceReadOptions options, CancellationToken ct) => Open(
-        content, options, document => Embedded(document, options, ct) ?? Guess(document, options, ct), ct);
-
-    private static ReadInvoice? Guess(PdfDocument document, EInvoiceReadOptions options, CancellationToken ct) =>
-        InvoiceGuess.Of(Lines(document, ct).ToList(), options) is { } guess ? guess with { IsPartial = HasMore(document) } : null;
+        content, options, document => Embedded(document, options, ct) ?? InvoiceGuess.Of(Lines(document, ct).ToList(), options), ct);
 
     /// <summary>
     /// The text of the first pages, cut to <paramref name="maxLength"/>; null when there is none, when the PDF cannot be read, and when it carries an e-invoice.
@@ -53,10 +50,8 @@ internal static class InvoicePdf
             text.Append(line).Append('\n');
         }
 
-        return text.Length == 0 ? null : new InvoiceText(text.ToString(), cut || HasMore(document));
+        return text.Length == 0 ? null : new InvoiceText(text.ToString(), cut || document.NumberOfPages > EInvoiceReader.GuessPages);
     }, ct);
-
-    private static bool HasMore(PdfDocument document) => document.NumberOfPages > EInvoiceReader.GuessPages;
 
     /// <summary>The lines of the first pages.</summary>
     private static IEnumerable<string> Lines(PdfDocument document, CancellationToken ct)

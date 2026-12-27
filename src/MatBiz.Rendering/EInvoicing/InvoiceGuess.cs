@@ -36,7 +36,7 @@ internal static partial class InvoiceGuess
         var date = Labelled(text, InvoiceDate()) ?? (dates.Count > 0 ? dates[0] : null);
         var net = taxes.Count > 0 ? taxes.Sum(t => t.Net) : (decimal?)null;
         var tax = taxes.Count > 0 ? taxes.Sum(t => t.Tax) : (decimal?)null;
-        var skonto = text.Select(l => Skonto().Match(l)).FirstOrDefault(m => m.Success);
+        var skonto = text.SelectMany(l => Skonto().Matches(l).Where(m => !AreNet(l[(m.Index + m.Length)..]))).FirstOrDefault();
         return new ReadInvoice
         {
             Origin = ReadInvoiceOrigin.PdfText,
@@ -60,6 +60,9 @@ internal static partial class InvoiceGuess
             CashDiscountDays = skonto is not null && int.TryParse(skonto.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days <= 365 ? days : 0,
         };
     }
+
+    /// <summary>Whether <paramref name="after"/> says of the days before it that they are those without a discount; with days of its own it speaks of these.</summary>
+    private static bool AreNet(string after) => NetDays().Match(after) is { Success: true } net && !net.Groups[1].Success;
 
     /// <summary>The largest amount in a line that speaks of the total; without one the largest amount after such a word at the end of a line before it.</summary>
     private static decimal? Gross(List<string> text)
@@ -199,4 +202,7 @@ internal static partial class InvoiceGuess
 
     [GeneratedRegex(@"(\d{1,2}(?:,\d{1,2})?) ?% ?Skonto[^0-9]{0,40}(\d{1,3}) ?Tage", Options)]
     private static partial Regex Skonto();
+
+    [GeneratedRegex(@"^n?[ ,]{0,3}(?:rein )?(?:netto|ohne Abzug)(?:[ ,:]{1,3}(?:innerhalb |binnen |von |in ){0,3}(\d{1,3}) ?Tag)?", Options)]
+    private static partial Regex NetDays();
 }

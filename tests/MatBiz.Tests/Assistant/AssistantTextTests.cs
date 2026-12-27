@@ -130,13 +130,18 @@ public sealed class AssistantTextTests
         byte[] second = [0xFF, 0xC4, 0, 4, 3, 4, 0xFF, 0xDA, 0, 3, 9, 4, 0xFF, 0, 0xD9, 5, 0xFF, 0xD9];
         Assert.Equal([0xFF, 0xD8, .. first, .. second], PictureData.Bare([0xFF, 0xD8, .. first, .. Segment(0xFE, "GPS 54.3"u8), .. second, .. "film"u8, 0xFF, 0xD9], "image/jpeg"));
 
-        // the small preview in the head goes, what comes before an end that never comes is no picture, and nothing of the like hangs behind a PNG
+        // the small preview in the head goes, and nothing of the like hangs behind a PNG
         byte[] head = [.. "JFIF\0"u8, 1, 1, 0, 0, 1, 0, 1];
         Assert.Equal([0xFF, 0xD8, .. Segment(0xE0, [.. head, 0, 0]), .. picture], PictureData.Bare([0xFF, 0xD8, .. Segment(0xE0, [.. head, 1, 1, 7, 7, 7]), .. picture], "image/jpeg"));
-        Assert.Null(PictureData.Bare(start.AsSpan(0, start.Length - 2), "image/jpeg"));
         Assert.Equal(png, PictureData.Bare([.. AssistantKit.Scan, .. "film"u8, .. AssistantKit.Scan], "image/png"));
         Assert.Null(PictureData.Bare([0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 1], "image/jpeg"));
         Assert.Null(PictureData.Bare([0xFF, 0xD8, 1, 2, 3, 4], "image/jpeg"));
+
+        // without the mark of its end a picture that has data gets one; one without any data is none, and what begins anew behind it stays here
+        Assert.Equal(start, PictureData.Bare(start.AsSpan(0, start.Length - 2), "image/jpeg"));
+        Assert.Equal(start, PictureData.Bare([.. start[..^2], 0xFF, 0xC4, 0, 40, 1], "image/jpeg"));
+        Assert.Equal(start, PictureData.Bare([.. start[..^2], .. photo], "image/jpeg"));
+        Assert.Null(PictureData.Bare(start.AsSpan(0, 8), "image/jpeg"));
 
         static byte[] Segment(byte marker, ReadOnlySpan<byte> content)
         {

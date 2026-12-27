@@ -202,7 +202,6 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, Invoi
         CashDiscountPercent = read.CashDiscountPercent,
         CashDiscountDays = read.CashDiscountDays,
         CashDiscountBase = read.CashDiscountBase,
-        IsPartial = read.IsPartial,
         Note = read.Note,
     };
 

@@ -497,6 +497,7 @@
   "purchasing.Todo.Discount": "Skonto für Rechnung {0} endet",
   "purchasing.Todo.Discount.Line": "{1}",
   "purchasing.Todo.Pay": "Bezahlen",
+  "purchasing.Check.ForeignUntaxed": "Der Lieferant sitzt im Ausland und berechnet keine Steuer. Prüfe den Steuerfall.",
   "purchasing.Check.ReadPartly": "Nur die ersten Seiten der Datei sind gelesen. Ergänze die fehlenden Positionen.",
   "purchasing.Check.TotalMissing": "Die Summe der Rechnung ist nicht gelesen. Trage sie ein.",
   "purchasing.Check.RecognizerSilent": "Die Erkennung hat nicht geantwortet. Prüfe Adresse und Schlüssel in den Einstellungen.",

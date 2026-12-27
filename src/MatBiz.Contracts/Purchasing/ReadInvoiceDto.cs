@@ -92,6 +92,9 @@ public sealed record ReadInvoiceDto
 
     /// <summary>Only the first pages of the file were looked at: lines and totals may be missing (C-06).</summary>
     public bool IsPartial { get; init; }
+
+    /// <summary>A line or an amount at 0 % is one whose tax the reader does not know: the invoice names neither a tax nor a reason (C-06).</summary>
+    public bool IsTaxOpen { get; init; }
 }
 
 /// <summary>The supplier or the buyer in a <see cref="ReadInvoiceDto"/>.</summary>

@@ -194,16 +194,13 @@ public sealed class InvoiceMeshTests(PurchasingFactory app)
     }
 
     [Fact]
-    public void A_rate_that_stands_at_the_totals_only_is_the_rate_of_the_lines()
+    public void A_line_without_a_rate_gets_a_hint_and_keeps_its_tax()
     {
-        const string Json = """
-            { "corrected": { "groups": {
-                "BG-25": [ { "fields": { "BT-153": { "value": "Kabel" }, "BT-131": { "value": "100.00" } } } ],
-                "BG-23": [ { "fields": { "BT-116": { "value": "100.00" }, "BT-117": { "value": "19.00" }, "BT-119": { "value": "19" } } } ] } } }
-            """;
-        Assert.Equal(19m, Assert.Single(Read(Json)!.Lines).TaxPercent);
-        var open = Read(Json.Replace("BT-119", "BT-000", StringComparison.Ordinal))!;
-        Assert.True(InvoiceMapping.HasUnknownTax(open));
+        var read = Read("""{ "corrected": { "groups": { "BG-25": [ { "fields": { "BT-153": { "value": "Kabel" }, "BT-131": { "value": "100.00" } } } ] } } }""")!;
+        Assert.True(InvoiceMapping.HasUnknownTax(read));
+        Assert.False(read.IsTaxOpen);
+        var draft = InvoiceMapping.Onto(new DocumentInput(), read, TaxProfiles.Germany, false, new Dictionary<int, PaperItem>(), "de");
+        Assert.Equal(TaxCaseKeys.Input, Assert.Single(draft.Lines).TaxCase);
     }
 
     [Fact]
@@ -257,7 +254,7 @@ public sealed class InvoiceMeshTests(PurchasingFactory app)
     }
 
     /// <summary>InvoiceMesh as far as MatBiz asks it: takes a file, works on it for one question, then has what it read and its report.</summary>
-    private sealed class Mesh(WebApplication web, ConcurrentQueue<(string Request, string Authorization, string Agent)> asked, ConcurrentQueue<byte[]> received) : IAsyncDisposable
+    internal sealed class Mesh(WebApplication web, ConcurrentQueue<(string Request, string Authorization, string Agent)> asked, ConcurrentQueue<byte[]> received) : IAsyncDisposable
     {
         public string Address { get; } = web.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 

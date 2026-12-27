@@ -176,9 +176,12 @@ Die Eingabe an das Modell wird nicht gespeichert, nur ihr Hash und ihre Länge.
   Kleinunternehmer, befreit), mit dem Satz der Rechnung; der muss im PDF stehen. Fehlt der Grund, gilt der Steuerfall, den der Kontakt vorschlägt, sonst „ohne Vorsteuer",
   dazu `exemption_reason_missing`. Ein Satz, der nur an den Summen steht, gilt für die Positionen; bei mehreren stehen die Beträge je Satz statt der Positionen. Preise mit
   Steuer werden herausgerechnet, wenn die Rechnung es sagt oder die Positionen genau den Bruttobetrag ergeben.
-- **Was MatBiz selbst gelesen hat, bleibt** (`InvoiceTerms.Completed`, für jeden Erkenner): Es füllt, was die Antwort auslässt, sein Skonto gilt, und nennt die Antwort eine
-  andere Summe als der Text, gilt die des Textes. Auch Summen, Name und Anschrift müssen im Text eines PDF stehen.
-- **Lange Rechnungen:** weiterhin drei Seiten und 20 000 Zeichen. Der Entwurf sagt es (`read_partly`) und verlangt die Summe der Rechnung (`total_missing`, eine Abweichung);
+  Nennt ein Lieferant aus dem Ausland „steuerfrei" oder „Ausfuhr", bleibt der Steuerfall, den der Kontakt vorschlägt, und der Entwurf sagt es immer (`foreign_untaxed`).
+- **Was MatBiz selbst gelesen hat, ergänzt die Antwort des Assistenten** (`InvoiceTerms.Completed`): Es füllt, was sie auslässt; Skonto nur, wenn sie keines nennt. Eine andere
+  Summe im Text gilt nur, wenn Netto und Steuer der Antwort nicht ihren Bruttobetrag ergeben. InvoiceMesh liest die ganze Datei und wird nicht ergänzt; seine Entwürfe und die
+  von MatBiz allein sind wie vor diesem Paket (`ReaderDraftTests`), dazu kommen nur Hinweise. Auch Summen, Name und Anschrift müssen im Text eines PDF stehen.
+- **Lange Rechnungen:** weiterhin drei Seiten und 20 000 Zeichen. Der Entwurf sagt es (`read_partly`) und verlangt die Summe der Rechnung (`total_missing`, eine Abweichung),
+  außer Netto, Steuer und Brutto stehen im gelesenen Teil und gehen auf (eine Seite Rechnung mit Bedingungen dahinter). Das gilt nur für den Assistenten;
   die zweite Prüfung gilt für jede Rechnung mit Positionen, deren Summe nicht gelesen ist.
 - **Ein PDF mit einer E-Rechnung darin** geht nie an das Modell, auch wenn sie kaputt ist. Ein JPEG endet an der Endmarke seines Bildes; was dahinter hängt, bleibt im Haus.
 - **`MATAI_URL` entscheidet allein:** ohne `MATAI_KEY` wird ohne Schlüssel gefragt, bei einer unbrauchbaren Adresse niemand; Karte und Seite sagen es.

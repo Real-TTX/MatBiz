@@ -497,6 +497,7 @@
   "purchasing.Todo.Discount": "Cash discount for invoice {0} ends",
   "purchasing.Todo.Discount.Line": "{1}",
   "purchasing.Todo.Pay": "Pay",
+  "purchasing.Check.ForeignUntaxed": "The supplier is abroad and charges no tax. Check the tax case.",
   "purchasing.Check.ReadPartly": "Only the first pages of the file were read. Add the missing lines.",
   "purchasing.Check.TotalMissing": "The total of the invoice was not read. Enter it.",
   "purchasing.Check.RecognizerSilent": "The recogniser did not answer. Check its address and key in the settings.",

@@ -268,9 +268,9 @@ public sealed class AssistantService
             using var json = ModelText.Json(answer.Text);
             try
             {
-                if (json is not null && InvoiceAnswer.Read(json.RootElement, file.Own, source, file.Guess) is { } invoice)
+                if (json is not null && InvoiceAnswer.Read(json.RootElement, file.Own, source, file.Guess, partial) is { } invoice)
                 {
-                    proposal.Result = JsonSerializer.Serialize(invoice with { IsPartial = invoice.IsPartial || partial }, BizJson.Options);
+                    proposal.Result = JsonSerializer.Serialize(invoice, BizJson.Options);
                 }
             }
             catch (InvalidOperationException)

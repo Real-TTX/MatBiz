@@ -387,6 +387,19 @@ public sealed class EInvoiceReaderTests
         Assert.Equal((1481.50m, 2m, 10), (read.Totals!.Gross, read.CashDiscountPercent, read.CashDiscountDays));
     }
 
+    [Theory]
+    [InlineData("Zahlbar innerhalb 10 Tagen mit 2 % Skonto, 30 Tage netto", 0, 0)]
+    [InlineData("2 % Skonto, 30 Tage ohne Abzug", 0, 0)]
+    [InlineData("2 % Skonto, 30 Tagen rein netto", 0, 0)]
+    [InlineData("2 % Skonto innerhalb von 14 Tagen, 30 Tage netto", 2, 14)]
+    [InlineData("2 % Skonto 10 Tage, netto 30 Tage", 2, 10)]
+    [InlineData("3 % Skonto bei Zahlung in 8 Tagen ohne Abzug innerhalb von 30 Tagen", 3, 8)]
+    public void The_days_without_a_discount_are_not_those_of_the_discount(string line, int percent, int days)
+    {
+        var read = InvoiceGuess.Of(["Rechnung Nr. A-1", line], new EInvoiceReadOptions())!;
+        Assert.Equal((percent, days), (read.CashDiscountPercent, read.CashDiscountDays));
+    }
+
     [Fact]
     public void A_guess_leaves_out_what_does_not_add_up()
     {

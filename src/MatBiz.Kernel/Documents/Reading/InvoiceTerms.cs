@@ -17,8 +17,8 @@ public static class InvoiceTerms
 
     /// <summary>
     /// What a recogniser <paramref name="found"/>, completed with what MatBiz read itself in the text of the same file (C-06). What the recogniser left out comes
-    /// from <paramref name="guess"/>: with an account that is missing the warning about a new one would be missing too. The cash discount of the text counts, and so does its
-    /// total when the recogniser names another one: a difference to the lines is then said, not hidden. Applied twice it is the same.
+    /// from <paramref name="guess"/>: with an account that is missing the warning about a new one would be missing too. The total of the text counts when the recogniser names
+    /// another one that does not add up: a difference to the lines is then said, not hidden. Applied twice it is the same. Whether the whole file was read is what the recogniser says.
     /// </summary>
     /// <param name="found">What the recogniser says.</param>
     /// <param name="guess">What MatBiz read itself; null for nothing.</param>
@@ -32,7 +32,7 @@ public static class InvoiceTerms
 
         var own = guess.Kind == found.Kind ? guess : Turned(guess);
         var totals = TotalsOf(found.Totals, own.Totals);
-        var discount = own.CashDiscountPercent > 0m ? own : found;
+        var discount = found.CashDiscountPercent > 0m ? found : own;
         return found with
         {
             Seller = SellerOf(found.Seller, own.Seller),
@@ -49,18 +49,21 @@ public static class InvoiceTerms
             PaymentTerms = found.PaymentTerms ?? own.PaymentTerms,
             CashDiscountPercent = discount.CashDiscountPercent,
             CashDiscountDays = discount.CashDiscountDays,
-            IsPartial = found.IsPartial || own.IsPartial,
         };
     }
 
-    /// <summary>The totals of the recogniser when the total of the text is one of them; it fills in one they lack, and it counts when they name another.</summary>
+    /// <summary>
+    /// The totals of the recogniser when they add up or the total of the text is one of them; it fills in one they lack, and it counts when they name another. What was paid
+    /// before and the rounding are always those of the recogniser: the text is not asked for them.
+    /// </summary>
     private static ReadTotalsDto? TotalsOf(ReadTotalsDto? found, ReadTotalsDto? own) => (found, own) switch
     {
         (_, null or { Gross: null }) => found,
         (null, _) => own,
         _ when own.Gross == found.Gross || own.Gross == found.Payable || own.Gross == found.Net => found,
-        ({ Gross: null, Payable: null }, _) => found with { Gross = own.Gross, Payable = own.Payable },
-        _ => own,
+        ({ Net: { } net, Tax: { } tax, Gross: { } gross }, _) when Math.Abs(net + tax - gross) <= StatedTotals.Tolerance => found,
+        ({ Gross: null, Payable: null }, _) => found with { Gross = own.Gross, Payable = own.Gross - found.Prepaid + found.Rounding },
+        _ => own with { Prepaid = found.Prepaid, Rounding = found.Rounding, Payable = own.Gross - found.Prepaid + found.Rounding },
     };
 
     private static ReadPartyDto? SellerOf(ReadPartyDto? found, ReadPartyDto? own)

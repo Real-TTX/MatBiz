@@ -53,7 +53,7 @@ internal static class InvoiceMapping
         DateOnly? supplyTo = read.SupplyDateTo is { } to && read.SupplyDate is { } from && to > from ? to : null;
         var supply = SupplyDay.Of(date ?? DateOnly.MinValue, read.SupplyDate, supplyTo);
         var noInputTax = smallBusiness || IsForeign(read.Seller, profile);
-        PaperTax TaxOf(string? category, decimal percent) => !read.Exact && IsUnknownTax(category, percent)
+        PaperTax TaxOf(string? category, decimal percent) => (read.IsTaxOpen && IsUnknownTax(category, percent)) || (!read.Exact && IsUntaxed(category, percent) && !IsInland(read.Seller, profile))
             ? SuggestedOf(input.TaxCase, profile, supply)
             : InvoiceMapping.TaxOf(category, percent, profile, supply, noInputTax);
 
@@ -117,6 +117,15 @@ internal static class InvoiceMapping
         : read.Taxes.Any(t => t.Net != 0m && IsUnknownTax(t.Category, t.Percent));
 
     /// <summary>
+    /// Whether a paper calls it exempt or an export: that is the law of the supplier's country. Of one from abroad it says nothing about the tax the buyer may owe here.
+    /// </summary>
+    internal static bool IsUntaxed(string? category, decimal percent) => percent == 0m && category is "E" or "G";
+
+    /// <summary>Whether a part of a guess is called exempt or an export.</summary>
+    internal static bool HasUntaxed(ReadInvoiceDto read) =>
+        read.Lines.Any(l => l.Net != 0m && IsUntaxed(l.TaxCategory, l.TaxPercent)) || read.Taxes.Any(t => t.Net != 0m && IsUntaxed(t.Category, t.Percent));
+
+    /// <summary>
     /// The tax of an amount nobody knows the tax of: what the supplier usually asks for when the buyer owes the tax (a supplier in the EU), else none. It is never input
     /// tax at 0 %, which would be a statement; a check says that it is open.
     /// </summary>
@@ -133,6 +142,10 @@ internal static class InvoiceMapping
         seller is not null
         && (VatId.IsPlausible(seller.VatId) ? !profile.IsInland(VatId.Country(seller.VatId)) : !string.IsNullOrWhiteSpace(seller.Country) && !profile.IsInland(seller.Country));
 
+    /// <summary>Whether the paper says that <paramref name="seller"/> is of the own country; one that says nothing does not.</summary>
+    private static bool IsInland(ReadPartyDto? seller, TaxProfile profile) =>
+        seller is not null && (VatId.IsPlausible(seller.VatId) || !string.IsNullOrWhiteSpace(seller.Country)) && !IsForeign(seller, profile);
+
     private static string? ClassOf(decimal percent, TaxProfile profile, DateOnly supply) =>
         profile.Rates.Where(r => profile.IsInland(r.Country)).Select(r => r.RateClass).Distinct(StringComparer.Ordinal)
             .OrderBy(c => c == TaxRateClasses.Standard ? 0 : c == TaxRateClasses.Reduced ? 1 : 2)
@@ -144,8 +157,8 @@ internal static class InvoiceMapping
         var (rounding, prepaid) = (read.Totals?.Rounding ?? 0m, read.Totals?.Prepaid ?? 0m);
         if (!read.Exact || read.Taxes.Count == 0)
         {
-            // the total of the first pages may be what is carried over to the next: a person writes the one of the last page
-            var gross = read.IsPartial ? null : read.Totals?.Gross ?? (read.Totals?.Net + read.Totals?.Tax) ?? (read.Taxes.Count > 0 ? read.Taxes.Sum(t => t.Net + t.Tax) : null);
+            // the amounts per tax of the first pages are no total of the paper: a person writes the one of the last page
+            var gross = read.Totals?.Gross ?? (read is { IsPartial: false, Taxes.Count: > 0 } ? read.Taxes.Sum(t => t.Net + t.Tax) : null);
             return gross is null && rounding == 0m && prepaid == 0m ? null : new DocumentStatedDto { Gross = gross, Rounding = rounding, Prepaid = prepaid };
         }
 

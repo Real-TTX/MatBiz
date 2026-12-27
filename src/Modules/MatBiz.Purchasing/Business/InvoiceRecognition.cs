@@ -1,5 +1,4 @@
 using MatBiz.Contracts.Purchasing;
-using MatBiz.Kernel.Documents.Reading;
 using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Purchasing.Business;
@@ -50,8 +49,8 @@ internal sealed class InvoiceRecognition(
             };
             if (found?.Read is { } read)
             {
-                // a recogniser guesses, whatever it says of itself; what it left out and MatBiz read stays
-                return result with { Read = InvoiceTerms.Completed(read, file.Guess) with { Source = InvoiceSources.Recognized, Exact = false }, Failed = false, FailedKey = null };
+                // a recogniser guesses, whatever it says of itself; one that wants to complete it with what MatBiz read has that in the file
+                return result with { Read = read with { Source = InvoiceSources.Recognized, Exact = false }, Failed = false, FailedKey = null };
             }
         }
 

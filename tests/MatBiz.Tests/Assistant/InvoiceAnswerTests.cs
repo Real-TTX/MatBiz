@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MatBiz.Assistant.Business;
 using MatBiz.Contracts.Purchasing;
+using MatBiz.Kernel.Documents.Reading;
 
 namespace MatBiz.Tests.Assistant;
 
@@ -116,16 +117,20 @@ public sealed class InvoiceAnswerTests
             Source = InvoiceSources.Pdf, Kind = ReadInvoiceKind.Invoice, Number = "RE-1", InvoiceDate = new DateOnly(2026, 6, 10), Currency = "EUR",
             Seller = new ReadPartyDto { Name = "HiFi-Versand", VatId = "DE136695976", Iban = "DE02120300000000202051" },
             Taxes = [new ReadTaxDto("S", 19m, 100m, 19m)], Totals = new ReadTotalsDto(null, 100m, 19m, 119m, 0m, 0m, 119m),
-            CashDiscountPercent = 2m, CashDiscountDays = 14, IsPartial = true,
+            CashDiscountPercent = 2m, CashDiscountDays = 14,
         };
         var read = Read("""{ "number": "RE-1", "seller": { "street": "Weg 1" }, "lines": [ { "name": "A", "net": 100 } ] }""", guess: guess)!;
         Assert.Equal(("HiFi-Versand", "Weg 1", "DE136695976", "DE02120300000000202051"), (read.Seller!.Name, read.Seller.Street, read.Seller.VatId, read.Seller.Iban));
-        Assert.Equal((guess.InvoiceDate, "EUR", 2m, 14, true), (read.InvoiceDate, read.Currency, read.CashDiscountPercent, read.CashDiscountDays, read.IsPartial));
+        Assert.Equal((guess.InvoiceDate, "EUR", 2m, 14, false), (read.InvoiceDate, read.Currency, read.CashDiscountPercent, read.CashDiscountDays, read.IsPartial));
         Assert.Equal((119m, 19m), (read.Totals!.Gross, Assert.Single(read.Lines).TaxPercent));
 
-        // another total than the one in the text does not hide the difference, and another discount does not win
+        // another total than the one in the text does not hide the difference; the discount the answer names counts, percent and days together
         read = Read("""{ "number": "RE-1", "lines": [ { "name": "A", "net": 200, "taxPercent": 19 } ], "totals": { "gross": 238 }, "cashDiscountPercent": 5, "cashDiscountDays": 30 }""", guess: guess)!;
-        Assert.Equal((119m, 2m, 14), (read.Totals!.Gross, read.CashDiscountPercent, read.CashDiscountDays));
+        Assert.Equal((119m, 5m, 30), (read.Totals!.Gross, read.CashDiscountPercent, read.CashDiscountDays));
+
+        // one that adds up is not replaced by what the text calls a total (a weight, the sum of an order)
+        read = Read("""{ "number": "RE-1", "lines": [ { "name": "A", "net": 200, "taxPercent": 19 } ], "totals": { "net": 200, "tax": 38, "gross": 238 } }""", guess: guess)!;
+        Assert.Equal((200m, 38m, 238m), (read.Totals!.Net, read.Totals.Tax, read.Totals.Gross));
 
         // a credit note keeps its sign, whoever saw that it is one
         read = Read("""{ "kind": "creditNote", "number": "GS-1", "lines": [ { "name": "A", "net": 100 } ] }""", guess: guess)!;
@@ -133,9 +138,57 @@ public sealed class InvoiceAnswerTests
         Assert.Null(Read("{}", guess: guess));
     }
 
-    private static ReadInvoiceDto? Read(string json, string? source = null, ReadInvoiceDto? guess = null)
+    [Fact]
+    public void What_was_paid_before_and_the_rounding_stay_with_the_answer()
+    {
+        var guess = new ReadInvoiceDto { Source = InvoiceSources.Pdf, Totals = new ReadTotalsDto(null, null, null, 1250m, 0m, 0m, 1250m) };
+        var found = new ReadInvoiceDto { Source = InvoiceSources.Recognized, Totals = new ReadTotalsDto(null, null, null, 119m, 50m, 0.01m, 69.01m) };
+        Assert.Equal(new ReadTotalsDto(null, null, null, 1250m, 50m, 0.01m, 1200.01m), InvoiceTerms.Completed(found, guess).Totals);
+        found = found with { Totals = new ReadTotalsDto(null, null, null, null, 50m, 0.01m) };
+        Assert.Equal(new ReadTotalsDto(null, null, null, 1250m, 50m, 0.01m, 1200.01m), InvoiceTerms.Completed(found, guess).Totals);
+        found = found with { Totals = new ReadTotalsDto(null, 100m, 19m, 119m, 50m, 0m, 69m) };
+        Assert.Equal(found.Totals, InvoiceTerms.Completed(found, guess).Totals);
+        Assert.False(InvoiceTerms.Completed(found, guess with { IsPartial = true }).IsPartial);
+    }
+
+    [Fact]
+    public void The_zero_of_the_form_is_no_rate_beside_several_others()
+    {
+        const string Taxes = """ "taxes": [ { "percent": 19, "net": 100, "tax": 19 }, { "percent": 7, "net": 50, "tax": 3.5 } ] """;
+        var read = Read($$"""{ "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 0 }, { "name": "B", "net": 50, "taxPercent": 0 } ], {{Taxes}} }""")!;
+        Assert.Equal((0, true, 2, false), (read.Lines.Count, read.LinesOmitted, read.Taxes.Count, read.IsTaxOpen));
+
+        // a line without an amount takes the others nothing, and one with a reason for its zero keeps it
+        read = Read($$"""{ "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 19 }, { "name": "B", "net": 50, "taxPercent": 7 }, { "name": "Gift", "net": 0, "taxPercent": 0 } ], {{Taxes}} }""")!;
+        Assert.Equal([19m, 7m, 19m], read.Lines.Select(l => l.TaxPercent));
+        read = Read("""
+            { "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 19 }, { "name": "B", "net": 50, "taxPercent": 0 } ],
+              "taxes": [ { "percent": 19, "net": 100, "tax": 19 }, { "percent": 0, "net": 50, "tax": 0 } ] }
+            """)!;
+        Assert.Equal([19m, 0m], read.Lines.Select(l => l.TaxPercent));
+        Assert.True(read.IsTaxOpen);
+    }
+
+    [Fact]
+    public void The_total_of_a_text_that_is_cut_off_counts_when_it_adds_up()
+    {
+        const string Json = """{ "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 19 } ], "totals": { "net": 100, "tax": 19, "gross": 119 } }""";
+        const string Text = "Rechnung 1 A 100,00 Netto 100,00 MwSt 19,00 Gesamtbetrag 119,00";
+        var read = Read(Json, Text, partial: true)!;
+        Assert.Equal((true, 119m), (read.IsPartial, read.Totals?.Gross));
+
+        // what is carried over is no total: without its tax, or with one that only MatBiz worked out
+        Assert.Null(Read("""{ "number": "1", "totals": { "gross": 119 } }""", Text, partial: true)!.Totals);
+        Assert.Null(Read("""{ "number": "1", "totals": { "net": 119, "tax": 0, "gross": 119 } }""", Text, partial: true)!.Totals);
+        var guess = new ReadInvoiceDto { Source = InvoiceSources.Pdf, Taxes = [new ReadTaxDto("S", 19m, 420.17m, 79.83m)], Totals = new ReadTotalsDto(null, 420.17m, 79.83m, 500m, 0m, 0m, 500m) };
+        read = Read("""{ "number": "1", "lines": [ { "name": "A", "net": 100, "taxPercent": 19 } ] }""", "Rechnung 1 inkl. 19 % MwSt Summe Seite 1 500,00", guess, partial: true)!;
+        Assert.Null(read.Totals);
+        Assert.Equal(500m, Read("""{ "number": "1" }""", "Rechnung 1 inkl. 19 % MwSt Summe 500,00", guess)!.Totals!.Gross);
+    }
+
+    private static ReadInvoiceDto? Read(string json, string? source = null, ReadInvoiceDto? guess = null, bool partial = false)
     {
         using var document = JsonDocument.Parse(json);
-        return InvoiceAnswer.Read(document.RootElement, [], source, guess);
+        return InvoiceAnswer.Read(document.RootElement, [], source, guess, partial);
     }
 }
