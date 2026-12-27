@@ -78,8 +78,8 @@
                 @if (writes && open)
                 {
                     <div class="mat-btn-row mat-btn-row--plain">
-                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Labor)" data-hours-new>@UiHtml.Icon("plus")<span>@L["service.Action.Hours"]</span></a>
-                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Material)" data-material-new>@UiHtml.Icon("plus")<span>@L["service.Action.Material"]</span></a>
+                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Labor)" data-hours-new>@L["service.Action.Hours"]</a>
+                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ServiceView.Item(o.Id, ServiceItemKind.Material)" data-material-new>@L["service.Action.Material"]</a>
                     </div>
                 }
             </div>
@@ -134,14 +134,16 @@
                                     <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Column.Amount"]" data-item-amount>@(i.Amount is { } amount ? ServiceView.Money(amount, o.Currency) : "\u2013")</td>
                                 </tr>
                             }
+                            @* the last row and not a tfoot: on a phone MatUi lays out the rows of the body only *@
+                            <tr data-order-sums>
+                                <td class="mat-table__primary" data-label="@L["service.Column.What"]"><strong>@L["service.Items.Sum"]</strong></td>
+                                <td data-label="@L["service.Column.WorkDate"]"></td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Items.Hours"]" data-hours>@if (o.Hours > 0m) { <strong>@ServiceView.Hours(o.Hours)</strong> }</td>
+                                <td data-label="@L["service.Column.Price"]"></td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["service.Column.Amount"]" data-amount><strong>@ServiceView.Amount(o)</strong></td>
+                            </tr>
                         </tbody>
                     </mat-table>
-                    <dl class="mat-kv mat-kv--end mat-p-4" data-order-sums>
-                        <dt>@L["service.Items.Hours"]</dt>
-                        <dd class="mat-nowrap" data-hours>@ServiceView.Hours(o.Hours)</dd>
-                        <dt>@L["service.Items.Sum"]</dt>
-                        <dd class="mat-nowrap" data-amount><strong>@ServiceView.Amount(o)</strong></dd>
-                    </dl>
                 }
             </div>
         </div>

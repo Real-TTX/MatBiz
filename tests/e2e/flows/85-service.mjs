@@ -110,6 +110,7 @@ export default async function service({ page, base, view, check, shot, noOverflo
   const sum = await text('[data-order-sums] [data-amount]');
   check(sum.startsWith('249,80') || sum.includes('249.80'), `the order comes to 249.80 (${sum})`);
   await sound('the order');
+  check((await text('#history')).includes('Status'), 'the history has the steps of the order');
   await picture('service-order');
 
   // done: it asks what was done

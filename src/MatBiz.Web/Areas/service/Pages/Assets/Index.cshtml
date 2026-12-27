@@ -14,11 +14,11 @@
         list,
         [
             BizTable.Column<AssetDto>("name", @<span><a href="@ServiceView.Asset(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span>@if (!item.IsActive) { <text> </text><span class="mat-pill mat-pill--plain">@L["service.Asset.Inactive"]</span> }</span>),
-            BizTable.Column<AssetDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
-            BizTable.Column<AssetDto>("location", @<text>@(item.Location ?? "\u2013")</text>),
-            BizTable.Column<AssetDto>("serial", @<text>@(item.SerialNumber ?? "\u2013")</text>),
+            BizTable.Column<AssetDto>("contact", @<text>@item.ContactName</text>),
+            BizTable.Column<AssetDto>("location", @<text>@item.Location</text>),
+            BizTable.Column<AssetDto>("serial", @<text>@item.SerialNumber</text>),
             BizTable.Column<AssetDto>("interval", @<text>@ServiceView.Interval(item.IntervalMonths)</text>),
-            BizTable.Column<AssetDto>("next", @<text><span class="mat-nowrap">@ServiceView.Day(item.NextMaintenance)</span>@if (item is { OpenMaintenanceId: { } order }) { <text> </text><a class="mat-nowrap mat-small" href="@ServiceView.Order(order)" data-open-maintenance>@item.OpenMaintenanceNumber</a> } else if (ServiceView.Due(item) is { } due) { <text> </text><span class="@due.Css" data-due>@due.Label</span> }</text>),
+            BizTable.Column<AssetDto>("next", @<text>@if (item.NextMaintenance is { } next) { <span class="mat-nowrap">@ServiceView.Day(next)</span> }@if (item is { OpenMaintenanceId: { } order }) { <text> </text><a class="mat-nowrap mat-small" href="@ServiceView.Order(order)" data-open-maintenance>@item.OpenMaintenanceNumber</a> } else if (ServiceView.Due(item) is { } due) { <text> </text><span class="@due.Css" data-due>@due.Label</span> }</text>),
         ],
         a => writes
             ? [new RowAction("edit", L["service.Action.Edit"].Value, ServiceView.EditAsset(a.Id))]

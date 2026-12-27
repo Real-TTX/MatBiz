@@ -14,12 +14,12 @@
         list,
         [
             BizTable.Column<ServiceOrderDto>("title", @<span><a href="@ServiceView.Order(item.Id)">@item.Title</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
-            BizTable.Column<ServiceOrderDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
-            BizTable.Column<ServiceOrderDto>("asset", @<text>@(item.AssetName ?? "\u2013")</text>),
-            BizTable.Column<ServiceOrderDto>("date", @<span class="mat-nowrap">@ServiceView.Day(item.DoneDate ?? item.ScheduledDate)</span>),
-            BizTable.Column<ServiceOrderDto>("technician", @<text>@(item.TechnicianName ?? "\u2013")</text>),
+            BizTable.Column<ServiceOrderDto>("contact", @<text>@item.ContactName</text>),
+            BizTable.Column<ServiceOrderDto>("asset", @<text>@item.AssetName</text>),
+            BizTable.Column<ServiceOrderDto>("date", @<text>@if ((item.DoneDate ?? item.ScheduledDate) is { } day) { <span class="mat-nowrap">@ServiceView.Day(day)</span> }</text>),
+            BizTable.Column<ServiceOrderDto>("technician", @<text>@item.TechnicianName</text>),
             BizTable.Column<ServiceOrderDto>("status", @<text><span class="@ServiceView.Status(item).Css" data-status="@item.Status">@ServiceView.Status(item).Label</span>@if (item.Status < MatBiz.Domain.Service.ServiceOrderStatus.Done && ServiceView.Priority(item.Priority) is { Css: { } css, Label: var label }) { <text> </text><span class="@css">@label</span> }</text>),
-            BizTable.Column<ServiceOrderDto>("amount", @<span class="mat-nowrap" data-amount>@ServiceView.Amount(item)</span>),
+            BizTable.Column<ServiceOrderDto>("amount", @<text>@if (item.ItemCount > 0) { <span class="mat-nowrap" data-amount>@ServiceView.Amount(item)</span> }</text>),
         ],
         o => writes && o.Status is not (MatBiz.Domain.Service.ServiceOrderStatus.Billed or MatBiz.Domain.Service.ServiceOrderStatus.Cancelled)
             ? [new RowAction("edit", L["service.Action.Edit"].Value, ServiceView.EditOrder(o.Id))]

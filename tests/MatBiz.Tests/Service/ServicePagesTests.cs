@@ -1,7 +1,12 @@
 using System.Net;
+using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Service;
 using MatBiz.Domain.Service;
+using MatBiz.Kernel.Audit;
 using MatBiz.Service;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Service;
 
@@ -59,6 +64,11 @@ public sealed class ServicePagesTests(ServiceFactory app)
         Assert.Equal(order, await PostAsync(complete, new() { ["Id"] = id.ToString(), ["Resolution"] = "Filter gereinigt" }));
         Assert.Contains("Filter gereinigt", await client.AssertPageAsync(order), StringComparison.Ordinal);
         await client.AssertPageAsync($"/service/Orders/Edit?id={id}");
+
+        // the history has the order itself, not only what was booked on it
+        var history = await app.AsAsync(admin, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(new RecordRef(ServiceNames.OrderRecord, id), new PageQuery(1, 50)));
+        Assert.Contains(history.Items, e => e.Record?.Type == ServiceNames.OrderRecord && e.Action == "created");
+        Assert.Contains(history.Items, e => e.Changes.Any(c => c.Field == "Status"));
 
         // the invoice
         var opened = await PostAsync(order, new() { ["Id"] = id.ToString() }, order + "&handler=Bill");

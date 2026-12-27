@@ -56,6 +56,7 @@ internal sealed class Asset : CompanyEntity, IHasCustomValues
 }
 
 /// <summary>A service order (table <c>service.ServiceOrder</c>).</summary>
+[RecordType(ServiceNames.OrderRecord)]
 internal sealed class ServiceOrder : CompanyEntity, IHasCustomValues
 {
     public const int NumberLength = 40;
