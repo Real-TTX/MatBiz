@@ -133,7 +133,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
         await go('main form[data-module="bank"] .mat-switch');
       }
       await open('/bank/Import');
-      const statement = `Buchungstag;Beguenstigter/Zahlungspflichtiger;Kontonummer/IBAN;Verwendungszweck;Betrag;Waehrung\r\n${booked};Hafenblick;;${paid};107,10;EUR\r\n`;
+      const statement = `Buchungstag;Beguenstigter/Zahlungspflichtiger;Kontonummer/IBAN;Verwendungszweck;Betrag;Waehrung\r\n${booked};Kasse Nord;;${paid};50,00;EUR\r\n`;
       await page.setInputFiles('input[type="file"][name="file"]', { name: 'umsaetze.csv', mimeType: 'text/csv', buffer: Buffer.from(statement, 'utf8') });
       await go('#bank-import button[type="submit"]');
       await go('#bank-import-do');
@@ -145,6 +145,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
       await both('assign-later');
       await go('#bank-assign-do');
       await go(`main a:has-text("${second}")`);
+      await go('main .mat-tab:has-text("Zahlungen")');
       check((await page.textContent('main')).includes(booked), 'the invoice shows the day it was paid');
       await both('paid-later');
     }
