@@ -2403,6 +2403,210 @@
     ]
   },
   {
+    "type": "pos.sale.cancelled",
+    "version": 1,
+    "moduleId": "pos",
+    "descriptionKey": "pos.Event.SaleCancelled",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "originalId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "registerId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "registerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "shiftId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "finishedAt",
+        "type": "date-time",
+        "nullable": false
+      },
+      {
+        "name": "isTraining",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "pos.sale.completed",
+    "version": 1,
+    "moduleId": "pos",
+    "descriptionKey": "pos.Event.SaleCompleted",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "originalId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "registerId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "registerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "shiftId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "finishedAt",
+        "type": "date-time",
+        "nullable": false
+      },
+      {
+        "name": "isTraining",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "pos.shift.closed",
+    "version": 1,
+    "moduleId": "pos",
+    "descriptionKey": "pos.Event.ShiftClosed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "registerId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "registerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "closingNumber",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "expectedCash",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "countedCash",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "difference",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "closedAt",
+        "type": "date-time",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "production.order.cancelled",
     "version": 1,
     "moduleId": "production",
@@ -5178,6 +5382,378 @@
       },
       {
         "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "service.order.billed",
+    "version": 1,
+    "moduleId": "service",
+    "descriptionKey": "service.Event.Billed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assetId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "technicianId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "doneDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "service.order.completed",
+    "version": 1,
+    "moduleId": "service",
+    "descriptionKey": "service.Event.Completed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assetId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "technicianId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "doneDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "service.order.created",
+    "version": 1,
+    "moduleId": "service",
+    "descriptionKey": "service.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assetId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "technicianId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "doneDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "service.order.updated",
+    "version": 1,
+    "moduleId": "service",
+    "descriptionKey": "service.Event.Updated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assetId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "technicianId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "scheduledDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "doneDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "items",
         "type": "array",
         "nullable": false
       }
