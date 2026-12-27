@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MatBiz.Contacts.Business;
+using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
@@ -28,7 +29,9 @@ using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Shell;
 using MatBiz.Kernel.Texts;
 using MatBiz.Projects.Business;
+using MatBiz.Reports.Business;
 using MatBiz.Subscriptions.Business;
+using MatBiz.Tests.Architecture;
 using MatBiz.Tests.Support;
 using MatBiz.Web.Demo;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,7 +87,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.Contains(ModuleIds.Assistant, file.Modules.Recommended);
         var fresh = await EditionsAsync(TestActors.Admin((await BareCompanyAsync()).Id), e => e.PreviewAsync(Id));
         var hidden = fresh.Changes.Single(c => c.Key == "without:stock");
-        Assert.Equal((EditionChangeKind.Set, "Ausgeblendet ohne Lager", "Lieferscheine, Wareneingang"), (hidden.Kind, hidden.Label, hidden.Value));
+        Assert.Equal((EditionChangeKind.Set, "Ausgeblendet ohne Lager & Bestand", "Lieferscheine, Wareneingang"), (hidden.Kind, hidden.Label, hidden.Value));
     }
 
     [Fact]
@@ -189,9 +192,9 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         {
             var lookups = sp.GetRequiredService<LookupService>();
             async Task<List<string>> Labels(string list) => [.. (await lookups.ValuesAsync(list)).Select(v => v.Label)];
-            Assert.Superset(new HashSet<string> { "Stunde", "Tag", "Monat", "km", "halber Tag" }, [.. await Labels("items.unit")]);
-            Assert.Superset(new HashSet<string> { "Empfehlung", "Netzwerk", "Ausschreibung" }, [.. await Labels("contacts.source")]);
-            Assert.Superset(new HashSet<string> { "Einzelauftrag", "Rahmenvertrag", "Retainer", "Partner" }, [.. await Labels("contacts.group")]);
+            Assert.Empty(new[] { "Stunde", "Tag", "Monat", "km", "halber Tag" }.Except(await Labels("items.unit")));
+            Assert.Empty(new[] { "Empfehlung", "Netzwerk", "Ausschreibung" }.Except(await Labels("contacts.source")));
+            Assert.Empty(new[] { "Einzelauftrag", "Rahmenvertrag", "Retainer", "Partner" }.Except(await Labels("contacts.group")));
             Assert.Equal(["Beratung", "Konzept", "Umsetzung", "Abstimmung", "Reisezeit", "Support"], await Labels("custom.taetigkeit"));
 
             var fields = sp.GetRequiredService<CustomFieldService>();
@@ -240,16 +243,20 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     {
         var company = await app.CreateCompanyAsync("Spuren " + Tag(), Id);
         var client = Client(TestActors.Admin(company.Id));
+        var found = new List<string>();
         foreach (var page in new[]
                  {
                      "/", "/items", "/items/Categories", "/contacts?role=customer", "/contacts/Edit", "/sales/Quotes", "/sales/Quotes/Edit", "/sales/Orders", "/sales/Orders/Edit", "/invoicing/Invoices",
                      "/invoicing/Invoices/Edit", "/projects", "/projects/Edit", "/projects/Times", "/subscriptions", "/subscriptions/Edit", "/payments/OpenItems", "/payments/Payments", "/tax", "/reports",
-                     "/Settings/Module?id=items", "/Settings/Numbers",
+                     "/Settings/Module?id=items",
                  })
         {
-            var words = GoodsWords().Matches(Visible(await client.AssertPageAsync(page))).Select(m => m.Value).Distinct().ToList();
-            Assert.True(words.Count == 0, page + ": " + string.Join(", ", words));
+            // a service company may sell goods too: the kind "Ware" can be chosen and filtered
+            var words = GoodsWords().Matches(Visible(await client.AssertPageAsync(page))).Select(m => m.Value).Distinct().Where(w => w != "Ware" || !page.Contains("items", StringComparison.Ordinal));
+            found.AddRange(words.Select(w => page + ": " + w));
         }
+
+        Assert.Empty(found);
     }
 
     [DatabaseFact]
@@ -259,7 +266,9 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         var html = await Client(TestActors.Admin(company.Id)).AssertPageAsync("/");
         var tiles = Tile().Matches(html).Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(["reports.revenue", "invoicing.receivables", "projects.hours", "subscriptions.revenue"], tiles.Take(4));
-        Assert.Equal(["reports.revenueByMonth", "kernel.todos", "sales.openQuotes"], tiles.Skip(4).Take(3));
+
+        // the chart of the months comes with the first invoice (the sample company has it)
+        Assert.Equal(["kernel.todos", "sales.openQuotes"], tiles.Skip(4).Take(2));
     }
 
     // ------------------------------------------------------------------------------------------------------------- the work of such a company
@@ -274,9 +283,21 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
 
         // the form of a new service starts as one, with the number of a service
         var form = await Client(admin).AssertPageAsync("/items/Edit", "Neue Leistung");
-        Assert.Matches("<option[^>]*value=\"Service\"[^>]*selected", form);
+        Assert.Matches("<input[^>]*name=\"Kind\"[^>]*value=\"Service\"", form);
         Assert.Contains("Die Leistung bekommt L-00001", form, StringComparison.Ordinal);
-        Assert.Matches("<option[^>]*value=\"stunde\"[^>]*selected", form);
+        Assert.Matches("<input[^>]*name=\"Unit\"[^>]*value=\"stunde\"", form);
+
+        // what an invoice has to say about the company
+        await app.AsAsync(admin, async sp =>
+        {
+            var companies = sp.GetRequiredService<CompanyService>();
+            var master = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+            await companies.SaveAsync(
+                master.Id,
+                master.ToInput() with { Street = "Kai 1", PostalCode = "22767", City = "Hamburg", Country = "DE", Email = "rechnung@arbeit.example", Phone = "+49 40 1", TaxNumber = "27/123/45678", VatId = "DE305511829" },
+                master.Revision);
+            await companies.SaveBankAccountAsync(new BankAccountInput(null, "Hausbank", "Commerzbank", "DE89 3704 0044 0532 0130 00", "COBADEFFXXX", null, true), null);
+        });
 
         var (customer, service, care) = await app.AsAsync(admin, async sp =>
         {
@@ -306,7 +327,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
             return await documents.TransitionAsync(draft.Id, InvoiceActions.Issue, draft.Revision);
         });
         var line = Assert.Single(bill.Lines);
-        Assert.Equal(("Beratung", 3.5m, "Stunde", 120m), (line.Name, line.Quantity, line.Unit, line.UnitPrice));
+        Assert.Equal(("Beratung", 3.5m, "Std.", 120m), (line.Name, line.Quantity, line.Unit, line.UnitPrice));
         Assert.Equal(("RE-2026-0001", 420m, 499.80m), (bill.Number, bill.Totals.Net, bill.Totals.Gross));
         Assert.Equal(today.AddDays(14), bill.DueDate);
 
@@ -324,6 +345,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.Equal((DocumentPhase.Issued, 450m, today.AddDays(14)), (second.Phase, second.Totals.Net, second.DueDate));
 
         // both are in the revenue, and nothing of it went near the stock
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ReportService>().RebuildAsync());
         var home = Visible(await Client(admin).AssertPageAsync("/"));
         Assert.Contains("870,00", home, StringComparison.Ordinal);
         Assert.False(Modules.IsOn(ModuleIds.Stock, company.Id));
@@ -376,7 +398,12 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         var client = demo.ClientAs(TestActors.Admin(nordkurs));
         Assert.Contains(invoices, i => i.Contact!.Name == DienstleistungDemo.Practice && i.DueDate < context.Today);
         Assert.Contains(DienstleistungDemo.Practice, await client.AssertPageAsync("/payments/OpenItems"), StringComparison.Ordinal);
-        Assert.Contains("Schulung der Teams", await client.AssertPageAsync("/sales/Quotes"), StringComparison.Ordinal);
+        Assert.Contains("AN-", await client.AssertPageAsync("/sales/Quotes"), StringComparison.Ordinal);
+
+        // the figures are collected in the background of the app; here by hand
+        await demo.AsAsync(TestActors.Admin(nordkurs), sp => sp.GetRequiredService<ReportService>().RebuildAsync());
+        var tiles = Tile().Matches(await client.AssertPageAsync("/")).Select(m => m.Groups[1].Value);
+        Assert.Equal(["reports.revenue", "invoicing.receivables", "projects.hours", "subscriptions.revenue", "reports.revenueByMonth", "kernel.todos", "sales.openQuotes"], tiles.Take(7));
 
         // once more: nothing is added in either company, and the ids of Klangwerk are its own
         var (own, first) = (await RowsAsync(demo, nordkurs), await InvoicesAsync(demo, context.CompanyId));

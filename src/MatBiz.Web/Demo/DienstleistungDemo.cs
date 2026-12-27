@@ -19,6 +19,7 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Rights;
 using MatBiz.Payments.Business;
@@ -142,7 +143,8 @@ public sealed class DienstleistungDemo(CompanyService companies, CompanyCreation
             await ProjectsAsync(customers, items[Consulting], mara, jonas);
             if (subscription is { NextRunDate: { } next } && next <= today)
             {
-                await services.GetRequiredService<SubscriptionRunner>().RunAsync(subscription.Id, manual: true, next, ct);
+                var run = await services.GetRequiredService<SubscriptionRunner>().RunAsync(subscription.Id, manual: true, next, ct);
+                await services.GetRequiredService<OpenItemService>().ForDocumentAsync(run.DocumentId ?? throw new InvalidOperationException("The subscription made no invoice: " + run.Error), ct);
             }
 
             await QuoteAsync(customers[Hotel], items);
@@ -324,7 +326,13 @@ public sealed class DienstleistungDemo(CompanyService companies, CompanyCreation
             return await _documents.CreateAsync(type, input with { Lines = written }, ct);
         }
 
-        private Task<DocumentDto> IssueAsync(DocumentDto draft) => _documents.TransitionAsync(draft.Id, InvoiceActions.Issue, draft.Revision, ct: ct);
+        /// <summary>Issues an invoice and opens its item at once: the events of it are delivered by the app, which may not run yet.</summary>
+        private async Task<DocumentDto> IssueAsync(DocumentDto draft)
+        {
+            var issued = await _documents.TransitionAsync(draft.Id, InvoiceActions.Issue, draft.Revision, ct: ct);
+            await services.GetRequiredService<OpenItemService>().ForDocumentAsync(issued.Id, ct);
+            return issued;
+        }
 
         private async Task PaidAsync(DocumentDto invoice, DateOnly day)
         {

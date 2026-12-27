@@ -70,6 +70,9 @@ internal sealed class EditionState(IServiceScopeFactory scopes) : IDatabaseCache
     /// <summary>The company <paramref name="companyId"/> chose <paramref name="editionId"/> (empty: own choice).</summary>
     public void Set(long companyId, string editionId) => _byCompany[companyId] = editionId;
 
+    /// <summary>The industry of <paramref name="companyId"/> is read again: another process may have applied one.</summary>
+    public void Forget(long companyId) => _byCompany.TryRemove(companyId, out _);
+
     public void Clear() => _byCompany.Clear();
 }
 

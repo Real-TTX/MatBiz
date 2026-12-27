@@ -22,5 +22,7 @@ internal sealed class KernelManifest : BizModule
 
     public override void Describe(ModuleBuilder module) => module
         .Event<ModuleEventPayload>(ModuleEvents.Enabled, ModuleEvents.Version, "kernel.Event.ModuleEnabled")
-        .Event<ModuleEventPayload>(ModuleEvents.Disabled, ModuleEvents.Version, "kernel.Event.ModuleDisabled");
+        .Event<ModuleEventPayload>(ModuleEvents.Disabled, ModuleEvents.Version, "kernel.Event.ModuleDisabled")
+        .On<ModuleStateHandler>(ModuleEvents.Enabled)
+        .On<ModuleStateHandler>(ModuleEvents.Disabled);
 }

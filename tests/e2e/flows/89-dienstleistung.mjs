@@ -50,8 +50,25 @@ export default async function dienstleistung({ page, base, view, check, shot, no
 
   // the menu: services instead of items, and nothing of the stock
   const menu = await text('.mat-nav__scroll');
-  check(['Leistungen & Einkauf', 'Projekte', 'Meine Zeiten', 'Abos'].every(word => menu.includes(word)), `the menu is the one of a service company (${menu})`);
+  check(['Leistungen & Einkauf', 'Projekte', 'Meine Stunden', 'Abos'].every(word => menu.includes(word)), `the menu is the one of a service company (${menu})`);
   check(!goods.test(menu), `the menu speaks of no goods (${menu.match(goods)?.[0] ?? ''})`);
+
+  // what an invoice has to say about the company
+  const save = () => go(page.locator('main form button[type="submit"]:not([formaction])').first());
+  const fill = async values => {
+    for (const [name, value] of Object.entries(values)) {
+      await page.fill(`main form [name="${name}"]`, value);
+    }
+  };
+  await open('/Company');
+  await fill({ Street: 'Kai 1', PostalCode: '22767', City: 'Hamburg', Email: 'rechnung@kursbuch.example', Phone: '+49 40 1234' });
+  await save();
+  await open('/Company/Tax');
+  await fill({ TaxNumber: '27/123/45678', VatId: 'DE305511829' });
+  await save();
+  await open('/Company/Bank/Edit');
+  await fill({ Label: 'Hausbank', Iban: 'DE89 3704 0044 0532 0130 00' });
+  await save();
 
   // ---------------------------------------------------------------------------------------------------- its work
   await open('/items');
@@ -94,12 +111,17 @@ export default async function dienstleistung({ page, base, view, check, shot, no
   await confirmed('form[data-action="issue"] button[data-confirm]');
   const invoice = await text('main');
   check(/RE-\d{4}-0001/.test(await text('h1')), `the invoice has the first number (${await text('h1')})`);
-  check(invoice.includes('Stunde') && invoice.includes('571,20'), 'four hours and the tax');
+  check(invoice.includes('Std.') && invoice.includes('571,20'), 'four hours and the tax');
   check(await noOverflow(page), `the invoice fits ${view.width} px`);
   await picture('dienstleistung-invoice');
 
-  // home: the four figures first
+  // home: the four figures first; the revenue is collected in the background
   await open('/');
+  for (let round = 0; round < 30 && !(await text('[data-tile="reports.revenue"]')).includes('480'); round++) {
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+  }
+
   const tiles = await page.locator('[data-tile]').evaluateAll(all => all.map(t => t.getAttribute('data-tile')));
   check(tiles.slice(0, 4).join() === 'reports.revenue,invoicing.receivables,projects.hours,subscriptions.revenue', `"Heute" starts with the four figures (${tiles.join()})`);
   check((await text('[data-tile="reports.revenue"]')).includes('480'), `the revenue counts the invoice (${await text('[data-tile="reports.revenue"]')})`);
@@ -109,7 +131,8 @@ export default async function dienstleistung({ page, base, view, check, shot, no
   // ---------------------------------------------------------------------------------------------------- the sample company
   await switchTo('Nordkurs Beratung GmbH');
   await open('/');
-  check(!goods.test(await text('main')), 'the sample company speaks of no goods');
+  const said = (await text('.mat-nav__scroll')) + (await text('main'));
+  check(!goods.test(said), `the sample company speaks of no goods (${said.match(goods)?.[0] ?? ''})`);
   await picture('nordkurs-home');
   await open('/items');
   check((await text('main')).includes('Workshop'), 'its services');

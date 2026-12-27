@@ -1,5 +1,8 @@
 using MatBiz.Contracts;
+using MatBiz.Kernel.Events;
+using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Modules;
 
@@ -41,6 +44,24 @@ public sealed class StateTests(ModuleFactory app)
         Assert.False(registry.IsOn("beta", 7));
         Assert.True(registry.IsOn("gamma", 7));
         Assert.Equal(["gamma"], registry.On(7).Select(m => m.Id));
+    }
+
+    [DatabaseFact]
+    public async Task What_another_process_switched_is_read_when_its_event_arrives()
+    {
+        var company = await app.CreateCompanyAsync("Nebenan");
+        await app.SwitchAsync(TestActors.Admin(company.Id), s => s.EnableAsync("gamma", withRequirements: false));
+        await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("alpha"));
+
+        // a process that never heard of the company: every core module, no extension
+        var registry = app.Services.GetRequiredService<ModuleRegistry>();
+        registry.Replace(company.Id, new Dictionary<string, bool>());
+        Assert.True(registry.IsOn("alpha", company.Id));
+        Assert.False(registry.IsOn("gamma", company.Id));
+
+        await app.Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync();
+        Assert.False(registry.IsOn("alpha", company.Id));
+        Assert.True(registry.IsOn("gamma", company.Id));
     }
 
     [DatabaseFact]
