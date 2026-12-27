@@ -113,9 +113,9 @@ public sealed class StaffModule : BizModule
         .On<StaffAbsenceHandler>(AbsenceRequestedEvent)
         .On<StaffAbsenceHandler>(AbsenceDecidedEvent)
         .CustomFields(EmployeeType, "staff.Fields.Employee")
-        .RecordType(EmployeeType, "staff.Record.Employee", "user", "/staff/Employees/Details?id={id}", Read)
+        .RecordType(EmployeeType, "staff.Record.Employee", "user", "/staff/Employees/Details?id={id}", Read, personal: true)
         .RecordSource<EmployeeSource>()
-        .RecordType(AbsenceType, "staff.Record.Absence", "calendar", "/staff/Absences/Edit?id={id}", Read, decideRight: Approve)
+        .RecordType(AbsenceType, "staff.Record.Absence", "calendar", "/staff/Absences/Edit?id={id}", Read, decideRight: Approve, personal: true)
         .RecordSource<AbsenceSource>()
         .Tile<StaffTile>();
 

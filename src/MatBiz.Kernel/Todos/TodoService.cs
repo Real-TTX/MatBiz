@@ -276,7 +276,11 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
     /// (the notifications ask it before they tell a subscriber about a point).
     /// </summary>
     internal Task<bool> SeesAsync(Guid id, long personId, IReadOnlySet<string> rights, bool isAdmin, CancellationToken ct) =>
-        Visible(host.Actor with { PersonId = personId, Rights = rights, IsAdmin = isAdmin }).AnyAsync(t => t.AppId == id, ct);
+        SeenBy(personId, rights, isAdmin).AnyAsync(t => t.AppId == id, ct);
+
+    /// <summary>The points the person <paramref name="personId"/> with <paramref name="rights"/> sees in the actor's company (C-08 sends no other ones to MatDo).</summary>
+    internal IQueryable<Todo> SeenBy(long personId, IReadOnlySet<string> rights, bool isAdmin) =>
+        Visible(host.Actor with { PersonId = personId, Rights = rights, IsAdmin = isAdmin });
 
     // ------------------------------------------------------------------------------------------------------------- rules
 
@@ -468,7 +472,8 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
             t.Revision))];
     }
 
-    private static string TitleOf(Todo todo, string language) =>
+    /// <summary>The title of a point in <paramref name="language"/>.</summary>
+    internal static string TitleOf(Todo todo, string language) =>
         todo.TitleKey is { } key ? Format(language, key, ArgsOf(todo)) : todo.Title ?? string.Empty;
 
     private static string? LineOf(Todo todo, string language) =>

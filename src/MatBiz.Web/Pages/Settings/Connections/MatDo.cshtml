@@ -1,0 +1,168 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatDoModel
+@using MatBiz.Contracts.Tasks
+@using MatBiz.Kernel.Tasks
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["tasks.Title"].Value;
+    ViewData["PageSub"] = L["tasks.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["connections.Settings"].Value, "/Settings"), (L["tasks.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var s = Model.Status;
+    var known = s.State is TaskBoardState.Connected or TaskBoardState.Reconnect;
+    var lost = s.State == TaskBoardState.Reconnect;
+}
+@section TopActions {
+    @if (known)
+    {
+        <form method="post" class="mat-actions" id="tasks-actions">
+            @if (lost)
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Connect" id="tasks-reconnect">@UiHtml.Icon("plug")<span>@L["tasks.Reconnect"]</span></button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Check" id="tasks-check">@UiHtml.Icon("refresh")<span>@L["connections.Check"]</span></button>
+            }
+            <button type="submit" class="mat-btn mat-btn--danger" asp-page-handler="Disconnect" id="tasks-disconnect" data-confirm="@L["tasks.DisconnectConfirm"]">@L["connections.Disconnect"]</button>
+        </form>
+    }
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (Model.Notice is { } notice)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="tasks-notice">@UiHtml.Icon("info")<div class="mat-alert__body">@notice</div></div>
+}
+@if (s.Problem is { } problem)
+{
+    <div class="mat-alert @(lost ? "mat-alert--danger" : "mat-alert--warning")" role="status" id="tasks-problem">@UiHtml.Icon("alert")<div class="mat-alert__body">@problem</div></div>
+}
+@if (s.PausedUntil is { } until)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="tasks-paused">@UiHtml.Icon("clock")<div class="mat-alert__body">@L["tasks.Paused", UiDates.Short(until.UtcDateTime)]</div></div>
+}
+@if (known && !Model.HasLinks)
+{
+    <div class="mat-alert mat-alert--info" id="tasks-no-links">@UiHtml.Icon("info")<div class="mat-alert__body">@L["tasks.NoLinks"]</div></div>
+}
+@if (s.State == TaskBoardState.Pending)
+{
+    <form class="mat-form" method="post" id="tasks-pending" data-cloud-link="@(TaskBoardService.Page)?handler=State" data-cloud-code="@s.Code">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Pending"]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <p>@L["tasks.Pending.Text"]</p>
+                <p class="mat-mono mat-fs-3xl mat-fw-strong" id="tasks-code">@s.Code</p>
+                @if (s.ExpiresAt is { } expires)
+                {
+                    <p class="mat-hint">@L["connections.MatCloud.Pending.Until", UiDates.Short(expires.UtcDateTime)]</p>
+                }
+            </div>
+        </div>
+        @* three buttons with words: on a phone the row breaks (mat-btn-row--form would run out of the window) *@
+        <div class="mat-btn-row">
+            <a class="mat-btn mat-btn--primary" href="@s.VerificationUrl" target="_blank" rel="noopener noreferrer" id="tasks-open">@UiHtml.Icon("external")<span>@L["tasks.Open"]</span></a>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Poll" id="tasks-poll">@UiHtml.Icon("refresh")<span>@L["connections.MatCloud.Poll"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Cancel" id="tasks-cancel">@L["connections.MatCloud.Cancel"]</button>
+        </div>
+    </form>
+}
+else if (known)
+{
+    @if (Model.Projects is { } projects)
+    {
+        <form class="mat-form" method="post" asp-page-handler="Project" novalidate id="tasks-choose">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Project.Choose"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mat-field name="ProjectId" kind="select" label="@L["tasks.Field.Project"]" value="@Model.ProjectId" options="projects" hint="@L["tasks.Project.Hint"]" />
+                    <mat-field name="ProjectName" label="@L["tasks.Field.ProjectName"]" value="@Model.ProjectName" maxlength="100" hint="@L["tasks.ProjectName.Hint"]" autocomplete="off" />
+                </div>
+            </div>
+            <div class="mat-btn-row mat-btn-row--form">
+                <button type="submit" class="mat-btn mat-btn--primary" id="tasks-project-save">@UiHtml.Icon("save")<span>@L["tasks.Project.Take"]</span></button>
+            </div>
+        </form>
+    }
+    <div class="mat-card" id="tasks-status">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@L["tasks.Connection"]</h2>
+            <span class="mat-pill @(lost ? "mat-pill--error" : s.Problem is null ? "mat-pill--ok" : "mat-pill--warn")" id="tasks-state">@L[lost ? "tasks.State.Reconnect" : "connections.State.Connected"]</span>
+        </div>
+        <div class="mat-card__body mat-stack">
+            <dl class="mat-kv">
+                @if (s.Account is { } account)
+                {
+                    <dt>@L["tasks.Account"]</dt>
+                    <dd id="tasks-account">@account</dd>
+                }
+                <dt>@L["tasks.Field.Address"]</dt>
+                <dd>@s.Address</dd>
+                <dt>@L["tasks.Device"]</dt>
+                <dd>@s.DeviceName</dd>
+                @if (s.Project is { } project)
+                {
+                    <dt>@L["tasks.Field.Project"]</dt>
+                    <dd id="tasks-project">@(s.Team is { } team ? L["tasks.Project.OfTeam", project, team].Value : project)</dd>
+                }
+                <dt>@L["tasks.OpenTasks"]</dt>
+                <dd id="tasks-count">@s.Open</dd>
+                @if (s.Waiting > 0)
+                {
+                    <dt>@L["tasks.Waiting"]</dt>
+                    <dd id="tasks-waiting">@s.Waiting</dd>
+                }
+                @if (s.Failed > 0)
+                {
+                    <dt>@L["tasks.Failed"]</dt>
+                    <dd id="tasks-failed">@s.Failed</dd>
+                }
+                @if (s.LastCheck is { } check)
+                {
+                    <dt>@L["connections.LastCheck"]</dt>
+                    <dd>@UiDates.Stamp(check.At.UtcDateTime)</dd>
+                }
+            </dl>
+            @if (!lost && Model.Projects is null)
+            {
+                <div class="mat-btn-row">
+                    <a class="mat-btn mat-btn--secondary" href="@(TaskBoardService.Page)?project=true" id="tasks-other-project">@L["tasks.Project.Other"]</a>
+                </div>
+            }
+        </div>
+    </div>
+    @if (!lost)
+    {
+        <form class="mat-form" method="post" asp-page-handler="Push" novalidate id="tasks-push">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Sending"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mat-field name="Push" kind="switch" label="@L["tasks.Field.Push"]" hint="@L["tasks.Push.Hint"]" value="@(Model.Push ? "true" : "false")" full />
+                    <div class="mat-btn-row mat-btn-row--plain mat-field--full">
+                        <button type="submit" class="mat-btn mat-btn--primary" id="tasks-push-save">@UiHtml.Icon("save")<span>@L["tasks.Save"]</span></button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    }
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="Connect" novalidate id="tasks-connect">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Connection"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <mat-field name="Server" kind="url" label="@L["tasks.Field.Address"]" value="@Model.Server" maxlength="200" placeholder="https://do.example.com" autocomplete="off" required full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--primary" id="tasks-connect-button">@UiHtml.Icon("plug")<span>@L["connections.Connect"]</span></button>
+        </div>
+    </form>
+}
+@section Scripts {
+    @if (s.State == TaskBoardState.Pending)
+    {
+        <script src="/_content/MatBiz.Web/js/cloud-link.js" asp-append-version="true"></script>
+    }
+}

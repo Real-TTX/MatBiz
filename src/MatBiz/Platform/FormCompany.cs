@@ -86,8 +86,8 @@ public sealed class FormCompanyGuard(RequestDelegate next)
         "/Settings/Connections/", "/Settings/Users/", "/Settings/Security",
     ];
 
-    /// <summary>The pages below a folder of <see cref="WithoutCompany"/> that belong to a company all the same: every company has its own MatPaper (C-07).</summary>
-    public static IReadOnlyList<string> WithCompany { get; } = ["/Settings/Connections/MatPaper", "/Settings/Connections/MatPaper/"];
+    /// <summary>The pages below a folder of <see cref="WithoutCompany"/> that belong to a company all the same: every company has its own MatPaper (C-07) and MatDo (C-08).</summary>
+    public static IReadOnlyList<string> WithCompany { get; } = ["/Settings/Connections/MatPaper", "/Settings/Connections/MatPaper/", "/Settings/Connections/MatDo"];
 
     private Endpoint? _page;
 

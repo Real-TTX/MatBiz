@@ -15,4 +15,7 @@ namespace MatBiz.Kernel.Records;
 /// A right that shows a point of "Zu erledigen" about it without <paramref name="Right"/>: its holder decides about the record on a page that shows no
 /// more than that needs (<c>staff.approve</c> of an absence). Null: only who may read the record sees points about it.
 /// </param>
-public sealed record RecordTypeDefinition(string Type, string LabelKey, string Icon, string HrefTemplate, string? Right, string ModuleId, string? DecideRight = null);
+/// <param name="IsPersonal">
+/// Whether it is about a person of the company (an absence, an employee): a title that names one leaves MatBiz for no other app, only the kind does (C-08).
+/// </param>
+public sealed record RecordTypeDefinition(string Type, string LabelKey, string Icon, string HrefTemplate, string? Right, string ModuleId, string? DecideRight = null, bool IsPersonal = false);

@@ -92,8 +92,9 @@ internal static class HostConnectionServices
         services.AddConnectionCard<NasCard>();
         services.AddConnectionCard<DevicesCard>();
 
-        // the kernel has the connection itself, one per company (C-07); here is only its card
+        // the kernel has these connections itself, one per company (C-07, C-08); here are only their cards
         services.AddConnectionCard<MatPaperCard>();
+        services.AddConnectionCard<MatDoCard>();
         return services.AddLanguageModel();
     }
 

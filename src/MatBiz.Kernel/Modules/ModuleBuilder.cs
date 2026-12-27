@@ -112,10 +112,11 @@ public sealed class ModuleBuilder(string moduleId)
 
     /// <summary>
     /// A kind of record and its page (<paramref name="hrefTemplate"/> with <c>{id}</c>); <paramref name="right"/> to read it, <paramref name="decideRight"/>
-    /// for whoever decides about it without that (<see cref="RecordTypeDefinition.DecideRight"/>).
+    /// for whoever decides about it without that (<see cref="RecordTypeDefinition.DecideRight"/>), <paramref name="personal"/> when it is about a person of
+    /// the company (<see cref="RecordTypeDefinition.IsPersonal"/>).
     /// </summary>
-    public ModuleBuilder RecordType(string type, string labelKey, string icon, string hrefTemplate, string? right = null, string? decideRight = null) =>
-        Add(new RecordTypeDefinition(type, labelKey, icon, hrefTemplate, right, ModuleId, decideRight));
+    public ModuleBuilder RecordType(string type, string labelKey, string icon, string hrefTemplate, string? right = null, string? decideRight = null, bool personal = false) =>
+        Add(new RecordTypeDefinition(type, labelKey, icon, hrefTemplate, right, ModuleId, decideRight, personal));
 }
 
 /// <summary>The database of a module: its context and its schema (the id of the module).</summary>

@@ -109,6 +109,7 @@ public static class KernelServices
         // C-06: no suggestions while the module assistant is off; the connection with a language model (the way to it comes with the host)
         services.AddContractFallback<Contracts.Assistant.ITextSuggester, NullTextSuggester>();
         Ai.AiServices.AddAi(services);
+        Tasks.TaskServices.AddTasks(services);
 
         // C-07: issued invoices as copies in MatPaper, receipts marked there fetched into a list; what makes a draft of one while the module purchasing is off
         Archive.ArchiveServices.AddArchive(services);
