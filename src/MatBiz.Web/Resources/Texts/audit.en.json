@@ -57,6 +57,7 @@
   "audit.Record.projects.milestone": "Milestone",
   "audit.Record.projects.timeEntry": "Hours",
   "audit.Record.projects.billingRun": "Billing run",
+  "audit.Record.service.serviceOrderItem": "Booking",
   "audit.Record.subscriptions.subscriptionLine": "Line",
   "audit.Record.subscriptions.subscriptionRun": "Run",
   "audit.Error.Forbidden": "You may not read the audit log.",
