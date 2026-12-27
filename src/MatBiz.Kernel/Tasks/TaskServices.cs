@@ -1,4 +1,5 @@
 using System.Net;
+using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Rights;
