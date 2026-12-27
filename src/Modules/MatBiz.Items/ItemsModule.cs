@@ -59,6 +59,9 @@ public sealed class ItemsModule : BizModule
     /// <summary>The rate class of a new item.</summary>
     public const string DefaultRateClass = "items.defaultRateClass";
 
+    /// <summary>The kind the form of a new item starts with (<see cref="ItemKind"/>, B-02): a company that sells its time chooses the service.</summary>
+    public const string DefaultKind = "items.defaultKind";
+
     /// <summary>Whether the prices of a new item are net or gross.</summary>
     public const string PriceModeSetting = "items.priceMode";
 
@@ -95,6 +98,11 @@ public sealed class ItemsModule : BizModule
         .Right(PurchasePrices, "items.Right.PurchasePrices", RightLevel.Manager, "items.Right.PurchasePrices.Hint")
         .Menu(new MenuEntry("items.Menu.Items", "/items", "tag", Read, Order: 10))
         .Create("items.New", "/items/Edit", "tag", Write, order: 200)
+        .Setting(new SettingDefinition(DefaultKind, "items.Setting.DefaultKind", SettingType.Select)
+        {
+            Default = nameof(ItemKind.Goods),
+            Options = [new SettingOption(nameof(ItemKind.Goods), "items.Kind.Goods"), new SettingOption(nameof(ItemKind.Service), "items.Kind.Service")],
+        })
         .Setting(new SettingDefinition(DefaultRateClass, "items.Setting.DefaultRateClass", SettingType.Select)
         {
             Default = TaxRateClasses.Standard,

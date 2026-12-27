@@ -14,6 +14,7 @@
   "items.Right.PurchasePrices": "Einkaufspreise sehen",
   "items.Right.PurchasePrices.Hint": "Einkaufspreis und Marge sehen und ändern: auf den Seiten, in der API und im Export.",
   "items.Setting.Group.Prices": "Preise",
+  "items.Setting.DefaultKind": "Art neuer Artikel",
   "items.Setting.DefaultRateClass": "Steuersatz neuer Artikel",
   "items.Setting.PriceMode": "Preise neuer Artikel",
   "items.Setting.UsePurchasePrices": "Einkaufspreise und Marge führen",

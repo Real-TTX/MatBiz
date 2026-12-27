@@ -264,7 +264,8 @@ public sealed record ItemInput
 /// <param name="GoodsUnit">The key of the unit of goods; null when the company has no unit.</param>
 /// <param name="ServiceUnit">The key of the unit of a service; null when the company has no unit.</param>
 /// <param name="UsesPurchasePrices">The setting <c>items.usePurchasePrices</c>: without it nobody sees or changes a purchase price, whatever their rights.</param>
-public sealed record ItemDefaultsDto(string RateClass, PriceMode PriceMode, string? GoodsUnit, string? ServiceUnit, bool UsesPurchasePrices);
+/// <param name="Kind">The kind a form starts with: the setting <c>items.defaultKind</c> (B-02). An item sent without a kind stays goods.</param>
+public sealed record ItemDefaultsDto(string RateClass, PriceMode PriceMode, string? GoodsUnit, string? ServiceUnit, bool UsesPurchasePrices, ItemKind Kind = ItemKind.Goods);
 
 /// <summary>A narrower list of items (<see cref="ToRequest"/>): the query of the API and of other callers.</summary>
 /// <param name="Search">A text in number, name, GTIN or manufacturer's number.</param>

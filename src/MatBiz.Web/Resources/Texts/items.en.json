@@ -14,6 +14,7 @@
   "items.Right.PurchasePrices": "See purchase prices",
   "items.Right.PurchasePrices.Hint": "See and change purchase price and margin: on the pages, in the API and in the export.",
   "items.Setting.Group.Prices": "Prices",
+  "items.Setting.DefaultKind": "Kind of new items",
   "items.Setting.DefaultRateClass": "Tax rate of new items",
   "items.Setting.PriceMode": "Prices of new items",
   "items.Setting.UsePurchasePrices": "Keep purchase prices and margin",

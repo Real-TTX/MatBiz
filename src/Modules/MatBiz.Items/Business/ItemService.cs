@@ -57,7 +57,8 @@ public sealed partial class ItemService
         _context.DefaultPriceMode,
         await _context.DefaultUnitAsync(ItemKind.Goods, ct),
         await _context.DefaultUnitAsync(ItemKind.Service, ct),
-        _context.UsesPurchasePrices);
+        _context.UsesPurchasePrices,
+        _context.DefaultKind);
 
     /// <summary>The name of a rate class where the country of the company has one of its own (X-04); null for the general name.</summary>
     public Task<string?> RateClassNameAsync(string rateClass, CancellationToken ct = default) => _context.RateClassNameAsync(rateClass, ct);

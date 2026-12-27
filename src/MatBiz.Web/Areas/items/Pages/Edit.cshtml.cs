@@ -149,10 +149,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
         NewId = Guid.CreateVersion7();
         var defaults = await items.DefaultsAsync(ct);
         (RateClass, PriceMode) = (defaults.RateClass, defaults.PriceMode.ToString());
-        if (Request.Query.TryGetValue("kind", out var kind) && kind == nameof(ItemKind.Service))
-        {
-            Kind = nameof(ItemKind.Service);
-        }
+        Kind = Request.Query.TryGetValue("kind", out var kind) && kind.ToString() is nameof(ItemKind.Goods) or nameof(ItemKind.Service) ? kind.ToString() : defaults.Kind.ToString();
 
         await LoadAsync(null, ct);
         Custom = await customFields.FormAsync(ItemsModule.ItemType, null, ct: ct);

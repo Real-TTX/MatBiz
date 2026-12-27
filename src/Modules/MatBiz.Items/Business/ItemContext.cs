@@ -63,6 +63,9 @@ internal sealed class ItemContext(IServiceProvider services)
     /// <summary>The price mode of a new item (<see cref="ItemsModule.PriceModeSetting"/>).</summary>
     public PriceMode DefaultPriceMode => Enum.TryParse<PriceMode>(Settings.Get(ItemsModule.PriceModeSetting), out var mode) ? mode : PriceMode.Net;
 
+    /// <summary>The kind the form of a new item starts with (<see cref="ItemsModule.DefaultKind"/>).</summary>
+    public ItemKind DefaultKind => Enum.TryParse<ItemKind>(Settings.Get(ItemsModule.DefaultKind), out var kind) ? kind : ItemKind.Goods;
+
     /// <summary>The rate class of a new item (<see cref="ItemsModule.DefaultRateClass"/>).</summary>
     public string DefaultRateClass => Settings.Get(ItemsModule.DefaultRateClass) is { Length: > 0 } rate ? rate : TaxRateClasses.Standard;
 
