@@ -20059,6 +20059,611 @@
         }
       }
     },
+    "/api/apps/v1/service/assets": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.getServiceAssets",
+        "parameters": [
+          {
+            "name": "due",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfAssetDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceAssets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/assets/{id}": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.getServiceAssetsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.putServiceAssetsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.deleteServiceAssetsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/assets/{id}/plan-maintenance": {
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceAssetsByIdPlanMaintenance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.getServiceOrders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceOrders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders/{id}": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.getServiceOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.putServiceOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.deleteServiceOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders/{id}/items": {
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceOrdersByIdItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOrderItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders/{id}/items/{itemId}": {
+      "put": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.putServiceOrdersByIdItemsByItemId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOrderItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.deleteServiceOrdersByIdItemsByItemId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders/{id}/status": {
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceOrdersByIdStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/orders/{id}/bill": {
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.postServiceOrdersByIdBill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceBillInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceBillingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/service/summary": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "operationId": "service.getServiceSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/staff/me": {
       "get": {
         "tags": [
@@ -22113,6 +22718,252 @@
           "WriteOff"
         ],
         "description": "What a booking did to an item."
+      },
+      "AssetDto": {
+        "required": [
+          "id",
+          "number",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the installation (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060A-00001\u0060), given by the server."
+          },
+          "name": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer (a contact); null for none.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer when the installation was saved last."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where it stands."
+          },
+          "installedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "intervalMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The months between two maintenances; null for none.",
+            "format": "int32"
+          },
+          "lastMaintenance": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nextMaintenance": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the next maintenance; null without an interval.",
+            "format": "date"
+          },
+          "isDue": {
+            "type": "boolean",
+            "description": "Whether the next maintenance is due: it is reached, or will be within the days of the setting \u0060service.dueDays\u0060."
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "description": "Whether the day of the next maintenance has passed."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it is still looked after."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openMaintenanceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The maintenance that is open now; null for none. There is one at most.",
+            "format": "uuid"
+          },
+          "openMaintenanceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of Guid? AssetDto.OpenMaintenanceId."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields; null in a list.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An installation at a customer that is looked after."
+      },
+      "AssetInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new installation; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, a contact of the module contacts.",
+            "format": "uuid"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "installedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "intervalMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The months between two maintenances, 1 to 120; null for none.",
+            "format": "int32"
+          },
+          "lastMaintenance": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nextMaintenance": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the next maintenance; left out, it is worked out of the last one, the day of the installation or today, and the interval.",
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields; left out, they stay as they are.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "What makes an installation."
       },
       "AssignmentInput": {
         "type": "object",
@@ -34450,6 +35301,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfAssetDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfBankTransactionDto": {
         "required": [
           "items",
@@ -35959,6 +36875,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SerialDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfServiceOrderDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOrderDto"
             },
             "description": "The rows of this page."
           },
@@ -42961,6 +43942,718 @@
         },
         "description": "A point of a SeriesDto."
       },
+      "ServiceBillingDto": {
+        "required": [
+          "order",
+          "invoiceId",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "order": {
+            "description": "The order, billed.",
+            "$ref": "#/components/schemas/ServiceOrderDto"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "The invoice, or its draft.",
+            "format": "uuid"
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether it was there already."
+          }
+        },
+        "description": "The invoice a service order stands on."
+      },
+      "ServiceBillInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills it although another invoice (or draft) names the order as its reference already, a copy of one that was cancelled for instance. Without it that is refused:\r\n\u0060invoice_exists\u0060.",
+            "default": false
+          }
+        },
+        "description": "Bills a service order."
+      },
+      "ServiceItemKind": {
+        "enum": [
+          "Labor",
+          "Material"
+        ],
+        "description": "What an item of a service order is."
+      },
+      "ServiceOrderDto": {
+        "required": [
+          "id",
+          "number",
+          "title",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the order (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060S-00001\u0060), given by the server."
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceOrderKind"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/ServicePriority"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServiceOrderStatus"
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOrderStatus"
+            },
+            "description": "The states that can be chosen now (ServiceStatusInput)."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer (a contact); null for none.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer when the order was saved last."
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The installation it is about; null for none.",
+            "format": "uuid"
+          },
+          "assetNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assetName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technicianId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who does it (\u0060BizActor.PersonId\u0060); null for nobody yet.",
+            "format": "int64"
+          },
+          "technicianName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of who does it; null when it is no member of the company any more."
+          },
+          "scheduledDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "Whether it is open although its day has passed."
+          },
+          "doneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the work was done: the day of supply of its invoice.",
+            "format": "date"
+          },
+          "suggestedDoneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day that is taken when the order is done and nobody names one: the last day with hours (without hours, of material that was not booked before the appointment), or the day it was\r\ndone before it was taken up again when that is later, else today.\r\nNull once it is not open any more, and in a list.",
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is to be done."
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was done."
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours booked.",
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the items come to without tax; null while the price of one is not known (int ServiceOrderDto.MissingPrices).",
+            "format": "double"
+          },
+          "missingPrices": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many items have no price yet.",
+            "format": "int32"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company."
+          },
+          "itemCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many items there are.",
+            "format": "int32"
+          },
+          "invoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice, or its draft; null while it is not billed, and for who may not read invoices.",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the invoice once it is issued; null for who may not read invoices."
+          },
+          "invoiceAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the invoice (or its draft) comes to without tax: another amount than decimal? ServiceOrderDto.Amount when somebody changed the draft. Null without an invoice, for who may not read\r\ninvoices, and in a list.",
+            "format": "double"
+          },
+          "invoiceCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency of decimal? ServiceOrderDto.InvoiceAmount."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOrderItemDto"
+            },
+            "description": "Hours and material by their day; empty in a list."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields; null in a list.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A service order. A list has it without its items and texts."
+      },
+      "ServiceOrderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new order; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceOrderKind"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/ServicePriority"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, a contact of the module contacts; left out, it is the one the installation has now. An order that is done keeps the customer it has when it is left out. A\r\nmaintenance that gets another installation gets the customer of that one with it, unless another one is named than it had.",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The installation; a maintenance needs one.",
+            "format": "uuid"
+          },
+          "technicianId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who does it: a member of the company.",
+            "format": "int64"
+          },
+          "scheduledDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it is planned for; a new order with one is scheduled.",
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was done; it can be corrected until the order is billed."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields; left out, they stay as they are.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "What makes a service order. Its state has a call of its own (ServiceStatusInput)."
+      },
+      "ServiceOrderItemDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceItemKind"
+          },
+          "workDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours, or how much of the material.",
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit the article had when it was booked; for hours null."
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of one without tax; null while nobody knows it, 0 for free of charge.",
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What it comes to without tax; null without a price.",
+            "format": "double"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The article of the module items; null for material that is only described.",
+            "format": "uuid"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who worked; null for material.",
+            "format": "int64"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of who worked."
+          }
+        },
+        "description": "Hours or material of a service order."
+      },
+      "ServiceOrderItemInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new item: one the order has already is not booked again. Null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the item the client saw; null does not check.",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ServiceItemKind"
+          },
+          "workDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day; null for today.",
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was done or used; material with an article takes its name when left out. When a booking gets another article, the text it had counts as left out, and so does the price it had:\r\nboth come from the new article."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Hours in quarters, more than 0 and at most 24; of material at most two decimals.",
+            "format": "double"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of one without tax, 0 for free of charge. Left out, it is the price of the article for this quantity, or of an hour from the settings. The price of the quantity before counts as left out when the quantity changes.",
+            "format": "double"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The article of material; used goods under the margin scheme are refused (\u0060used_item\u0060), they are sold with an invoice of their own.",
+            "format": "uuid"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who worked; left out, the one who books, and later who it was before.",
+            "format": "int64"
+          }
+        },
+        "description": "What makes an item of a service order."
+      },
+      "ServiceOrderKind": {
+        "enum": [
+          "Repair",
+          "Maintenance",
+          "Installation",
+          "Other"
+        ],
+        "description": "What a service order is about."
+      },
+      "ServiceOrderStatus": {
+        "enum": [
+          "New",
+          "Scheduled",
+          "InProgress",
+          "Done",
+          "Billed",
+          "Cancelled"
+        ],
+        "description": "Where a service order stands."
+      },
+      "ServicePriority": {
+        "enum": [
+          "Low",
+          "Normal",
+          "High",
+          "Urgent"
+        ],
+        "description": "How pressing a service order is."
+      },
+      "ServiceRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A change that was made against Revision."
+      },
+      "ServiceStatusInput": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "One of IReadOnlyList\u0026lt;ServiceOrderStatus\u0026gt; ServiceOrderDto.NextStatuses.",
+            "$ref": "#/components/schemas/ServiceOrderStatus"
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was done; needed for ServiceOrderStatus.Done unless the order has it already."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "doneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the work was done, not after today; left out, DateOnly? ServiceOrderDto.SuggestedDoneDate. Only for ServiceOrderStatus.Done.",
+            "format": "date"
+          }
+        },
+        "description": "Moves a service order to another state."
+      },
+      "ServiceSummaryDto": {
+        "required": [
+          "open",
+          "mine",
+          "late",
+          "unbilled",
+          "due",
+          "overdue"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Orders that are not done.",
+            "format": "int32"
+          },
+          "mine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those of them the one who asks does.",
+            "format": "int32"
+          },
+          "late": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those of them whose day has passed.",
+            "format": "int32"
+          },
+          "unbilled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Orders that are done and on no invoice, without those that have nothing on them.",
+            "format": "int32"
+          },
+          "due": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Installations whose maintenance is due and not planned yet.",
+            "format": "int32"
+          },
+          "overdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those of them whose day has passed.",
+            "format": "int32"
+          }
+        },
+        "description": "What there is to do."
+      },
       "SettingsInput": {
         "type": "object",
         "properties": {
@@ -48765,6 +50458,9 @@
     },
     {
       "name": "projects"
+    },
+    {
+      "name": "service"
     },
     {
       "name": "staff"
