@@ -168,6 +168,9 @@ ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert h
 - „Jetzt holen" bleibt auch über der leeren Liste oben an der Seite: Es ist eine Aktion, und die leere Liste kann nur einen Link anbieten.
 - Fehlt die Dokumentart und ist der Schlüssel nicht der eines Administrators, sagt das die Seite schon nach „Prüfen".
 
+**Geprüft.** 27 Tests unter `tests/MatBiz.Tests/Archive`, Architektur, Verträge und die berührten Seiten grün, Seitenablauf `86-matpaper` in beiden Breiten. Gegenprobe: ohne Belegung
+eines Auftrags, ohne Nachrechnen des Hashes, mit Umleitung, ohne Blick auf die Verbindung während des Laufs und ohne den Hash der eigenen Dateien fällt jeweils der zugehörige Test.
+
 **Offen.** MatPaper legt jeden Upload in den Eingang der Person des Schlüssels; das lässt sich nur dort ändern (`docs/proposals/capability-documents-archive.md`). An einer echten
 MatPaper ist nichts geprüft. Der Eintrag im Verlauf wird nach dem Abschluss des Auftrags geschrieben (`IAuditLog` hat eine eigene Verbindung): Stirbt der Prozess genau dazwischen, fehlt er.
 
