@@ -1,0 +1,35 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.ProgressModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var s = Model.Site;
+    var line = Model.Item;
+    ViewData["Title"] = L["site.Progress.Title"].Value;
+    ViewData["PageSub"] = s.Number + " \u00b7 " + line.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, SiteView.Details(s.Id, SiteView.MeasurementsTab)), (L["site.Progress.Title"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" novalidate id="progress-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Line" value="@Model.Line" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@line.Name</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" hint="@L["site.Field.Percent.Hint", SiteView.Quantity(line.Ordered, line.Unit)]" />
+            <mat-field name="Day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-progress-save>@L["site.Action.Save"]</button>
+        @if (Model.Next is not null)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-progress-next>@L["site.Action.SaveNext"]</button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@SiteView.Details(s.Id, SiteView.MeasurementsTab)">@UiHtml.Icon("back")<span>@L["site.Action.Back"]</span></a>
+    </div>
+</form>

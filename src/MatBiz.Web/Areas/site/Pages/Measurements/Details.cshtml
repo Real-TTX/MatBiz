@@ -1,0 +1,129 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.Measurements.DetailsModel
+@using MatBiz.Domain.Site
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    var m = Model.Sheet;
+    var status = SiteView.Status(m);
+    var writes = Model.Has(SiteModule.Measure) && m.Status == MeasurementStatus.Draft;
+    var prices = Model.Has(SiteModule.ReadOrders) && m.Lines.Any(l => l.OrderLineId is null);
+    ViewData["Title"] = m.Title;
+    ViewData["PageSub"] = m.SiteNumber + " \u00b7 " + m.SiteName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (m.SiteNumber, SiteView.Details(m.SiteId, SiteView.MeasurementsTab)), (m.Title, null) };
+    ViewData["ActiveHref"] = SiteModule.SheetPages;
+}
+@section TopActions {
+    @if (writes)
+    {
+        <a class="mat-btn @(m.Lines.Count == 0 ? "mat-btn--primary" : "mat-btn--secondary")" href="@SiteView.Line(m.Id)" data-line-new>@UiHtml.Icon("plus")<span>@L["site.Line.New"]</span></a>
+        @if (m.Lines.Count > 0)
+        {
+            <form method="post" asp-page-handler="Finalize" asp-route-id="@m.Id">
+                <input type="hidden" name="Id" value="@m.Id" />
+                <input type="hidden" name="Revision" value="@m.Revision" />
+                <button type="submit" class="mat-btn mat-btn--primary" data-sheet-finalize data-confirm="@L["site.Action.Finalize.Confirm"]" data-confirm-ok="@L["site.Action.Finalize"]">@UiHtml.Icon("check")<span>@L["site.Action.Finalize"]</span></button>
+            </form>
+        }
+        <a class="mat-btn mat-btn--secondary" href="@SiteView.Line(m.Id, extra: true)" data-extra-new>@UiHtml.Icon("plus")<span>@L["site.Extra.New"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@SiteView.EditSheet(m.Id)" data-sheet-edit>@UiHtml.Icon("edit")<span>@L["site.Action.Edit"]</span></a>
+    }
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card @(m.Lines.Count == 0 ? null : "mat-card--flush")" data-sheet-lines>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Section.Lines"]</h2></div>
+            <div class="mat-card__body">
+                @if (m.Lines.Count == 0)
+                {
+                    <p class="mat-muted">@L["site.Lines.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["site.Section.Lines"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["site.Column.Line"]</th>
+                                <th scope="col">@L["site.Column.Formula"]</th>
+                                @if (prices)
+                                {
+                                    <th scope="col" class="mat-num">@L["site.Column.Price"]</th>
+                                }
+                                <th scope="col" class="mat-num">@L["site.Column.Quantity"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in m.Lines)
+                            {
+                                <tr data-line="@(l.OrderLineId is null ? "extra" : "order")">
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Line"]">
+                                        @if (writes)
+                                        {
+                                            <a href="@SiteView.Line(m.Id, l.Id)" data-line-edit>@l.Description</a>
+                                        }
+                                        else
+                                        {
+                                            @l.Description
+                                        }
+                                        @if (l.OrderLineId is null)
+                                        {
+                                            <span class="mat-pill mat-pill--warn">@L["site.Source.Extra"]</span>
+                                        }
+                                        @if (l.Location is { } place)
+                                        {
+                                            <div class="mat-small mat-text-muted">@place</div>
+                                        }
+                                    </td>
+                                    <td data-label="@L["site.Column.Formula"]">@l.Formula</td>
+                                    @if (prices)
+                                    {
+                                        <td class="mat-num mat-nowrap" data-label="@L["site.Column.Price"]">
+                                            @if (l.OrderLineId is null)
+                                            {
+                                                var price = l.UnitPrice is { } known ? SiteView.Price(known, Model.Currency) : L["site.Price.Missing"].Value;
+                                                if (Model.Has(SiteModule.Write) && !writes)
+                                                {
+                                                    <a href="@SiteView.Price(m.Id, l.Id)" title="@L["site.Price.Action"]" data-price-edit>@price</a>
+                                                }
+                                                else
+                                                {
+                                                    @price
+                                                }
+                                            }
+                                        </td>
+                                    }
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Quantity"]" data-quantity>@SiteView.Quantity(l.Quantity, l.Unit)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-sheet-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["site.Column.Status"]</dt>
+                    <dd><span class="@status.Css" data-status="@m.Status">@status.Label</span></dd>
+                    <dt>@L["site.Column.Site"]</dt>
+                    <dd><a href="@SiteView.Details(m.SiteId, SiteView.MeasurementsTab)" data-sheet-site>@m.SiteName</a></dd>
+                    <dt>@L["site.Field.MeasureDate"]</dt>
+                    <dd class="mat-nowrap">@SiteView.Day(m.MeasureDate)</dd>
+                    <dt>@L["site.Field.Person"]</dt>
+                    <dd>@(m.PersonName ?? "\u2013")</dd>
+                </dl>
+                @if (m.Notes is { } notes)
+                {
+                    <p class="mat-pre-line">@notes</p>
+                }
+            </div>
+        </div>
+        <div class="mat-card" id="history">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+        </div>
+    </div>
+</div>

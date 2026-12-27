@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.Measurements.PriceModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    var m = Model.Sheet;
+    var line = Model.Item;
+    ViewData["Title"] = L["site.Price.Title"].Value;
+    ViewData["PageSub"] = m.SiteNumber + " \u00b7 " + m.Title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (m.SiteNumber, SiteView.Details(m.SiteId, SiteView.MeasurementsTab)), (m.Title, SiteView.Sheet(m.Id)), (L["site.Price.Title"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SheetPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" novalidate id="price-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Line" value="@Model.Line" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@line.Description</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="UnitPrice" label="@L["site.Field.Price"]" value="@Model.UnitPrice" inputmode="decimal" maxlength="24" autocomplete="off" hint="@SiteView.Quantity(line.Quantity, line.Unit)" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["site.Action.Save"].Value" back="@SiteView.Sheet(m.Id)" />
+</form>

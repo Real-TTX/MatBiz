@@ -803,6 +803,34 @@ und Intervalle), `.bill` (dazu `invoicing.read` und `invoicing.write`).
 - `Billed` setzt nur die Abrechnung. Wird der Entwurf gelöscht oder die Rechnung storniert, steht der Auftrag wieder auf `Done`.
 - Eine alte `revision` antwortet `409 conflict` mit dem jetzigen Stand in `current`.
 
+### `site` (Aufmaß & Baustellen, E-07)
+
+Unter `/api/apps/v1/site` (Modul `site`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `site.read`, `.write` (Baustellen, Aufträge, Zustand), `.measure` (Aufmaße und Stände
+in Prozent), `.bill` (dazu `sales.orders.read`, `invoicing.read` und `invoicing.write`).
+
+| Weg | Was |
+|---|---|
+| `GET sites` | Liste (K-12): `status`, `contact`, `q`, `sort` |
+| `POST sites`, `GET/PUT/DELETE sites/{id}` | anlegen (darf die `id` wählen; mit `orderId` gleich zu einem Auftrag), lesen, ändern, löschen (nur ohne Aufmaß und Rechnung: `site_in_use`) |
+| `POST sites/{id}/status` | `status`, `date`, `revision`; `Accepted` braucht den Tag der Abnahme (`date_required`) |
+| `POST/DELETE sites/{id}/orders/{orderId}` | einen bestätigten Auftrag zuordnen oder lösen; er gehört zu höchstens einer Baustelle (`order_taken`) und muss sich mit den anderen auf einer Rechnung vertragen (`order_differs`) |
+| `GET sites/{id}/progress`, `PUT sites/{id}/progress/{orderLineId}` | Leistungsstand je Position; `percent` und `day` für eine Position, die niemand misst |
+| `GET/POST measurements`, `GET/PUT/DELETE measurements/{id}` | Aufmaßblätter; `siteId`, `title`, `measureDate` |
+| `POST measurements/{id}/lines`, `PUT/DELETE measurements/{id}/lines/{lineId}` | eine Zeile mit Rechenansatz in `formula` (`3 × 4,20 × 2,50`); mit `orderLineId` eine Auftragsposition, ohne sie eine Zusatzleistung mit eigenem Preis |
+| `PUT measurements/{id}/lines/{lineId}/price` | der Preis einer Zusatzleistung, auch nach dem Abschluss des Blatts, solange es keine Schlussrechnung gibt |
+| `POST measurements/{id}/finalize` | das Blatt abschließen: Erst dann zählt es, und es ändert sich nie mehr (`sheet_final`) |
+| `GET sites/{id}/billing/preview` | `kind` (`Progress`, `Final`), `basis` (`Measured`, `Percent`), `percent`, `day`, `again`: was die nächste Rechnung enthält, ohne etwas anzulegen |
+| `POST sites/{id}/invoices` | denselben Inhalt als Entwurf anlegen; gibt es schon einen, kommt derselbe mit frischer Aufstellung (`existing: true`), seine Positionen bleiben |
+| `GET sites/{id}/invoices` | alle Rechnungen über die Aufträge der Baustelle, auch die, die ohne sie entstanden sind (`kind` ist dann `null`) |
+
+- `orderNet`, `billedNet`, `unitPrice` und `isBilled` sind `null`, wenn sie nicht bekannt sind oder das Recht auf Aufträge oder Rechnungen fehlt; sie zählen nie als 0.
+- Eine Abschlagsrechnung nimmt nur, was seit der letzten dazukam und beauftragt ist. Mehrmengen und Zusatzleistungen kommen mit der Schlussrechnung (`waitsForFinal`).
+- Positionen ohne Aufmaß und ohne Stand stehen in `unmeasured` und werden nicht berechnet. Ist weniger gemessen als berechnet, heißt es `422 below_billed` mit dem Namen der Position.
+- Die Schlussrechnung verlangt die Abnahme (`not_accepted`), bei einem Einbehalt dessen Fälligkeit (`retention_due`) und einen Preis für jede Zusatzleistung (`price_missing`).
+- Eine Rechnung, die die Baustelle nennt und zu keinem ihrer Aufträge gehört (die Kopie einer stornierten), antwortet mit `422 invoice_exists`; mit `again: true` geht es trotzdem.
+- Der Einbehalt ändert weder Betrag noch Steuer der Rechnung: Er steht in der Aufstellung und unter „Zu erledigen“.
+- Eine alte `revision` antwortet `409 conflict` mit dem jetzigen Stand in `current`.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit

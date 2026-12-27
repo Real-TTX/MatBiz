@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.ContactModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Sites.Items.Count == 0 ? null : "mat-card--flush")" data-contact-sites>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Sites.Title"]</h2></div>
+    <div class="mat-card__body">
+        @if (Model.Sites.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["site.Contact.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["site.Sites.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["site.Column.Site"]</th>
+                        <th scope="col">@L["site.Column.Status"]</th>
+                        <th scope="col" class="mat-num">@L["site.Column.Progress"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Sites.Items)
+                    {
+                        <tr data-site="@s.Number">
+                            <td class="mat-table__primary" data-label="@L["site.Column.Site"]"><a href="@SiteView.Details(s.Id)">@s.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@s.Number</span></td>
+                            <td data-label="@L["site.Column.Status"]"><span class="@SiteView.Status(s.Status).Css">@SiteView.Status(s.Status).Label</span></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Progress"]">@SiteView.Percent(s.ProgressPercent)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+    @if (Model.Sites.Matching > Model.Sites.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@SiteModule.SitePages?contact=@Model.Id">@L["site.Contact.All", Model.Sites.Matching]</a></div>
+    }
+</div>

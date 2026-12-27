@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.IndexModel
+@using MatBiz.Contracts.Site
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["site.Sites.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(SiteModule.Write);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<SiteDto>("name", @<span><a href="@SiteView.Details(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
+            BizTable.Column<SiteDto>("contact", @<text>@item.ContactName</text>),
+            BizTable.Column<SiteDto>("status", @<text><span class="@SiteView.Status(item.Status).Css" data-status="@item.Status">@SiteView.Status(item.Status).Label</span></text>),
+            BizTable.Column<SiteDto>("progress", @<text>@if (item.ProgressPercent is { } done) { <span class="mat-nowrap" data-progress>@SiteView.Percent(done)</span><div class="mat-meter" role="meter" aria-label="@L["site.Column.Progress"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@SiteView.Share(done)"><div class="mat-meter__fill" data-value="@SiteView.Share(done)"></div></div> }</text>),
+            BizTable.Column<SiteDto>("billed", @<text>@if (item.OrderCount > 0 && SiteView.Billed(item) is { } billed) { <span class="mat-small" data-billed>@billed</span> }</text>),
+            BizTable.Column<SiteDto>("next", @<text>@if (SiteView.Step(item.NextStep) is { } step) { if (SiteView.StepHref(item, Model.Has, Model.MayBill) is { } href) { <a href="@href" data-step="@item.NextStep">@step</a> } else { <span data-step="@item.NextStep">@step</span> } }</text>),
+        ],
+        s => writes && s.Status != MatBiz.Domain.Site.SiteStatus.Closed
+            ? [new RowAction("edit", L["site.Action.Edit"].Value, SiteView.Edit(s.Id))]
+            : [new RowAction("eye", L["site.Action.Show"].Value, SiteView.Details(s.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@SiteView.Edit()" data-site-new>@UiHtml.Icon("plus")<span>@L["site.New"]</span></a>
+    }
+}
+<div class="mat-list" data-sites>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(SiteModule.SiteIcon, L["site.Empty.Sites.Title"].Value, L["site.Empty.Sites.Text"].Value, writes ? SiteView.Edit() : null, writes ? L["site.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

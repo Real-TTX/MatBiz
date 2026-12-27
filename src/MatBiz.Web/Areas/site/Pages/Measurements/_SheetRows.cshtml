@@ -1,0 +1,26 @@
+@model IReadOnlyList<MatBiz.Contracts.Site.MeasurementDto>
+@using MatBiz.Web.Areas.Site
+@* The sheets of one site in short. *@
+<mat-table caption="@L["site.Section.Sheets"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["site.Column.Sheet"]</th>
+            <th scope="col">@L["site.Column.Date"]</th>
+            <th scope="col">@L["site.Column.Person"]</th>
+            <th scope="col">@L["site.Column.Status"]</th>
+            <th scope="col" class="mat-num">@L["site.Column.Lines"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var m in Model)
+        {
+            <tr data-sheet="@m.Status">
+                <td class="mat-table__primary" data-label="@L["site.Column.Sheet"]"><a href="@SiteView.Sheet(m.Id)">@m.Title</a></td>
+                <td class="mat-nowrap" data-label="@L["site.Column.Date"]">@SiteView.Day(m.MeasureDate)</td>
+                <td data-label="@L["site.Column.Person"]">@m.PersonName</td>
+                <td data-label="@L["site.Column.Status"]"><span class="@SiteView.Status(m).Css">@SiteView.Status(m).Label</span></td>
+                <td class="mat-num mat-table__keep-label" data-label="@L["site.Column.Lines"]">@m.LineCount</td>
+            </tr>
+        }
+    </tbody>
+</mat-table>

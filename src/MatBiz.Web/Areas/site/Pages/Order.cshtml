@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.OrderModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    var s = Model.Site;
+    ViewData["Title"] = L["site.Order.Title"].Value;
+    ViewData["PageSub"] = s.Number + " \u00b7 " + s.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, SiteView.Details(s.Id, SiteView.OrdersTab)), (L["site.Order.Title"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="site-order">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="OrderId" kind="picker" label="@L["site.Field.Order"]" value="@Model.OrderId" options="Model.Orders" picker="@("source-url=/site/Order?handler=Orders&id=" + s.Id.ToString("D"))" hint="@L["site.Field.Order.Hint"]" required full />
+        </div>
+    </div>
+    <mat-buttons save="@L["site.Action.AddOrder"].Value" back="@SiteView.Details(s.Id, SiteView.OrdersTab)" />
+</form>

@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.Measurements.EditModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Title ?? L["site.Sheet.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = stored is null ? null : stored.SiteNumber + " \u00b7 " + stored.SiteName;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["site.Measurements.Title"].Value, SiteModule.SheetPages), (title, null) }
+        : new List<(string, string?)> { (L["site.Measurements.Title"].Value, SiteModule.SheetPages), (stored.Title, SiteView.Sheet(stored.Id)), (L["site.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SheetPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="sheet-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+        <input type="hidden" name="SiteId" value="@stored.SiteId" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (stored is null)
+            {
+                <mat-field name="SiteId" kind="picker" label="@L["site.Column.Site"]" value="@Model.SiteId" options="Model.Sites" picker="source-url=/site/Measurements/Edit?handler=Sites" required full />
+            }
+            <mat-field name="Title" label="@L["site.Field.SheetTitle"]" value="@Model.Title" maxlength="200" autocomplete="off" placeholder="@L["site.Field.SheetTitle.Example"]" required full />
+            <mat-field name="MeasureDate" kind="date" label="@L["site.Field.MeasureDate"]" value="@DocumentFormat.Iso(Model.MeasureDate)" />
+            <mat-field name="PersonId" kind="select" label="@L["site.Field.Person"]" value="@Model.PersonId" options="Model.Persons" />
+            <mat-field name="Notes" kind="textarea" label="@L["site.Field.Notes"]" value="@Model.Notes" maxlength="4000" full />
+        </div>
+    </div>
+    <mat-buttons save="@L[stored is null ? "site.Action.SaveMeasure" : "site.Action.Save"].Value" back="@Model.BackHref"
+                 delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["site.Sheet.Delete.Confirm"]" />
+</form>

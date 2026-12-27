@@ -1,0 +1,66 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.EditModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    ViewData["Title"] = stored?.Name ?? L["site.New"].Value;
+    ViewData["PageSub"] = stored?.Number ?? Model.OrderNumber;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (L["site.New"].Value, null) }
+        : new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (stored.Number, SiteView.Details(stored.Id)), (L["site.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-orderId="@Model.OrderId" novalidate id="site-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <input type="hidden" name="OrderId" value="@Model.OrderId" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["site.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+            @if (Model.HasOrders)
+            {
+                <input type="hidden" name="ContactId" value="@Model.ContactId" />
+                <mat-field name="Customer" label="@L["site.Field.Contact"]" value="@Model.Contacts.FirstOrDefault()?.Label" disabled full />
+            }
+            else
+            {
+                <mat-field name="ContactId" kind="picker" label="@L["site.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" clearable full />
+            }
+            <mat-field name="Street" label="@L["site.Field.Street"]" value="@Model.Street" maxlength="200" autocomplete="off" full />
+            <mat-field name="PostalCode" label="@L["site.Field.PostalCode"]" value="@Model.PostalCode" maxlength="20" autocomplete="off" />
+            <mat-field name="City" label="@L["site.Field.City"]" value="@Model.City" maxlength="100" autocomplete="off" />
+            <mat-field name="ManagerId" kind="select" label="@L["site.Field.Manager"]" value="@Model.ManagerId" options="Model.Persons" />
+            <mat-field name="StartDate" kind="date" label="@L["site.Field.Start"]" value="@DocumentFormat.Iso(Model.StartDate)" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Section.Billing"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="RetentionPercent" label="@L["site.Field.Retention"]" value="@Model.RetentionPercent" inputmode="decimal" maxlength="6" autocomplete="off" hint="@L["site.Field.Retention.Hint"]" />
+            <mat-field name="RetentionDueDate" kind="date" label="@L["site.Field.RetentionDue"]" value="@DocumentFormat.Iso(Model.RetentionDueDate)" />
+            <mat-field name="WarrantyUntil" kind="date" label="@L["site.Field.Warranty"]" value="@DocumentFormat.Iso(Model.WarrantyUntil)" />
+            <mat-field name="ReverseCharge" kind="switch" label="@L["site.Field.ReverseCharge"]" value="@(Model.ReverseCharge ? "true" : "false")" hint="@L["site.Field.ReverseCharge.Hint"]" full />
+            <mat-field name="PrivateCustomer" kind="switch" label="@L["site.Field.Private"]" value="@(Model.PrivateCustomer ? "true" : "false")" hint="@L["site.Field.Private.Hint"]" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Notes" kind="textarea" label="@L["site.Field.Notes"]" value="@Model.Notes" maxlength="4000" full />
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["site.Action.Save"].Value" back="@(stored is null ? SiteModule.SitePages : SiteView.Details(stored.Id))"
+                 delete-handler="@(stored is { OrderCount: 0 } ? "Delete" : null)" delete-confirm="@L["site.Delete.Confirm"]" />
+</form>

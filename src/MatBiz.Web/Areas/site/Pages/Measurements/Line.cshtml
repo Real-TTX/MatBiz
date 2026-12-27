@@ -1,0 +1,63 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.Measurements.LineModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    var m = Model.Sheet;
+    var isNew = Model.Line is null;
+    var title = L["site." + (Model.Extra ? "Extra" : "Line") + (isNew ? ".New" : ".Edit")].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = m.SiteNumber + " \u00b7 " + m.Title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (m.SiteNumber, SiteView.Details(m.SiteId, SiteView.MeasurementsTab)), (m.Title, SiteView.Sheet(m.Id)), (title, null) };
+    ViewData["ActiveHref"] = SiteModule.SheetPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" asp-route-extra="@Model.Extra" novalidate id="line-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Extra" value="@(Model.Extra ? "true" : "false")" />
+    @if (Model.Line is { } known)
+    {
+        <input type="hidden" name="Line" value="@known" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.Extra)
+            {
+                <mat-field name="Description" label="@L["site.Field.Description"]" value="@Model.Description" maxlength="300" autocomplete="off" hint="@(isNew ? L["site.Field.Description.Hint"].Value : null)" required full />
+            }
+            else
+            {
+                <mat-field name="OrderLineId" kind="select" label="@L["site.Field.OrderLine"]" value="@Model.OrderLineId" options="Model.OrderLines" required full />
+            }
+            <mat-field name="Location" label="@L["site.Field.Location"]" value="@Model.Location" maxlength="200" autocomplete="off" placeholder="@L["site.Field.Location.Example"]" full />
+            <mat-field name="Formula" label="@L["site.Field.Formula"]" value="@Model.Formula" maxlength="300" autocomplete="off" placeholder="@L["site.Field.Formula.Example"]" hint="@L["site.Field.Formula.Hint"]" required full />
+            @if (Model.Extra)
+            {
+                <mat-field name="Unit" label="@L["site.Field.Unit"]" value="@Model.Unit" maxlength="20" autocomplete="off" />
+                @if (Model.Has(SiteModule.ReadOrders))
+                {
+                    <mat-field name="UnitPrice" label="@L["site.Field.Price"]" value="@Model.UnitPrice" inputmode="decimal" maxlength="24" autocomplete="off" hint="@L["site.Field.Price.Hint"]" />
+                }
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@L["site.Action.Save"]</button>
+        @if (isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["site.Action.SaveNext"]</button>
+        }
+        else
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@SiteView.Line(m.Id, Model.Line)&amp;handler=Remove" data-line-remove data-confirm="@L["site.Line.Remove.Confirm"]" data-confirm-ok="@L["site.Line.Remove"]" data-confirm-danger>@UiHtml.Icon("trash")<span>@L["site.Line.Remove"]</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@SiteView.Sheet(m.Id)">@UiHtml.Icon("back")<span>@L["site.Action.Back"]</span></a>
+    </div>
+</form>

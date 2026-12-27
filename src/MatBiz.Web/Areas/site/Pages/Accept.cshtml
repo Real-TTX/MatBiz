@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.AcceptModel
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var s = Model.Site;
+    ViewData["Title"] = L["site.Accept.Title"].Value;
+    ViewData["PageSub"] = s.Number + " \u00b7 " + s.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, SiteView.Details(s.Id)), (L["site.Accept.Title"].Value, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="site-accept">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Day" kind="date" label="@L["site.Field.Acceptance"]" value="@DocumentFormat.Iso(Model.Day)" hint="@L["site.Field.Acceptance.Hint"]" required full />
+        </div>
+    </div>
+    <mat-buttons save-icon="check" save="@L["site.Action.Accept"].Value" back="@SiteView.Details(s.Id)" />
+</form>

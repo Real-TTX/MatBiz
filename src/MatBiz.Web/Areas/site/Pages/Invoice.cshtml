@@ -1,0 +1,167 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.InvoiceModel
+@using MatBiz.Contracts.Site
+@using MatBiz.Domain.Documents
+@using MatBiz.Domain.Site
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var s = Model.Site;
+    var p = Model.Preview;
+    var title = L["site.Kind." + Model.Kind].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = s.Number + " \u00b7 " + s.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, SiteView.Details(s.Id, SiteView.InvoicesTab)), (title, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+}
+@if (Model.Kind == SiteInvoiceKind.Progress)
+{
+    <form class="mat-form" method="get" id="billing-basis">
+        <input type="hidden" name="id" value="@s.Id" />
+        <input type="hidden" name="kind" value="@Model.Kind" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="basis" kind="select" label="@L["site.Field.Basis"]" value="@Model.Basis" options="Model.Bases" full />
+                @if (Model.Basis == BillingBasis.Percent)
+                {
+                    <mat-field name="percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" />
+                    <mat-field name="day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
+                }
+                <mat-buttons save="@L["site.Action.Preview"].Value" />
+            </div>
+        </div>
+    </form>
+}
+@if (Model.Problem is { } problem)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-bill-problem="@Model.ProblemCode">
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@problem</div>
+    </div>
+    <div class="mat-btn-row">
+        @if (Model.ProblemCode == "invoice_exists")
+        {
+            <a class="mat-btn mat-btn--primary" href="@Model.AgainHref" data-bill-again>@L["site.Action.Again"]</a>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@SiteView.Details(s.Id, SiteView.InvoicesTab)">@UiHtml.Icon("back")<span>@L["site.Action.Back"]</span></a>
+    </div>
+}
+@if (p is not null)
+{
+    @if (p.Unmeasured.Count > 0)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-unmeasured>
+            @UiHtml.Icon("info")
+            <div class="mat-alert__body">@L["site.Preview.Unmeasured", string.Join(", ", p.Unmeasured)]</div>
+        </div>
+    }
+    @if (p.WaitsForFinal)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-waits>
+            @UiHtml.Icon("info")
+            <div class="mat-alert__body">@L["site.Preview.Waits"]</div>
+        </div>
+    }
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-8 mat-stack">
+            <div class="mat-card mat-card--flush" data-preview-lines>
+                <div class="mat-card__head"><h2 class="mat-card__title">@p.Subject</h2></div>
+                <div class="mat-card__body">
+                    <mat-table caption="@p.Subject">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["site.Column.Line"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Quantity"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Price"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in p.Lines)
+                            {
+                                <tr data-preview-line="@line.Source">
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Line"]">
+                                        @line.Name
+                                        @if (line.Source != SiteBillingSource.Order)
+                                        {
+                                            <span class="mat-pill mat-pill--warn">@L["site.Source." + line.Source]</span>
+                                        }
+                                    </td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Quantity"]">@SiteView.Quantity(line.Quantity, line.Unit)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Price"]">@SiteView.Price(line.UnitPrice, p.Currency)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Amount"]">@SiteView.Money(line.Amount, p.Currency)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                </div>
+            </div>
+            @if (p.Earlier.Count > 0)
+            {
+                <div class="mat-card mat-card--flush" data-preview-earlier>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Preview.Earlier"]</h2></div>
+                    <div class="mat-card__body">
+                        <mat-table caption="@L["site.Preview.Earlier"]">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["site.Column.Invoice"]</th>
+                                    <th scope="col">@L["site.Column.Date"]</th>
+                                    <th scope="col" class="mat-num">@L["site.Column.Net"]</th>
+                                    <th scope="col" class="mat-num">@L["site.Column.Gross"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var i in p.Earlier)
+                                {
+                                    <tr data-earlier>
+                                        <td class="mat-table__primary" data-label="@L["site.Column.Invoice"]"><a href="@SiteView.Invoice(i.DocumentId)">@SiteView.Name(i)</a> <span class="mat-small mat-text-muted mat-nowrap">@i.Number</span></td>
+                                        <td class="mat-nowrap" data-label="@L["site.Column.Date"]">@SiteView.Day(i.Date)</td>
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Net"]">@SiteView.Money(i.Net, i.Currency)</td>
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Gross"]">@SiteView.Money(i.Gross, i.Currency)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </mat-table>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="mat-col-12 mat-col-lg-4 mat-stack">
+            <div class="mat-card" data-preview-sums>
+                <div class="mat-card__body mat-stack">
+                    <dl class="mat-kv">
+                        <dt>@L["site.Preview.Period"]</dt>
+                        <dd data-period>@SiteView.Span(p.From, p.To)</dd>
+                        <dt>@L["site.Column.Net"]</dt>
+                        <dd class="mat-nowrap" data-net>@SiteView.Money(p.Net, p.Currency)</dd>
+                        @foreach (var tax in p.Taxes)
+                        {
+                            <dt>@L["site.Preview.Tax", SiteView.Percent(tax.Percent)]</dt>
+                            <dd class="mat-nowrap">@SiteView.Money(tax.Tax, p.Currency)</dd>
+                        }
+                        <dt>@L["site.Column.Gross"]</dt>
+                        <dd class="mat-nowrap"><strong data-gross>@SiteView.Money(p.Gross, p.Currency)</strong></dd>
+                        @if (p.Retention != 0m)
+                        {
+                            <dt>@L["site.Column.Retention"]</dt>
+                            <dd class="mat-nowrap" data-retention>@SiteView.Money(-p.Retention, p.Currency)</dd>
+                            <dt>@L["site.Preview.Payable"]</dt>
+                            <dd class="mat-nowrap"><strong data-payable>@SiteView.Money(p.Payable, p.Currency)</strong></dd>
+                        }
+                    </dl>
+                    <form method="post" asp-page-handler="" asp-route-id="@s.Id" asp-route-kind="@Model.Kind" id="billing-form">
+                        <input type="hidden" name="Id" value="@s.Id" />
+                        <input type="hidden" name="Kind" value="@Model.Kind" />
+                        <input type="hidden" name="Basis" value="@Model.Basis" />
+                        <input type="hidden" name="Percent" value="@Model.Percent" />
+                        <input type="hidden" name="Day" value="@DocumentFormat.Iso(Model.Day)" />
+                        <input type="hidden" name="Again" value="@(Model.Again ? "true" : "false")" />
+                        <mat-buttons save="@L["site.Action.Draft"].Value" back="@SiteView.Details(s.Id, SiteView.InvoicesTab)" />
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}

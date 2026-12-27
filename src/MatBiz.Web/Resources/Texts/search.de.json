@@ -22,6 +22,8 @@
   "search.Group.projects.project": "Projekte",
   "search.Group.service.order": "Serviceaufträge",
   "search.Group.service.asset": "Anlagen",
+  "search.Group.site.site": "Baustellen",
+  "search.Group.site.measurement": "Aufmaß",
   "search.Group.staff.employee": "Beschäftigte",
   "search.Group.subscriptions.run": "Läufe von Abos",
   "search.Group.subscriptions.subscription": "Abos",

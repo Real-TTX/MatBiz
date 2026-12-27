@@ -1,0 +1,42 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.Measurements.IndexModel
+@using MatBiz.Contracts.Site
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["site.Measurements.Title"].Value;
+    var list = Model.List;
+    var measures = Model.Has(SiteModule.Measure);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<MeasurementDto>("title", @<a href="@SiteView.Sheet(item.Id)">@item.Title</a>),
+            BizTable.Column<MeasurementDto>("site", @<text><a href="@SiteView.Details(item.SiteId, SiteView.MeasurementsTab)">@item.SiteName</a> <span class="mat-small mat-text-muted mat-nowrap">@item.SiteNumber</span></text>),
+            BizTable.Column<MeasurementDto>("date", @<span class="mat-nowrap">@SiteView.Day(item.MeasureDate)</span>),
+            BizTable.Column<MeasurementDto>("person", @<text>@item.PersonName</text>),
+            BizTable.Column<MeasurementDto>("lines", @<text>@item.LineCount</text>),
+            BizTable.Column<MeasurementDto>("status", @<span class="@SiteView.Status(item).Css" data-status="@item.Status">@SiteView.Status(item).Label</span>),
+        ],
+        m => [new RowAction("eye", L["site.Action.Show"].Value, SiteView.Sheet(m.Id))]);
+}
+@section TopActions {
+    @if (measures && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@SiteView.NewSheet(Model.SiteId)" data-sheet-new>@UiHtml.Icon("plus")<span>@L["site.Sheet.New"]</span></a>
+    }
+}
+<div class="mat-list" data-sheets>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(SiteModule.SheetIcon, L["site.Empty.Sheets.Title"].Value, L["site.Empty.Sheets.Text"].Value, measures ? SiteView.NewSheet(Model.SiteId) : null, measures ? L["site.Sheet.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

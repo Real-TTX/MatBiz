@@ -22,6 +22,8 @@
   "search.Group.projects.project": "Projects",
   "search.Group.service.order": "Service orders",
   "search.Group.service.asset": "Installations",
+  "search.Group.site.site": "Construction sites",
+  "search.Group.site.measurement": "Measurements",
   "search.Group.staff.employee": "Employees",
   "search.Group.subscriptions.run": "Runs of subscriptions",
   "search.Group.subscriptions.subscription": "Subscriptions",

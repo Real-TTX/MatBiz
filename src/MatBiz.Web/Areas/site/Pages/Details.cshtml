@@ -1,0 +1,368 @@
+@page
+@model MatBiz.Web.Areas.Site.Pages.DetailsModel
+@using MatBiz.Contracts.Site
+@using MatBiz.Domain.Site
+@using MatBiz.Site
+@using MatBiz.Web.Areas.Site
+@{
+    Layout = "_BizLayout";
+    var s = Model.Site;
+    var status = SiteView.Status(s.Status);
+    var writes = Model.Has(SiteModule.Write);
+    var open = s.Status != SiteStatus.Closed;
+    var measures = Model.Has(SiteModule.Measure) && open;
+    var step = SiteView.StepHref(s, Model.Has, Model.MayBill);
+    ViewData["Title"] = s.Name;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { s.Number, s.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, null) };
+    ViewData["ActiveHref"] = SiteModule.SitePages;
+}
+@section TopActions {
+    @if (step is not null)
+    {
+        <a class="mat-btn mat-btn--primary" href="@step" data-site-step="@s.NextStep">@UiHtml.Icon(s.NextStep is SiteStep.BillProgress or SiteStep.BillFinal or SiteStep.IssueInvoice ? "currency" : "plus")<span>@SiteView.Step(s.NextStep)</span></a>
+    }
+    @if (writes)
+    {
+        foreach (var next in s.NextStatuses)
+        {
+            var on = next == s.NextStatuses[0];
+            if (next == SiteStatus.Accepted && s.Status == SiteStatus.Running)
+            {
+                <a class="mat-btn mat-btn--secondary" href="@SiteView.Accept(s.Id)" data-site-accept>@UiHtml.Icon("check")<span>@L["site.Action.Accept"]</span></a>
+            }
+            else
+            {
+                var key = on ? next.ToString() : "Back." + next;
+                <form method="post" asp-page-handler="Status" asp-route-id="@s.Id">
+                    <input type="hidden" name="Id" value="@s.Id" />
+                    <input type="hidden" name="Revision" value="@s.Revision" />
+                    <input type="hidden" name="status" value="@next" />
+                    <button type="submit" class="mat-btn @(step is null && on && s.Status == SiteStatus.Planned ? "mat-btn--primary" : "mat-btn--secondary")" data-site-status="@next" data-confirm="@(next == SiteStatus.Closed ? L["site.Action.Closed.Confirm"].Value : null)" data-confirm-ok="@(next == SiteStatus.Closed ? L["site.Action.Closed"].Value : null)">@UiHtml.Icon(on ? next == SiteStatus.Running ? "play" : "check" : "undo")<span>@L["site.Action." + key]</span></button>
+                </form>
+            }
+        }
+        if (open)
+        {
+            <a class="mat-btn mat-btn--secondary" href="@SiteView.Edit(s.Id)" data-site-edit>@UiHtml.Icon("edit")<span>@L["site.Action.Edit"]</span></a>
+        }
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@switch (Model.Tab)
+{
+    case SiteView.OrdersTab:
+        <div class="mat-card @(s.Orders.Count == 0 ? null : "mat-card--flush")" data-site-orders>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["site.Tab.orders"]</h2>
+                @if (writes && open && Model.Has(SiteModule.ReadOrders))
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SiteView.AddOrder(s.Id)" data-order-add>@L["site.Action.AddOrder"]</a>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (s.Orders.Count == 0)
+                {
+                    <p class="mat-muted">@L["site.Orders.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["site.Tab.orders"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["site.Column.Order"]</th>
+                                <th scope="col">@L["site.Column.Status"]</th>
+                                @if (Model.Has(SiteModule.ReadOrders))
+                                {
+                                    <th scope="col" class="mat-num">@L["site.Column.Net"]</th>
+                                }
+                                @if (writes && open)
+                                {
+                                    <th scope="col"><span class="mat-sr-only">@L["site.Action.RemoveOrder"]</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in s.Orders)
+                            {
+                                <tr data-order="@o.Number">
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Order"]">
+                                        @if (Model.Has(SiteModule.ReadOrders))
+                                        {
+                                            <a href="@SiteView.Order(o.OrderId)">@(o.Number ?? L["site.Filter.Unknown"].Value)</a>
+                                        }
+                                        else
+                                        {
+                                            @(o.Number ?? L["site.Filter.Unknown"].Value)
+                                        }
+                                        @if (o.Subject is { } subject)
+                                        {
+                                            <div class="mat-small mat-text-muted">@subject</div>
+                                        }
+                                    </td>
+                                    <td data-label="@L["site.Column.Status"]"><span class="mat-pill @(o.IsCancelled ? "mat-pill--danger" : "mat-pill--plain")">@L[o.IsCancelled ? "site.Order.Cancelled" : o.IsChangeOrder ? "site.Order.Change" : "site.Order.Main"]</span></td>
+                                    @if (Model.Has(SiteModule.ReadOrders))
+                                    {
+                                        <td class="mat-num mat-nowrap" data-label="@L["site.Column.Net"]">@(o.Net is { } net ? SiteView.Money(net, s.Currency) : "\u2013")</td>
+                                    }
+                                    @if (writes && open)
+                                    {
+                                        <td class="mat-table__actions">
+                                            <form method="post" asp-page-handler="RemoveOrder" asp-route-id="@s.Id">
+                                                <input type="hidden" name="Id" value="@s.Id" />
+                                                <input type="hidden" name="Revision" value="@s.Revision" />
+                                                <input type="hidden" name="order" value="@o.OrderId" />
+                                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon" data-order-remove aria-label="@L["site.Action.RemoveOrder"]" title="@L["site.Action.RemoveOrder"]" data-confirm="@L["site.Action.RemoveOrder.Confirm", o.Number ?? string.Empty]" data-confirm-ok="@L["site.Action.RemoveOrder"]" data-confirm-danger>@UiHtml.Icon("trash")</button>
+                                            </form>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        break;
+
+    case SiteView.MeasurementsTab:
+        <div class="mat-card @(Model.Sheets!.Items.Count == 0 ? null : "mat-card--flush")" data-site-sheets>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["site.Section.Sheets"]</h2>
+                @if (measures)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SiteView.NewSheet(s.Id)" data-sheet-new>@L["site.Sheet.New"]</a>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (Model.Sheets.Items.Count == 0)
+                {
+                    <p class="mat-muted">@L["site.Sheets.Empty"]</p>
+                }
+                else
+                {
+                    <partial name="~/Areas/site/Pages/Measurements/_SheetRows.cshtml" model="Model.Sheets.Items" />
+                }
+            </div>
+            @if (Model.Sheets.Matching > Model.Sheets.Items.Count)
+            {
+                <div class="mat-card__foot"><a href="@SiteModule.SheetPages?site=@s.Id">@L["site.Sheets.All", Model.Sheets.Matching]</a></div>
+            }
+        </div>
+        @foreach (var o in Model.Progress!.Orders)
+        {
+            <div class="mat-card mat-card--flush" data-progress-order="@o.Number">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Progress.Order", o.Number ?? string.Empty]</h2></div>
+                <div class="mat-card__body">
+                    <mat-table caption="@L["site.Progress.Order", o.Number ?? string.Empty]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["site.Column.Line"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Ordered"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Done"]</th>
+                                @if (Model.Has(SiteModule.ReadInvoices))
+                                {
+                                    <th scope="col" class="mat-num">@L["site.Column.OnInvoice"]</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in o.Lines)
+                            {
+                                <tr data-progress-line="@l.Position">
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Line"]">
+                                        @if (measures && (l.Done is null || l.Percent is not null))
+                                        {
+                                            <a href="@SiteView.Progress(s.Id, l.OrderLineId)" data-progress-edit>@l.Name</a>
+                                        }
+                                        else
+                                        {
+                                            @l.Name
+                                        }
+                                    </td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Ordered"]">@SiteView.Quantity(l.Ordered, l.Unit)</td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["site.Column.Done"]" data-done>@if (l.Done is { } done) { <span class="mat-nowrap">@SiteView.Quantity(done, l.Unit)</span> <span class="mat-small mat-text-muted mat-nowrap">@SiteView.Percent(l.DonePercent)</span> } else { <text>&ndash;</text> }</td>
+                                    @if (Model.Has(SiteModule.ReadInvoices))
+                                    {
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.OnInvoice"]">@(l.Billed is { } billed ? SiteView.Quantity(billed, l.Unit) : "\u2013")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                </div>
+            </div>
+        }
+        @if (Model.Progress.Extras.Count > 0)
+        {
+            <div class="mat-card mat-card--flush" data-site-extras>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Section.Extras"]</h2></div>
+                <div class="mat-card__body">
+                    <mat-table caption="@L["site.Section.Extras"]">
+                        <thead><tr><th scope="col">@L["site.Column.Line"]</th><th scope="col" class="mat-num">@L["site.Column.Done"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var extra in Model.Progress.Extras)
+                            {
+                                <tr>
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Line"]">@extra.Description</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Done"]">@SiteView.Quantity(extra.Quantity, extra.Unit)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                </div>
+            </div>
+        }
+        break;
+
+    case SiteView.InvoicesTab:
+        <div class="mat-card @(Model.Invoices.Count == 0 ? null : "mat-card--flush")" data-site-invoices>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["site.Tab.invoices"]</h2>
+                @if (Model.MayBill && open && s.OrderCount > 0 && s.DraftInvoiceId is null && !Model.Invoices.Any(i => i is { Kind: SiteInvoiceKind.Final, Status: SiteInvoiceStatus.Issued }))
+                {
+                    <div class="mat-btn-row mat-btn-row--plain">
+                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SiteView.Bill(s.Id, SiteInvoiceKind.Progress)" data-bill-progress>@L["site.Kind.Progress"]</a>
+                        @if (s.Status == SiteStatus.Accepted)
+                        {
+                            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SiteView.Bill(s.Id, SiteInvoiceKind.Final)" data-bill-final>@L["site.Kind.Final"]</a>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (Model.Invoices.Count == 0)
+                {
+                    <p class="mat-muted">@L["site.Invoices.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["site.Tab.invoices"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["site.Column.Invoice"]</th>
+                                <th scope="col">@L["site.Column.Date"]</th>
+                                <th scope="col">@L["site.Column.Status"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Net"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Gross"]</th>
+                                <th scope="col" class="mat-num">@L["site.Column.Retention"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var i in Model.Invoices)
+                            {
+                                var state = SiteView.Status(i.Status);
+                                <tr data-invoice="@i.Status">
+                                    <td class="mat-table__primary" data-label="@L["site.Column.Invoice"]"><a href="@SiteView.Invoice(i.DocumentId)">@SiteView.Name(i)</a> <span class="mat-small mat-text-muted mat-nowrap">@i.Number</span></td>
+                                    <td class="mat-nowrap" data-label="@L["site.Column.Date"]">@SiteView.Day(i.Date)</td>
+                                    <td data-label="@L["site.Column.Status"]"><span class="@state.Css">@state.Label</span></td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Net"]">@SiteView.Money(i.Net, i.Currency)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["site.Column.Gross"]">@SiteView.Money(i.Gross, i.Currency)</td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["site.Column.Retention"]">
+                                        <span class="mat-nowrap">@(i.Retention == 0m ? "\u2013" : SiteView.Money(i.Retention, i.Currency))</span>
+                                        @if (i.Retention != 0m && i.RetentionDueDate is { } due)
+                                        {
+                                            <div class="mat-small mat-text-muted mat-nowrap">@L["site.Retention.Due", SiteView.Day(due)]</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        break;
+
+    case SiteView.FilesTab:
+        <partial name="_Attachments" model="Model.Files" />
+        break;
+
+    default:
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-7 mat-stack">
+                <div class="mat-card" data-site-progress>
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Column.Progress"]</h2></div>
+                    <div class="mat-card__body mat-stack">
+                        <div>
+                            <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Done"]</span><strong class="mat-nowrap">@SiteView.Percent(s.ProgressPercent)</strong></div>
+                            <div class="mat-meter" role="meter" aria-label="@L["site.Fact.Done"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@SiteView.Share(s.ProgressPercent ?? 0m)"><div class="mat-meter__fill" data-value="@SiteView.Share(s.ProgressPercent ?? 0m)"></div></div>
+                        </div>
+                        @if (s.OrderCount > 0 && s.BilledNet is { } billedNet && s.OrderNet is { } orderNet && orderNet > 0m)
+                        {
+                            var share = SiteView.Share(billedNet * 100m / orderNet);
+                            <div data-site-billed>
+                                <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Billed"]</span><strong class="mat-nowrap">@share&nbsp;%</strong></div>
+                                <div class="mat-meter" role="meter" aria-label="@L["site.Fact.Billed"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share"><div class="mat-meter__fill" data-value="@share"></div></div>
+                                <div class="mat-small mat-text-muted">@L["site.Net", SiteView.Billed(s)!]</div>
+                            </div>
+                        }
+                        @if (SiteView.Step(s.NextStep) is { } next)
+                        {
+                            <dl class="mat-kv">
+                                <dt>@L["site.Column.Next"]</dt>
+                                <dd data-next="@s.NextStep">@if (step is not null) { <a href="@step">@next</a> } else { @next }</dd>
+                            </dl>
+                        }
+                    </div>
+                </div>
+                @if (s.Notes is { } notes)
+                {
+                    <div class="mat-card">
+                        <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Field.Notes"]</h2></div>
+                        <div class="mat-card__body"><p class="mat-pre-line">@notes</p></div>
+                    </div>
+                }
+            </div>
+            <div class="mat-col-12 mat-col-lg-5 mat-stack">
+                <div class="mat-card" data-site-facts>
+                    <div class="mat-card__body">
+                        <dl class="mat-kv">
+                            <dt>@L["site.Column.Status"]</dt>
+                            <dd><span class="@status.Css" data-status="@s.Status">@status.Label</span></dd>
+                            <dt>@L["site.Field.Contact"]</dt>
+                            <dd>@if (Model.ContactHref is { } contact) { <a href="@contact" data-site-contact>@s.ContactName</a> } else { @(s.ContactName ?? "\u2013") }</dd>
+                            @if (SiteView.Place(s) is { } place)
+                            {
+                                <dt>@L["site.Fact.Place"]</dt>
+                                <dd>@place</dd>
+                            }
+                            <dt>@L["site.Field.Manager"]</dt>
+                            <dd>@(s.ManagerId is null ? "\u2013" : s.ManagerName ?? L["site.Person.Former"].Value)</dd>
+                            @if (s.StartDate is { } start)
+                            {
+                                <dt>@L["site.Field.Start"]</dt>
+                                <dd class="mat-nowrap">@SiteView.Day(start)</dd>
+                            }
+                            @if (s.AcceptanceDate is { } accepted)
+                            {
+                                <dt>@L["site.Fact.Acceptance"]</dt>
+                                <dd class="mat-nowrap" data-fact="acceptance">@SiteView.Day(accepted)</dd>
+                            }
+                            @if (s.WarrantyUntil is { } warranty)
+                            {
+                                <dt>@L["site.Field.Warranty"]</dt>
+                                <dd class="mat-nowrap">@SiteView.Day(warranty)</dd>
+                            }
+                            @if (s.RetentionPercent > 0m)
+                            {
+                                <dt>@L["site.Fact.Retention"]</dt>
+                                <dd>@SiteView.Percent(s.RetentionPercent)@if (s.RetentionDueDate is { } due) { <text>, @L["site.Retention.Due", SiteView.Day(due)]</text> }</dd>
+                            }
+                            @if (s.ReverseCharge)
+                            {
+                                <dt>@L["site.Fact.Tax"]</dt>
+                                <dd>@L["site.Fact.ReverseCharge"]</dd>
+                            }
+                        </dl>
+                    </div>
+                </div>
+                <partial name="_CustomValues" model="Model.CustomValues" />
+                <div class="mat-card" id="history">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+                    <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+                </div>
+            </div>
+        </div>
+        break;
+}
