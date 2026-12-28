@@ -1,0 +1,37 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.ItemBinModel
+@using MatBiz.Pricelists
+@{
+    Layout = "_BizLayout";
+    var place = Model.Place;
+    var title = L["pricelists.Tab.Bins"].Value;
+    var back = PricelistsModule.ItemBinsPage + "?id=" + Model.ItemId;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.ItemName + " \u00b7 " + place.LocationName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Bins.Title"].Value, PricelistsModule.BinsPage), (Model.ItemName, back), (place.LocationName ?? title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = PricelistsModule.BinsPage;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-item="@Model.ItemId" asp-route-location="@Model.LocationId" novalidate id="item-bin">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="item" value="@Model.ItemId" />
+    <input type="hidden" name="location" value="@Model.LocationId" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="BinId" kind="select" label="@L["pricelists.Column.Bin"]" value="@(Model.BinId?.ToString("D") ?? string.Empty)" options="Model.Choices" full />
+            @if (Model.Choices.Count == 1)
+            {
+                <p class="mat-muted mat-field--full">@L["pricelists.ItemBin.NoBins"] <a href="@PricelistsModule.BinsPage/Edit?location=@Model.LocationId">@L["pricelists.Bins.New"]</a></p>
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        @if (Model.HasNext)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" name="next" value="true" data-bin-next>@L["pricelists.Action.SaveNext"]</button>
+        }
+        <button type="submit" class="mat-btn @(Model.HasNext ? "mat-btn--secondary" : "mat-btn--primary")" name="next" value="false" data-bin-save>@L["pricelists.Action.Save"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@back">@UiHtml.Icon("back")<span>@L["pricelists.Action.Back"]</span></a>
+    </div>
+</form>

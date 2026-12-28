@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.CreditEditModel
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@{
+    Layout = "_BizLayout";
+    var c = Model.Credit;
+    var title = L["pricelists.Tab.Credit"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Credit.Title"].Value, PricelistsModule.CreditPage), (c.ContactName ?? title, PricelistsView.Credit(c.ContactId)), (L["pricelists.Action.Edit"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = PricelistsModule.CreditPage;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="credit-edit">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Limit" label="@L["pricelists.Field.Limit", c.Currency]" value="@Model.Limit" inputmode="decimal" maxlength="24" hint="@Model.LimitHint" />
+            <mat-field name="IsUnlimited" kind="switch" label="@L["pricelists.Field.IsUnlimited"]" value="@(Model.IsUnlimited ? "true" : "false")" />
+            <mat-field name="IsBlocked" kind="switch" label="@L["pricelists.Field.IsBlocked"]" value="@(Model.IsBlocked ? "true" : "false")" full />
+            <mat-field name="BlockReason" label="@L["pricelists.Field.BlockReason"]" value="@Model.BlockReason" maxlength="500" hint="@L["pricelists.Field.BlockReason.Hint"]" full />
+            <mat-field name="Notes" kind="textarea" label="@L["pricelists.Field.Notes"]" value="@Model.Notes" maxlength="2000" rows="3" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pricelists.Action.Save"].Value" back="@PricelistsView.Credit(c.ContactId)" />
+</form>

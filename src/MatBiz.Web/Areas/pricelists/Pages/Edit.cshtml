@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.EditModel
+@using MatBiz.Domain
+@using MatBiz.Pricelists
+@using MatBiz.Pricelists.Business
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Name ?? L["pricelists.New.List"].Value;
+    ViewData["Title"] = title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = PricelistsModule.Pages;
+    var modes = new[] { PriceMode.Net, PriceMode.Gross }.Select(m => new Choice(m.ToString(), PricelistsView.Mode(m))).ToList();
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="pricelist">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["pricelists.Column.Name"]" value="@Model.Name" maxlength="200" required msg-required="@L["pricelists.Error.NameRequired"]" />
+            <mat-field name="Code" label="@L["pricelists.Column.Code"]" value="@Model.Code" maxlength="30" hint="@L["pricelists.Field.Code.Hint"]" required msg-required="@L["pricelists.Error.CodeRequired"]" />
+            @if (stored is { Lines: > 0 })
+            {
+                <input type="hidden" name="Currency" value="@stored.Currency" />
+                <input type="hidden" name="PriceMode" value="@stored.PriceMode" />
+                <p class="mat-muted mat-field--full" data-pricelist-fixed>@L["pricelists.Edit.Fixed", stored.Currency, PricelistsView.Mode(stored.PriceMode)]</p>
+            }
+            else
+            {
+                <mat-field name="Currency" kind="picker" label="@L["pricelists.Column.Currency"]" value="@Model.Currency" options="PlaceChoices.Currencies(Model.Currency)" />
+                <mat-field name="PriceMode" kind="select" label="@L["pricelists.Field.PriceMode"]" value="@Model.PriceMode" options="modes" />
+            }
+            <mat-field name="ValidFrom" kind="date" label="@L["pricelists.Field.ValidFrom"]" value="@DocumentFormat.Iso(Model.ValidFrom)" />
+            <mat-field name="ValidTo" kind="date" label="@L["pricelists.Field.ValidTo"]" value="@DocumentFormat.Iso(Model.ValidTo)" />
+            <mat-field name="DiscountPercent" label="@L["pricelists.Field.Discount"]" value="@Model.DiscountPercent" inputmode="decimal" maxlength="10" hint="@L["pricelists.Field.Discount.Hint"]" />
+            <mat-field name="IsActive" kind="switch" label="@L["pricelists.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" />
+            <mat-field name="Notes" kind="textarea" label="@L["pricelists.Field.Notes"]" value="@Model.Notes" maxlength="2000" rows="3" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["pricelists.Action.Save"].Value" back="@(stored is null ? PricelistsModule.Pages : PricelistsView.List(stored.Id))" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["pricelists.Delete.Confirm"]" />
+</form>

@@ -1,0 +1,61 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.ItemBinsModel
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head?.Record.Title ?? L["pricelists.Tab.Bins"].Value;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? PricelistsModule.BinsPage : "/items";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-card mat-card--flush" data-item-bins>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["pricelists.Tab.Bins"]</h2></div>
+    <div class="mat-card__body">
+        <mat-table caption="@L["pricelists.Tab.Bins"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["pricelists.Column.Location"]</th>
+                    <th scope="col">@L["pricelists.Column.Bin"]</th>
+                    @if (Model.CanWrite)
+                    {
+                        <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var place in Model.Places)
+                {
+                    <tr data-item-bin="@place.LocationId">
+                        <td class="mat-table__primary" data-label="@L["pricelists.Column.Location"]">@place.LocationName</td>
+                        <td data-label="@L["pricelists.Column.Bin"]">
+                            @if (place.BinCode is { } code)
+                            {
+                                <span class="mat-mono">@code</span>
+                                if (place.BinName is { } name)
+                                {
+                                    <span class="mat-muted">@name</span>
+                                }
+                            }
+                            else
+                            {
+                                <text>&ndash;</text>
+                            }
+                        </td>
+                        @if (Model.CanWrite)
+                        {
+                            <td class="mat-table__cell-actions">
+                                <div class="mat-table__actions">
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@PricelistsModule.Pages/ItemBin?item=@Model.Id&amp;location=@place.LocationId" aria-label="@L["pricelists.Action.EditOne", place.LocationName!]" data-tip="@L["pricelists.Action.EditOne", place.LocationName!]">@UiHtml.Icon("edit")</a>
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+</div>

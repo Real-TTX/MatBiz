@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.Bins.IndexModel
+@using MatBiz.Contracts.Pricelists
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pricelists.Bins.Title"].Value;
+    ViewData["PageSub"] = L["pricelists.Bins.Sub"].Value;
+    ViewData["ActiveHref"] = PricelistsModule.BinsPage;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<BinDto>("code", @<text>@if (Model.CanWrite) { <a href="@PricelistsView.Bin(item.Id)">@item.Code</a> } else { @item.Code }@if (!item.IsActive) { <text> </text><span class="mat-pill">@L["pricelists.State.Inactive"]</span> }</text>, mono: true),
+            BizTable.Column<BinDto>("name", @<text>@(item.Name ?? PricelistsView.None)</text>),
+            BizTable.Column<BinDto>("location", @<text>@item.LocationName</text>),
+            BizTable.Column<BinDto>("items", @<text>@item.Items</text>, keepLabel: true),
+        ]);
+}
+@if (Model.CanWrite && list.Result.Total > 0)
+{
+    @section TopActions {
+        <a class="mat-btn mat-btn--primary" href="@PricelistsView.Bin()" data-bin-new>@UiHtml.Icon("plus")<span>@L["pricelists.Bins.New"]</span></a>
+    }
+}
+<div class="mat-list" data-bins>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PricelistsModule.BinIcon, L["pricelists.Bins.Empty.Title"].Value, L["pricelists.Bins.Empty.Text"].Value, Model.CanWrite ? PricelistsView.Bin() : null, L["pricelists.Bins.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

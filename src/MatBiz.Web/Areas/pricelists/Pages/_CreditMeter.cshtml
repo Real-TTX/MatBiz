@@ -1,0 +1,8 @@
+@model MatBiz.Web.Areas.Pricelists.PricelistsView.Meter
+@* How much of a credit limit is used, as a bar with its share. *@
+<span class="mat-d-block" data-percent="@Model.Percent">
+    <span class="mat-small mat-nowrap">@Model.Percent&nbsp;%</span>
+    <span class="mat-meter mat-meter--sm mat-d-block" role="meter" aria-label="@L["pricelists.Column.Meter"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Model.Share" aria-valuetext="@Model.Percent %">
+        <span class="mat-meter__fill mat-d-block" data-value="@Model.Share" data-tone="@Model.Tone"></span>
+    </span>
+</span>

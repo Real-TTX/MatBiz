@@ -25,6 +25,9 @@ public sealed class CreditService
         _exposure = exposure;
     }
 
+    /// <summary>The limit of the settings, for a customer without one of its own; null for none.</summary>
+    public decimal? DefaultLimit => _scope.DefaultLimit;
+
     /// <summary>What the list of the credits offers (K-12).</summary>
     public Task<ListDefinitionDto> ListDefinitionAsync(CancellationToken ct = default) => Task.FromResult(CreditList.Spec.Describe(_scope.Actor.Language));
 

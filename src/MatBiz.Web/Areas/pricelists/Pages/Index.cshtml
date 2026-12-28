@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.IndexModel
+@using MatBiz.Contracts.Pricelists
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pricelists.Title"].Value;
+    ViewData["PageSub"] = L["pricelists.Sub"].Value;
+    ViewData["ActiveHref"] = PricelistsModule.Pages;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PriceListDto>("name", @<text><a href="@PricelistsView.List(item.Id)">@item.Name</a>@if (!item.AppliesToday) { <text> </text><span class="@PricelistsView.State(item).Css">@PricelistsView.State(item).Label</span> }</text>),
+            BizTable.Column<PriceListDto>("code", @<text>@item.Code</text>, mono: true, hideOnPhone: true),
+            BizTable.Column<PriceListDto>("period", @<text>@PricelistsView.Period(item.ValidFrom, item.ValidTo, Model.PageLanguage)</text>),
+            BizTable.Column<PriceListDto>("discount", @<text>@(item.DiscountPercent is { } percent ? DocumentFormat.PercentSign(percent, Model.PageLanguage) : PricelistsView.None)</text>, keepLabel: true),
+            BizTable.Column<PriceListDto>("lines", @<text>@item.Lines</text>, keepLabel: true),
+            BizTable.Column<PriceListDto>("assignments", @<text>@item.Assignments</text>, keepLabel: true),
+        ]);
+}
+@if (Model.CanWrite && list.Result.Total > 0)
+{
+    @section TopActions {
+        <a class="mat-btn mat-btn--secondary" href="/transfer/import?type=@PricelistNames.LinesTransfer" data-pricelists-import>@UiHtml.Icon("upload")<span>@L["pricelists.Action.Import"]</span></a>
+        <a class="mat-btn mat-btn--primary" href="@PricelistsModule.Pages/Edit" data-pricelist-new>@UiHtml.Icon("plus")<span>@L["pricelists.New.List"]</span></a>
+    }
+}
+<div class="mat-list" data-pricelists>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PricelistsModule.ListIcon, L["pricelists.Empty.Title"].Value, L["pricelists.Empty.Text"].Value, Model.CanWrite ? PricelistsModule.Pages + "/Edit" : null, L["pricelists.New.List"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

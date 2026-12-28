@@ -1,0 +1,88 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.ContactCreditModel
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@{
+    Layout = "_BizLayout";
+    var c = Model.Credit;
+    var language = Model.PageLanguage;
+    ViewData["Title"] = Model.Head?.Record.Title ?? c.ContactName;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? PricelistsModule.CreditPage : "/contacts?role=customer";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+@if (c.IsBlocked)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" data-credit-blocked>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body"><strong>@L["pricelists.State.Blocked"]</strong><p>@c.BlockReason</p></div>
+    </div>
+}
+@if (!c.IsComplete)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-credit-incomplete>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            @if (c.OpenItems is null)
+            {
+                <p>@L["pricelists.Credit.NoPayments"]</p>
+            }
+            @if (c.OpenOrders is null)
+            {
+                <p>@L["pricelists.Credit.NoSales"]</p>
+            }
+            @foreach (var other in c.OtherCurrencies)
+            {
+                <p data-currency="@other.Currency">@L["pricelists.Credit.Other", PricelistsView.Money((other.OpenItems ?? 0m) + (other.OpenOrders ?? 0m), other.Currency, language)]</p>
+            }
+        </div>
+    </div>
+}
+<div class="mat-stats" id="credit-figures">
+    <div class="mat-stat" data-figure="limit">
+        <span class="mat-stat__label">@L["pricelists.Column.Limit"]</span>
+        <span class="mat-stat__value mat-nowrap">@(c.Limit is null ? L["pricelists.Credit.Unlimited"].Value : PricelistsView.Money(c.Limit, c.Currency, language))</span>
+        @if (c.Limit is not null && c.CreditLimit is null)
+        {
+            <span class="mat-stat__delta mat-muted">@L["pricelists.Credit.FromSettings"]</span>
+        }
+    </div>
+    <div class="mat-stat" data-figure="items">
+        <span class="mat-stat__label">@L["pricelists.Credit.OpenItems"]</span>
+        <span class="mat-stat__value mat-nowrap">@(c.OpenItems is null ? L["pricelists.Credit.Unknown"].Value : PricelistsView.Money(c.OpenItems, c.Currency, language))</span>
+    </div>
+    <div class="mat-stat" data-figure="orders">
+        <span class="mat-stat__label">@L["pricelists.Credit.OpenOrders"]</span>
+        <span class="mat-stat__value mat-nowrap">@(c.OpenOrders is null ? L["pricelists.Credit.Unknown"].Value : PricelistsView.Money(c.OpenOrders, c.Currency, language))</span>
+    </div>
+    @if (c.Free is { } free)
+    {
+        <div class="mat-stat@(c.IsOver ? " mat-stat--danger" : null)" data-figure="free">
+            <span class="mat-stat__label">@L[c.IsOver ? "pricelists.Credit.OverBy" : "pricelists.Credit.Free"]</span>
+            <span class="mat-stat__value mat-nowrap">@PricelistsView.Money(Math.Abs(free), c.Currency, language)</span>
+        </div>
+    }
+</div>
+<div class="mat-card" data-credit-card>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["pricelists.Tab.Credit"]</h2>
+        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@PricelistsModule.Pages/CreditEdit?id=@c.ContactId" data-credit-edit>@L["pricelists.Action.Edit"]</a>
+    </div>
+    <div class="mat-card__body">
+        @if (PricelistsView.Used(c) is { } meter)
+        {
+            <partial name="_CreditMeter" model="meter" />
+        }
+        else
+        {
+            <p class="mat-muted">@L["pricelists.Credit.NoLimit"]</p>
+        }
+        @if (c.Notes is { } notes)
+        {
+            <p class="mat-mt-4">@notes</p>
+        }
+    </div>
+</div>

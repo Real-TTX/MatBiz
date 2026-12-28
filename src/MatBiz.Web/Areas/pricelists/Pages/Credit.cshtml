@@ -1,0 +1,42 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.CreditModel
+@using MatBiz.Contracts.Pricelists
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["pricelists.Credit.Title"].Value;
+    ViewData["PageSub"] = L["pricelists.Credit.Sub"].Value;
+    ViewData["ActiveHref"] = PricelistsModule.CreditPage;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<CreditStateDto>("name", @<a href="@PricelistsView.Credit(item.ContactId)">@item.ContactName</a>),
+            BizTable.Column<CreditStateDto>("limit", @<span class="mat-nowrap">@PricelistsView.Money(item.Limit, item.Currency, Model.PageLanguage)</span>, keepLabel: true),
+            BizTable.Column<CreditStateDto>("used", @<span class="mat-nowrap">@PricelistsView.Money(item.Used, item.Currency, Model.PageLanguage)</span>, keepLabel: true),
+            BizTable.Column<CreditStateDto>("meter", @<text>@if (PricelistsView.Used(item) is { } meter) { <partial name="_CreditMeter" model="meter" /> } else { <text>&ndash;</text> }</text>),
+            BizTable.Column<CreditStateDto>("status", @<text>@if (PricelistsView.State(item) is { } state) { <span class="@state.Css">@state.Label</span> } else { <text>&ndash;</text> }</text>),
+        ]);
+}
+@if (!Model.PaymentsOn)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-credit-unknown>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["pricelists.Credit.NoPayments"]</div>
+    </div>
+}
+<div class="mat-list" data-credits>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PricelistsModule.CreditIcon, L["pricelists.Credit.Empty.Title"].Value, L["pricelists.Credit.Empty.Text"].Value, Model.Has("contacts.read") ? "/contacts?role=customer" : null, L["pricelists.Credit.Empty.Action"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

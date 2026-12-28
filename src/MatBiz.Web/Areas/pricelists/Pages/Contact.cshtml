@@ -1,0 +1,83 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.ContactModel
+@using MatBiz.Contracts.Pricelists
+@using MatBiz.Domain
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+    var modes = new[] { PriceMode.Net, PriceMode.Gross }.Select(m => new Choice(m.ToString(), PricelistsView.Mode(m))).ToList();
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Lists.Count == 0 ? null : "mat-card--flush")" data-contact-lists>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["pricelists.Title"]</h2>
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@PricelistsModule.Pages/Assign?for=@Model.Id" data-contact-assign>@L["pricelists.Action.Assign"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Lists.Count == 0)
+        {
+            <p class="mat-muted">@L["pricelists.Contact.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["pricelists.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["pricelists.Column.List"]</th>
+                        <th scope="col">@L["pricelists.Column.For"]</th>
+                        <th scope="col">@L["pricelists.Column.Period"]</th>
+                        <th scope="col">@L["pricelists.Column.Status"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (list, assignment) in Model.Lists)
+                    {
+                        var state = PricelistsView.State(list);
+                        <tr data-contact-list="@list.Code">
+                            <td class="mat-table__primary" data-label="@L["pricelists.Column.List"]"><a href="@PricelistsView.List(list.Id)">@list.Name</a></td>
+                            <td data-label="@L["pricelists.Column.For"]">@(assignment.PriceGroupName is { } group ? L["pricelists.Contact.ByGroup", group] : L["pricelists.Kind.Contact"])</td>
+                            <td data-label="@L["pricelists.Column.Period"]">@PricelistsView.Period(list.ValidFrom, list.ValidTo, Model.PageLanguage)</td>
+                            <td data-label="@L["pricelists.Column.Status"]"><span class="@state.Css">@state.Label</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+</div>
+<form class="mat-form" method="get" action="@PricelistsModule.ContactPage" id="price-check" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["pricelists.Quote.Title"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="item" kind="picker" label="@L["pricelists.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ItemChoice"
+                       picker="@($"source-url={PricelistsModule.ContactPage}?handler=Items")" placeholder="@L["pricelists.Pick.Item"]" full />
+            <mat-field name="quantity" label="@L["pricelists.Field.Quantity"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" />
+            <mat-field name="mode" kind="select" label="@L["pricelists.Field.PriceMode"]" value="@Model.Mode" options="modes" />
+            @if (Model.Quote is { } quote)
+            {
+                <dl class="mat-kv mat-field--full" data-quote>
+                    <dt>@L["pricelists.Column.Price"]</dt>
+                    <dd data-quote-price><strong>@(quote.Price is { } price ? PricelistsView.Price(price, quote.Currency, Model.PageLanguage) : L["pricelists.Quote.None"].Value)</strong></dd>
+                    <dt>@L["pricelists.Quote.Source"]</dt>
+                    <dd data-quote-source>@(quote.Label ?? (quote.Price is null ? PricelistsView.None : L["pricelists.Quote.Item"].Value))</dd>
+                    @if (quote.PriceListId is not null && quote.ItemPrice is { } own)
+                    {
+                        <dt>@L["pricelists.Quote.Item"]</dt>
+                        <dd>@PricelistsView.Price(own, quote.Currency, Model.PageLanguage)</dd>
+                    }
+                </dl>
+            }
+        </div>
+        <div class="mat-card__foot"><button type="submit" class="mat-btn mat-btn--secondary" data-quote-ask>@L["pricelists.Quote.Ask"]</button></div>
+    </div>
+</form>

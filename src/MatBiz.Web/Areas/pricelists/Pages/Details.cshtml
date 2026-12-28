@@ -1,0 +1,137 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.DetailsModel
+@using MatBiz.Contracts.Pricelists
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    var list = Model.List;
+    var state = PricelistsView.State(list);
+    ViewData["Title"] = list.Name;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", list.Code, PricelistsView.Mode(list.PriceMode), list.Currency);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (list.Name, null) };
+    ViewData["ActiveHref"] = PricelistsModule.Pages;
+}
+@if (Model.CanWrite)
+{
+    @section TopActions {
+        <a class="mat-btn mat-btn--secondary" href="@PricelistsModule.Pages/Copy?id=@list.Id" data-pricelist-copy>@UiHtml.Icon("copy")<span>@L["pricelists.Action.Copy"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@PricelistsModule.Pages/Edit?id=@list.Id" data-pricelist-edit>@UiHtml.Icon("edit")<span>@L["pricelists.Action.Edit"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+<div class="mat-card">
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["pricelists.Column.Status"]</dt>
+            <dd><span class="@state.Css" data-pricelist-state>@state.Label</span></dd>
+            <dt>@L["pricelists.Column.Period"]</dt>
+            <dd>@PricelistsView.Period(list.ValidFrom, list.ValidTo, Model.PageLanguage)</dd>
+            @if (list.DiscountPercent is { } percent)
+            {
+                <dt>@L["pricelists.Column.Discount"]</dt>
+                <dd>@L["pricelists.Details.Discount", DocumentFormat.PercentSign(percent, Model.PageLanguage)]</dd>
+            }
+            @if (list.Notes is { } notes)
+            {
+                <dt>@L["pricelists.Field.Notes"]</dt>
+                <dd>@notes</dd>
+            }
+        </dl>
+    </div>
+</div>
+@if (Model.Tab == DetailsModel.ForTab)
+{
+    <div class="mat-card @(Model.Assignments.Count == 0 ? null : "mat-card--flush")" data-pricelist-assignments>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["pricelists.Tab.For"]</h2>
+            @if (Model.CanWrite)
+            {
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@PricelistsModule.Pages/Assign?list=@list.Id" data-pricelist-assign>@L["pricelists.Action.Assign"]</a>
+            }
+        </div>
+        <div class="mat-card__body">
+            @if (Model.Assignments.Count == 0)
+            {
+                <p class="mat-muted">@L["pricelists.Assignments.Empty"]</p>
+            }
+            else
+            {
+                <mat-table caption="@L["pricelists.Tab.For"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["pricelists.Column.For"]</th>
+                            <th scope="col">@L["pricelists.Column.Kind"]</th>
+                            <th scope="col" class="mat-num">@L["pricelists.Column.Rank"]</th>
+                            @if (Model.CanWrite)
+                            {
+                                <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.Assignments)
+                        {
+                            var who = a.ContactName ?? a.PriceGroupName;
+                            <tr data-assignment="@a.Id">
+                                <td class="mat-table__primary" data-label="@L["pricelists.Column.For"]">@if (a.ContactId is { } contact && Model.Has("contacts.read")) { <a href="@PricelistsView.Contact(contact)">@who</a> } else { @who }</td>
+                                <td data-label="@L["pricelists.Column.Kind"]">@L[a.ContactId is null ? "pricelists.Kind.Group" : "pricelists.Kind.Contact"]</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["pricelists.Column.Rank"]">@a.Rank</td>
+                                @if (Model.CanWrite)
+                                {
+                                    <td class="mat-table__cell-actions">
+                                        <div class="mat-table__actions">
+                                            <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@PricelistsModule.Pages/Assign?list=@list.Id&amp;id=@a.Id" aria-label="@L["pricelists.Action.EditOne", who!]" data-tip="@L["pricelists.Action.EditOne", who!]">@UiHtml.Icon("edit")</a>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            }
+        </div>
+    </div>
+}
+else
+{
+    var lines = Model.Lines!;
+    var table = BizTable.Of(
+        lines,
+        [
+            BizTable.Column<PriceListLineDto>("item", @<text>@if (Model.CanWrite) { <a href="@PricelistsView.Line(list.Id, item.Id)">@item.ItemName</a> } else { @item.ItemName }</text>),
+            BizTable.Column<PriceListLineDto>("number", @<text>@item.ItemNumber</text>, mono: true),
+            BizTable.Column<PriceListLineDto>("from", @<span class="mat-nowrap">@DocumentFormat.QuantityUnit(item.MinQuantity, item.Unit, Model.PageLanguage)</span>, keepLabel: true),
+            BizTable.Column<PriceListLineDto>("price", @<span class="mat-nowrap">@PricelistsView.Price(item.Price, item.Currency, Model.PageLanguage)</span>),
+        ]);
+    <div class="mat-list" data-pricelist-lines>
+        @if (Model.CanWrite && lines.Result.Total > 0)
+        {
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a class="mat-btn mat-btn--primary" href="@PricelistsView.Line(list.Id)" data-pricelist-line-new>@UiHtml.Icon("plus")<span>@L["pricelists.Lines.New"]</span></a>
+                @if (Model.ExportHref is { } export)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@export" download data-pricelist-export>@UiHtml.Icon("download")<span>@L["pricelists.Action.Export"]</span></a>
+                }
+            </div>
+        }
+        else if (Model.ExportHref is { } only && lines.Result.Total > 0)
+        {
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a class="mat-btn mat-btn--secondary" href="@only" download data-pricelist-export>@UiHtml.Icon("download")<span>@L["pricelists.Action.Export"]</span></a>
+            </div>
+        }
+        <partial name="_MatToolbar" model="lines.Toolbar" />
+        @if (lines.Result.Items.Count == 0)
+        {
+            <partial name="_MatEmpty" model="@lines.Empty(PricelistsModule.ListIcon, L["pricelists.Lines.Empty.Title"].Value, L[list.DiscountPercent is null ? "pricelists.Lines.Empty.Text" : "pricelists.Lines.Empty.Discount"].Value, Model.CanWrite ? PricelistsView.Line(list.Id) : null, L["pricelists.Lines.New"].Value)" />
+        }
+        else
+        {
+            <partial name="_BizTable" model="table" />
+        }
+        <partial name="_MatPager" model="lines.Pager" />
+    </div>
+}

@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.AssignModel
+@using MatBiz.Pricelists
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored is null ? L["pricelists.Action.Assign"].Value : stored.ContactName ?? stored.PriceGroupName!;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.List?.Name ?? Model.Customer?.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (Model.List?.Name ?? Model.Customer?.Name ?? title, Model.Back), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = PricelistsModule.Pages;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-list="@Model.ListId" asp-route-id="@Model.Id" asp-route-for="@Model.For" novalidate id="pricelist-assign">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="for" value="@Model.For" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.For is null)
+            {
+                <input type="hidden" name="list" value="@Model.ListId" />
+                @if (stored is null)
+                {
+                    <mat-field name="ContactId" kind="picker" label="@L["pricelists.Kind.Contact"]" value="@Model.ContactId?.ToString("D")" options="Model.CustomerChoice" clearable
+                               picker="@($"source-url={PricelistsModule.Pages}/Assign?handler=Customers")" placeholder="@L["pricelists.Pick.Customer"]" full />
+                    <mat-field name="PriceGroup" kind="select" label="@L["pricelists.Field.OrGroup"]" value="@(Model.PriceGroup ?? string.Empty)" options="Model.Groups" hint="@L["pricelists.Assign.Hint"]" full />
+                }
+            }
+            else
+            {
+                <mat-field name="list" kind="select" label="@L["pricelists.Column.List"]" value="@(Model.ListId?.ToString("D") ?? string.Empty)" options="Model.Lists" required full />
+            }
+            <mat-field name="Rank" label="@L["pricelists.Column.Rank"]" value="@Model.Rank" inputmode="numeric" maxlength="3" hint="@L["pricelists.Field.Rank.Hint"]" />
+        </div>
+    </div>
+    <mat-buttons save="@L["pricelists.Action.Save"].Value" back="@Model.Back" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["pricelists.Assignments.DeleteConfirm"]" />
+</form>

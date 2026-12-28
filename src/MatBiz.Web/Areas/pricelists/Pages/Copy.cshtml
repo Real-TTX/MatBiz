@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.CopyModel
+@using MatBiz.Pricelists
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var title = L["pricelists.Action.Copy"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["pricelists.Copy.Sub", Model.List.Name, Model.List.Lines].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (Model.List.Name, PricelistsView.List(Model.List.Id)), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = PricelistsModule.Pages;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="pricelist-copy">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["pricelists.Column.Name"]" value="@Model.Name" maxlength="200" required msg-required="@L["pricelists.Error.NameRequired"]" />
+            <mat-field name="Code" label="@L["pricelists.Column.Code"]" value="@Model.Code" maxlength="30" required msg-required="@L["pricelists.Error.CodeRequired"]" />
+            <mat-field name="Percent" label="@L["pricelists.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="10" hint="@L["pricelists.Field.Percent.Hint"]" full />
+            <mat-field name="ValidFrom" kind="date" label="@L["pricelists.Field.ValidFrom"]" value="@DocumentFormat.Iso(Model.ValidFrom)" />
+            <mat-field name="ValidTo" kind="date" label="@L["pricelists.Field.ValidTo"]" value="@DocumentFormat.Iso(Model.ValidTo)" />
+        </div>
+    </div>
+    <mat-buttons save="@title" back="@PricelistsView.List(Model.List.Id)" />
+</form>

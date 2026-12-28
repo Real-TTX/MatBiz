@@ -1,0 +1,48 @@
+@page
+@model MatBiz.Web.Areas.Pricelists.Pages.ItemModel
+@using MatBiz.Web.Areas.Pricelists
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/items";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card @(Model.Lines.Count == 0 ? null : "mat-card--flush")" data-item-lists>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["pricelists.Title"]</h2></div>
+    <div class="mat-card__body">
+        @if (Model.Lines.Count == 0)
+        {
+            <p class="mat-muted">@L["pricelists.Item.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["pricelists.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["pricelists.Column.List"]</th>
+                        <th scope="col" class="mat-num">@L["pricelists.Column.MinQuantity"]</th>
+                        <th scope="col" class="mat-num">@L["pricelists.Column.Price"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Model.Lines)
+                    {
+                        <tr data-item-line="@line.PriceListCode">
+                            <td class="mat-table__primary" data-label="@L["pricelists.Column.List"]">
+                                <a href="@(Model.CanWrite ? PricelistsView.Line(line.PriceListId, line.Id) : PricelistsView.List(line.PriceListId))">@line.PriceListName</a>
+                                @if (!line.AppliesToday)
+                                {
+                                    <span class="mat-pill mat-pill--warn">@L["pricelists.State.NotToday"]</span>
+                                }
+                            </td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["pricelists.Column.MinQuantity"]">@DocumentFormat.QuantityUnit(line.MinQuantity, line.Unit, Model.PageLanguage)</td>
+                            <td class="mat-num mat-nowrap" data-label="@L["pricelists.Column.Price"]">@PricelistsView.Price(line.Price, line.Currency, Model.PageLanguage) <span class="mat-muted">@PricelistsView.Mode(line.PriceMode)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+</div>
