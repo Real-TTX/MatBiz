@@ -142,7 +142,7 @@ Schema `site`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Auftrag, Position u
 
 ## Umsetzung
 
-Modul `site` (Contracts 0.74.0, Domain 0.44.0), Seiten unter `/site`, API unter `/api/apps/v1/site` (`docs/API.md`, Abschnitt `site`), Ablauf `tests/e2e/flows/88-site.mjs`.
+Modul `site` (Contracts 0.78.0, Domain 0.44.0), Seiten unter `/site`, API unter `/api/apps/v1/site` (`docs/API.md`, Abschnitt `site`), Ablauf `tests/e2e/flows/88-site.mjs`.
 
 ### Wie abgerechnet wird
 
