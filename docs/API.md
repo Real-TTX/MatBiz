@@ -871,6 +871,29 @@ Unter `/api/apps/v1/rental` (Modul `rental`; ist es aus, antwortet jeder Weg `40
 - Kommt etwas früher zurück, zählt die vereinbarte Zeit, außer `chargeUntil` nennt einen früheren Tag. Kommt es später, zählt jeder Tag. Vor einem schon berechneten Tag endet keine Position: `422 billed_beyond`.
 - `billings` und `invoiceId` stehen nur für den in der Antwort, der Rechnungen lesen darf.
 
+### `accounting` (Buchhaltung, E-11)
+
+Unter `/api/apps/v1/accounting` (Modul `accounting`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `accounting.read`, `.book` (buchen, stornieren, „Nicht gebucht“ erledigen), `.manage` (Einrichtung, Konten, Steuerkonten), `.close` (Monate abschließen), `.export` (Dateien unter `transfer/exports`).
+
+| Weg | Was |
+|---|---|
+| `GET/PUT books` | wie die Bücher geführt werden: `chart` (`Skr03`, `Skr04`, `None`), `bookFrom`, `autoPost`, `closedUntil`, `unposted` |
+| `GET/POST accounts`, `GET/PUT/DELETE accounts/{id}` | Konten; Liste (K-12) mit `type`, `state`, `q`, `sort`. Auf einem bebuchten Konto ändern sich nur Name und Status (`account_used`) |
+| `GET rules`, `GET/PUT rules/{key}` | das Konto je Steuer; `key` ist zum Beispiel `SaleTax~taxable~19` |
+| `GET/POST entries`, `GET entries/{id}` | Journal (K-12) mit `period`, `source`, `q`, `sort`; eine Buchung von Hand darf ihre `id` wählen und mit `unpostedId` etwas aus „Nicht gebucht“ erledigen |
+| `POST entries/{id}/reverse` | die Gegenbuchung; eine Buchung lässt sich weder ändern noch löschen |
+| `GET unposted`, `GET unposted/{id}` | was nicht gebucht ist; `state` (`Open`, `Booked`, `Dismissed`), `code` und `key` nennen den Grund |
+| `POST unposted/{id}/retry`, `POST unposted/retry` | noch einmal versuchen: `{ booked, left }` |
+| `POST unposted/{id}/dismiss`, `…/reopen` | nicht buchen (`note` ist Pflicht), wieder öffnen |
+| `GET periods?year=`, `POST periods/{year}/{month}/close` | Monate und ihr Stand (`Closed`, `Ready`, `Running`, `Waiting`, `NotLocked`, `Unposted`); abschließen gilt für immer |
+| `GET reports/balances`, `reports/vat`, `reports/result` | `from`, `to`: Summen und Salden, Umsatzsteuer, Ergebnis |
+| `GET reports/ledger` | dazu `account` (die Id): Kontoblatt mit laufendem Saldo; `count` nennt alle Zeilen, auch wenn `lines` gekürzt ist |
+
+- Beträge einer Zeile stehen in `debit` oder `credit`, nie in beiden und nie unter null; beide Seiten einer Buchung sind gleich (`not_balanced`, `both_sides`, `negative`, `too_few_lines`, `no_amount`, `too_fine`).
+- `entryDate` ist der Tag im Journal, `taxDay` der Tag, an dem die Steuer zählt. Liegt der Beleg in einem abgeschlossenen Monat, steht die Buchung am ersten offenen Tag, und ihr Text nennt den Belegtag.
+- Fehler der Bücher: `not_set_up`, `books_closed`, `before_start`, `date_future`, `account_unknown`, `account_closed`, `already_reversed`, `is_reversal`, `unposted_settled`, `by_hand`, `period_running`, `period_order`, `period_not_locked`, `unposted_open`.
+- Ereignisse: `accounting.entry.posted` und `accounting.period.closed`, beide nur mit `accounting.read`. Neu im Einkauf: `purchasing.payment.recorded`, die Buchung an einer Eingangsrechnung.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
