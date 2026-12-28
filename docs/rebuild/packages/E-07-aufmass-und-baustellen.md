@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-06, V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-07 · Aufmaß & Baustellen
@@ -114,17 +114,17 @@ Schema `site`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Auftrag, Position u
 
 ## Fertig, wenn
 
-- [ ] `MeasureExpressionTests` (Domain): „3 × 4,20 × 2,50“ = 31,5; Klammern, Dezimalkomma; Division durch null und fremde Zeichen als Fehler.
-- [ ] `ProgressBillingTests` (Domain, als Tabelle): erste und zweite Abschlagsrechnung, zwei Steuersätze, Einbehalt, Mehrmenge in
+- [x] `MeasureExpressionTests` (Domain): „3 × 4,20 × 2,50“ = 31,5; Klammern, Dezimalkomma; Division durch null und fremde Zeichen als Fehler.
+- [x] `ProgressBillingTests` (Domain, als Tabelle): erste und zweite Abschlagsrechnung, zwei Steuersätze, Einbehalt, Mehrmenge in
       der Schlussrechnung, Stand unter dem Berechneten; `SiteTests.Measured_quantities_add_up_and_only_final_sheets_count`.
-- [ ] `SiteBillingTests.A_second_progress_invoice_bills_only_what_is_new` (danach stimmt `OpenQuantitiesAsync` des Auftrags),
+- [x] `SiteBillingTests.A_second_progress_invoice_bills_only_what_is_new` (danach stimmt `OpenQuantitiesAsync` des Auftrags),
       `…The_final_invoice_bills_the_rest_and_lists_every_earlier_invoice_and_the_retention`, `…A_final_invoice_needs_the_acceptance`.
-- [ ] `SiteBillingTests.A_cancelled_progress_invoice_counts_no_more`; `SiteApiTests`: `409` bei alter `revision`, `403` ohne Recht,
+- [x] `SiteBillingTests.A_cancelled_progress_invoice_counts_no_more`; `SiteApiTests`: `409` bei alter `revision`, `403` ohne Recht,
       `404 module_off`; ein abgeschlossenes Aufmaß ändert sich nicht.
-- [ ] `SiteTaxTests.A_site_for_a_builder_proposes_reverse_charge`, `…A_private_customer_gets_the_labour_block`; Modul aus: Daten bleiben.
-- [ ] Ende zu Ende im Rahmen aus F-06: Auftrag bestätigen, Baustelle anlegen, Aufmaß abschließen, erste Abschlagsrechnung ausstellen,
+- [x] `SiteTaxTests.A_site_for_a_builder_proposes_reverse_charge`, `…A_private_customer_gets_the_labour_block`; Modul aus: Daten bleiben.
+- [x] Ende zu Ende im Rahmen aus F-06: Auftrag bestätigen, Baustelle anlegen, Aufmaß abschließen, erste Abschlagsrechnung ausstellen,
       die zweite berechnet nur das Neue, Abnahme, Schlussrechnung; das PDF zeigt Aufstellung und Einbehalt; Aufmaß bei 390 px.
-- [ ] Texte deutsch und englisch, Vertragstest aktualisiert, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Vertragstest aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -187,3 +187,11 @@ Modul `site` (Contracts 0.74.0, Domain 0.44.0), Seiten unter `/site`, API unter 
 ### Für den Steuerberater (S-04)
 
 Form der Schlussrechnung („Zuwachs“ statt Abzugsblock), Leistungszeitraum einer Abschlagsrechnung, Einbehalt und § 17 UStG, Text zu den Lohnkosten, ob Aufmaße als Nachweis zur Rechnung aufzubewahren sind.
+
+### Geprüft
+
+- `MatBiz.slnx` baut ohne Warnung. `MatBiz.Domain.Tests` vollständig (3149).
+- Tests des Moduls, `DocumentTogetherTests`, Vertrag, Ereignisse, Katalog, Türen, Architektur, Migration, Module, Texte, Belege. Nicht gelaufen: die ganze Suite, `MatBiz.Rendering.Tests`.
+- Ablauf `88-site` in 1360 und 390 px, Bilder neben Projekten, Kunden und Belegen angesehen.
+- Vertragsdateien: nur Ergänzungen.
+- Der Änderungsstrom des Kerns nennt jeden Beleg mit seiner bloßen Kennung (`kernel.document`), auch wer keine Rechnungen sieht. Das gab es schon vor diesem Paket; das Modul selbst nennt nichts.
