@@ -36,7 +36,7 @@ public sealed class PricelistsApiTests(PaymentsFactory app)
 
         using (var twice = await client.PostJsonAsync($"{ListApi}lists/{list.Id}/lines", new PriceListLineInput { ItemId = item, Price = 7m }))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, twice.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, twice.StatusCode);
             Assert.Contains("price_exists", await twice.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
 

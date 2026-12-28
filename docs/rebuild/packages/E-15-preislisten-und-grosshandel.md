@@ -138,3 +138,38 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
   nicht als Dimension von Bestand und Journal kennt, bleibt es bei der Zuordnung. Ist `stock` aus, ist `pricelists.bins` weg.
 - Ein Listenpreis wird als Momentaufnahme in die Position kopiert (ARCHITECTURE 5.2); eine spätere Änderung der Liste ändert keinen
   Beleg. Die Auslastung wird beim Prüfen gerechnet, nicht gespeichert; `pricelists.credit.exceeded` erscheint je Auftrag einmal.
+
+## Umsetzung (28.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Pricelists`, Menü „Preislisten“, „Kreditlimits“, „Lagerplätze“ im Bereich „Verkauf“. Rechte: `pricelists.read` (Betrachter), `pricelists.bins` (Mitarbeiter),
+  `pricelists.write`, `pricelists.credit`, `pricelists.overrideLimit`, `pricelists.export` (Leitung). Die Rolle „Prüfer“ bekommt nichts davon.
+- **Preisquelle:** Es zählt der Tag des Belegs, nicht heute, und die Währung des Belegs: Eine Liste in anderer Währung wird nicht umgerechnet und nicht gefragt. Netto und brutto rechnet
+  `ITaxProfiles` mit dem Satz am Leistungstag um, beim Kleinunternehmer sind beide gleich. Kontakt vor Gruppe, dann Rang, dann Kürzel; hat eine Liste nichts für den Artikel, ist die nächste dran.
+  Ein Preis einer Liste gilt nur im Verkauf. Der Name der Liste steht an der Position nur für Leute mit `pricelists.read`, sonst „Vereinbarter Preis“.
+- **Rabatt der Liste** geht auf den eigenen Preis des Artikels, also nur bei Listen in der Währung der Firma (`discount_currency`).
+- **Eine Liste mit Preisen** behält Währung und Preisart (`list_has_prices`): Ihre Preise wurden dafür getippt. Die Kopie bringt Preise und Rabatt mit, nicht die Zuordnungen.
+- **Auslastung:** offene Posten samt Gutschriften, dazu Rechnungen, von denen `payments` noch nichts weiß, und von Aufträgen, was keine Rechnung hat. Ein Entwurf einer Rechnung zieht nichts ab,
+  ein stornierter Auftrag zählt nicht, von einem abgeschlossenen nur das Gelieferte ohne Rechnung. Gelesen wird als System, damit die Prüfung für jeden dasselbe sagt; Beträge und Sperrgrund
+  sieht nur, wer `pricelists.credit` hat.
+- **Unbekannt ist nicht 0:** Ohne `payments` sind die offenen Posten `null`, ohne `sales` die Aufträge; andere Währungen stehen für sich. Seite, API und Auftrag sagen es (`credit_unknown`).
+  Als Sperre wirkt es nur, wenn der Auftrag selbst in einer anderen Währung als das Limit ist.
+- **Bestätigen** prüft noch einmal in der Transaktion des Belegs unter der Sperre der Kreditkonten, immer als letzte Sperre: Von zwei gleichzeitigen Aufträgen sieht der zweite den ersten.
+  Ein bestätigter Auftrag lässt sich nicht mehr ändern, er kann also nicht nachträglich über das Limit wachsen.
+- **Trotzdem bestätigt:** Die Ausnahme steht im Verlauf des Auftrags (`CreditException`, mit Person), das Ereignis `pricelists.credit.exceeded` kommt je Auftrag einmal, auch im Modus `warn`.
+- **`off`** prüft das Limit nicht; eine Liefersperre bleibt dann ein Hinweis.
+
+### Abweichungen vom Paket
+
+- `IPriceSource` fragt heute zusätzlich nach Preisgruppe, Leistungstag und Richtung; `PriceRequest` heißt `ContactId`/`ItemId`. Listen folgen `ListRequest` (K-12) statt eigener Query-Klassen.
+  `QuoteAsync` liegt in `PriceQuoteService`, damit `PriceListService` die Preisfindung nicht braucht.
+- Features heißen `pricelists.lists`, `pricelists.creditLimit`, `pricelists.bins`: Ein Feature darf nicht wie sein Modul heißen. Symbol `table` statt `tags` (gibt es im Satz nicht).
+- `Uses` nennt auch `invoicing`. `CreditAccount.IsUnlimited` ist neu: Sonst ließe sich ein Kunde vom Limit für alle nicht ausnehmen.
+- Weitere Seiten: `Assign`, `Copy`, `Contact`, `ContactCredit`, `CreditEdit`, `Item`, `ItemBins`, `ItemBin`, `Bins/Edit`, weil in Tabellen nichts bearbeitet wird (LIST-01).
+- API zusätzlich: `GET lists/{id}/assignments`, `GET contacts/{id}/lists`, `GET bins/{id}`, `GET items/{id}/bins`.
+
+### Grenzen
+
+- Geprüft wird nur der Auftrag. Eine Rechnung oder ein Lieferschein ohne Auftrag hält nichts an; die Rechnung zählt danach zu den offenen Posten.
+- Aufträge, die MatBiz selbst anlegt und bestätigt (System), hält auch `block` nicht an; sie stehen als Ausnahme im Verlauf.
+- Serviceaufträge (E-09) rechnen ihren Preis direkt mit dem Artikel und kennen keine Preisquelle: Eine Kundenliste gilt dort nicht.
+- Kein Bestand je Lagerplatz, und der Platz steht nicht auf dem Lieferschein (eigene Pakete).
