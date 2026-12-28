@@ -204,6 +204,33 @@ public sealed class PaperReceiptTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_shared_MatPaper_with_a_new_address_brings_no_invoice_of_the_other_company()
+    {
+        await using var paper = await FakePaper.StartAsync();
+        var (company, admin) = await app.PaperCompanyAsync();
+        var (_, otherAdmin) = await app.PaperCompanyAsync();
+        await app.ConnectPaperAsync(admin, paper);
+        await app.ConnectPaperAsync(otherAdmin, paper);
+        await app.InvoiceAsync(admin);
+        await app.InvoiceAsync(admin);
+        await app.WorkAsync(company);
+        paper.Documents.ForEach(d => d.IsReviewed = true);
+        Assert.Equal(2, paper.Documents.Count);
+
+        // both enter the new one; what was filed says the old one
+        var moved = paper.Address.Replace("127.0.0.1", "localhost", StringComparison.Ordinal);
+        await app.ConnectPaperAsync(admin, moved, FakePaper.Key);
+        await app.ConnectPaperAsync(otherAdmin, moved, FakePaper.Key);
+        Assert.Equal((0, 0), (await app.PullAsync(otherAdmin)) is var r ? (r.Found, r.Added) : default);
+
+        // only number and hash together say so: a number of one with the file of the other is another document
+        var (first, second) = (paper.Documents[0], paper.Documents[1]);
+        paper.Documents.Clear();
+        paper.Put("Unter der Nummer der zweiten", first.Content, id: second.Id);
+        Assert.Equal((1, 1), (await app.PullAsync(otherAdmin)) is var swapped ? (swapped.Found, swapped.Added) : default);
+    }
+
+    [DatabaseFact]
     public async Task A_document_MatPaper_is_about_to_read_waits_for_the_next_run_and_is_not_gone()
     {
         await using var paper = await FakePaper.StartAsync();

@@ -13,6 +13,7 @@ using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
@@ -22,8 +23,8 @@ using Npgsql;
 namespace MatBiz.Kernel.Archive;
 
 /// <summary>
-/// Which companies fetch right now, for the process: a second click does not do the work twice. And which documents failed in their last run: they come last in the next one,
-/// so that files that always fail never keep the newer ones out.
+/// Which companies fetch right now, for the process: a second click does not do the work twice. And which documents failed, the one that waits longest first: they come last in
+/// the next run, in this order, so that files that always fail keep neither the newer ones out nor those that failed once.
 /// </summary>
 internal sealed class PaperPulls
 {
@@ -33,11 +34,11 @@ internal sealed class PaperPulls
 
     public void End(long companyId) => _running.TryRemove(companyId, out _);
 
-    private readonly ConcurrentDictionary<long, IReadOnlySet<long>> _failed = new();
+    private readonly ConcurrentDictionary<long, IReadOnlyList<long>> _failed = new();
 
-    public IReadOnlySet<long> Failed(long companyId) => _failed.GetValueOrDefault(companyId) ?? new HashSet<long>();
+    public IReadOnlyList<long> Failed(long companyId) => _failed.GetValueOrDefault(companyId) ?? [];
 
-    public void Remember(long companyId, IReadOnlySet<long> failed) => _failed[companyId] = failed;
+    public void Remember(long companyId, IReadOnlyList<long> failed) => _failed[companyId] = failed;
 }
 
 /// <summary>
@@ -244,13 +245,13 @@ public sealed class PaperReceiptService
     }
 
     /// <summary>
-    /// Fetches when the time the company chose has passed since the last run; after a run that did not come to its end an hour is enough, so that a short outage does not cost
-    /// a week. True when it ran.
+    /// Fetches when the time the company chose has passed since the last run; after a run that did not come to its end, or in which a file failed for the first time as if
+    /// MatPaper were away, an hour is enough, so that a short outage does not cost a week. True when it ran.
     /// </summary>
     internal async Task<bool> PullIfDueAsync(CancellationToken ct = default)
     {
         if (await _connection.BindingAsync(ct) is not { PullHours: > 0, PullTag: not null } binding
-            || (await LastAsync(ct) is { } last && last.At.AddHours(last.Complete ? binding.PullHours : Math.Min(binding.PullHours, 1)) > _host.Clock.GetUtcNow()))
+            || (await LastAsync(ct) is { } last && last.At.AddHours(last.Complete && !last.Again ? binding.PullHours : Math.Min(binding.PullHours, 1)) > _host.Clock.GetUtcNow()))
         {
             return false;
         }
@@ -305,16 +306,19 @@ public sealed class PaperReceiptService
         var problems = new List<string>();
         var (added, changed, gone) = (0, 0, 0);
         var failedBefore = _pulls.Failed(companyId);
-        var failed = new HashSet<long>();
+        var places = failedBefore.Select((id, place) => (id, place)).ToDictionary(p => p.id, p => p.place);
+        var asked = new HashSet<long>();
+        var failed = new List<long>();
+        var isAgain = false;
         var patience = new PaperPatience(_host.Clock);
 
         // one MatPaper has not read yet has neither hash nor facts: the next run takes it, and it is marked all the same
-        foreach (var document in documents.Where(d => !d.IsUnread).OrderBy(d => failedBefore.Contains(d.Id)))
+        foreach (var document in documents.Where(d => !d.IsUnread).OrderBy(d => places.GetValueOrDefault(d.Id, -1)))
         {
             if (patience.IsOver)
             {
-                failed.UnionWith(failedBefore);
-                _pulls.Remember(companyId, failed);
+                // what was not asked for this time goes before what failed just now
+                _pulls.Remember(companyId, [.. failedBefore.Where(id => !asked.Contains(id)), .. failed]);
                 return result with
                 {
                     Found = documents.Count, Added = added, Changed = changed, Complete = false, Problems = [.. Shortened(problems), Text.In(_host.Actor.Language, "archive.Pull.Stopped")],
@@ -327,6 +331,7 @@ public sealed class PaperReceiptService
                 return result with { Found = documents.Count, Added = added, Changed = changed, Complete = false, Problems = [Text.In(_host.Actor.Language, "archive.Error.ConnectionChanged")] };
             }
 
+            asked.Add(document.Id);
             try
             {
                 switch (await TakeInAsync(target, document, known.GetValueOrDefault(document.Id), patience, ct))
@@ -340,6 +345,7 @@ public sealed class PaperReceiptService
             {
                 patience.Failed(ex.Problem);
                 failed.Add(document.Id);
+                isAgain |= PaperPatience.IsAway(ex.Problem) && !places.ContainsKey(document.Id);
                 problems.Add(Problem(document, PaperSentences.Of(_host.Actor.Language, PaperConnectionService.KeyOf(ex.Problem), ex.Words)!));
             }
             catch (BizConflictException)
@@ -363,7 +369,7 @@ public sealed class PaperReceiptService
             gone += await MarkGoneAsync(receipt.Id, ct) ? 1 : 0;
         }
 
-        return result with { Found = documents.Count, Added = added, Changed = changed, Gone = gone, Problems = Shortened(problems) };
+        return result with { Found = documents.Count, Added = added, Changed = changed, Gone = gone, Again = isAgain, Problems = Shortened(problems) };
     }
 
     private List<string> Shortened(List<string> problems) =>
@@ -378,7 +384,8 @@ public sealed class PaperReceiptService
 
     /// <summary>
     /// Which of the documents are ours: filed by a job of any company of this MatBiz (its number, or the hash noted before the file was sent), or the stored file of a document
-    /// of this company. The files of other companies do not count: an invoice one of them issued to this company is a receipt here.
+    /// of this company. The files of other companies do not count: an invoice one of them issued to this company is a receipt here. A job sent to another address counts when its
+    /// company is connected to this one now (the MatPaper got a new address) and both number and hash are the same: MatPapers of their own give out the same numbers.
     /// </summary>
     private async Task<HashSet<long>> OwnAsync(PaperTarget target, List<PaperDocument> documents, CancellationToken ct)
     {
@@ -389,22 +396,28 @@ public sealed class PaperReceiptService
             var hashes = part.Select(d => d.ContentHash).OfType<string>().Distinct().ToArray();
 
             // companies may share a MatPaper and its tag: one look across them, only at what went to this MatPaper, and only its numbers and hashes come back
+            const string sql = """
+                SELECT j."RemoteId", j."ContentHash", j."Server" = {0} AS "IsHere" FROM "<schema>"."ArchiveJob" j
+                WHERE (j."Server" = {0} AND (j."RemoteId" = ANY({1}) OR j."ContentHash" = ANY({2})))
+                   OR (j."RemoteId" = ANY({1}) AND j."ContentHash" = ANY({2}) AND EXISTS (SELECT 1 FROM "<schema>"."Setting" s
+                       WHERE s."CompanyId" = j."CompanyId" AND s."ModuleId" = {3} AND s."Key" = {4} AND s."Value" = {0}))
+                """;
 #pragma warning disable EF1003 // the schema is the host's fixed layout (BizDataOptions), never input; the values go as parameters
             var filed = await _db.Database
-                .SqlQueryRaw<Filed>("SELECT \"RemoteId\", \"ContentHash\" FROM \"" + _db.DatabaseSchema + "\".\"ArchiveJob\" WHERE \"Server\" = {0} AND (\"RemoteId\" = ANY({1}) OR \"ContentHash\" = ANY({2}))", target.Address, ids, hashes)
+                .SqlQueryRaw<Filed>(sql.Replace("<schema>", _db.DatabaseSchema, StringComparison.Ordinal), target.Address, ids, hashes, KernelManifest.ModuleId, PaperSettings.Address)
                 .ToListAsync(ct);
 #pragma warning restore EF1003
             var stored = await _db.Set<DocumentArtifact>().AsNoTracking()
                 .Where(a => a.Kind != DocumentArtifactKind.PrintModel && hashes.Contains(a.Sha256)).Select(a => a.Sha256).ToListAsync(ct);
-            own.UnionWith(part.Where(d => filed.Any(f => f.RemoteId == d.Id && (f.ContentHash is null || d.ContentHash is null))).Select(d => d.Id));
-            own.UnionWith(part.Where(d => d.ContentHash is { } hash && (stored.Contains(hash) || filed.Any(f => f.ContentHash == hash))).Select(d => d.Id));
+            own.UnionWith(part.Where(d => filed.Any(f => f.IsHere && f.RemoteId == d.Id && (f.ContentHash is null || d.ContentHash is null))).Select(d => d.Id));
+            own.UnionWith(part.Where(d => d.ContentHash is { } hash && (stored.Contains(hash) || filed.Any(f => f.ContentHash == hash && (f.IsHere || f.RemoteId == d.Id)))).Select(d => d.Id));
         }
 
         return own;
     }
 
     /// <summary>What <see cref="OwnAsync"/> reads of the jobs of all companies, and nothing else of them.</summary>
-    private sealed record Filed(long? RemoteId, string? ContentHash);
+    private sealed record Filed(long? RemoteId, string? ContentHash, bool IsHere);
 
     /// <summary>Whether another document has the number of the receipt now: MatPaper never replaces the file of a document, so two hashes are two documents.</summary>
     private static bool IsAnother(PaperReceipt receipt, PaperDocument document) => receipt.ContentHash is { } before && document.ContentHash is { } now && before != now;

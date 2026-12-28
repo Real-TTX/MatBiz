@@ -252,7 +252,7 @@ Verbindung antwortet nur `status`, alles andere `409 archive_not_connected`. Adr
 | `POST jobs/{id}/retry` | versucht eine gleich noch einmal; eine abgelegte bleibt, wie sie ist |
 | `GET receipts` | die geholten Belege (Liste, K-12) → `PageResult<PaperReceiptDto>` |
 | `GET receipts/{id}/file` | die Datei, immer als Anhang mit `nosniff` |
-| `POST receipts/pull` | holt jetzt → `PullResultDto`; mit `complete: false` war die Liste nicht zu lesen, oder der Lauf hörte früher auf, weil MatPaper nicht antwortet oder zu lange braucht: Dann gilt nichts als „nicht mehr da", und der nächste Lauf macht weiter (`409 archive_no_tag`, `busy`) |
+| `POST receipts/pull` | holt jetzt → `PullResultDto`; mit `complete: false` war die Liste nicht zu lesen, oder der Lauf hörte früher auf, weil MatPaper nicht antwortet oder zu lange braucht: Dann gilt nichts als „nicht mehr da", und der nächste Lauf macht weiter; `again`: eine Datei scheiterte zum ersten Mal, als wäre MatPaper weg, der nächste automatische Lauf kommt nach höchstens einer Stunde (`409 archive_no_tag`, `busy`) |
 | `PUT receipts/{id}/status?revision=` | `{ "status" }`: `New`, `Done` oder `Postponed` |
 | `POST receipts/{id}/take` | macht daraus einen Entwurf; heute eine Eingangsrechnung (`409 archive_no_taker`, wenn kein Modul es für den Aufrufer kann). Dieselbe Datei ergibt denselben Entwurf, nach dem Löschen oder Ablehnen einen neuen. `takenHref` nur, wenn der Aufrufer ihn öffnen darf |
 

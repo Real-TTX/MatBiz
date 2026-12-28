@@ -109,6 +109,9 @@ public sealed record PullResultDto(DateTimeOffset At, int Found, int Added, int 
     /// </summary>
     public bool Complete { get; init; } = true;
 
+    /// <summary>Whether the file of a document failed for the first time as if MatPaper or its storage were away: the next run by itself comes within the hour.</summary>
+    public bool Again { get; init; }
+
     /// <summary>What went wrong, in the language of the one who fetched: the list, or single documents.</summary>
     public IReadOnlyList<string> Problems { get; init; } = [];
 }

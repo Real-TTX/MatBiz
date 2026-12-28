@@ -350,6 +350,27 @@ public sealed class PaperTroubleTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
+    public async Task Files_that_always_fail_never_keep_out_those_that_failed_once()
+    {
+        await using var paper = await FakePaper.StartAsync();
+        var (_, admin) = await app.PaperCompanyAsync();
+        await app.ConnectPaperAsync(admin, paper);
+        var broken = new HashSet<long> { paper.Put("Kaputt 1").Id, paper.Put("Kaputt 2").Id, paper.Put("Kaputt 3").Id };
+        paper.Answer = http => broken.Any(id => http.Request.Path.Value!.EndsWith($"/{id}/file", StringComparison.Ordinal)) ? Results.StatusCode(502) : null;
+        Assert.False((await app.PullAsync(admin)).Complete);
+
+        long[] once = [paper.Put("Einmal 1").Id, paper.Put("Einmal 2").Id, paper.Put("Einmal 3").Id];
+        broken.UnionWith(once);
+        Assert.Equal((0, false), (await app.PullAsync(admin)) is var both ? (both.Added, both.Complete) : default);
+        broken.ExceptWith(once);
+
+        // all six failed before: those that wait longest are asked for first, and then the others have their turn
+        Assert.Equal((0, false), (await app.PullAsync(admin)) is var third ? (third.Added, third.Complete) : default);
+        Assert.Equal((3, true), (await app.PullAsync(admin)) is var fourth ? (fourth.Added, fourth.Complete) : default);
+        Assert.Equal(once, (await app.PaperReceiptsAsync(admin)).Select(r => r.RemoteId).Order());
+    }
+
+    [DatabaseFact]
     public async Task A_page_with_more_than_was_asked_for_is_refused_before_anything_is_kept()
     {
         await using var paper = await FakePaper.StartAsync();
@@ -390,6 +411,43 @@ public sealed class PaperTroubleTests(InvoicingFactory app)
 
         // a whole one holds for the week
         app.Clock.Advance(TimeSpan.FromHours(2));
+        Assert.False(await DueAsync(company));
+    }
+
+    [DatabaseFact]
+    public async Task A_file_that_failed_is_asked_for_again_after_an_hour_but_only_once()
+    {
+        await using var paper = await FakePaper.StartAsync();
+        var (company, admin) = await app.PaperCompanyAsync();
+        await app.ConnectPaperAsync(admin, paper, i => i with { PullHours = 168 });
+        paper.Put();
+        paper.Answer = http => http.Request.Path.Value!.EndsWith("/file", StringComparison.Ordinal) ? Results.StatusCode(502) : null;
+        Assert.True(await DueAsync(company));
+        paper.Answer = null;
+        app.Clock.Advance(TimeSpan.FromHours(1) - TimeSpan.FromSeconds(1));
+        Assert.False(await DueAsync(company));
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(await DueAsync(company));
+        Assert.Single(await app.PaperReceiptsAsync(admin));
+
+        // one that keeps failing costs one more run, then the time the company chose holds
+        var broken = paper.Put("Kaputt").Id;
+        paper.Answer = http => http.Request.Path.Value!.EndsWith($"/{broken}/file", StringComparison.Ordinal) ? Results.StatusCode(502) : null;
+        app.Clock.Advance(TimeSpan.FromHours(168));
+        Assert.True(await DueAsync(company));
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.True(await DueAsync(company));
+        app.Clock.Advance(TimeSpan.FromHours(167));
+        Assert.False(await DueAsync(company));
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.True(await DueAsync(company));
+
+        // a file MatPaper does not have is no outage
+        paper.Answer = http => http.Request.Path.Value!.EndsWith("/file", StringComparison.Ordinal) ? Results.StatusCode(404) : null;
+        paper.Put("Fehlt");
+        app.Clock.Advance(TimeSpan.FromHours(168));
+        Assert.True(await DueAsync(company));
+        app.Clock.Advance(TimeSpan.FromHours(1));
         Assert.False(await DueAsync(company));
     }
 

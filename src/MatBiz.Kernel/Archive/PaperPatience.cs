@@ -19,6 +19,9 @@ internal sealed class PaperPatience(TimeProvider clock)
     /// <summary>Whether to stop now; what is left comes in the next pass.</summary>
     public bool IsOver => _refused || _failures >= FailuresInARow || clock.GetElapsedTime(_start) >= Budget;
 
+    /// <summary>Whether <paramref name="problem"/> looks as if nobody were there (MatPaper or the storage behind it), so that it can be gone in an hour.</summary>
+    public static bool IsAway(PaperProblem problem) => problem is PaperProblem.Unreachable or PaperProblem.Busy or PaperProblem.NoPaper;
+
     /// <summary>MatPaper answered about a file: it is there.</summary>
     public void Answered() => _failures = 0;
 
@@ -31,7 +34,7 @@ internal sealed class PaperPatience(TimeProvider clock)
             case PaperProblem.KeyRefused or PaperProblem.Certificate or PaperProblem.TooMany:
                 _refused = true;
                 break;
-            case PaperProblem.Unreachable or PaperProblem.Busy or PaperProblem.NoPaper:
+            case var _ when IsAway(problem):
                 _failures++;
                 break;
             default:
