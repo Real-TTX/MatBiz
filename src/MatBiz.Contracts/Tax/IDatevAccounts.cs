@@ -56,5 +56,6 @@ public interface IDatevAccounts
 /// <param name="Plan">Where an amount goes.</param>
 /// <param name="InputTax">Whether the tax of a supplier was taken off on a day.</param>
 /// <param name="NameOf">What a place of the accounts is called in the language of the one who acts.</param>
+/// <param name="HasAccounts">Whether any account is assigned.</param>
 public sealed record DatevAccountSet(
-    DatevChart Chart, int AccountLength, int FiscalYearStartMonth, DatevAccountPlan Plan, Func<DateOnly, DatevInputTax> InputTax, Func<DatevSlot, string> NameOf);
+    DatevChart Chart, int AccountLength, int FiscalYearStartMonth, DatevAccountPlan Plan, Func<DateOnly, DatevInputTax> InputTax, Func<DatevSlot, string> NameOf, bool HasAccounts);

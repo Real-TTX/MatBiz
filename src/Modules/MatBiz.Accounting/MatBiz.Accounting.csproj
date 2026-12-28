@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Buchhaltung" (id "accounting", E-11): double entry with a journal that invoices, supplier invoices, payments and tills book into by themselves, closed months and four reports. -->
+
+</Project>

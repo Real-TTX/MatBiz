@@ -40,7 +40,7 @@ internal sealed class DatevAccounts(TaxScope scope, DatevSettingsService setting
         // whoever asks for all of it books with it: what changed since the last call counts
         _book = null;
         var book = await BookAsync(ct);
-        return new DatevAccountSet(book.Setting.Chart, book.Setting.AccountLength, book.Setting.FiscalYearStartMonth, book.Plan, book.InputTax, await settings.NamerAsync(ct));
+        return new DatevAccountSet(book.Setting.Chart, book.Setting.AccountLength, book.Setting.FiscalYearStartMonth, book.Plan, book.InputTax, await settings.NamerAsync(ct), book.Accounts.Any());
     }
 
     public async Task<bool> TakeTemplateAsync(DatevChart chart, CancellationToken ct = default)

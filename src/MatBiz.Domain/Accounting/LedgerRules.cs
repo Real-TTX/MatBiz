@@ -42,6 +42,12 @@ public enum LedgerGapCode
     /// <summary>Cash that was put into a till or taken out, or that differs from what was counted.</summary>
     TillCash,
 
+    /// <summary>Something was paid at a till with a voucher: whether it was sold there or given away decides the account.</summary>
+    TillVoucher,
+
+    /// <summary>The accounts for DATEV go by another chart than the books: the same number means something else there.</summary>
+    ChartDiffers,
+
     /// <summary>The account is switched off or was deleted; the key is its number.</summary>
     AccountClosed,
 
