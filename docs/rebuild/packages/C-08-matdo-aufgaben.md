@@ -134,6 +134,7 @@ MatDo trennt man zuerst. Einer Umleitung folgt der Client nicht. Der Name des Ge
 - Code, Verweis und Ablauf sieht nur, wer „Verbinden" gedrückt hat. Alle anderen lesen „Anna Beispiel verbindet gerade." und können abbrechen; einen eigenen Code bekommen sie erst danach.
   Bestätigte sonst jemand anderes den Code, lägen Annas Punkte in einem fremden Konto.
 - Die Projekte ihres Kontos sieht und wählt nur, wer verbunden hat. Die Seite nennt den Namen („Verbunden von"), und fehlt ein Projekt, sagt sie den anderen, wer wählen muss.
+- „Verbunden" steht erst auf der Seite, wenn Konto und Projekt feststehen. Wer ein Projekt wählt, bevor MatDo das Konto genannt hat, dessen Wahl fragt zuerst danach und bleibt.
 - Bevor der Schlüssel gespeichert wird, zählen Konto, Mitgliedschaft und Recht noch einmal, so wie sie jetzt sind; der Code war minutenlang gültig.
 
 **Jede Aufgabe einmal.** Die Ereignisse wecken nur. Was zu tun ist, rechnet `TaskLink.Next` immer aus dem Punkt, wie er jetzt ist, und aus dem, was zuletzt gesendet wurde. Eine Zeile
@@ -147,7 +148,8 @@ nachgesehen und nicht blind wiederholt (`CompleteTriedAt`): MatDo rückt eine wi
 **Der Arbeiter** bedient wie bei MatPaper (C-07) vier Firmen nebeneinander, jede in ihrem eigenen Bereich und höchstens zwei Minuten lang; geprüft wird das vor jedem Punkt, nie mittendrin.
 Eine Firma außer Betrieb wartet und holt danach nach. Zwei Anmeldungen halten einander nicht auf.
 
-**Was als Problem gilt.** Das Ergebnis der letzten Prüfung ist vorbei, sobald MatDo wieder antwortet (der Arbeiter fragt nach einer misslungenen Prüfung selbst nach). Eine abgelaufene oder
+**Was als Problem gilt.** Das Ergebnis der letzten Prüfung ist vorbei, sobald MatDo wieder antwortet (der Arbeiter fragt nach einer misslungenen Prüfung selbst nach, auch bei
+ausgeschaltetem Senden). Eine abgelaufene oder
 abgelehnte Anmeldung zählt nur, solange nichts verbunden ist; der Fehler eines Punkts nur, solange gesendet wird, und „Prüfen" löscht ihn.
 
 **Was hinausgeht (Regel zum Datenschutz).** Titel, Tag, Priorität und Verweis, sonst nichts: keine zweite Zeile, keine Notiz.

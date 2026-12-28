@@ -577,6 +577,104 @@ public sealed class TaskConnectionTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task What_a_check_found_is_over_also_while_sending_is_off()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        await office.TasksAsync(t => t.SetPushAsync(false));
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+        await office.DispatchAsync();
+        matDo.Answer = _ => Results.StatusCode(503);
+        await office.TasksAsync(t => t.CheckAsync());
+        Assert.Equal(0, await office.SendAsync());
+        Assert.Equal("MatDo hat gerade ein Problem.", (await office.StatusAsync()).Problem);
+
+        matDo.Answer = null;
+        Assert.Equal(0, await office.SendAsync());
+        Assert.Null((await office.StatusAsync()).Problem);
+        Assert.Equal("Connected", (await CardAsync(office.Admin)).State.ToString());
+
+        // that was all: no point goes out, and a good state is not asked about again
+        var asked = matDo.Asked.Count;
+        app.Clock.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(0, await office.WorkAsync());
+        Assert.Equal(asked, matDo.Asked.Count);
+        Assert.Empty(matDo.Tasks);
+
+        // switched on it goes out
+        await office.TasksAsync(t => t.SetPushAsync(true));
+        await office.SendAsync();
+        Assert.Single(matDo.Live);
+    }
+
+    [DatabaseFact]
+    public async Task Connected_is_said_when_account_and_project_are_known()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        matDo.AddProject("MatBiz");
+        var office = await app.OfficeAsync();
+        await office.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+        matDo.Decide(allow: true);
+        var goOn = new TaskCompletionSource();
+        matDo.Answer = http =>
+        {
+            if (http.Request.Path.Value!.EndsWith("/me", StringComparison.Ordinal))
+            {
+                goOn.Task.GetAwaiter().GetResult();
+            }
+
+            return null;
+        };
+        var asks = office.TasksAsync(t => t.PollAsync());
+        try
+        {
+            await matDo.ArrivedAsync("GET me");
+
+            // the key is there, the rest is on its way: the page goes on waiting, else it would stay half empty
+            Assert.Equal((TaskBoardState.Pending, "WXYZ-1234"), await office.StatusAsync() is var s ? (s.State, s.Code) : default);
+        }
+        finally
+        {
+            goOn.SetResult();
+        }
+
+        var status = await asks;
+        Assert.Equal((TaskBoardState.Connected, true), (status.State, status.NeedsProject));
+        Assert.NotNull(status.Account);
+        Assert.Single(matDo.Calls("GET me"));
+    }
+
+    [DatabaseFact]
+    public async Task A_project_chosen_before_the_account_was_known_stays()
+    {
+        foreach (var makesOne in new[] { false, true })
+        {
+            await using var matDo = await FakeMatDo.StartAsync();
+            var mine = matDo.AddProject("Büro");
+            var office = await app.OfficeAsync();
+            IResult? Down(HttpContext http) => http.Request.Path.Value!.EndsWith("/me", StringComparison.Ordinal) ? Results.StatusCode(503) : null;
+            matDo.Answer = Down;
+            await office.ConnectAsync(matDo);
+            Assert.Equal((TaskBoardState.Connected, null), await office.StatusAsync() is var s ? (s.State, s.Account) : default);
+            Task ChooseAsync() => office.TasksAsync(t => makesOne ? t.CreateProjectAsync("Neues") : t.SetProjectAsync(mine.Id));
+
+            // as long as MatDo does not say whose account it is, nothing is promised
+            await Assert.ThrowsAsync<TaskBoardException>(ChooseAsync);
+            Assert.Null((await office.StatusAsync()).Project);
+
+            matDo.Answer = null;
+            await ChooseAsync();
+            await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+            await office.WorkAsync();
+            await office.SendAsync();
+            var wanted = makesOne ? "Neues" : "Büro";
+            Assert.Equal(wanted, (await office.StatusAsync()).Project);
+            Assert.Equal(wanted, matDo.Projects.Single(p => p.Id == Assert.Single(matDo.Live).ProjectId).Name);
+            Assert.DoesNotContain(matDo.Projects, p => p.Name == "MatBiz");
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_good_check_and_switching_off_end_what_went_wrong_with_a_point()
     {
         await using var matDo = await FakeMatDo.StartAsync();

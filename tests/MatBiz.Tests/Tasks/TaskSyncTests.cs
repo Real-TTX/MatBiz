@@ -857,6 +857,67 @@ public sealed class TaskSyncTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_task_nobody_heard_of_comes_back_when_its_project_was_deleted()
+    {
+        foreach (var isLostTwice in new[] { false, true })
+        {
+            await using var matDo = await FakeMatDo.StartAsync();
+            var office = await app.OfficeAsync(matDo);
+            matDo.After = _ => Results.StatusCode(502);
+            await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Verloren"));
+            await office.WorkAsync();
+            matDo.After = null;
+            var next = matDo.AddProject("Danach");
+            matDo.Delete(matDo.Projects.Single(p => p.Name == "MatBiz"));
+            if (isLostTwice)
+            {
+                // chosen before the next try, and that one is not answered either
+                await office.TasksAsync(t => t.SetProjectAsync(next.Id));
+                matDo.Answer = _ => Results.StatusCode(503);
+                app.Clock.Advance(TimeSpan.FromMinutes(1));
+                await office.SendAsync();
+                matDo.Answer = null;
+            }
+            else
+            {
+                // the worker comes first: nobody pressed "Prüfen"
+                app.Clock.Advance(TimeSpan.FromMinutes(1));
+                await office.SendAsync();
+                Assert.True((await office.StatusAsync()).NeedsProject);
+                await office.TasksAsync(t => t.SetProjectAsync(next.Id));
+            }
+
+            app.Clock.Advance(TimeSpan.FromMinutes(5));
+            await office.SendAsync();
+            await office.SendAsync();
+            Assert.Equal((next.Id, "Notiz „Verloren“ hat noch keinen Text"), Assert.Single(matDo.Live) is var task ? (task.ProjectId, task.Content) : default);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_task_nobody_heard_of_stays_deleted_when_only_it_was_deleted()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        matDo.After = _ => Results.StatusCode(502);
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Verloren"));
+        await office.WorkAsync();
+        matDo.After = null;
+        Assert.Single(matDo.Tasks).IsDeleted = true;
+
+        // another project chosen since changes nothing about it: the earlier one is still there
+        await office.TasksAsync(t => t.SetProjectAsync(matDo.AddProject("Danach").Id));
+        for (var i = 0; i < 3; i++)
+        {
+            app.Clock.Advance(TimeSpan.FromMinutes(5));
+            await office.SendAsync();
+        }
+
+        Assert.Single(matDo.Tasks);
+        Assert.Equal((0, null), await office.StatusAsync() is var s ? (s.Waiting, s.Problem) : default);
+    }
+
+    [DatabaseFact]
     public async Task A_tick_whose_answer_was_lost_does_not_move_a_repeating_task_twice()
     {
         await using var matDo = await FakeMatDo.StartAsync();

@@ -69,39 +69,18 @@ internal sealed class TaskSync(
     }
 
     /// <summary>
-    /// Asks whose key it is and makes the project, both once. Another account than before starts from nothing: its MatDo has none of the tasks. The same one again (after
-    /// "Trennen") goes on with the ones it has. With <paramref name="check"/> it asks anew, also for the project.
+    /// Asks whose key it is (<see cref="OwnAsync"/>) and makes the project, both once. With <paramref name="check"/> it asks anew, also for the project.
     /// </summary>
     /// <exception cref="TaskBoardException">MatDo does not answer or says no.</exception>
     public Task<TaskBinding?> PrepareAsync(bool check, CancellationToken ct) =>
         turns.InTurnAsync(host.Actor.CompanyId ?? 0, async () =>
         {
-            if (await store.BindingAsync(ct) is not { } binding)
+            if (await OwnAsync(check, ct) is not { } binding)
             {
-                return null;
+                return await store.BindingAsync(ct);
             }
 
-            if (check || binding.AccountId is null)
-            {
-                var account = await board.MeAsync(binding.Target, ct);
-                await store.WriteAsync(Values((TaskSettings.AccountId, account.Id), (TaskSettings.AccountName, account.Name), (TaskSettings.Refused, null), (TaskSettings.PausedUntil, null)), binding, ct);
-                if (await SameAsync(binding, ct) is not { } known)
-                {
-                    return await store.BindingAsync(ct);
-                }
-
-                binding = known;
-
-                // what happened while nothing could go out told nobody: the points are looked through again
-                turns.PlanSoon(host.Actor.CompanyId ?? 0);
-            }
-
-            if (binding.OwnerNow != binding.Owner)
-            {
-                await db.Set<TaskLink>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).ExecuteDeleteAsync(ct);
-                await store.WriteAsync(Values((TaskSettings.Owner, binding.OwnerNow), (TaskSettings.Project, null), (TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, null)), binding, ct);
-            }
-            else if (check && binding.ProjectId is { } project && !await board.HasProjectAsync(binding.Target, project, ct))
+            if (check && binding.ProjectId is { } project && !await board.HasProjectAsync(binding.Target, project, ct))
             {
                 await LoseProjectAsync(binding, ct);
             }
@@ -115,6 +94,46 @@ internal sealed class TaskSync(
 
             return await store.BindingAsync(ct);
         }, ct);
+
+    /// <summary>Asks whose key it is when nobody knows yet, and nothing else: whoever chooses a project then chooses it for this account, and it stays.</summary>
+    /// <exception cref="TaskBoardException">MatDo does not answer or says no.</exception>
+    public Task KnowAccountAsync(CancellationToken ct) => turns.InTurnAsync(host.Actor.CompanyId ?? 0, () => OwnAsync(asks: false, ct), ct);
+
+    /// <summary>
+    /// The connection with its account; asks MatDo for it when it is not known, with <paramref name="asks"/> always. Another account than before starts from nothing: its MatDo
+    /// has none of the tasks. The same one again (after "Trennen") goes on with the ones it has. Null when the connection ended or changed meanwhile.
+    /// </summary>
+    private async Task<TaskBinding?> OwnAsync(bool asks, CancellationToken ct)
+    {
+        if (await store.BindingAsync(ct) is not { } binding)
+        {
+            return null;
+        }
+
+        if (asks || binding.AccountId is null)
+        {
+            var account = await board.MeAsync(binding.Target, ct);
+            await store.WriteAsync(Values((TaskSettings.AccountId, account.Id), (TaskSettings.AccountName, account.Name), (TaskSettings.Refused, null), (TaskSettings.PausedUntil, null)), binding, ct);
+            if (await SameAsync(binding, ct) is not { } known)
+            {
+                return null;
+            }
+
+            binding = known;
+
+            // what happened while nothing could go out told nobody: the points are looked through again
+            turns.PlanSoon(host.Actor.CompanyId ?? 0);
+        }
+
+        if (binding.OwnerNow == binding.Owner)
+        {
+            return binding;
+        }
+
+        await db.Set<TaskLink>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).ExecuteDeleteAsync(ct);
+        await store.WriteAsync(Values((TaskSettings.Owner, binding.OwnerNow), (TaskSettings.Project, null), (TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, null)), binding, ct);
+        return await SameAsync(binding, ct);
+    }
 
     /// <summary>What waits or was refused is tried at the next pass, and what went wrong with it before is over. A row on its way keeps its lease, so nobody sends it twice.</summary>
     public async Task WakeAsync(CancellationToken ct)
@@ -250,12 +269,13 @@ internal sealed class TaskSync(
 
     /// <summary>
     /// Sends what is due, at most <paramref name="max"/> points; how many it tried. The first call MatDo does not answer ends the pass; the points wait with growing pauses, a
-    /// refused key and too many calls stop all of them. After <see cref="Budget"/> it takes no further point. A check that failed is made again first: MatDo may be back.
+    /// refused key and too many calls stop all of them. After <see cref="Budget"/> it takes no further point. A check that failed is made again first: MatDo may be back. That
+    /// happens also while sending is switched off; then nothing else does.
     /// </summary>
     public async Task<int> RunDueAsync(int max, CancellationToken ct)
     {
         var start = host.Clock.GetTimestamp();
-        if (await UsableAsync(ct) is not { } binding || await SeerAsync(binding, ct) is null)
+        if (await store.BindingAsync(ct) is not { IsRefused: false, PausedUntil: null } binding || await SeerAsync(binding, ct) is null)
         {
             return 0;
         }
@@ -281,6 +301,11 @@ internal sealed class TaskSync(
         catch (TaskBoardException ex)
         {
             await StopAsync(binding, ex, ct);
+            return 0;
+        }
+
+        if (!binding.Push)
+        {
             return 0;
         }
 
@@ -383,22 +408,26 @@ internal sealed class TaskSync(
     {
         // noted before the call: after a crash or a lost answer the same id is asked for again, and MatDo answers the same task
         var first = !link.MayExist;
-        var earlier = link.SentLink;
-        var isElsewhere = link.SentProjectId is { } project && project != wish.ProjectId;
+        var (earlier, project) = (link.SentLink, link.SentProjectId);
         link.Send(wish);
         link.MayExist = true;
+        if (!first)
+        {
+            // until MatDo answers, the task lies where the lost call put it: a "not there" is asked about for that project
+            link.SentProjectId = project;
+        }
+
         await db.SaveChangesAsync(ct);
         TaskAnswer answer;
         try
         {
             answer = await board.CreateTaskAsync(target, link.ClientId, wish, ct);
         }
-        catch (TaskBoardException ex) when (ex.Problem == TaskBoardProblem.NotThere)
+        catch (TaskBoardException ex) when (first && ex.Problem == TaskBoardProblem.NotThere)
         {
-            // MatDo had it and a person deleted it: just now, or long ago for another occasion. One that went with an earlier project comes back in the one chosen since
+            // this id had a task long ago, for another occasion. After a lost answer it is this one's: then its project decides (TroubleAsync)
             link.Forget();
-            link.Status = first || isElsewhere ? TaskLinkStatus.Pending : TaskLinkStatus.Gone;
-            link.NextAttempt = Now;
+            (link.Status, link.NextAttempt) = (TaskLinkStatus.Pending, Now);
             return;
         }
         catch (TaskBoardException ex) when (first && !ex.MayHaveArrived)
@@ -410,6 +439,7 @@ internal sealed class TaskSync(
         (link.RemoteTaskId, link.IsDoneThere) = (answer.Id, false);
         if (answer.IsNew)
         {
+            link.Send(wish);
             return;
         }
 

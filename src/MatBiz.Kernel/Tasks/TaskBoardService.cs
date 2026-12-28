@@ -297,6 +297,7 @@ public sealed class TaskBoardService
     public async Task SetProjectAsync(string? projectId, CancellationToken ct = default)
     {
         await DemandMineAsync(ct);
+        await KnowAccountAsync(ct);
         var chosen = (await ListAsync(isDrawing: false, ct)).FirstOrDefault(p => p.Id == projectId)
             ?? throw new BizException("not_found", "tasks.Error.Project") { Field = TaskSettings.ProjectId };
         await KeepProjectAsync(chosen, ct);
@@ -315,6 +316,7 @@ public sealed class TaskBoardService
             throw new BizException("too_long", error.TextKey, [.. error.Args]) { Field = TaskSettings.Project };
         }
 
+        await KnowAccountAsync(ct);
         var id = await WithAsync((binding, stop) => _board.EnsureProjectAsync(binding.Target, wanted, stop), ct)
             ?? throw new BizException("taken", "tasks.Error.ProjectTaken", wanted) { Field = TaskSettings.Project };
         await KeepProjectAsync(new TaskBoardProjectDto(id, wanted, null), ct);
@@ -344,6 +346,20 @@ public sealed class TaskBoardService
     {
         Demand();
         return _sync.RunDueAsync(TaskSync.BatchSize, ct);
+    }
+
+    /// <summary>The account comes before the choice: another one than before starts from nothing, and would take the choice along.</summary>
+    private async Task KnowAccountAsync(CancellationToken ct)
+    {
+        if (await _store.BindingAsync(ct) is { } binding && (binding.OwnerNow is null || binding.OwnerNow != binding.Owner))
+        {
+            await WithAsync(
+                async (_, stop) =>
+                {
+                    await _sync.KnowAccountAsync(stop);
+                    return true;
+                }, ct);
+        }
     }
 
     private async Task KeepProjectAsync(TaskBoardProjectDto project, CancellationToken ct)

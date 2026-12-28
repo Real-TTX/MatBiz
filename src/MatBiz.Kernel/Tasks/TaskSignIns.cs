@@ -154,15 +154,19 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
 
             await service.KeepKeyAsync(waiting.Address, waiting.Device, token);
 
-            // the company is connected: whatever happens from here on, this sign-in did not fail
-            Remove(companyId, waiting);
             try
             {
+                // until account and project are known the page goes on waiting: it draws the connection once
                 await service.SettleAsync();
             }
             catch (Exception ex)
             {
                 logger.LogWarning("The new connection with MatDo of the company {Company} could not be set up at once ({Kind}); the worker goes on with it.", companyId, ex.GetType().Name);
+            }
+            finally
+            {
+                // the company is connected: whatever happened after the key was kept, this sign-in did not fail
+                Remove(companyId, waiting);
             }
         }
     }
