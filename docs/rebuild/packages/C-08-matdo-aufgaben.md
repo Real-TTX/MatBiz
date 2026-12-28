@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-17, C-04]
-status: in-arbeit
+status: fertig
 ---
 
 # C-08 · Aufgaben in MatDo
@@ -97,17 +97,17 @@ Failed), `PendingAction` (Create, Update, Complete), `Attempts`, `NextAttempt`, 
 
 ## Fertig, wenn
 
-- [ ] Test `MatBiz_signs_in_at_MatDo_like_a_device_and_keeps_only_the_token_as_a_secret` (Code, 428 bis „Erlauben", dann Schlüssel).
-- [ ] Test `A_todo_becomes_a_task_once_with_due_date_and_a_link_back`: der Fake sieht einen `POST tasks` mit `clientId`; dasselbe Ereignis
+- [x] Test `MatBiz_signs_in_at_MatDo_like_a_device_and_keeps_only_the_token_as_a_secret` (Code, 428 bis „Erlauben", dann Schlüssel).
+- [x] Test `A_todo_becomes_a_task_once_with_due_date_and_a_link_back`: der Fake sieht einen `POST tasks` mit `clientId`; dasselbe Ereignis
       ein zweites Mal legt nichts an.
-- [ ] Test `A_todo_that_changes_patches_its_task_and_one_that_is_closed_completes_it` (kein zweiter `POST tasks`).
-- [ ] Test `MatDo_down_keeps_the_todo_and_pushes_later` und `A_revoked_token_pauses_the_binding_and_says_reconnect` (401).
-- [ ] Test `Without_a_binding_no_call_leaves_the_app_and_the_todo_list_works` (der Fake sieht keine Anfrage).
-- [ ] Test `The_token_is_never_shown_logged_or_answered`.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06, gegen einen kleinen Fake-Dienst des Testrahmens): Adresse eintragen, Code sehen,
+- [x] Test `A_todo_that_changes_patches_its_task_and_one_that_is_closed_completes_it` (kein zweiter `POST tasks`).
+- [x] Test `MatDo_down_keeps_the_todo_and_pushes_later` und `A_revoked_token_pauses_the_binding_and_says_reconnect` (401).
+- [x] Test `Without_a_binding_no_call_leaves_the_app_and_the_todo_list_works` (der Fake sieht keine Anfrage).
+- [x] Test `The_token_is_never_shown_logged_or_answered`.
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06, gegen einen kleinen Fake-Dienst des Testrahmens): Adresse eintragen, Code sehen,
       nach der Bestätigung im Fake steht „Verbunden"; die Seite ist bei 390 px bedienbar und nutzt die Wörter „Verbinden", „Prüfen",
       „Neu verbinden", „Trennen".
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -147,7 +147,7 @@ Verliert die Person das Recht oder bekommt jemand anderes den Punkt, wird die Au
 
 | Fall | Verhalten |
 |---|---|
-| Trennen | Adresse und Schlüssel sind weg, die Aufgaben in MatDo bleiben. MatDo hat keinen Aufruf, der einen Schlüssel beendet; der Satz nach dem Trennen sagt, wo man es dort tut. Dasselbe Konto bekommt später nichts doppelt, ein anderes Konto beginnt von vorn. |
+| Trennen | Adresse und Schlüssel sind weg, die Aufgaben in MatDo bleiben. MatDo hat keinen Aufruf, der einen Schlüssel beendet; der Satz nach dem Trennen sagt, wo man es dort tut. Dasselbe Konto bekommt später nichts doppelt, ein anderes Konto beginnt von vorn, auch mit dem Projekt „MatBiz“. |
 | Modul aus | Seine Aufgaben werden abgehakt, beim Einschalten wieder geöffnet. |
 | anderes Projekt | Die offenen Aufgaben ziehen um (`PATCH projectId`). |
 | Projekt gelöscht | Nichts geht mehr hinaus, die Seite fragt nach einem anderen; dort entstehen die offenen Punkte neu. |
