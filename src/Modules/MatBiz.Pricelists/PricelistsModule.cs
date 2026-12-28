@@ -10,6 +10,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
+using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Transfer;
 using MatBiz.Pricelists.Business;
 using MatBiz.Pricelists.Data;
@@ -162,6 +163,7 @@ public sealed class PricelistsModule : BizModule
         services.AddScoped(sp => new CreditExposure(sp.GetRequiredService<PricelistsScope>()));
         services.AddScoped(sp => new CreditCheck(sp.GetRequiredService<PricelistsScope>(), sp.GetRequiredService<CreditExposure>()));
         services.AddScoped(sp => new PriceListService(sp.GetRequiredService<PricelistsScope>()));
+        services.AddScoped(sp => new PriceQuoteService(sp.GetRequiredService<PricelistsScope>(), sp.GetRequiredService<IKernelSettings>()));
         services.AddScoped(sp => new CreditService(sp.GetRequiredService<PricelistsScope>(), sp.GetRequiredService<CreditExposure>()));
         services.AddScoped(sp => new BinService(sp.GetRequiredService<PricelistsScope>()));
 
