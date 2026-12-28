@@ -171,8 +171,8 @@ Modul `site` (Contracts 0.74.0, Domain 0.44.0), Seiten unter `/site`, API unter 
 - Weitere Seiten: Abnahme, Auftrag zuordnen, Stand in Prozent, Blatt, Zeile, Preis. Symbol `ruler`, weil der Symbolsatz keinen Helm hat.
 - **Prüferrolle (S-03)**: bekommt `site.read` nicht; das Modul steht nicht in `AuditExportService.ForAuditors`. Abschlags- und Schlussrechnungen samt Aufstellung sind Rechnungen der Buchhaltung, der Prüfer
   liest sie dort. Aufmaße sind Arbeitsunterlagen mit Orten und Personen; verlangt ein Prüfer sie als Nachweis, gibt der Inhaber das Recht einzeln.
-- **Geschlossener Monat (S-03)**: Das Modul hat keine eigene Regel. Entwurf und Rechnung entstehen über `IDocuments`, dessen `period_locked` kommt unverändert auf Seite und API an, und die gemeinsame
-  Transaktion lässt nichts zurück. Der Belegtag ist der Tag des Entwurfs; ein Aufmaß aus einem geschlossenen Monat bleibt erlaubt und bestimmt nur den Leistungszeitraum.
+- **Geschlossener Monat (S-03)**: Das Modul hat keine eigene Regel. Der Belegkern meldet `period_locked` am Entwurf und verweigert das Ausstellen; Entwurf und Rechnung entstehen nur über `IDocuments`. Die gemeinsame
+  Transaktion lässt bei einem Fehler nichts zurück. Ein Aufmaß aus einem geschlossenen Monat bleibt erlaubt und bestimmt nur den Leistungszeitraum.
 - Die Tabelle heißt `BuildingSite`: `Site` ist der Namensraum.
 
 ### Bekannte Grenzen
