@@ -1,3 +1,4 @@
+using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
@@ -7,16 +8,22 @@ using MatBiz.Contracts.Pos;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Sales;
+using MatBiz.Contracts.Subscriptions;
 using MatBiz.Domain;
+using MatBiz.Domain.Documents;
+using MatBiz.Items.Business;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Pos.Business;
+using MatBiz.Pricelists.Business;
+using MatBiz.Subscriptions.Business;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
+using RecurrenceInterval = MatBill.Domain.Billing.RecurrenceInterval;
 
 namespace MatBiz.Tests.Pricelists;
 
@@ -190,6 +197,23 @@ public sealed class PricelistsTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_subscription_keeps_the_price_it_was_agreed_with()
+    {
+        var admin = await app.WholesaleAsync();
+        await app.TurnAsync(admin, ModuleIds.Subscriptions, true);
+        var (contact, item) = (await app.CustomerAsync(admin), await app.ArticleAsync(admin, "Wartung", 100m));
+        var list = await app.PriceListAsync(admin, "ABO", prices: (item, 80m));
+        await app.ForContactAsync(admin, list.Id, contact);
+        var line = await app.LineOfAsync(admin, contact, item, type: InvoicingDocuments.Invoice);
+        var made = await app.AsAsync(admin, sp => sp.GetRequiredService<SubscriptionService>().SaveAsync(
+            new SubscriptionInput { Name = "Wartung", ContactId = contact, Interval = RecurrenceInterval.Monthly, Start = true, AutoIssue = true, Lines = [line] }, null));
+        await app.ListsAsync(admin, l => l.DeleteAsync(list.Id));
+        await app.AsAsync(TestActors.System(admin.CompanyId), sp => sp.GetRequiredService<SubscriptionRunner>().RunDueAsync());
+        var run = Assert.Single(await app.AsAsync(admin, sp => sp.GetRequiredService<SubscriptionRunner>().RunsAsync(made.Id)));
+        Assert.Equal(80m, (await app.GetAsync(admin, run.DocumentId!.Value)).Lines.Single(l => l.ItemId == item).UnitPrice);
+    }
+
+    [DatabaseFact]
     public async Task The_same_line_twice_is_refused_and_a_copy_with_surcharge_rounds_each_price()
     {
         var admin = await app.WholesaleAsync();
@@ -291,8 +315,8 @@ public sealed class PricelistsTests(PaymentsFactory app)
         await app.DispatchAsync();
         await app.AsAsync(admin, async sp =>
         {
-            await sp.GetRequiredService<Contacts.Business.ContactService>().DeleteAsync(contact);
-            await sp.GetRequiredService<Items.Business.ItemService>().DeleteAsync(item);
+            await sp.GetRequiredService<ContactService>().DeleteAsync(contact);
+            await sp.GetRequiredService<ItemService>().DeleteAsync(item);
         });
         await app.DispatchAsync();
         var left = (await app.ListsAsync(admin, l => l.FindAsync(list.Id)))!;

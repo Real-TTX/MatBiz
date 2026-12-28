@@ -962,7 +962,7 @@ am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.vo
 
 Unter `/api/apps/v1/pricelists` (Modul `pricelists`, eine Erweiterung; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `pricelists.read` (Listen, Preise,
 Lagerplätze), `pricelists.write` (Listen, Preise, Zuordnungen), `pricelists.credit` (Kreditlimit und Sperre, auch zum Lesen), `pricelists.bins` (Lagerplätze ändern),
-`pricelists.export` (CSV). `pricelists.overrideLimit` bestätigt Aufträge trotz Limit oder Sperre.
+`pricelists.export` (CSV). `pricelists.override_limit` bestätigt Aufträge trotz Limit oder Sperre.
 
 | Weg | Was |
 |---|---|
@@ -983,4 +983,4 @@ Lagerplätze), `pricelists.write` (Listen, Preise, Zuordnungen), `pricelists.cre
   `unknown_item`, `unknown_contact`, `unknown_group`, `unknown_location`, `unknown_bin`, `bin_in_use`, `invalid_price`, `invalid_quantity`, `invalid_percent`,
   `invalid_period`, `invalid_currency`, `invalid_rank`, `invalid_limit`, `required`, `too_long`, `conflict`.
 - Codes am Auftrag: `credit_limit_exceeded`, `delivery_blocked`, `credit_unknown` (nicht alles Offene ist bekannt); sperrend nur mit `creditLimitMode` `block` und ohne
-  `pricelists.overrideLimit`.
+  `pricelists.override_limit`.

@@ -13,7 +13,7 @@ public static class PricelistRights
     public const string Credit = "pricelists.credit";
 
     /// <summary>Confirming an order the credit limit or a delivery block refuses.</summary>
-    public const string OverrideLimit = "pricelists.overrideLimit";
+    public const string OverrideLimit = "pricelists.override_limit";
 
     /// <summary>Changing the storage bins and which item lies where.</summary>
     public const string Bins = "pricelists.bins";

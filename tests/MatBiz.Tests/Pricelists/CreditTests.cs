@@ -7,6 +7,7 @@ using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sales;
 using MatBiz.Kernel.Audit;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Pricelists.Business;
@@ -228,10 +229,22 @@ public sealed class CreditTests(PaymentsFactory app)
         var list = (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest()))).Items;
         Assert.Equal(3, list.Count);
         Assert.Equal(2, await app.CreditsAsync(admin, c => c.OverCountAsync()));
-        Assert.Equal(2, (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { [CreditList.ShowFilter] = CreditList.Over } }))).Count);
+        Assert.Equal(2, (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { [CreditList.ShowFilter] = CreditList.Over } }))).Total);
         Assert.Equal("invalid_limit", await CodeAsync(() => app.LimitAsync(admin, own, -1m)));
         Assert.Equal("invalid_limit", await CodeAsync(() => app.CreditsAsync(admin, c => c.SaveAsync(own, new CreditInput { IsUnlimited = true, CreditLimit = 1m }))));
         Assert.Equal("not_found", await CodeAsync(() => app.LimitAsync(admin, Guid.NewGuid(), 1m)));
+    }
+
+    [DatabaseFact]
+    public async Task What_matbiz_confirms_by_itself_is_not_stopped_but_noted()
+    {
+        var admin = await app.WholesaleAsync();
+        var contact = await app.CustomerAsync(admin);
+        await app.LimitAsync(admin, contact, 1m);
+        await app.LimitModeAsync(admin, CreditLimitModes.Block);
+        var draft = await app.OrderDraftAsync(admin, contact, 100m);
+        await app.ActAsync(TestActors.System(admin.CompanyId), draft, OrderActions.Confirm);
+        Assert.Equal([(draft.Id, true)], await ExceededAsync(admin));
     }
 
     [DatabaseFact]

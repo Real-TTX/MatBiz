@@ -142,7 +142,7 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 ## Umsetzung (28.12.2026)
 
 - **Modul** `src/Modules/MatBiz.Pricelists`, Menü „Preislisten“, „Kreditlimits“, „Lagerplätze“ im Bereich „Verkauf“. Rechte: `pricelists.read` (Betrachter), `pricelists.bins` (Mitarbeiter),
-  `pricelists.write`, `pricelists.credit`, `pricelists.overrideLimit`, `pricelists.export` (Leitung). Die Rolle „Prüfer“ bekommt nichts davon.
+  `pricelists.write`, `pricelists.credit`, `pricelists.override_limit`, `pricelists.export` (Leitung). Die Rolle „Prüfer“ bekommt nichts davon.
 - **Preisquelle:** Es zählt der Tag des Belegs, nicht heute, und die Währung des Belegs: Eine Liste in anderer Währung wird nicht umgerechnet und nicht gefragt. Netto und brutto rechnet
   `ITaxProfiles` mit dem Satz am Leistungstag um, beim Kleinunternehmer sind beide gleich. Kontakt vor Gruppe, dann Rang, dann Kürzel; hat eine Liste nichts für den Artikel, ist die nächste dran.
   Ein Preis einer Liste gilt nur im Verkauf. Der Name der Liste steht an der Position nur für Leute mit `pricelists.read`, sonst „Vereinbarter Preis“.
@@ -163,6 +163,7 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 - `IPriceSource` fragt heute zusätzlich nach Preisgruppe, Leistungstag und Richtung; `PriceRequest` heißt `ContactId`/`ItemId`. Listen folgen `ListRequest` (K-12) statt eigener Query-Klassen.
   `QuoteAsync` liegt in `PriceQuoteService`, damit `PriceListService` die Preisfindung nicht braucht.
 - Features heißen `pricelists.lists`, `pricelists.creditLimit`, `pricelists.bins`: Ein Feature darf nicht wie sein Modul heißen. Symbol `table` statt `tags` (gibt es im Satz nicht).
+- Das Recht heißt `pricelists.override_limit` statt `overrideLimit`: Der Kern erlaubt in Rechten nur kleine Buchstaben.
 - `Uses` nennt auch `invoicing`. `CreditAccount.IsUnlimited` ist neu: Sonst ließe sich ein Kunde vom Limit für alle nicht ausnehmen.
 - Weitere Seiten: `Assign`, `Copy`, `Contact`, `ContactCredit`, `CreditEdit`, `Item`, `ItemBins`, `ItemBin`, `Bins/Edit`, weil in Tabellen nichts bearbeitet wird (LIST-01).
 - API zusätzlich: `GET lists/{id}/assignments`, `GET contacts/{id}/lists`, `GET bins/{id}`, `GET items/{id}/bins`.
