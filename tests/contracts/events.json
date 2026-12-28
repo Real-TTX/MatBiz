@@ -2703,6 +2703,115 @@
     ]
   },
   {
+    "type": "pricelists.credit.changed",
+    "version": 1,
+    "moduleId": "pricelists",
+    "descriptionKey": "pricelists.Event.CreditChanged",
+    "fields": [
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "creditLimit",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "isUnlimited",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "isBlocked",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "pricelists.credit.exceeded",
+    "version": 1,
+    "moduleId": "pricelists",
+    "descriptionKey": "pricelists.Event.CreditExceeded",
+    "fields": [
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "creditLimit",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "used",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "isBlocked",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "overridden",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "pricelists.list.changed",
+    "version": 1,
+    "moduleId": "pricelists",
+    "descriptionKey": "pricelists.Event.ListChanged",
+    "fields": [
+      {
+        "name": "priceListId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "code",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deleted",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "production.order.cancelled",
     "version": 1,
     "moduleId": "production",

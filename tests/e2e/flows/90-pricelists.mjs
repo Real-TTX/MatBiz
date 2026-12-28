@@ -47,6 +47,10 @@ export default async function pricelists({ page, base, view, check, shot, noOver
   await page.goto(`${base}/contacts/Edit?role=customer`, { waitUntil: 'networkidle' });
   const company = `Phonohandel ${mark}`;
   await page.fill('main input[name="Name"], main input[name="Input.Name"]', company);
+  for (const [field, value] of [['Street', 'Hafenweg 3'], ['PostalCode', '24103'], ['City', 'Kiel']]) {
+    await page.fill(`main input[name="${field}"]`, value);
+  }
+
   await go('main form button[type="submit"].mat-btn--primary');
   const contact = idOf();
   check(!!contact, `the customer is there (${page.url()})`);
