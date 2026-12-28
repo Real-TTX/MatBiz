@@ -141,7 +141,7 @@ public sealed class SiteReviewPageTests(SiteFactory app)
         Assert.Empty(await KindsAsync());
         app.GoTo(Today);
 
-        async Task<List<string>> KindsAsync() => [.. (await TodosAsync(company, admin)).Select(t => t.Kind)];
+        async Task<List<string?>> KindsAsync() => [.. (await TodosAsync(company, admin)).Select(t => t.Kind)];
     }
 
     [DatabaseFact]
