@@ -177,7 +177,7 @@
   "pricelists.Credit.FromSettings": "Limit für alle",
   "pricelists.Credit.NoLimit": "Für diesen Kunden gilt kein Limit.",
   "pricelists.Credit.NoPayments": "Offene Posten fehlen hier: Das Modul Zahlungen ist aus.",
-  "pricelists.Credit.NoSales": "Aufträge fehlen hier: Das Modul Verkauf ist aus.",
+  "pricelists.Credit.NoSales": "Aufträge fehlen hier: Das Modul „Angebote & Aufträge“ ist aus.",
   "pricelists.Credit.Other": "Dazu kommen {0} in anderer Währung.",
   "pricelists.Bins.Title": "Lagerplätze",
   "pricelists.Bins.Sub": "Wo im Lager deine Artikel liegen.",

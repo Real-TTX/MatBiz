@@ -177,7 +177,7 @@
   "pricelists.Credit.FromSettings": "Limit for everyone",
   "pricelists.Credit.NoLimit": "No limit applies to this customer.",
   "pricelists.Credit.NoPayments": "Open items are missing: the module Payments is off.",
-  "pricelists.Credit.NoSales": "Orders are missing: the module Sales is off.",
+  "pricelists.Credit.NoSales": "Orders are missing: the module Quotes & orders is off.",
   "pricelists.Credit.Other": "Plus {0} in another currency.",
   "pricelists.Bins.Title": "Storage bins",
   "pricelists.Bins.Sub": "Where your items lie.",
