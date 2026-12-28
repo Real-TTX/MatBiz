@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01, V-09]
-status: in-arbeit
+status: fertig
 ---
 
 # E-12 · Vermietung
@@ -104,20 +104,20 @@ Schema `rental`, Standardspalten aus `BizDbContext`.
 
 ## Fertig, wenn
 
-- [ ] `RentalRulesTests`: Verfügbarkeit bei sich berührenden und überlappenden Zeiträumen (Rückgabe am 10., neue Ausgabe am 10. zählt
+- [x] `RentalRulesTests`: Verfügbarkeit bei sich berührenden und überlappenden Zeiträumen (Rückgabe am 10., neue Ausgabe am 10. zählt
       als Überschneidung), Preiszerlegung in Monate, Wochen und Tage, Abschnitte je `BillingCycle` mit anteiligem Rest, Statusfolge.
-- [ ] `RentalContractTests.Two_reservations_at_once_do_not_both_win`: Zwei gleichzeitige Aufrufe für das letzte freie Stück ergeben
+- [x] `RentalContractTests.Two_reservations_at_once_do_not_both_win`: Zwei gleichzeitige Aufrufe für das letzte freie Stück ergeben
       einen Erfolg und eine Ablehnung mit Meldung am Feld.
-- [ ] `RentalContractTests.Hand_out_and_return_follow_the_flow`: Ausgabe nur aus `Reserved`, mit `depositRequired` erst nach erhaltener
+- [x] `RentalContractTests.Hand_out_and_return_follow_the_flow`: Ausgabe nur aus `Reserved`, mit `depositRequired` erst nach erhaltener
       Kaution; Rückgabe mit Zustand; ein gesperrter Gegenstand ist im Kalender nicht mehr frei.
-- [ ] `RentalBillingTests.A_period_is_billed_once`: monatlicher Vertrag über zehn Wochen, drei Läufe, kein Abschnitt doppelt, die Summe
+- [x] `RentalBillingTests.A_period_is_billed_once`: monatlicher Vertrag über zehn Wochen, drei Läufe, kein Abschnitt doppelt, die Summe
       der Entwürfe entspricht dem Vertragspreis; jeder Entwurf nennt die Vertragsnummer als Bezug; ein gelöschter Entwurf gibt frei.
-- [ ] `RentalDepositTests`: erhalten, teilweise einbehalten, Rest erstattet; die Summe geht auf; ohne Grund kein Einbehalt.
-- [ ] `RentalApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; Vertragstest mit `tests/contracts` grün.
-- [ ] Modul aus: Menü, Seiten, Kachel und Features fehlen, die Daten bleiben (Test).
-- [ ] Durchlauf von Ende zu Ende mit Playwright: Mietgegenstand anlegen, Vertrag für nächste Woche, reservieren, Kalender zeigt den Balken,
+- [x] `RentalDepositTests`: erhalten, teilweise einbehalten, Rest erstattet; die Summe geht auf; ohne Grund kein Einbehalt.
+- [x] `RentalApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; Vertragstest mit `tests/contracts` grün.
+- [x] Modul aus: Menü, Seiten, Kachel und Features fehlen, die Daten bleiben (Test).
+- [x] Durchlauf von Ende zu Ende mit Playwright: Mietgegenstand anlegen, Vertrag für nächste Woche, reservieren, Kalender zeigt den Balken,
       Kaution, ausgeben, zurücknehmen, abrechnen, Rechnungsentwurf öffnet sich; Kalender geprüft bei 390 px.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -168,6 +168,7 @@ MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental
 - Fehlt etwas bei der Rückgabe, ist es immer gesperrt, Beschädigtes auf Wunsch. Von mehreren Stück gehen nur die betroffenen außer Betrieb.
 - Der Kunde steht ab der Reservierung fest. Wird er gelöscht, sperren ihn die Kontakte nur (`IContactUsage`); dann lässt sich im Vertrag ein anderer wählen, damit die Miete nicht verloren geht.
 - Preise sieht, wer `rental.read` hat: Übergabe und Rücknahme brauchen sie. Rechnungen und ihre Nummern sieht nur, wer Rechnungen lesen darf, den Bestand nur, wer das Lager lesen darf. Der Zähler im Menü sagt „berechnen“ nur dem, der es darf.
+- Jede Änderung an Position, Kaution oder Abrechnung hebt die `Revision` des Vertrags, steht im Verlauf aber nur einmal (`RentalScope.SaveAsync`).
 - Ereignisse nennen Ids und Nummern, keine Namen. `rental.contract.billed` braucht `rental.bill`.
 
 ### Abweichungen vom Paket
