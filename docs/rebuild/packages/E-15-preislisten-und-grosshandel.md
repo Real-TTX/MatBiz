@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-02, V-10, W-01]
-status: in-arbeit
+status: fertig
 ---
 
 # E-15 · Preislisten & Großhandel
@@ -113,19 +113,19 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 
 ## Fertig, wenn
 
-- [ ] `PriceListRulesTests` (Domain, als Tabelle): Kontakt vor Gruppe, Rang, größte erreichte Menge, Rabatt der Liste, abgelaufene
+- [x] `PriceListRulesTests` (Domain, als Tabelle): Kontakt vor Gruppe, Rang, größte erreichte Menge, Rabatt der Liste, abgelaufene
       und inaktive Liste, Umrechnung netto und brutto.
-- [ ] `PricelistsTests.A_document_line_takes_the_price_of_the_contacts_list`: über `IDocumentEditor.ResolveLineAsync`; ohne Liste
+- [x] `PricelistsTests.A_document_line_takes_the_price_of_the_contacts_list`: über `IDocumentEditor.ResolveLineAsync`; ohne Liste
       bleibt der Preis aus `IItemReader.LineAsync`; ein getippter Preis bleibt; mit ausgeschaltetem Modul ist alles wie vorher.
-- [ ] `PricelistsTests.The_same_line_twice_is_refused_and_a_copy_with_surcharge_rounds_each_price`; `BinTests.An_item_has_one_bin_per_location`.
-- [ ] `PricelistsImportTests`: Probelauf meldet einen unbekannten Artikel, der Import legt Zeilen an und ändert vorhandene; der
+- [x] `PricelistsTests.The_same_line_twice_is_refused_and_a_copy_with_surcharge_rounds_each_price`; `BinTests.An_item_has_one_bin_per_location`.
+- [x] `PricelistsImportTests`: Probelauf meldet einen unbekannten Artikel, der Import legt Zeilen an und ändert vorhandene; der
       Export derselben Liste lässt sich unverändert wieder einlesen.
-- [ ] `CreditTests.An_order_over_the_limit_is_a_hint_or_a_block` (beide Werte von `creditLimitMode`, Sperre, `overrideLimit` mit
+- [x] `CreditTests.An_order_over_the_limit_is_a_hint_or_a_block` (beide Werte von `creditLimitMode`, Sperre, `overrideLimit` mit
       Audit-Eintrag) und `…Exposure_is_open_items_plus_confirmed_orders` (mit und ohne `payments`).
-- [ ] `PricelistsApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; `GET quote` nennt Preis und Quelle.
-- [ ] Ende zu Ende im Rahmen aus F-06: Liste anlegen, Zeilen importieren, einem Kontakt zuordnen, Angebot für ihn zeigt den
+- [x] `PricelistsApiTests`: `409` bei alter `revision`, `403` ohne Recht, `404 module_off`; `GET quote` nennt Preis und Quelle.
+- [x] Ende zu Ende im Rahmen aus F-06: Liste anlegen, Zeilen importieren, einem Kontakt zuordnen, Angebot für ihn zeigt den
       Listenpreis mit Quelle; Limit setzen, Auftrag darüber zeigt den Hinweis; Lagerplatz am Artikel; alles bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -157,6 +157,8 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
   Ein bestätigter Auftrag lässt sich nicht mehr ändern, er kann also nicht nachträglich über das Limit wachsen.
 - **Trotzdem bestätigt:** Die Ausnahme steht im Verlauf des Auftrags (`CreditException`, mit Person), das Ereignis `pricelists.credit.exceeded` kommt je Auftrag einmal, auch im Modus `warn`.
 - **`off`** prüft das Limit nicht; eine Liefersperre bleibt dann ein Hinweis.
+- **Lagerplätze** gibt es nur, wo es einen Lagerort gibt. Fehlt er noch, sagen die Seiten das und führen zu den Lagerorten.
+- „Ohne Limit“ fragt die Seite nur, wenn die Einstellungen ein Limit für alle nennen.
 
 ### Abweichungen vom Paket
 

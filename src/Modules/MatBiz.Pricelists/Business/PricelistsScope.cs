@@ -4,6 +4,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Stock;
@@ -93,9 +94,9 @@ internal sealed class PricelistsScope(IServiceProvider services)
 }
 
 /// <summary>The feature of the bins: there are only bins where there are locations.</summary>
-internal sealed class StockIsOn(IStockReader stock) : IFeatureCondition
+internal sealed class StockIsOn(IModules modules) : IFeatureCondition
 {
-    public Task<bool> IsAvailableAsync(long companyId, CancellationToken ct) => Task.FromResult(stock.Available);
+    public Task<bool> IsAvailableAsync(long companyId, CancellationToken ct) => Task.FromResult(modules.IsOn(ModuleIds.Stock, companyId));
 }
 
 /// <summary>The errors of the module: a code, a text of the catalogue and the field of the input it belongs to.</summary>

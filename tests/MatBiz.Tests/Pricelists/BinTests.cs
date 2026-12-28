@@ -81,7 +81,7 @@ public sealed class BinTests(PaymentsFactory app)
         await Assert.ThrowsAsync<BizConflictException>(() => app.BinsAsync(admin, s => s.SaveAsync(new BinInput { Id = bin.Id, LocationId = main.Id, Code = "A-3", Revision = bin.Revision })));
 
         using var client = app.ClientAs(admin);
-        Assert.Contains("/pricelists/Bins", await client.GetStringAsync(new Uri("/pricelists/Bins", UriKind.Relative)), StringComparison.Ordinal);
+        Assert.Contains("href=\"/pricelists/Bins\"", await client.GetStringAsync(new Uri("/pricelists", UriKind.Relative)), StringComparison.Ordinal);
         await app.WhileOffAsync(admin.CompanyId!.Value, ModuleIds.Stock, async () =>
         {
             Assert.Equal("module_off", await CodeAsync(() => app.BinsAsync(admin, s => s.ListAsync(new ListRequest()))));

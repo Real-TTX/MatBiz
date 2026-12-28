@@ -12,7 +12,7 @@
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = PricelistsModule.Pages;
 }
-<form class="mat-form" method="post" asp-page-handler="" asp-route-list="@Model.ListId" asp-route-id="@Model.Id" novalidate id="pricelist-line">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-list="@Model.ListId" asp-route-id="@Model.Id" asp-route-item="@Model.ItemId" novalidate id="pricelist-line">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="list" value="@Model.ListId" />
     <input type="hidden" name="Id" value="@Model.Id" />
