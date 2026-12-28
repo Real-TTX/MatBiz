@@ -30,7 +30,9 @@ public sealed class RentalStockTests(RentalFactory app)
         await app.ReturnAsync(admin, contract, new ReturnInput { Lines = [new ReturnLineInput(line, RentalReturnState.Missing, 1)] });
         await app.DispatchAsync();
         await app.JobAsync(company);
-        Assert.Equal([-4m, 3m], await app.MovementsAsync(admin, goods));
+
+        // all of them are taken back, and the missing one leaves once more
+        Assert.Equal([-4m, 4m, -1m], await app.MovementsAsync(admin, goods));
         Assert.Equal(9m, await app.OnHandAsync(admin, goods));
         Assert.Equal(9m, (await app.UnitsAsync(admin, u => u.StockAsync(chairs)))!.OnHand);
     }

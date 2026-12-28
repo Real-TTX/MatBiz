@@ -17,8 +17,9 @@ namespace MatBiz.Rental.Business;
 
 /// <summary>
 /// What renting out does to the stock (E-12): what is handed out leaves, what comes back comes in, what is missing stays out. The two databases have no transaction together: the key of a
-/// booking is the way and the id of the line, so a crash between the booking and the note about it books nothing twice. What was handed out while the module stock was off is never booked
-/// later.
+/// booking is the way and the id of the line, so a crash between the booking and the note about it books nothing twice. What comes back takes back the booking it left with, so also the
+/// serial numbers are the right ones; missing pieces leave once more, for somebody to say which. What was handed out while the module stock was off is never booked later, and neither is
+/// an article nobody knows any more.
 /// </summary>
 internal sealed class RentalStock(RentalScope scope, ILogger<RentalStock> logger)
 {
@@ -58,21 +59,35 @@ internal sealed class RentalStock(RentalScope scope, ILogger<RentalStock> logger
             // one worker at a time for each contract
             var held = await RentalScope.HoldAsync(Db, contract, ct);
             var source = new StockSource(RentalNames.ContractRecord, held.AppId, held.Number);
-            foreach (var line in await Waiting(Db.RentalLine).Where(l => l.ContractId == held.Id).OrderBy(l => l.Id).ToListAsync(ct))
+            var waiting = await Waiting(Db.RentalLine).Where(l => l.ContractId == held.Id).OrderBy(l => l.Id).ToListAsync(ct);
+            var known = (await scope.Items.FindManyAsync([.. waiting.Select(l => l.StockItemId!.Value).Distinct()], ct)).Select(i => i.AppId).ToHashSet();
+            foreach (var line in waiting)
             {
                 line.Contract = held;
+
+                // an article that was deleted has no stock any more: its line is done, and holds up none of the others
+                var (item, key) = (line.StockItemId!.Value, line.AppId.ToString("N"));
+                var counts = known.Contains(item);
                 if (line.StockOutDate is null)
                 {
-                    await scope.Stock.BookAsync(source with { Date = line.HandedOutOn }, "out:" + line.AppId.ToString("N"), [new StockBookingLine(line.StockItemId!.Value, -line.Quantity)], ct);
+                    if (counts)
+                    {
+                        await scope.Stock.BookAsync(source with { Date = line.HandedOutOn }, "out:" + key, [new StockBookingLine(item, -line.Quantity)], ct);
+                    }
+
                     line.StockOutDate = scope.Now;
                 }
 
                 if (line.ReturnedOn is { } day && line.StockInDate is null)
                 {
-                    var back = line.Quantity - (line.ReturnState == RentalReturnState.Missing ? line.AffectedQuantity : 0);
-                    if (back > 0)
+                    var missing = line.ReturnState == RentalReturnState.Missing ? line.AffectedQuantity : 0;
+                    if (counts && missing < line.Quantity)
                     {
-                        await scope.Stock.BookAsync(source with { Date = day }, "in:" + line.AppId.ToString("N"), [new StockBookingLine(line.StockItemId!.Value, back)], ct);
+                        await scope.Stock.ReverseAsync(source with { Date = day }, "out:" + key, ct);
+                        if (missing > 0)
+                        {
+                            await scope.Stock.BookAsync(source with { Date = day }, "missing:" + key, [new StockBookingLine(item, -missing)], ct);
+                        }
                     }
 
                     line.StockInDate = scope.Now;
