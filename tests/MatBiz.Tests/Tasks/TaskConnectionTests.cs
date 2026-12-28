@@ -581,9 +581,11 @@ public sealed class TaskConnectionTests(BizFactory app)
     {
         await using var matDo = await FakeMatDo.StartAsync();
         var office = await app.OfficeAsync(matDo);
-        await office.TasksAsync(t => t.SetPushAsync(false));
+
+        // a point waits already when it is switched off
         await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
         await office.DispatchAsync();
+        await office.TasksAsync(t => t.SetPushAsync(false));
         matDo.Answer = _ => Results.StatusCode(503);
         await office.TasksAsync(t => t.CheckAsync());
         Assert.Equal(0, await office.SendAsync());
