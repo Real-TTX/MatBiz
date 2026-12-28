@@ -8,6 +8,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
