@@ -922,7 +922,7 @@ public sealed class TaskSyncTests(BizFactory app)
     {
         await using var matDo = await FakeMatDo.StartAsync();
         var office = await app.OfficeAsync(matDo);
-        var keys = Enumerable.Range(0, 3).Select(_ => TaskKit.Key()).ToList();
+        var keys = Enumerable.Range(0, 4).Select(_ => TaskKit.Key()).ToList();
         foreach (var key in keys)
         {
             await office.RaiseAsync(TaskKit.Signal(key, key));
@@ -970,6 +970,17 @@ public sealed class TaskSyncTests(BizFactory app)
         app.Clock.Advance(TimeSpan.FromMinutes(1));
         await office.SendAsync();
         Assert.Equal(1, tasks[2].Ticks);
+
+        // one MatDo turned away did not arrive: what a person ticks there afterwards is not taken for it
+        matDo.Answer = http => http.Request.Path.Value!.EndsWith("/complete", StringComparison.Ordinal) ? Results.StatusCode(429) : null;
+        await office.SinkAsync(s => s.ResolveAsync(keys[3]));
+        await office.WorkAsync();
+        matDo.Answer = null;
+        tasks[3].Completions.Add((app.Clock.GetUtcNow(), "2026-06-20", "2026-06-27"));
+        tasks[3].DueDate = "2026-06-27";
+        app.Clock.Advance(TimeSpan.FromMinutes(2));
+        await office.SendAsync();
+        Assert.Equal((2, "2026-07-04"), (tasks[3].Ticks, tasks[3].DueDate));
         Assert.Equal((0, null), await office.StatusAsync() is var s ? (s.Waiting, s.Problem) : default);
     }
 
