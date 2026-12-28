@@ -1,6 +1,7 @@
 using System.Net;
 using MatBiz.Contracts.Archive;
 using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;

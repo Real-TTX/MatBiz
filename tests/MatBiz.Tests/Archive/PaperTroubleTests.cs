@@ -12,6 +12,7 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Records;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Support;
 using Microsoft.AspNetCore.Http;

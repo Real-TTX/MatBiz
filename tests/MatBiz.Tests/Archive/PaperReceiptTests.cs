@@ -12,6 +12,7 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Records;
 using MatBiz.Purchasing.Business;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Purchasing;
@@ -220,7 +221,8 @@ public sealed class PaperReceiptTests(InvoicingFactory app)
         (document.IsUnread, document.Processing) = (false, "done");
         Assert.Equal(1, (await app.PullAsync(admin)).Added);
         var receipt = Assert.Single(await app.PaperReceiptsAsync(admin));
-        Assert.Equal(("RE-4711", bill.Xml()), (receipt.Facts.Number, await FileAsync(admin, receipt.Id)));
+        Assert.Equal("RE-4711", receipt.Facts.Number);
+        Assert.Equal(bill.Xml(), await FileAsync(admin, receipt.Id));
 
         // read once more it keeps its hash and is as good as before; without one it is still marked
         (document.Processing, document.Title, document.Modified) = ("queued", "Neuer Titel", document.Modified.AddMinutes(1));
