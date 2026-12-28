@@ -57,7 +57,7 @@ public sealed class CreditService
 
         var account = await _scope.Db.CreditAccount.AsNoTracking().FirstOrDefaultAsync(a => a.ContactId == contactId, ct);
         var open = (await _exposure.ReadAsync(contactId, null, ct)).GetValueOrDefault(contactId, _exposure.Nothing);
-        return Of(contact, account, open, Standard, await _scope.CurrencyAsync(ct));
+        return Of(contact, account, open, _scope.DefaultLimit, await _scope.CurrencyAsync(ct));
     }
 
     /// <summary>The credits with <paramref name="ids"/>, the contacts (K-16).</summary>
@@ -139,14 +139,11 @@ public sealed class CreditService
         await tx.CommitAsync(ct);
     }
 
-    /// <summary>The limit of the settings.</summary>
-    private decimal? Standard => _scope.Settings.GetDecimal(PricelistsModule.DefaultLimitKey);
-
     private async Task<IReadOnlyList<CreditStateDto>> StatesAsync(IReadOnlyCollection<Guid>? ids, CancellationToken ct)
     {
         var accounts = await _scope.Db.CreditAccount.AsNoTracking()
             .Where(a => ids == null ? a.CreditLimit != null || a.IsUnlimited || a.IsBlocked : ids.Contains(a.ContactId)).ToDictionaryAsync(a => a.ContactId, ct);
-        var standard = Standard;
+        var standard = _scope.DefaultLimit;
         if (accounts.Count == 0 && (ids is not null || standard is null))
         {
             return [];

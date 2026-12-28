@@ -578,6 +578,7 @@ public sealed class PriceListService
             {
                 Id = l.AppId,
                 PriceListId = l.List.AppId,
+                PriceListCode = l.List.Code,
                 PriceListName = l.List.Name,
                 AppliesToday = l.List.IsActive && (l.List.ValidFrom is null || l.List.ValidFrom <= today) && (l.List.ValidTo is null || l.List.ValidTo >= today),
                 ItemId = l.ItemId,

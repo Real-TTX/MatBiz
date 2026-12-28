@@ -107,6 +107,9 @@ public sealed record PriceListLineDto
 
     public required Guid PriceListId { get; init; }
 
+    /// <summary>The short name of the list.</summary>
+    public string PriceListCode { get; init; } = string.Empty;
+
     public string PriceListName { get; init; } = string.Empty;
 
     /// <summary>Whether its list applies today.</summary>

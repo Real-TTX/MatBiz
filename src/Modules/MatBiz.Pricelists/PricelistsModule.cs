@@ -88,9 +88,9 @@ public sealed class PricelistsModule : BizModule
 
     internal const string ItemBinType = "pricelists.itemBin";
 
-    private const string ContactDeleted = "contacts.contact.deleted";
+    internal const string ContactDeleted = "contacts.contact.deleted";
 
-    private const string ItemDeleted = "items.item.deleted";
+    internal const string ItemDeleted = "items.item.deleted";
 
     public override string Id => ModuleIds.Pricelists;
 

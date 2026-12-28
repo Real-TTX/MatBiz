@@ -78,6 +78,9 @@ internal sealed class PricelistsScope(IServiceProvider services)
 
     public Task<CompanyDto> CompanyAsync(CancellationToken ct) => services.GetRequiredService<ICompanyReader>().CurrentAsync(ct);
 
+    /// <summary>The credit limit of the settings, for a customer without one of its own; null for none.</summary>
+    public decimal? DefaultLimit => Settings.GetDecimal(PricelistsModule.DefaultLimitKey, -1m) is var limit and >= 0m ? limit : null;
+
     /// <summary>The currency of the company.</summary>
     public async Task<string> CurrencyAsync(CancellationToken ct) => (await CompanyAsync(ct)).Currency;
 

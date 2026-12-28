@@ -1,3 +1,4 @@
+using System.Globalization;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Sales;
@@ -45,7 +46,7 @@ internal sealed class CreditCheck(PricelistsScope scope, CreditExposure exposure
 
         var mode = scope.Settings.Get(PricelistsModule.LimitModeKey);
         var account = await db.CreditAccount.AsNoTracking().FirstOrDefaultAsync(a => a.ContactId == contact, ct);
-        var limit = mode == CreditLimitModes.Off ? null : LimitOf(account, scope.Settings.GetDecimal(PricelistsModule.DefaultLimitKey));
+        var limit = mode == CreditLimitModes.Off ? null : LimitOf(account, scope.DefaultLimit);
         var blocked = account?.IsBlocked == true;
         if (limit is null && !blocked)
         {
@@ -91,7 +92,7 @@ internal sealed class CreditCheck(PricelistsScope scope, CreditExposure exposure
     }
 
     private string Money(decimal amount, string currency) =>
-        amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo(Languages.Culture(scope.Actor.Language))) + " " + currency;
+        amount.ToString("N2", CultureInfo.GetCultureInfo(scope.Actor.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en-GB" : "de-DE")) + " " + currency;
 }
 
 /// <summary>Says while an order is written, and before it is confirmed, that it goes over the limit or that its customer gets nothing.</summary>
