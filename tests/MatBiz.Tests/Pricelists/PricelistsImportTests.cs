@@ -1,8 +1,8 @@
 using System.Text;
+using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Transfer;
-using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Transfer;
 using MatBiz.Pricelists.Business;

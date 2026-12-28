@@ -22,7 +22,7 @@ namespace MatBiz.Tests.Pricelists;
 [Collection(PaymentsCollection.Name)]
 public sealed class CreditTests(PaymentsFactory app)
 {
-    private static readonly string[] Seller = ["contacts.read", "items.read", "sales.read", "sales.write", "sales.confirm"];
+    private static readonly string[] Seller = ["contacts.read", "items.read", "sales.quotes.read", "sales.quotes.write", "sales.orders.read", "sales.orders.write", "sales.orders.issue"];
 
     [DatabaseFact]
     public async Task An_order_over_the_limit_is_a_hint_or_a_block()
