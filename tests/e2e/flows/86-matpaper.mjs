@@ -1,5 +1,5 @@
 // Filing in MatPaper (C-07) with a small MatPaper inside this process (127.0.0.1, a free port): connect with address and key, "Prüfen", issue an invoice, its file is filed
-// ("abgelegt") with title, contact, type and tag; receipts marked over there are fetched, opened, postponed, done and captured as an incoming invoice; "Bisherige Belege
+// ("Abgelegt") with title, contact, type and tag; receipts marked over there are fetched, opened, postponed, done and captured as an incoming invoice; "Bisherige Belege
 // ablegen" over a period. In 1360 px and in 390 px; at the end MatPaper is disconnected again, so no other flow meets it.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
@@ -63,7 +63,7 @@ function startPaper() {
           items: found.map(d => ({
             id: d.id, title: d.title, date: '2026-12-18', added: '2026-12-19T09:00:00Z', modified: '2026-12-19T09:05:00Z', correspondent: { id: 4, name: d.correspondent }, documentType: { id: 1, name: 'Rechnung' },
             tags: d.tags.map(name => ({ id: 1, name, color: '#888888' })), review: 'reviewed', fileName: d.fileName, contentType: 'application/pdf', fileSize: d.content.length, pageCount: 1,
-            contentHash: createHash('sha256').update(d.content).digest('hex'),
+            contentHash: createHash('sha256').update(d.content).digest('hex'), processing: 'done',
             invoice: { number: 'RE-' + d.id, net: d.gross / 1.19, tax: d.gross - d.gross / 1.19, gross: d.gross, currency: 'EUR', dueDate: '2027-01-15', fromEInvoice: false, hasXml: false, sellerVatId: null, sellerIban: null },
           })),
           total: found.length, page: 1, pageSize: 500,
@@ -173,7 +173,7 @@ export default async function matpaper({ page, base, view, check, shot, noOverfl
       }
     }
 
-    check(filed && (await text(row)).includes('abgelegt'), `its file is filed (${await text('#archive-jobs')})`);
+    check(filed && (await text(row)).includes('Abgelegt'), `its file is filed (${await text('#archive-jobs')})`);
     const upload = paper.uploads.find(u => u.fields.title.includes(number));
     check(upload?.isPdf && upload.fields.title === `Rechnung ${number} · ${upload.fields.correspondent}` && upload.fields.correspondent.startsWith('Hotel Hafenblick'), `with its title and its contact (${JSON.stringify(upload?.fields)})`);
     check(upload?.fields.type === 'Rechnung' && upload?.fields.tag === 'MatBiz', 'with type and tag');
@@ -202,17 +202,24 @@ export default async function matpaper({ page, base, view, check, shot, noOverfl
     check(file.status() === 200 && (await file.body()).subarray(0, 4).toString() === '%PDF', 'the file opens');
     await go(`${receipt('Reinigung')} button[value="Done"]`);
     await go(`${receipt('Stadtwerke Dezember')} button[value="Postponed"]`);
-    check((await text(receipt('Reinigung'))).includes('erledigt') && (await text(receipt('Stadtwerke Dezember'))).includes('zurückgestellt'), 'one is done, one postponed');
+    check((await text(receipt('Reinigung'))).includes('Erledigt') && (await text(receipt('Stadtwerke Dezember'))).includes('Zurückgestellt'), 'one is done, one postponed');
     await picture('receipts');
     await go('#receipts-pull');
     check(await page.locator(receipt('HiFi-Versand')).count() === 1, 'fetched again, nothing is there twice');
 
     // captured as an incoming invoice
     await go(`${receipt('HiFi-Versand')} form[action*="Take"] button`);
-    check(page.url().includes('/purchasing/'), `the draft opens (${page.url()})`);
+    const draft = page.url();
+    check(draft.includes('/purchasing/'), `the draft opens (${draft})`);
     await shot('matpaper-draft');
     await open(`${connection}/Receipts`);
-    check((await text(receipt('HiFi-Versand'))).includes('erfasst'), 'the receipt is captured');
+    check(await page.locator(`${receipt('HiFi-Versand')} [data-receipt="Taken"]`).count() === 1 && (await text(receipt('HiFi-Versand'))).includes('Erfasst'), 'the receipt is captured');
+    await picture('receipts-captured');
+
+    // opened again it can be captured again: the draft that is there
+    await go(`${receipt('HiFi-Versand')} button[value="New"]`);
+    await go(`${receipt('HiFi-Versand')} form[action*="Take"] button`);
+    check(page.url() === draft, `captured again it is the same draft (${page.url()})`);
 
     // what was issued before
     await open(connection);

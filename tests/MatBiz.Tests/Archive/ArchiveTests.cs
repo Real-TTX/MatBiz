@@ -214,7 +214,7 @@ public sealed class ArchiveTests(InvoicingFactory app)
         await app.WorkAsync(company);
         var job = Assert.Single(await app.JobsAsync(admin));
         Assert.Equal((ArchiveJobStatus.Failed, 1), (job.Status, job.Attempts));
-        Assert.Equal("Der Schl\u00fcssel darf das in MatPaper nicht. MatPaper sagt: \u201eThere is no document type \"Ausgang\", and only an administrator may add one.\u201c", job.Error);
+        Assert.Equal("Der Schl\u00fcssel darf das in MatPaper nicht. MatPaper sagt: \u201eDocument types are managed by administrators.\u201c", job.Error);
 
         // the two states of an upload that end it, and a file it could not take
         foreach (var (body, words) in new[]

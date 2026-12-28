@@ -41,6 +41,15 @@ public sealed class FakeDocument
 
     public DateTime Modified { get; set; } = new(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc);
 
+    /// <summary>MatPaper says there is an XML (<c>hasXml</c>), but its file is lost, or its storage is away: moving it goes wrong silently over there.</summary>
+    public bool XmlLost { get; set; }
+
+    /// <summary><c>queued</c>, <c>running</c>, <c>deferred</c>, <c>done</c> or <c>failed</c>.</summary>
+    public string Processing { get; set; } = "done";
+
+    /// <summary>A file MatPaper found itself and has not read: it has no hash and no facts, also when somebody confirmed it already.</summary>
+    public bool IsUnread { get; set; }
+
     /// <summary>What MatPaper read of an invoice; null for none.</summary>
     public JsonObject? Invoice { get; set; }
 
@@ -105,11 +114,12 @@ public sealed class FakePaper : IAsyncDisposable
     }
 
     /// <summary>A document that is marked for MatBiz.</summary>
-    public FakeDocument Put(string title = "HiFi-Versand 4711", byte[]? content = null, Action<FakeDocument>? change = null)
+    /// <param name="id">A number that was given before: MatPaper was restored from a backup, and its database counts on from there.</param>
+    public FakeDocument Put(string title = "HiFi-Versand 4711", byte[]? content = null, Action<FakeDocument>? change = null, long? id = null)
     {
         lock (_lock)
         {
-            var document = new FakeDocument { Id = ++_next, Title = title, Content = content ?? Encoding.ASCII.GetBytes($"%PDF-1.4\n% {title}\n%%EOF\n"), Correspondent = "HiFi-Versand", Type = "Rechnung" };
+            var document = new FakeDocument { Id = id ?? ++_next, Title = title, Content = content ?? Encoding.ASCII.GetBytes($"%PDF-1.4\n% {title}\n%%EOF\n"), Correspondent = "HiFi-Versand", Type = "Rechnung" };
             document.Tags.Add("MatBiz");
             document.Invoice = Facts();
             change?.Invoke(document);
@@ -138,7 +148,7 @@ public sealed class FakePaper : IAsyncDisposable
 
         if (http.Request.Headers.Authorization != "Bearer " + Key)
         {
-            return Error(401, string.Empty, "A personal key is required. Send it as Authorization: Bearer mp_\u2026");
+            return Error(401, string.Empty, "A personal key is required: Authorization: Bearer mp_\u2026 (made under Account \u2192 API).");
         }
 
         if (http.Request.Method == "POST" && path == "/api/v1/documents")
@@ -181,9 +191,9 @@ public sealed class FakePaper : IAsyncDisposable
                 found = Documents.FirstOrDefault(d => d.Id == id);
             }
 
-            return found is null ? Error(404, string.Empty, "There is no such document.")
+            return found is null ? Error(404, "id", "There is no such document (or you may not see it).")
                 : parts[5] == "xml"
-                    ? found.Xml is { } xml ? Results.File(xml, "application/xml", Path.ChangeExtension(found.FileName, ".xml")) : Error(404, "xml", "The document has no XML.")
+                    ? found is { Xml: { } xml, XmlLost: false } ? Results.File(xml, "application/xml", Path.ChangeExtension(found.FileName, ".xml")) : Error(404, "xml", "The document has no e-invoice XML kept next to it.")
                     : Results.File(found.Content, "application/pdf", found.FileName);
         }
 
@@ -194,7 +204,7 @@ public sealed class FakePaper : IAsyncDisposable
     {
         if (!CanWrite)
         {
-            return Error(403, string.Empty, "This key may not do that.");
+            return Error(403, string.Empty, "This key may only read. Make a key that may write.");
         }
 
         var form = await http.Request.ReadFormAsync();
@@ -213,10 +223,15 @@ public sealed class FakePaper : IAsyncDisposable
             {
                 if (!IsAdmin)
                 {
-                    return Error(403, "type", $"There is no document type \"{type}\", and only an administrator may add one.");
+                    return Error(403, "type", "Document types are managed by administrators.");
                 }
 
                 Types.Add(type);
+            }
+
+            if (fields.GetValueOrDefault("storageLocation") is { Length: > 0 } location && location is not ("1" or "3"))
+            {
+                return Error(400, "storageLocation", "There is no such storage location.");
             }
 
             var document = new FakeDocument
@@ -229,12 +244,14 @@ public sealed class FakePaper : IAsyncDisposable
                 // MatPaper draws a PDF of it and keeps the XML beside it
                 document.Xml = document.Content;
                 document.Content = Encoding.ASCII.GetBytes("%PDF-1.4\n% drawn\n%%EOF\n");
+                document.Invoice = Facts();
+                document.Invoice["fromEInvoice"] = true;
             }
 
             if (Documents.FirstOrDefault(d => d.Hash == document.Hash) is { } twin)
             {
                 Uploads.Enqueue(new FakeUpload(file.FileName, document.Hash, fields, "duplicate"));
-                return Json(new JsonObject { ["documents"] = new JsonArray(new JsonObject { ["name"] = twin.Title, ["status"] = "duplicate", ["id"] = twin.Id }), ["failed"] = new JsonArray() });
+                return Json(new JsonObject { ["documents"] = new JsonArray(new JsonObject { ["name"] = file.FileName, ["status"] = "duplicate", ["id"] = twin.Id }), ["failed"] = new JsonArray() });
             }
 
             if (fields.GetValueOrDefault("tag") is { Length: > 0 } tag)
@@ -246,7 +263,7 @@ public sealed class FakePaper : IAsyncDisposable
             _next++;
             Documents.Add(document);
             Uploads.Enqueue(new FakeUpload(file.FileName, document.Hash, fields, "created"));
-            return Json(new JsonObject { ["documents"] = new JsonArray(new JsonObject { ["name"] = document.Title, ["status"] = "created", ["id"] = document.Id }), ["failed"] = new JsonArray() }, 201);
+            return Json(new JsonObject { ["documents"] = new JsonArray(new JsonObject { ["name"] = file.FileName, ["status"] = "created", ["id"] = document.Id }), ["failed"] = new JsonArray() }, 201);
         }
     }
 
@@ -256,17 +273,17 @@ public sealed class FakePaper : IAsyncDisposable
         var type = query["type"].ToString();
         lock (_lock)
         {
-            if (tag.Length > 0 && !TagNames.Contains(tag))
+            if (tag.Length > 0 && !TagNames.Contains(tag, StringComparer.OrdinalIgnoreCase))
             {
                 return Error(400, "tag", $"There is no tag \"{tag}\".");
             }
 
-            if (type.Length > 0 && !Types.Contains(type))
+            if (type.Length > 0 && !Types.Contains(type, StringComparer.OrdinalIgnoreCase))
             {
                 return Error(400, "type", $"There is no document type \"{type}\".");
             }
 
-            var found = Documents.Where(d => (tag.Length == 0 || d.Tags.Contains(tag)) && (type.Length == 0 || d.Type == type) && (query["review"] != "reviewed" || d.IsReviewed)).OrderBy(d => d.Id).ToList();
+            var found = Documents.Where(d => (tag.Length == 0 || d.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)) && (type.Length == 0 || string.Equals(d.Type, type, StringComparison.OrdinalIgnoreCase)) && (query["review"] != "reviewed" || d.IsReviewed)).OrderBy(d => d.Id).ToList();
             var size = Math.Min(PageSize, int.Parse(query["pageSize"].ToString(), CultureInfo.InvariantCulture));
             var page = int.Parse(query["page"].ToString(), CultureInfo.InvariantCulture);
             return Json(new JsonObject { ["items"] = new JsonArray([.. found.Skip((page - 1) * size).Take(size).Select(Item)]), ["total"] = found.Count, ["page"] = page, ["pageSize"] = size });
@@ -275,7 +292,8 @@ public sealed class FakePaper : IAsyncDisposable
 
     private static JsonNode Item(FakeDocument d)
     {
-        var invoice = d.Invoice?.DeepClone().AsObject();
+        // without a hash there are no facts either, and so nobody learns of the XML
+        var invoice = d.IsUnread ? null : d.Invoice?.DeepClone().AsObject();
         if (invoice is not null)
         {
             invoice["hasXml"] = d.Xml is not null;
@@ -287,7 +305,7 @@ public sealed class FakePaper : IAsyncDisposable
             ["correspondent"] = d.Correspondent is null ? null : new JsonObject { ["id"] = 4, ["name"] = d.Correspondent }, ["recipient"] = null, ["documentType"] = d.Type is null ? null : new JsonObject { ["id"] = 1, ["name"] = d.Type },
             ["project"] = null, ["tags"] = new JsonArray([.. d.Tags.Select(t => (JsonNode)new JsonObject { ["id"] = 1, ["name"] = t, ["color"] = "#888888" })]), ["review"] = d.IsReviewed ? "reviewed" : "pending",
             ["archiveSerialNumber"] = null, ["archiveNumberPrefix"] = null, ["archiveNumberText"] = null, ["fileName"] = d.FileName, ["contentType"] = "application/pdf", ["fileSize"] = d.Content.Length, ["pageCount"] = 1,
-            ["contentHash"] = d.Hash, ["invoice"] = invoice, ["processing"] = "done", ["storageLocation"] = new JsonObject { ["id"] = d.StorageLocation ?? 1, ["name"] = "Lokal" }, ["owner"] = "matbiz", ["isCommon"] = d.IsCommon,
+            ["contentHash"] = d.IsUnread ? null : d.Hash, ["invoice"] = invoice, ["processing"] = d.Processing, ["storageLocation"] = new JsonObject { ["id"] = d.StorageLocation ?? 1, ["name"] = "Lokal" }, ["owner"] = "matbiz", ["isCommon"] = d.IsCommon,
             ["isStaged"] = false, ["canEdit"] = true, ["isOwner"] = true, ["deleted"] = false,
         };
     }
