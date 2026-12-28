@@ -233,7 +233,17 @@ public sealed class RentalBillingTests(RentalFactory app)
         await app.ContractsAsync(admin, c => c.SaveAsync(new RentalContractInput { ContactId = next }, contract.Id));
         Assert.Equal(next, (await app.GetAsync(admin, (await app.BillAsync(admin, contract)).InvoiceId)).ContactId);
 
-        // one that only stands in a draft is deleted for good
+        // money of a deposit came and went: also a contract that was given up keeps its customer
+        var given = await app.ReservedAsync(admin, 5, 6, RentalCycle.AtEnd, await app.UnitAsync(admin));
+        await app.DepositAsync(admin, given, RentalDepositKind.Received, 500m);
+        await app.DepositAsync(admin, given, RentalDepositKind.Refunded, 500m);
+        await app.ContractsAsync(admin, c => c.CancelAsync(given.Id));
+        Assert.Equal(ContactRemoval.Locked, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(given.ContactId)));
+
+        // one that only stands in a draft, or in one that was given up, is deleted for good
+        var never = await app.DraftAsync(admin, 0, 1, RentalCycle.AtEnd, await app.UnitAsync(admin));
+        await app.ContractsAsync(admin, c => c.CancelAsync(never.Id));
+        Assert.Equal(ContactRemoval.Deleted, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(never.ContactId)));
         var draft = await app.DraftAsync(admin, 0, 1, RentalCycle.AtEnd, await app.UnitAsync(admin));
         Assert.Equal(ContactRemoval.Deleted, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(draft.ContactId)));
         Assert.Equal("contact_locked", await CodeAsync(() => app.ContractsAsync(admin, c => c.ReserveAsync(draft.Id))));

@@ -61,12 +61,15 @@ internal sealed class RentalContacts(RentalDbContext db) : IRecordContacts
         await db.RentalContract.AsNoTracking().Where(c => ids.Contains(c.AppId)).ToDictionaryAsync(c => c.AppId, c => new RecordContact(c.ContactId, c.ContactName), ct);
 }
 
-/// <summary>A customer with a contract that was reserved is kept as long as one with an invoice: the rent is still to be billed, and the contract names it.</summary>
+/// <summary>
+/// A customer with a contract that was reserved is kept as long as one with an invoice: the rent is still to be billed, and the contract names it. One that was given up keeps it when
+/// money of a deposit came and went; without any there is nothing to prove.
+/// </summary>
 internal sealed class RentalContactUsage(RentalDbContext db) : IContactUsage
 {
     public async Task<DateOnly?> LastUsedAsync(Guid contactAppId, CancellationToken ct = default) =>
         await db.RentalContract.AsNoTracking()
-            .Where(c => c.ContactId == contactAppId && c.Status != RentalStatus.Draft && c.Status != RentalStatus.Cancelled)
+            .Where(c => c.ContactId == contactAppId && c.Status != RentalStatus.Draft && (c.Status != RentalStatus.Cancelled || db.RentalDeposit.Any(d => d.ContractId == c.Id)))
             .MaxAsync(c => (DateOnly?)c.ToDate, ct);
 }
 
