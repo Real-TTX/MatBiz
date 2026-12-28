@@ -7,7 +7,7 @@
     var title = stored is null ? L["pricelists.Action.Assign"].Value : stored.ContactName ?? stored.PriceGroupName!;
     ViewData["Title"] = title;
     ViewData["PageSub"] = Model.List?.Name ?? Model.Customer?.Name;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (Model.List?.Name ?? Model.Customer?.Name ?? title, Model.Back), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Title"].Value, PricelistsModule.Pages), (Model.List?.Name ?? Model.Customer?.Name ?? title, Model.Origin), (title, null) };
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = PricelistsModule.Pages;
 }
@@ -36,5 +36,5 @@
             <mat-field name="Rank" label="@L["pricelists.Column.Rank"]" value="@Model.Rank" inputmode="numeric" maxlength="3" hint="@L["pricelists.Field.Rank.Hint"]" />
         </div>
     </div>
-    <mat-buttons save="@L["pricelists.Action.Save"].Value" back="@Model.Back" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["pricelists.Assignments.DeleteConfirm"]" />
+    <mat-buttons save="@L["pricelists.Action.Save"].Value" back="@Model.Origin" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["pricelists.Assignments.DeleteConfirm"]" />
 </form>

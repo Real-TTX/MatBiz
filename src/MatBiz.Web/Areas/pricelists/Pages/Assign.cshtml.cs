@@ -62,7 +62,7 @@ public sealed class AssignModel(PriceListService lists, IContactReader contacts,
     public IReadOnlyList<Choice> Lists { get; private set; } = [];
 
     /// <summary>The page it was opened from.</summary>
-    public string Back => For is { } customer ? $"{PricelistsModule.ContactPage}?id={customer:D}" : PricelistsView.List(ListId!.Value, DetailsModel.ForTab);
+    public string Origin => For is { } customer ? $"{PricelistsModule.ContactPage}?id={customer:D}" : PricelistsView.List(ListId!.Value, DetailsModel.ForTab);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -116,7 +116,7 @@ public sealed class AssignModel(PriceListService lists, IContactReader contacts,
         }
 
         Flash(Text.T("pricelists.Assignments.Saved"));
-        return Redirect(Back);
+        return Redirect(Origin);
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(CancellationToken ct)
@@ -133,7 +133,7 @@ public sealed class AssignModel(PriceListService lists, IContactReader contacts,
         }
 
         Flash(Text.T("pricelists.Assignments.Deleted"));
-        return Redirect(Back);
+        return Redirect(Origin);
     }
 
     /// <summary>The customers the picker offers.</summary>
