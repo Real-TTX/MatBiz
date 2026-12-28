@@ -83,5 +83,10 @@
   "audit.Record.production.orderComponent": "Component",
   "audit.Record.production.productionOutput": "Reported pieces",
   "audit.Action.assistant.proposal.accepted": "suggestion accepted",
-  "audit.Action.archive.filed": "Filed in MatPaper"
+  "audit.Action.archive.filed": "Filed in MatPaper",
+  "audit.Record.pricelists.line": "Price",
+  "audit.Record.pricelists.assignment": "Assignment",
+  "audit.Record.pricelists.credit": "Credit limit",
+  "audit.Record.pricelists.creditException": "Confirmed over the credit limit",
+  "audit.Record.pricelists.itemBin": "Item in the bin"
 }

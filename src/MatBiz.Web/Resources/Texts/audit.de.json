@@ -83,5 +83,10 @@
   "audit.Record.production.orderComponent": "Komponente",
   "audit.Record.production.productionOutput": "Fertigmeldung",
   "audit.Action.assistant.proposal.accepted": "Vorschlag übernommen",
-  "audit.Action.archive.filed": "In MatPaper abgelegt"
+  "audit.Action.archive.filed": "In MatPaper abgelegt",
+  "audit.Record.pricelists.line": "Preis",
+  "audit.Record.pricelists.assignment": "Zuordnung",
+  "audit.Record.pricelists.credit": "Kreditlimit",
+  "audit.Record.pricelists.creditException": "Über dem Kreditlimit bestätigt",
+  "audit.Record.pricelists.itemBin": "Artikel am Platz"
 }

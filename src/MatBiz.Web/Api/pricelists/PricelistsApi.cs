@@ -41,7 +41,7 @@ public sealed class PricelistsApi : IModuleApi
             .Produces<PageResult<PriceListDto>>();
 
         module.MapPost("/lists", (PriceListInput input, PriceListService lists, CancellationToken ct) => CompanyApi.Run(() =>
-            ApiRevision.CreateAsync(input.Id, id => lists.FindAsync(id, ct), () => lists.SaveAsync(input, create: true, ct), l => $"/api/apps/v1/pricelists/lists/{l.Id}")))
+            ApiRevision.CreateAsync(input.Id, id => lists.FindAsync(id, ct), () => lists.SaveAsync(input, create: true, ct), l => "pricelists/lists/" + l.Id)))
             .RequireRight(PricelistRights.Write)
             .Produces<PriceListDto>(StatusCodes.Status201Created)
             .Produces<PriceListDto>();
@@ -68,7 +68,7 @@ public sealed class PricelistsApi : IModuleApi
             .Produces(StatusCodes.Status204NoContent);
 
         module.MapPost("/lists/{id:guid}/copy", (Guid id, PriceListCopyInput input, PriceListService lists, CancellationToken ct) => CompanyApi.Run(() =>
-            ApiRevision.CreateAsync(input.Id, copy => lists.FindAsync(copy, ct), () => lists.CopyAsync(id, input, ct), l => $"/api/apps/v1/pricelists/lists/{l.Id}")))
+            ApiRevision.CreateAsync(input.Id, copy => lists.FindAsync(copy, ct), () => lists.CopyAsync(id, input, ct), l => "pricelists/lists/" + l.Id)))
             .RequireRight(PricelistRights.Write)
             .Produces<PriceListDto>(StatusCodes.Status201Created)
             .Produces<PriceListDto>();

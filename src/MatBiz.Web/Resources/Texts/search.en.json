@@ -46,5 +46,7 @@
   "search.Group.tracking.serial": "Serial numbers",
   "search.Group.used.item": "Used goods",
   "search.Group.used.voucher": "Purchase vouchers",
-  "search.Group.production.order": "Production orders"
+  "search.Group.production.order": "Production orders",
+  "search.Group.pricelists.list": "Price lists",
+  "search.Group.pricelists.bin": "Storage bins"
 }

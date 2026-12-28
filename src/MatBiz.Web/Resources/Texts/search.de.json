@@ -46,5 +46,7 @@
   "search.Group.tracking.serial": "Seriennummern",
   "search.Group.used.item": "Gebrauchtware",
   "search.Group.used.voucher": "Ankaufbelege",
-  "search.Group.production.order": "Fertigungsaufträge"
+  "search.Group.production.order": "Fertigungsaufträge",
+  "search.Group.pricelists.list": "Preislisten",
+  "search.Group.pricelists.bin": "Lagerplätze"
 }
