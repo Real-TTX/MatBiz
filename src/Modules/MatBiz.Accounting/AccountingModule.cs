@@ -33,7 +33,7 @@ public sealed class AccountingModule : BizModule
     public const string AccountingFeature = "accounting.journal";
 
     /// <summary>The icon of the module.</summary>
-    public const string AccountingIcon = "scale";
+    public const string AccountingIcon = "sum";
 
     /// <summary>The start of the pages of the module.</summary>
     public const string Pages = "/accounting";

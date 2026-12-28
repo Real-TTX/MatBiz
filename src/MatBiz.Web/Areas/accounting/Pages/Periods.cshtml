@@ -1,0 +1,71 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.PeriodsModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["accounting.Periods.Title"].Value;
+    ViewData["PageSub"] = Model.Books.ClosedUntil is { } until ? L["accounting.Periods.Until", AccountingView.Day(until)].Value : null;
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    var closes = Model.Has(AccountingRights.Close);
+}
+@section TopActions {
+    @if (Model.HasYearBefore)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@AccountingView.PeriodsPage?year=@(Model.Year - 1)" data-year-before>@(Model.Year - 1)</a>
+    }
+    @if (Model.HasYearAfter)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@AccountingView.PeriodsPage?year=@(Model.Year + 1)" data-year-after>@(Model.Year + 1)</a>
+    }
+}
+<partial name="_AccountingTabs" model='new AccountingTabs("Periods", Model.Books.Unposted)' />
+<p class="mat-muted">@L["accounting.Periods.Text"]</p>
+<div class="mat-list" data-periods="@Model.Year">
+    <mat-table caption="@L["accounting.Periods.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["accounting.Column.Month"]</th>
+                <th scope="col">@L["accounting.Column.State"]</th>
+                <th scope="col" class="mat-num">@L["accounting.Column.Entries"]</th>
+                <th scope="col"><span class="mat-sr-only">@L["accounting.Column.Action"]</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Periods)
+            {
+                var state = AccountingView.State(p.State);
+                <tr data-period="@(p.Year)-@p.Month.ToString("00", System.Globalization.CultureInfo.InvariantCulture)" data-state="@p.State">
+                    <td class="mat-table__primary" data-label="@L["accounting.Column.Month"]">@AccountingView.Month(p.Year, p.Month)</td>
+                    <td data-label="@L["accounting.Column.State"]">
+                        <span class="@state.Css">@state.Label</span>
+                        @if (p.ClosedAt is { } at)
+                        {
+                            <span class="mat-small mat-text-muted">@L["accounting.Period.Closed", AccountingView.Moment(at, Model.TimeZone), p.ClosedBy ?? "MatBiz"]</span>
+                        }
+                    </td>
+                    <td class="mat-num mat-table__keep-label" data-label="@L["accounting.Column.Entries"]">@p.Entries</td>
+                    <td class="mat-table__actions" data-label="">
+                        @if (p.State == BooksPeriodState.Ready && closes)
+                        {
+                            <form method="post" asp-page-handler="Close" asp-route-year="@p.Year">
+                                <input type="hidden" name="Year" value="@p.Year" />
+                                <input type="hidden" name="Month" value="@p.Month" />
+                                <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-period-close data-confirm="@L["accounting.Period.Close.Confirm", AccountingView.Month(p.Year, p.Month)]" data-confirm-ok="@L["accounting.Period.Close"]">@L["accounting.Period.Close"]</button>
+                            </form>
+                        }
+                        else if (p.State == BooksPeriodState.NotLocked)
+                        {
+                            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@AccountingView.LocksPage" data-period-lock>@L["accounting.Period.Lock"]</a>
+                        }
+                        else if (p.State == BooksPeriodState.Unposted)
+                        {
+                            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@AccountingModule.UnpostedPage" data-period-unposted>@L["accounting.Period.ShowUnposted"]</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>

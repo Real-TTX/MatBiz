@@ -1,0 +1,89 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.Accounts.EditModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored is null ? L["accounting.Account.New"].Value : stored.Number + " " + stored.Name;
+    var manage = Model.Has(AccountingRights.Manage);
+    var isFixed = stored?.IsUsed == true;
+    ViewData["Title"] = title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Accounts.Title"].Value, AccountingView.AccountsPage), (title, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (stored is not null)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@Model.SheetHref" data-account-sheet>@UiHtml.Icon("list")<span>@L["accounting.Reports.Ledger"]</span></a>
+    }
+}
+@if (!manage && stored is not null)
+{
+    <div class="mat-card" data-account-facts>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["accounting.Column.Type"]</dt>
+                <dd>@L["accounting.Type." + stored.Type]</dd>
+                <dt>@L["accounting.Column.Tax"]</dt>
+                <dd>@(stored.TaxLabel ?? "\u2013")</dd>
+                <dt>@L["accounting.Column.State"]</dt>
+                <dd>@L[stored.IsActive ? "accounting.Filter.State.active" : "accounting.Filter.State.inactive"]</dd>
+            </dl>
+        </div>
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="account-form" data-used="@(isFixed ? "true" : "false")">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        @if (stored is not null)
+        {
+            <input type="hidden" name="Id" value="@stored.Id" />
+        }
+        else
+        {
+            <input type="hidden" name="Key" value="@Model.Key" />
+        }
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                @if (isFixed)
+                {
+                    <input type="hidden" name="Number" value="@stored!.Number" />
+                    <input type="hidden" name="Type" value="@stored.Type" />
+                    <input type="hidden" name="TaxRole" value="@stored.TaxRole" />
+                    <input type="hidden" name="TaxCase" value="@stored.TaxCase" />
+                    <input type="hidden" name="TaxPercent" value="@Model.TaxPercent" />
+                    <div class="mat-field mat-field--full">
+                        <dl class="mat-kv">
+                            <dt>@L["accounting.Column.Number"]</dt>
+                            <dd>@stored.Number</dd>
+                            <dt>@L["accounting.Column.Type"]</dt>
+                            <dd>@L["accounting.Type." + stored.Type]</dd>
+                            <dt>@L["accounting.Column.Tax"]</dt>
+                            <dd>@(stored.TaxLabel ?? "\u2013")</dd>
+                        </dl>
+                    </div>
+                }
+                else
+                {
+                    <mat-field name="Number" label="@L["accounting.Column.Number"]" value="@Model.Number" inputmode="numeric" maxlength="10" autocomplete="off" required />
+                    <mat-field name="Type" kind="select" label="@L["accounting.Column.Type"]" value="@Model.Type" options="AccountingView.Types()" required />
+                }
+                <mat-field name="Name" label="@L["accounting.Column.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+                @if (!isFixed)
+                {
+                    <mat-field name="TaxRole" kind="select" label="@L["accounting.Field.TaxRole"]" value="@Model.TaxRole" options="Model.Roles" hint="@L["accounting.Field.TaxRole.Hint"]" full />
+                    <mat-field name="TaxCase" kind="select" label="@L["accounting.Field.TaxCase"]" value="@Model.TaxCase" options="Model.Cases" />
+                    <mat-field name="TaxPercent" label="@L["accounting.Field.TaxPercent"]" value="@Model.TaxPercent" inputmode="decimal" maxlength="6" autocomplete="off" />
+                }
+                <mat-field name="IsActive" kind="switch" label="@L["accounting.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" hint="@L["accounting.Field.IsActive.Hint"]" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["accounting.Action.Save"].Value" back="@AccountingView.AccountsPage"
+                     delete-handler="@(stored is null || stored.IsSystem || isFixed ? null : "Delete")" delete-confirm="@L["accounting.Account.Delete.Confirm"]" />
+    </form>
+}

@@ -1,0 +1,57 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.JournalModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["accounting.Journal.Title"].Value;
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    var list = Model.List;
+    var books = Model.Has(AccountingRights.Book);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<JournalEntryDto>("text", @<text><a href="@AccountingView.Entry(item.Id)">@item.Text</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span>@if (item.ReversedById is not null) { <span class="mat-pill">@L["accounting.Reversed"]</span> }</text>),
+            BizTable.Column<JournalEntryDto>("date", @<span class="mat-nowrap">@AccountingView.Day(item.EntryDate)</span>),
+            BizTable.Column<JournalEntryDto>("reference", @<text>@if (AccountingView.Reference(item.ReferenceType, item.ReferenceId) is { } href) { <a href="@href">@item.ReferenceLabel</a> }</text>),
+            BizTable.Column<JournalEntryDto>("source", @<text>@L["accounting.Source." + item.Source]</text>),
+            BizTable.Column<JournalEntryDto>("total", @<span class="mat-nowrap" data-total="@AccountingView.Plain(item.Total)">@AccountingView.Money(item.Total, Model.Currency)</span>),
+        ],
+        e => [new RowAction("eye", L["accounting.Action.Show"].Value, AccountingView.Entry(e.Id))]);
+}
+@section TopActions {
+    @if (books && (list.Result.Items.Count > 0 || Model.Drafts.Count > 0))
+    {
+        <a class="mat-btn mat-btn--primary" href="@AccountingView.EditDraft()" data-entry-new>@UiHtml.Icon("plus")<span>@L["accounting.Entry.New"]</span></a>
+    }
+}
+<partial name="_AccountingTabs" model='new AccountingTabs("Journal", Model.Books.Unposted)' />
+@if (Model.Drafts.Count > 0)
+{
+    <section class="mat-card" id="accounting-drafts">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["accounting.Drafts.Title"]</h2></div>
+        <ul class="mat-items">
+            @foreach (var d in Model.Drafts)
+            {
+                <li class="mat-item">
+                    <a class="mat-item__body" href="@AccountingView.Draft(d.Id)"><span class="mat-item__title">@d.Text</span><span class="mat-item__text">@AccountingView.Day(d.EntryDate)</span></a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+<div class="mat-list" data-journal>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(AccountingModule.AccountingIcon, L["accounting.Empty.Journal.Title"].Value, L[Model.Books.AutoPost ? "accounting.Empty.Journal.Auto" : "accounting.Empty.Journal.Text"].Value, books ? AccountingView.EditDraft() : null, books ? L["accounting.Entry.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

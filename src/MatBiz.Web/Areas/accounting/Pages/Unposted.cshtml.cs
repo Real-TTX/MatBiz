@@ -1,0 +1,47 @@
+using MatBiz.Accounting;
+using MatBiz.Accounting.Business;
+using MatBiz.Contracts.Accounting;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Lists;
+using MatBiz.Kernel.Texts;
+using MatBiz.Web.Hosting;
+using MatBiz.Web.Lists;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MatBiz.Web.Areas.Accounting.Pages;
+
+/// <summary>What is not booked (<c>/accounting/Unposted</c>), the oldest first; opened without a filter it shows what is open.</summary>
+[RequireRight(AccountingRights.Read)]
+public sealed class UnpostedModel(UnpostedService unposted, BooksService books, SavedViewService views, IBizHost host) : AccountingPageModel(host, books)
+{
+    /// <summary>What the page draws: toolbar, rows, pager.</summary>
+    public ListPage<UnpostedDto> List { get; private set; } = null!;
+
+    public async Task<IActionResult> OnGetAsync(CancellationToken ct)
+    {
+        if (!await ReadyAsync(ct))
+        {
+            return ToSetup();
+        }
+
+        var definition = unposted.ListDefinition();
+        var asked = ListRequests.Read(Request, definition);
+        if (!asked.Stated)
+        {
+            asked = asked with { Stated = true, Filters = new Dictionary<string, string>(StringComparer.Ordinal) { [UnpostedList.StateFilter] = nameof(UnpostedState.Open) } };
+        }
+
+        var state = await views.ApplyAsync(asked, definition, ct);
+        List = ListViews.Page(definition, state, await unposted.ListAsync(state.Request, ct), AccountingModule.UnpostedPage);
+        return Page();
+    }
+
+    public Task<IActionResult> OnPostRetryAsync(CancellationToken ct) => TryAsync(
+        async () =>
+        {
+            var result = await unposted.RetryAllAsync(ct);
+            Flash(Text.T(result.Booked == 1 ? "accounting.Flash.Retried.One" : "accounting.Flash.Retried", result.Booked));
+            return Redirect(AccountingModule.UnpostedPage);
+        },
+        BackTo(AccountingModule.UnpostedPage));
+}

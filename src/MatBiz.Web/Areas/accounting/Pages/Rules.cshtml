@@ -1,0 +1,48 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.RulesModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["accounting.Rules.Title"].Value;
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    var manage = Model.Has(AccountingRights.Manage);
+}
+<partial name="_AccountingTabs" model='new AccountingTabs("Rules", Model.Books.Unposted)' />
+<p class="mat-muted">@L["accounting.Rules.Text"] <a href="@AccountingView.DatevAccountsPage" data-datev-accounts>@L["accounting.Rules.Datev"]</a></p>
+@foreach (var group in Model.Rules.GroupBy(r => r.Role))
+{
+    var title = L["accounting.Vat." + group.Key].Value;
+    <section class="mat-section" data-role="@group.Key">
+        <div class="mat-section__head"><h2>@title</h2></div>
+        <div class="mat-list">
+            <mat-table caption="@title">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["accounting.Column.Tax"]</th>
+                        <th scope="col">@L["accounting.Column.Account"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in group)
+                    {
+                        <tr data-rule="@r.Key" data-account="@r.Account">
+                            <td class="mat-table__primary" data-label="@L["accounting.Column.Tax"]">
+                                @if (manage)
+                                {
+                                    <a href="@AccountingView.Rule(r.Key)">@r.Label</a>
+                                }
+                                else
+                                {
+                                    @r.Label
+                                }
+                            </td>
+                            <td data-label="@L["accounting.Column.Account"]">@(r.Account is null ? "\u2013" : r.Account + " " + r.AccountName)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    </section>
+}

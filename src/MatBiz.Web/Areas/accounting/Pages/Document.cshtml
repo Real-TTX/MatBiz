@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.DocumentModel
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+}
+<partial name="_RecordHead" model="Model.Head" />
+@foreach (var u in Model.Unposted)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-document-unposted="@u.Code">@UiHtml.Icon("alert")<div class="mat-alert__body">@u.Reason <a href="@AccountingView.Unposted(u.Id)">@L["accounting.Action.Show"]</a></div></div>
+}
+@foreach (var e in Model.Entries)
+{
+    <section class="mat-card mat-card--flush" data-document-entry="@e.Number">
+        <div class="mat-card__head mat-flex-wrap">
+            <h2 class="mat-card__title mat-flex-grow"><a href="@AccountingView.Entry(e.Id)">@e.Text</a></h2>
+            <span class="mat-muted mat-nowrap">@e.Number · @AccountingView.Day(e.EntryDate)</span>
+        </div>
+        <div class="mat-card__body"><partial name="_EntryLines" model="e" /></div>
+    </section>
+}

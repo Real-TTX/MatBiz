@@ -1,0 +1,34 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.DraftEditModel
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var title = L[Model.Id is null ? "accounting.Entry.New" : "accounting.Entry.Edit"].Value;
+    ViewData["Title"] = title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Journal.Title"].Value, AccountingModule.JournalPage), (title, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-unposted="@Model.Unposted" novalidate id="draft-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (Model.Id is { } id)
+    {
+        <input type="hidden" name="Id" value="@id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Unposted" value="@Model.Unposted" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="EntryDate" kind="date" label="@L["accounting.Column.Date"]" value="@DocumentFormat.Iso(Model.EntryDate)" required />
+            <mat-field name="Text" label="@L["accounting.Column.Text"]" value="@Model.Text" maxlength="300" autocomplete="off" placeholder="@L["accounting.Field.Text.Example"]" required full />
+        </div>
+    </div>
+    <mat-buttons save="@L[Model.Id is null ? "accounting.Action.Next" : "accounting.Action.Save"].Value" back="@Model.BackHref"
+                 delete-handler="@(Model.Id is null ? null : "Delete")" delete-confirm="@L["accounting.Draft.Delete.Confirm"]" />
+</form>

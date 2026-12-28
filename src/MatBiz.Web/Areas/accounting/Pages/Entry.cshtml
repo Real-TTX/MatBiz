@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.EntryModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var e = Model.Entry;
+    ViewData["Title"] = e.Text;
+    ViewData["PageSub"] = L["accounting.Entry.Number", e.Number].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Journal.Title"].Value, AccountingModule.JournalPage), (e.Number, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+}
+@section TopActions {
+    @if (e.CanReverse)
+    {
+        <form method="post" asp-page-handler="Reverse" asp-route-id="@e.Id">
+            <input type="hidden" name="Id" value="@e.Id" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-entry-reverse data-confirm="@L["accounting.Action.Reverse.Confirm"]" data-confirm-ok="@L["accounting.Action.Reverse"]">@UiHtml.Icon("undo")<span>@L["accounting.Action.Reverse"]</span></button>
+        </form>
+    }
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card mat-card--flush" data-entry-lines>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["accounting.Section.Lines"]</h2></div>
+            <div class="mat-card__body"><partial name="_EntryLines" model="e" /></div>
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-entry-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["accounting.Column.Date"]</dt>
+                    <dd class="mat-nowrap" data-date>@AccountingView.Day(e.EntryDate)</dd>
+                    @if (e.TaxDay != e.EntryDate)
+                    {
+                        <dt>@L["accounting.Column.TaxDay"]</dt>
+                        <dd class="mat-nowrap">@AccountingView.Day(e.TaxDay)</dd>
+                    }
+                    @if (AccountingView.Reference(e.ReferenceType, e.ReferenceId) is { } href)
+                    {
+                        <dt>@L["accounting.Column.Reference"]</dt>
+                        <dd><a href="@href" data-entry-reference>@e.ReferenceLabel</a></dd>
+                    }
+                    @if (e.ReversesId is { } undoes)
+                    {
+                        <dt>@L["accounting.Entry.Undoes"]</dt>
+                        <dd><a href="@AccountingView.Entry(undoes)" data-entry-undoes>@e.ReversesNumber</a></dd>
+                    }
+                    @if (e.ReversedById is { } undone)
+                    {
+                        <dt>@L["accounting.Entry.UndoneBy"]</dt>
+                        <dd><a href="@AccountingView.Entry(undone)" data-entry-undone>@e.ReversedByNumber</a></dd>
+                    }
+                    <dt>@L["accounting.Column.PostedAt"]</dt>
+                    <dd>@AccountingView.Moment(e.PostedAt, Model.TimeZone)</dd>
+                    <dt>@L["accounting.Entry.By"]</dt>
+                    <dd>@(e.PostedBy ?? "MatBiz")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>

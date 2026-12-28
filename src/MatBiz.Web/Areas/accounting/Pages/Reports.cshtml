@@ -1,0 +1,217 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.ReportsModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Domain.Accounting
+@using MatBiz.Web.Areas.Accounting
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var report = Model.Report;
+    ViewData["Title"] = L["accounting.Reports." + report].Value;
+    ViewData["PageSub"] = L["accounting.Reports.Span", AccountingView.Day(Model.From), AccountingView.Day(Model.To)].Value;
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+}
+@section TopActions {
+    @if (Model.ExportHref is { } export)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@export" data-report-export>@UiHtml.Icon("export")<span>@L["accounting.Action.Export"]</span></a>
+    }
+}
+<partial name="_AccountingTabs" model='new AccountingTabs("Reports", Model.Books.Unposted)' />
+<nav class="mat-segmented" aria-label="@L["accounting.Tabs.Reports"]">
+    @foreach (var r in MatBiz.Web.Areas.Accounting.Pages.ReportsModel.Names)
+    {
+        <a class="mat-segmented__item" href="@AccountingView.Report(r.ToLowerInvariant(), Model.From, Model.To)" aria-current="@(r == report ? "page" : null)" data-report="@r">@L["accounting.Reports.Short." + r]</a>
+    }
+</nav>
+<form class="mat-form" method="get" action="@AccountingModule.ReportsPage" id="report-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="report" value="@report.ToLowerInvariant()" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (report == "Ledger")
+            {
+                <mat-field name="Account" kind="picker" label="@L["accounting.Column.Account"]" value="@Model.Account" options="Model.Accounts" picker="source-url=/accounting/Reports?handler=Accounts" required full />
+            }
+            <mat-field name="From" kind="date" label="@L["accounting.Field.From"]" value="@DocumentFormat.Iso(Model.From)" />
+            <mat-field name="To" kind="date" label="@L["accounting.Field.To"]" value="@DocumentFormat.Iso(Model.To)" />
+        </div>
+        <div class="mat-card__foot mat-row mat-flex-wrap mat-gap-2">
+            <button type="submit" class="mat-btn mat-btn--primary" data-report-show>@L["accounting.Action.Show"]</button>
+            @foreach (var (key, from, to) in Model.Spans)
+            {
+                <a class="mat-btn mat-btn--secondary" href="@AccountingView.Report(report.ToLowerInvariant(), from, to, Model.Account)" data-span="@key">@L["accounting.Filter.Period." + key]</a>
+            }
+        </div>
+    </div>
+</form>
+@if (Model.Balances is { } balances)
+{
+    <div class="mat-list" data-balances>
+        @if (balances.Accounts.Count == 0)
+        {
+            <p class="mat-muted mat-card__body">@L["accounting.Reports.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["accounting.Reports.Balances"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["accounting.Column.Account"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Opening"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Debit"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Credit"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Closing"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in balances.Accounts)
+                    {
+                        <tr data-account="@a.Number" data-closing="@AccountingView.Plain(a.Closing)">
+                            <td class="mat-table__primary" data-label="@L["accounting.Column.Account"]">
+                                @if (a.AccountId is null)
+                                {
+                                    @a.Name
+                                }
+                                else
+                                {
+                                    <a href="@AccountingView.Report("ledger", Model.From, Model.To, a.Number)">@a.Number @a.Name</a>
+                                }
+                            </td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Opening"]">@AccountingView.Balance(a.Opening)</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]">@AccountingView.Side(a.Debit)</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]">@AccountingView.Side(a.Credit)</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Closing"]">@AccountingView.Balance(a.Closing)</td>
+                        </tr>
+                    }
+                    <tr data-sum="balances" data-debit="@AccountingView.Plain(balances.Debit)" data-credit="@AccountingView.Plain(balances.Credit)">
+                        <td class="mat-table__primary" data-label=""><strong>@L["accounting.Sum"]</strong></td>
+                        <td data-label=""></td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]"><strong>@AccountingView.Side(balances.Debit)</strong></td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]"><strong>@AccountingView.Side(balances.Credit)</strong></td>
+                        <td data-label=""></td>
+                    </tr>
+                </tbody>
+            </mat-table>
+        }
+    </div>
+}
+@if (Model.Ledger is { } sheet)
+{
+    <div class="mat-list" data-ledger="@sheet.Account.Number" data-closing="@AccountingView.Plain(sheet.Closing)">
+        <mat-table caption="@L["accounting.Reports.Ledger"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["accounting.Column.Entry"]</th>
+                    <th scope="col">@L["accounting.Column.Date"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.Debit"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.Credit"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.Balance"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="mat-table__primary" data-label=""><strong>@L["accounting.Column.Opening"]</strong></td>
+                    <td class="mat-nowrap" data-label="@L["accounting.Column.Date"]">@AccountingView.Day(sheet.From)</td>
+                    <td data-label=""></td>
+                    <td data-label=""></td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Balance"]">@AccountingView.Balance(sheet.Opening)</td>
+                </tr>
+                @foreach (var l in sheet.Lines)
+                {
+                    <tr data-entry="@l.EntryNumber">
+                        <td class="mat-table__primary" data-label="@L["accounting.Column.Entry"]"><a href="@AccountingView.Entry(l.EntryId)">@l.Text</a> <span class="mat-small mat-text-muted mat-nowrap">@l.EntryNumber</span></td>
+                        <td class="mat-nowrap" data-label="@L["accounting.Column.Date"]">@AccountingView.Day(l.Date)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]">@AccountingView.Side(l.Debit)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]">@AccountingView.Side(l.Credit)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Balance"]">@AccountingView.Balance(l.Balance)</td>
+                    </tr>
+                }
+                <tr>
+                    <td class="mat-table__primary" data-label=""><strong>@L["accounting.Column.Closing"]</strong></td>
+                    <td class="mat-nowrap" data-label="@L["accounting.Column.Date"]">@AccountingView.Day(sheet.To)</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]"><strong>@AccountingView.Side(sheet.Debit)</strong></td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]"><strong>@AccountingView.Side(sheet.Credit)</strong></td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Balance"]"><strong>@AccountingView.Balance(sheet.Closing)</strong></td>
+                </tr>
+            </tbody>
+        </mat-table>
+    </div>
+    @if (sheet.Count > sheet.Lines.Count)
+    {
+        <p class="mat-muted" data-ledger-cut>@L["accounting.Reports.Cut", sheet.Lines.Count, sheet.Count]</p>
+    }
+}
+@if (Model.Vat is { } vat)
+{
+    if (vat.Unposted > 0)
+    {
+        <div class="mat-alert mat-alert--warning" role="status" data-vat-unposted>@UiHtml.Icon("alert")<div class="mat-alert__body">@L["accounting.Reports.VatUnposted"] <a href="@AccountingModule.UnpostedPage">@L["accounting.Tabs.Unposted"]</a></div></div>
+    }
+    if (vat.HasMargin)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-vat-margin>@UiHtml.Icon("info")<div class="mat-alert__body">@L["accounting.Reports.VatMargin"]</div></div>
+    }
+    <div class="mat-list" data-vat data-payable="@AccountingView.Plain(vat.Payable)">
+        <mat-table caption="@L["accounting.Reports.Vat"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["accounting.Column.Tax"]</th>
+                    <th scope="col">@L["accounting.Column.Kind"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.Base"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.TaxAmount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in vat.Lines)
+                {
+                    <tr data-vat-line="@l.Role" data-tax="@AccountingView.Plain(l.Tax)">
+                        <td class="mat-table__primary" data-label="@L["accounting.Column.Tax"]">@l.Label</td>
+                        <td data-label="@L["accounting.Column.Kind"]">@L["accounting.Vat." + l.Role]</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Base"]">@(l.Base is { } on ? AccountingView.Money(on, Model.Currency) : "\u2013")</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.TaxAmount"]">@AccountingView.Money(l.Tax, Model.Currency)</td>
+                    </tr>
+                }
+                <tr>
+                    <td class="mat-table__primary" data-label="" colspan="3"><strong>@L[vat.Payable < 0m ? "accounting.Reports.VatBack" : "accounting.Reports.VatPayable"]</strong></td>
+                    <td class="mat-num mat-nowrap" data-label=""><strong>@AccountingView.Money(Math.Abs(vat.Payable), Model.Currency)</strong></td>
+                </tr>
+            </tbody>
+        </mat-table>
+    </div>
+    <p class="mat-muted">@L["accounting.Reports.VatText"]</p>
+}
+@if (Model.Result is { } result)
+{
+    <div class="mat-list" data-result="@AccountingView.Plain(result.Result)">
+        <mat-table caption="@L["accounting.Reports.Result"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["accounting.Column.Account"]</th>
+                    <th scope="col" class="mat-num">@L["accounting.Column.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var side in new[] { (Type: LedgerAccountType.Revenue, Sum: result.Revenue), (Type: LedgerAccountType.Expense, Sum: result.Expense) })
+                {
+                    foreach (var l in result.Lines.Where(l => l.Type == side.Type))
+                    {
+                        <tr data-account="@l.Number">
+                            <td class="mat-table__primary" data-label="@L["accounting.Column.Account"]"><a href="@AccountingView.Report("ledger", Model.From, Model.To, l.Number)">@l.Number @l.Name</a></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["accounting.Column.Amount"]">@AccountingView.Money(l.Amount, Model.Currency)</td>
+                        </tr>
+                    }
+                    <tr data-side="@side.Type">
+                        <td class="mat-table__primary" data-label=""><strong>@L["accounting.Type." + side.Type]</strong></td>
+                        <td class="mat-num mat-nowrap" data-label=""><strong>@AccountingView.Money(side.Sum, Model.Currency)</strong></td>
+                    </tr>
+                }
+                <tr>
+                    <td class="mat-table__primary" data-label=""><strong>@L["accounting.Reports.Result"]</strong></td>
+                    <td class="mat-num mat-nowrap" data-label=""><strong>@AccountingView.Money(result.Result, Model.Currency)</strong></td>
+                </tr>
+            </tbody>
+        </mat-table>
+    </div>
+}

@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.RuleModel
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var r = Model.Rule;
+    ViewData["Title"] = r.Label;
+    ViewData["PageSub"] = L["accounting.Vat." + r.Role].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Rules.Title"].Value, AccountingView.RulesPage), (r.Label, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-place="@r.Key" novalidate id="rule-form" data-rule="@r.Key">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Account" kind="picker" label="@L["accounting.Column.Account"]" value="@Model.Account" options="Model.Accounts" picker="source-url=/accounting/Rule?handler=Accounts" clearable full />
+        </div>
+    </div>
+    <mat-buttons save="@L["accounting.Action.Save"].Value" back="@AccountingView.RulesPage" />
+</form>

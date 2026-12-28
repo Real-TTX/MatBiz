@@ -1,0 +1,87 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.UnpostedItemModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var u = Model.Item;
+    var state = AccountingView.State(u.State);
+    var books = Model.Has(AccountingRights.Book);
+    var open = u.State == UnpostedState.Open;
+    var fix = AccountingView.Fix(u, Model.Has);
+    ViewData["Title"] = u.Text;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Unposted.Title"].Value, AccountingModule.UnpostedPage), (u.Text, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (fix is not null)
+    {
+        <a class="mat-btn mat-btn--primary" href="@fix" data-unposted-fix>@L["accounting.Action.Fix." + u.Code]</a>
+    }
+    @if (books && u.CanRetry)
+    {
+        <form method="post" asp-page-handler="Retry" asp-route-id="@u.Id">
+            <input type="hidden" name="Id" value="@u.Id" />
+            <button type="submit" class="mat-btn @(fix is null ? "mat-btn--primary" : "mat-btn--secondary")" data-unposted-retry>@UiHtml.Icon("refresh")<span>@L["accounting.Action.Retry"]</span></button>
+        </form>
+    }
+    @if (books && open)
+    {
+        <a class="mat-btn @(fix is null && !u.CanRetry ? "mat-btn--primary" : "mat-btn--secondary")" href="@AccountingView.EditDraft(unposted: u.Id)" data-unposted-hand>@UiHtml.Icon("edit")<span>@L["accounting.Action.ByHand"]</span></a>
+    }
+    @if (books && u.State == UnpostedState.Dismissed)
+    {
+        <form method="post" asp-page-handler="Reopen" asp-route-id="@u.Id">
+            <input type="hidden" name="Id" value="@u.Id" />
+            <input type="hidden" name="Revision" value="@u.Revision" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-unposted-reopen>@UiHtml.Icon("undo")<span>@L["accounting.Action.Reopen"]</span></button>
+        </form>
+    }
+}
+<div class="mat-card" data-unposted-facts data-code="@u.Code">
+    <div class="mat-card__body mat-stack">
+        <p>@u.Reason</p>
+        <dl class="mat-kv">
+            <dt>@L["accounting.Column.State"]</dt>
+            <dd><span class="@state.Css" data-state="@u.State">@state.Label</span></dd>
+            <dt>@L["accounting.Column.Date"]</dt>
+            <dd class="mat-nowrap">@AccountingView.Day(u.Date)</dd>
+            <dt>@L["accounting.Column.Amount"]</dt>
+            <dd class="mat-nowrap">@AccountingView.Money(u.Amount, u.Currency)</dd>
+            @if (AccountingView.Reference(u.ReferenceType, u.ReferenceId) is { } href)
+            {
+                <dt>@L["accounting.Column.Reference"]</dt>
+                <dd><a href="@href">@u.ReferenceLabel</a></dd>
+            }
+            @if (u.Note is { } note)
+            {
+                <dt>@L["accounting.Field.Note"]</dt>
+                <dd>@note</dd>
+            }
+            @if (u.EntryId is { } entry)
+            {
+                <dt>@L["accounting.Column.Entry"]</dt>
+                <dd><a href="@AccountingView.Entry(entry)" data-unposted-entry>@L["accounting.Action.Show"]</a></dd>
+            }
+        </dl>
+    </div>
+</div>
+@if (books && open)
+{
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@u.Id" novalidate id="dismiss-form">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@u.Id" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["accounting.Unposted.Dismiss.Title"]</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Note" label="@L["accounting.Field.Note"]" value="@Model.Note" maxlength="300" autocomplete="off" placeholder="@L["accounting.Field.Note.Example"]" required full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--secondary" data-unposted-dismiss>@L["accounting.Action.Dismiss"]</button>
+        </div>
+    </form>
+}

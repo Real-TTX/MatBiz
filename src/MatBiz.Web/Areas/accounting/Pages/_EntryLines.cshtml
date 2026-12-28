@@ -1,0 +1,30 @@
+@model MatBiz.Contracts.Accounting.JournalEntryDto
+@using MatBiz.Web.Areas.Accounting
+@* The lines of an entry, debit and credit beside each other, with the sum of both. *@
+<mat-table caption="@L["accounting.Section.Lines"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["accounting.Column.Account"]</th>
+            <th scope="col">@L["accounting.Column.Tax"]</th>
+            <th scope="col" class="mat-num">@L["accounting.Column.Debit"]</th>
+            <th scope="col" class="mat-num">@L["accounting.Column.Credit"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr data-line="@l.Account" data-debit="@AccountingView.Plain(l.Debit)" data-credit="@AccountingView.Plain(l.Credit)">
+                <td class="mat-table__primary" data-label="@L["accounting.Column.Account"]"><a href="@AccountingView.Account(l.AccountId)">@l.Account @l.AccountName</a></td>
+                <td data-label="@L["accounting.Column.Tax"]">@l.TaxLabel</td>
+                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]">@AccountingView.Side(l.Debit)</td>
+                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]">@AccountingView.Side(l.Credit)</td>
+            </tr>
+        }
+        <tr data-total="@AccountingView.Plain(Model.Total)">
+            <td class="mat-table__primary" data-label=""><strong>@L["accounting.Sum"]</strong></td>
+            <td data-label="@L["accounting.Column.Tax"]"></td>
+            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]"><strong>@AccountingView.Side(Model.Total)</strong></td>
+            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]"><strong>@AccountingView.Side(Model.Total)</strong></td>
+        </tr>
+    </tbody>
+</mat-table>

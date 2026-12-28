@@ -1,0 +1,13 @@
+@model MatBiz.Web.Areas.Accounting.AccountingTabs
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@* The tabs of the module: each one a page of its own. *@
+<mat-tabs label="@L["accounting.Tabs.Label"]">
+    <mat-tab href="@AccountingModule.JournalPage" active="@(Model.Active == "Journal")">@L["accounting.Tabs.Journal"]</mat-tab>
+    <mat-tab href="@AccountingModule.UnpostedPage" active="@(Model.Active == "Unposted")">@(Model.Unposted > 0 ? L["accounting.Tabs.UnpostedCount", Model.Unposted] : L["accounting.Tabs.Unposted"])</mat-tab>
+    <mat-tab href="@AccountingModule.ReportsPage" active="@(Model.Active == "Reports")">@L["accounting.Tabs.Reports"]</mat-tab>
+    <mat-tab href="@AccountingView.AccountsPage" active="@(Model.Active == "Accounts")">@L["accounting.Tabs.Accounts"]</mat-tab>
+    <mat-tab href="@AccountingView.RulesPage" active="@(Model.Active == "Rules")">@L["accounting.Tabs.Rules"]</mat-tab>
+    <mat-tab href="@AccountingView.PeriodsPage" active="@(Model.Active == "Periods")">@L["accounting.Tabs.Periods"]</mat-tab>
+    <mat-tab href="@AccountingView.SetupPage" active="@(Model.Active == "Setup")">@L["accounting.Tabs.Setup"]</mat-tab>
+</mat-tabs>

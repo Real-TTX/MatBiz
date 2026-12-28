@@ -1,0 +1,67 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.DraftModel
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var d = Model.Draft;
+    ViewData["Title"] = d.Text;
+    ViewData["PageSub"] = L["accounting.Draft.Sub", AccountingView.Day(d.EntryDate)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Journal.Title"].Value, AccountingModule.JournalPage), (d.Text, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+}
+@section TopActions {
+    @if (d.IsComplete)
+    {
+        <form method="post" asp-page-handler="Post" asp-route-id="@d.Id">
+            <input type="hidden" name="Id" value="@d.Id" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-draft-post data-confirm="@L["accounting.Action.Post.Confirm"]" data-confirm-ok="@L["accounting.Action.Post"]">@UiHtml.Icon("check")<span>@L["accounting.Action.Post"]</span></button>
+        </form>
+    }
+    <a class="mat-btn @(d.IsComplete ? "mat-btn--secondary" : "mat-btn--primary")" href="@AccountingView.Line(d.Id)" data-line-new>@UiHtml.Icon("plus")<span>@L["accounting.Line.New"]</span></a>
+    <a class="mat-btn mat-btn--secondary" href="@AccountingView.EditDraft(d.Id)" data-draft-edit>@UiHtml.Icon("edit")<span>@L["accounting.Action.Edit"]</span></a>
+}
+@if (d.UnpostedLabel is { } settles)
+{
+    <p class="mat-muted" data-settles>@L["accounting.Draft.Settles", settles]</p>
+}
+<div class="mat-card @(d.Lines.Count == 0 ? null : "mat-card--flush")" data-draft-lines data-difference="@AccountingView.Plain(d.Difference)">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["accounting.Section.Lines"]</h2></div>
+    <div class="mat-card__body">
+        @if (d.Lines.Count == 0)
+        {
+            <p class="mat-muted">@L["accounting.Draft.NoLines"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["accounting.Section.Lines"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["accounting.Column.Account"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Debit"]</th>
+                        <th scope="col" class="mat-num">@L["accounting.Column.Credit"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in d.Lines)
+                    {
+                        <tr data-line="@l.Account">
+                            <td class="mat-table__primary" data-label="@L["accounting.Column.Account"]"><a href="@AccountingView.Line(d.Id, l.Id)" data-line-edit>@l.Account @l.AccountName</a></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]">@AccountingView.Side(l.Debit)</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]">@AccountingView.Side(l.Credit)</td>
+                        </tr>
+                    }
+                    <tr>
+                        <td class="mat-table__primary" data-label=""><strong>@L["accounting.Sum"]</strong></td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Debit"]"><strong>@AccountingView.Side(d.Debit)</strong></td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Credit"]"><strong>@AccountingView.Side(d.Credit)</strong></td>
+                    </tr>
+                </tbody>
+            </mat-table>
+        }
+    </div>
+</div>
+@if (d.Difference != 0m)
+{
+    <p class="mat-muted" data-missing>@L[d.Difference > 0m ? "accounting.Draft.MissingCredit" : "accounting.Draft.MissingDebit", AccountingView.Money(Math.Abs(d.Difference), Model.Currency)]</p>
+}

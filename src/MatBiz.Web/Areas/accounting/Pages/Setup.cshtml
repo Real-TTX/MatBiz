@@ -1,0 +1,61 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.SetupModel
+@using MatBiz.Accounting
+@using MatBiz.Contracts.Accounting
+@using MatBiz.Domain.Datev
+@using MatBiz.Web.Areas.Accounting
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["accounting.Setup.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Module.Name"].Value, AccountingModule.JournalPage), (L["accounting.Setup.Title"].Value, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+    var books = Model.Books;
+    var manage = Model.Has(AccountingRights.Manage);
+}
+@if (books.IsSetUp)
+{
+    <partial name="_AccountingTabs" model='new AccountingTabs("Setup", books.Unposted)' />
+}
+@if (!manage)
+{
+    <div class="mat-card" id="accounting-setup-closed"><div class="mat-card__body"><p class="mat-muted">@L[books.IsSetUp ? "accounting.Setup.ReadOnly" : "accounting.Setup.NotAllowed"]</p></div></div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="" novalidate id="accounting-setup">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        @if (!books.HasCharts)
+        {
+            <div class="mat-alert mat-alert--info" role="status" data-no-charts>@UiHtml.Icon("info")<div class="mat-alert__body">@L["accounting.Setup.NoCharts"]</div></div>
+        }
+        else if (!books.IsSetUp && !books.CanTakeTemplate)
+        {
+            <div class="mat-alert mat-alert--warning" role="status" data-tax-rights>@UiHtml.Icon("alert")<div class="mat-alert__body">@L["accounting.Error.TaxRights"]</div></div>
+        }
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                @if (books.IsSetUp)
+                {
+                    <input type="hidden" name="Chart" value="@books.Chart" />
+                    <div class="mat-field mat-field--full"><span class="mat-label">@L["accounting.Field.Chart"]</span><div data-chart="@books.Chart">@L["accounting.Chart." + books.Chart]</div></div>
+                }
+                else
+                {
+                    <mat-field name="Chart" kind="select" label="@L["accounting.Field.Chart"]" value="@Model.Chart" options="Model.Charts" hint="@L["accounting.Field.Chart.Hint"]" required full />
+                }
+                <mat-field name="BookFrom" kind="date" label="@L["accounting.Field.BookFrom"]" value="@DocumentFormat.Iso(Model.BookFrom)" hint="@L["accounting.Field.BookFrom.Hint"]" required full />
+                <mat-field name="AutoPost" kind="switch" label="@L["accounting.Field.AutoPost"]" value="@(Model.AutoPost ? "true" : "false")" hint="@L["accounting.Field.AutoPost.Hint"]" full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--primary" data-setup-save>@L[books.IsSetUp ? "accounting.Action.Save" : "accounting.Action.SetUp"]</button>
+        </div>
+    </form>
+    @if (books.IsSetUp && books.HasCharts)
+    {
+        <p class="mat-muted">@L["accounting.Setup.ToCheck"] <a href="@AccountingView.DatevAccountsPage">@L["accounting.Setup.DatevAccounts"]</a></p>
+    }
+}

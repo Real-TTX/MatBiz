@@ -1,0 +1,47 @@
+@page
+@model MatBiz.Web.Areas.Accounting.Pages.LineModel
+@using MatBiz.Accounting
+@using MatBiz.Web.Areas.Accounting
+@{
+    Layout = "_BizLayout";
+    var d = Model.Draft;
+    var isNew = Model.Line is null;
+    var title = L[isNew ? "accounting.Line.New" : "accounting.Line.Edit"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = d.Text;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["accounting.Journal.Title"].Value, AccountingModule.JournalPage), (d.Text, AccountingView.Draft(d.Id)), (title, null) };
+    ViewData["ActiveHref"] = AccountingModule.JournalPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" novalidate id="line-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Line is { } known)
+    {
+        <input type="hidden" name="Line" value="@known" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Account" kind="picker" label="@L["accounting.Column.Account"]" value="@Model.Account" options="Model.Accounts" picker="source-url=/accounting/Line?handler=Accounts" required full />
+            <mat-field name="Debit" label="@L["accounting.Column.Debit"]" value="@Model.Debit" inputmode="decimal" maxlength="24" autocomplete="off" />
+            <mat-field name="Credit" label="@L["accounting.Column.Credit"]" value="@Model.Credit" inputmode="decimal" maxlength="24" autocomplete="off" />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@L["accounting.Action.Save"]</button>
+        @if (isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["accounting.Action.SaveNext"]</button>
+        }
+        else
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@AccountingView.Line(d.Id, Model.Line)&amp;handler=Remove" data-line-remove data-confirm="@L["accounting.Line.Remove.Confirm"]" data-confirm-ok="@L["accounting.Line.Remove"]">@L["accounting.Line.Remove"]</button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@AccountingView.Draft(d.Id)">@UiHtml.Icon("back")<span>@L["accounting.Action.Back"]</span></a>
+    </div>
+</form>
