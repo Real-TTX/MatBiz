@@ -24,6 +24,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `Pos.*` | Kasse (E-10): `PosMath.Settle` rechnet Zahlung, Rückgeld und was fehlt (Rückgeld nur auf Bargeld, Schritte der kleinsten Münze), dazu Vorschläge für Bargeld, Soll und Differenz |
 | `Banking.*` | Kontoauszüge (E-06): `StatementFile.Read` liest CSV, CAMT und MT940 mit festen Grenzen (`StatementLimits`) und nennt Probleme statt zu werfen, `StatementDedup` gibt jeder Buchung den Schlüssel gegen doppeltes Einlesen, `PaymentMatcher` schlägt den offenen Posten vor (automatisch ab 80 Punkten mit 20 Abstand) |
 | `Reports.*` | Auswertungen (W-05): Tage von Woche, Monat, Quartal und Geschäftsjahr, Zeitraum davor und Vorjahr (angebrochen bis zum selben Tag), Punkte einer Reihe samt ihren Tagen im Vorjahr, Veränderung und Anteil (`PeriodRules`) |
+| `Pricing.*` | Preislisten und Kreditlimit (E-15): `PriceListRules.Resolve` wählt die Preisliste eines Kunden (Kontakt vor Gruppe, dann Rang), darin die größte erreichte Menge, sonst den Rabatt der Liste; `Adjust` rundet einen Auf- oder Abschlag je Preis; `CreditRules.Unbilled` ist der noch nicht berechnete Teil eines Auftrags mit Steuer und Belegrabatt |
 | `Staff.*` | Personal (E-13, Abschnitt „Staff“): Stunden einer Zeit ohne Pause, vorgeschlagene Pause, Arbeitstage nach Wochenmuster ohne Feiertage, Zahlen eines Jahres (`StaffRules`, `StaffYear`), `AbsenceKind`, `AbsenceStatus` |
 
 ## Tax
