@@ -416,6 +416,9 @@ public sealed record DepositDto
     /// <summary>The tax case a person chose for it when it goes into the next invoice; null when it does not.</summary>
     public string? InvoiceTaxCase { get; init; }
 
+    /// <summary>Whether it stands on an invoice or its draft.</summary>
+    public bool IsBilled { get; init; }
+
     /// <summary>The invoice (or draft) it stands on; null for none, and for who may not read invoices.</summary>
     public Guid? InvoiceId { get; init; }
 }

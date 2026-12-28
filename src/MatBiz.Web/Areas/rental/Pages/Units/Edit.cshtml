@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Units.EditModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    ViewData["Title"] = stored?.Name ?? L["rental.Unit.New"].Value;
+    ViewData["PageSub"] = stored?.Number;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["rental.Units.Title"].Value, RentalModule.UnitPages), (L["rental.Unit.New"].Value, null) }
+        : new List<(string, string?)> { (L["rental.Units.Title"].Value, RentalModule.UnitPages), (stored.Number, RentalView.Unit(stored.Id)), (L["rental.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.UnitPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="unit-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["rental.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required full />
+            <mat-field name="Quantity" kind="number" label="@L["rental.Field.Pieces"]" value="@Model.Quantity" min="1" max="9999" required />
+            <mat-field name="SerialNumber" label="@L["rental.Field.Serial"]" value="@Model.SerialNumber" maxlength="100" autocomplete="off" />
+            <mat-field name="DayPrice" label="@L["rental.Field.DayPrice"]" value="@Model.DayPrice" inputmode="decimal" maxlength="24" autocomplete="off" hint="@L["rental.Field.Price.Hint"]" required />
+            <mat-field name="WeekPrice" label="@L["rental.Field.WeekPrice"]" value="@Model.WeekPrice" inputmode="decimal" maxlength="24" autocomplete="off" />
+            <mat-field name="MonthPrice" label="@L["rental.Field.MonthPrice"]" value="@Model.MonthPrice" inputmode="decimal" maxlength="24" autocomplete="off" />
+            <mat-field name="Deposit" label="@L["rental.Field.Deposit"]" value="@Model.Deposit" inputmode="decimal" maxlength="24" autocomplete="off" />
+            @if (Model.Has("items.read"))
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["rental.Field.Item"]" value="@Model.ItemId" options="Model.Items" picker="source-url=/rental/Units/Edit?handler=Items" hint="@L["rental.Field.Item.Hint"]" clearable full />
+            }
+            else
+            {
+                <input type="hidden" name="ItemId" value="@Model.ItemId" />
+            }
+            <mat-field name="Condition" kind="textarea" label="@L["rental.Field.Condition"]" value="@Model.Condition" maxlength="1000" full />
+            <mat-field name="Notes" kind="textarea" label="@L["rental.Field.Notes"]" value="@Model.Notes" maxlength="4000" full />
+            <mat-field name="IsAvailable" kind="switch" label="@L["rental.Field.IsAvailable"]" value="@(Model.IsAvailable ? "true" : "false")" full />
+            @if (Model.Quantity > 1 || Model.OutOfService > 0)
+            {
+                <mat-field name="OutOfService" kind="number" label="@L["rental.Field.OutOfService"]" value="@Model.OutOfService" min="0" max="@Model.Quantity" />
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["rental.Action.Save"].Value" back="@(stored is null ? RentalModule.UnitPages : RentalView.Unit(stored.Id))"
+                 delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["rental.Delete.Unit.Confirm"]" />
+</form>

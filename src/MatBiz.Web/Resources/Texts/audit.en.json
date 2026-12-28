@@ -62,6 +62,8 @@
   "audit.Record.site.siteOrder": "Order",
   "audit.Record.site.measurementLine": "Line",
   "audit.Record.site.lineProgress": "Progress",
+  "audit.Record.rental.rentalLine": "Rental unit",
+  "audit.Record.rental.rentalDeposit": "Deposit",
   "audit.Record.subscriptions.subscriptionLine": "Line",
   "audit.Record.subscriptions.subscriptionRun": "Run",
   "audit.Error.Forbidden": "You may not read the audit log.",

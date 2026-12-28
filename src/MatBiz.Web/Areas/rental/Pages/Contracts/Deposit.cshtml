@@ -1,0 +1,89 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.DepositModel
+@using MatBiz.Domain.Rental
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    var stored = Model.Stored;
+    var kind = stored?.Kind ?? Model.Kind;
+    var title = L["rental.Deposit." + kind].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, RentalView.Contract(c.Id)), (title, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+    var saves = stored is null || (kind == RentalDepositKind.Retained && !stored.IsBilled);
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-kind="@Model.Kind" asp-route-entry="@Model.Entry" novalidate id="deposit-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Kind" value="@Model.Kind" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Entry" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (stored is null)
+            {
+                <mat-field name="Amount" label="@L["rental.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" autocomplete="off" hint="@(kind == RentalDepositKind.Received ? null : L["rental.Deposit.Held.Is", RentalView.Money(c.HeldDeposit, c.Currency)].Value)" required />
+                <mat-field name="Date" kind="date" label="@L["rental.Column.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+                @if (kind == RentalDepositKind.Retained)
+                {
+                    <mat-field name="Reason" kind="textarea" label="@L["rental.Field.Reason"]" value="@Model.Reason" maxlength="500" required full />
+                }
+                else
+                {
+                    <mat-field name="Method" label="@L["rental.Field.Method"]" value="@Model.Method" maxlength="100" autocomplete="off" full />
+                }
+            }
+            else
+            {
+                <dl class="mat-kv mat-field--full">
+                    <dt>@L["rental.Field.Amount"]</dt>
+                    <dd class="mat-nowrap">@RentalView.Money(stored.Amount, c.Currency)</dd>
+                    <dt>@L["rental.Column.Date"]</dt>
+                    <dd class="mat-nowrap">@RentalView.DayLong(stored.Date)</dd>
+                    @if (stored.Method is { } method)
+                    {
+                        <dt>@L["rental.Field.Method"]</dt>
+                        <dd>@method</dd>
+                    }
+                    @if (stored.Reason is { } reason)
+                    {
+                        <dt>@L["rental.Field.Reason"]</dt>
+                        <dd class="mat-pre-line">@reason</dd>
+                    }
+                    @if (stored.InvoiceId is { } invoice)
+                    {
+                        <dt>@L["rental.Column.Invoice"]</dt>
+                        <dd><a href="@RentalView.Invoice(invoice)">@L["rental.Action.OpenInvoice"]</a></dd>
+                    }
+                </dl>
+            }
+            @if (kind == RentalDepositKind.Retained && saves)
+            {
+                <mat-field name="TaxCase" kind="select" label="@L["rental.Field.TaxCase"]" value="@Model.TaxCase" options="Model.TaxCases" hint="@L["rental.Field.TaxCase.Hint"]" full />
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        @if (saves)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" data-deposit-save>@L["rental.Action.Save"]</button>
+        }
+        @if (stored is { IsBilled: false })
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@RentalView.Deposit(c.Id, stored.Id)&amp;handler=Remove" data-deposit-remove data-confirm="@L["rental.Deposit.Remove.Confirm"]" data-confirm-ok="@L["rental.Action.Remove"]" data-confirm-danger>@UiHtml.Icon("trash")<span>@L["rental.Action.Remove"]</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@RentalView.Contract(c.Id)">@UiHtml.Icon("back")<span>@L["rental.Action.Back"]</span></a>
+    </div>
+</form>

@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.LineModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    var stored = Model.Stored;
+    var isOut = stored?.HandedOutOn is not null;
+    var title = stored?.UnitName ?? L["rental.Line.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, RentalView.Contract(c.Id)), (title, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" novalidate id="line-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Line is { } known)
+    {
+        <input type="hidden" name="Line" value="@known" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (!isOut)
+            {
+                <mat-field name="UnitId" kind="picker" label="@L["rental.Field.Unit"]" value="@Model.UnitId" options="Model.Units" picker="@("source-url=" + RentalView.LinePage(c.Id) + "&handler=Units")" required full />
+                <mat-field name="Quantity" kind="number" label="@L["rental.Field.Quantity"]" value="@Model.Quantity" min="1" max="9999" required full />
+                <mat-field name="FromDate" kind="date" label="@L["rental.Field.From"]" value="@DocumentFormat.Iso(Model.FromDate)" />
+            }
+            <mat-field name="ToDate" kind="date" label="@L["rental.Field.To"]" value="@DocumentFormat.Iso(Model.ToDate)" hint="@(isOut ? L["rental.Field.To.Extend"].Value : null)" />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@L["rental.Action.Save"]</button>
+        @if (stored is null)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["rental.Action.SaveNext"]</button>
+        }
+        else if (!isOut)
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@RentalView.LinePage(c.Id, stored.Id)&amp;handler=Remove" data-line-remove data-confirm="@L["rental.Action.Remove.Confirm"]" data-confirm-ok="@L["rental.Action.Remove"]" data-confirm-danger>@UiHtml.Icon("trash")<span>@L["rental.Action.Remove"]</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@RentalView.Contract(c.Id)">@UiHtml.Icon("back")<span>@L["rental.Action.Back"]</span></a>
+    </div>
+</form>

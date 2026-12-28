@@ -1,0 +1,126 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.CalendarModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rental.Calendar.Title"].Value;
+    ViewData["PageSub"] = Model.Period;
+    ViewData["ActiveHref"] = RentalModule.CalendarPage;
+    var calendar = Model.Calendar;
+    var today = Model.Today;
+    string Tone(MatBiz.Contracts.Rental.UnitUseDto use) => use.IsLate ? "mat-schedule__event--error" : use.IsOut ? "mat-schedule__event--ok" : "mat-schedule__event--accent";
+    string Named(MatBiz.Contracts.Rental.UnitUseDto use) => use.ContactName ?? use.ContractNumber;
+    string State(MatBiz.Contracts.Rental.UnitUseDto use) => L[use.IsLate ? "rental.Late" : use.IsOut ? "rental.Line.Out" : "rental.Status.Reserved"].Value;
+}
+@section TopActions {
+    @if (Model.Has(RentalModule.Write) && calendar.Units.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.NewContract()" data-contract-new>@UiHtml.Icon("plus")<span>@L["rental.New"]</span></a>
+    }
+}
+<link rel="stylesheet" href="/_content/MatBiz.Web/css/rental.css" asp-append-version="true" />
+<div class="mat-d-flex mat-flex-wrap mat-gap-3 mat-items-center mat-justify-between mat-mb-4">
+    <div class="mat-btn-row mat-btn-row--plain">
+        <a class="mat-btn mat-btn--secondary mat-btn--icon" href="@Model.Previous" aria-label="@L["rental.Calendar.Previous"]" data-calendar-previous>@UiHtml.Icon("chevron-left")</a>
+        <a class="mat-btn mat-btn--secondary" href="@Model.Now" data-calendar-today>@L["rental.Calendar.Today"]</a>
+        <a class="mat-btn mat-btn--secondary mat-btn--icon" href="@Model.Next" aria-label="@L["rental.Calendar.Next"]" data-calendar-next>@UiHtml.Icon("chevron-right")</a>
+    </div>
+    <nav class="mat-tabs mat-tabs--pills" aria-label="@L["rental.Calendar.View"]" data-calendar-view>
+        <a class="mat-tab @(Model.IsMonth ? null : "is-active")" href="@Model.Week" aria-current="@(Model.IsMonth ? null : "page")">@L["rental.Calendar.Week"]</a>
+        <a class="mat-tab @(Model.IsMonth ? "is-active" : null)" href="@Model.Month" aria-current="@(Model.IsMonth ? "page" : null)">@L["rental.Calendar.Month"]</a>
+    </nav>
+</div>
+@if (calendar.Units.Count == 0)
+{
+    <div class="mat-list">
+        <partial name="_MatEmpty" model="@Model.Empty" />
+    </div>
+}
+else
+{
+    <div class="mat-table-wrap mat-d-none mat-d-md-block" data-table-scroll data-rental-calendar>
+        <table class="mat-table biz-rentcal">
+            <caption class="mat-sr-only">@L["rental.Calendar.Title"]</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="biz-rentcal__unit">@L["rental.Column.Unit"]</th>
+                    @foreach (var day in calendar.Days)
+                    {
+                        <th scope="col" class="biz-rentcal__day @(day == today ? "is-today" : null)" data-day="@MatBiz.Web.Documents.DocumentFormat.Iso(day)">@Model.DayName(day)<br />@day.Day</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in calendar.Units)
+                {
+                    @for (var lane = 0; lane < row.Lanes.Count; lane++)
+                    {
+                        <tr data-unit="@row.Unit.Number">
+                            @if (lane == 0)
+                            {
+                                <th scope="row" rowspan="@row.Lanes.Count">
+                                    <a href="@RentalView.Unit(row.Unit.Id)">@row.Unit.Name</a>
+                                    @if (!row.Unit.IsAvailable)
+                                    {
+                                        <div><span class="mat-pill mat-pill--danger" data-blocked>@L["rental.Unit.Blocked"]</span></div>
+                                    }
+                                    else if (row.Unit.Quantity > 1)
+                                    {
+                                        <div class="mat-small mat-text-muted">@L["rental.Calendar.Pieces", row.Unit.Quantity - row.Unit.OutOfService]</div>
+                                    }
+                                </th>
+                            }
+                            @foreach (var part in row.Lanes[lane])
+                            {
+                                if (part.Use is { } use)
+                                {
+                                    <td colspan="@part.Span">
+                                        <a class="mat-schedule__event mat-schedule__event--bar @Tone(use) @(part.IsBefore ? "is-before" : null) @(part.IsAfter ? "is-after" : null)" href="@RentalView.Contract(use.ContractId)" title="@(Named(use) + " \u00b7 " + RentalView.Span(use.FromDate, use.ToDate) + " \u00b7 " + State(use))" data-use="@use.ContractNumber">
+                                            <span class="mat-schedule__title">@RentalView.Times(use.Quantity) @Named(use)</span>
+                                        </a>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td class="biz-rentcal__free @(part.Day == today ? "is-today" : null)"></td>
+                                }
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="mat-card mat-card--flush mat-d-md-none" data-rental-days>
+        <div class="mat-schedule is-narrow">
+            @{ var any = false; }
+            @foreach (var day in calendar.Days)
+            {
+                var uses = calendar.On(day).ToList();
+                if (uses.Count > 0)
+                {
+                    any = true;
+                    <section class="mat-schedule__day @(day == today ? "is-today" : null)">
+                        <h2 class="mat-schedule__dayhead">@RentalView.DayLong(day)</h2>
+                        <ul class="mat-schedule__items">
+                            @foreach (var (unit, use) in uses)
+                            {
+                                <li>
+                                    <a class="mat-schedule__event mat-schedule__event--row @Tone(use)" href="@RentalView.Contract(use.ContractId)" data-use="@use.ContractNumber">
+                                        <span class="mat-schedule__what"><span class="mat-schedule__title">@RentalView.Times(use.Quantity) @unit.Name</span><span class="mat-schedule__meta">@Named(use) · @State(use)</span></span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            }
+            @if (!any)
+            {
+                <p class="mat-schedule__none">@L["rental.Calendar.None"]</p>
+            }
+        </div>
+    </div>
+    <partial name="_MatPager" model="Model.Pager" />
+}

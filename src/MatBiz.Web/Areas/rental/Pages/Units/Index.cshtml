@@ -1,0 +1,42 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Units.IndexModel
+@using MatBiz.Contracts.Rental
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rental.Units.Title"].Value;
+    var list = Model.List;
+    var changes = Model.Has(RentalModule.Units);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<RentalUnitDto>("name", @<span><a href="@RentalView.Unit(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
+            BizTable.Column<RentalUnitDto>("serial", @<text>@item.SerialNumber</text>),
+            BizTable.Column<RentalUnitDto>("free", @<span class="@RentalView.Free(item).Css" data-free>@RentalView.Free(item).Label</span>),
+            BizTable.Column<RentalUnitDto>("day", @<span class="mat-nowrap">@RentalView.Money(item.DayPrice, item.Currency)</span>),
+            BizTable.Column<RentalUnitDto>("week", @<span class="mat-nowrap">@RentalView.Money(item.WeekPrice, item.Currency)</span>),
+            BizTable.Column<RentalUnitDto>("month", @<span class="mat-nowrap">@RentalView.Money(item.MonthPrice, item.Currency)</span>),
+        ],
+        u => changes ? [new RowAction("edit", L["rental.Action.Edit"].Value, RentalView.EditUnit(u.Id))] : [new RowAction("eye", L["rental.Action.Open"].Value, RentalView.Unit(u.Id))]);
+}
+@section TopActions {
+    @if (changes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.EditUnit()" data-unit-new>@UiHtml.Icon("plus")<span>@L["rental.Unit.New"]</span></a>
+    }
+}
+<div class="mat-list" data-rental-units>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(RentalModule.UnitIcon, L["rental.Empty.Units.Title"].Value, L["rental.Empty.Units.Text"].Value, changes ? RentalView.EditUnit() : null, changes ? L["rental.Unit.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -24,6 +24,8 @@
   "search.Group.service.asset": "Anlagen",
   "search.Group.site.site": "Baustellen",
   "search.Group.site.measurement": "Aufmaß",
+  "search.Group.rental.contract": "Mietverträge",
+  "search.Group.rental.unit": "Mietgeräte",
   "search.Group.staff.employee": "Beschäftigte",
   "search.Group.subscriptions.run": "Läufe von Abos",
   "search.Group.subscriptions.subscription": "Abos",

@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.EditModel
+@using MatBiz.Domain.Rental
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    ViewData["Title"] = stored?.Number ?? L["rental.New"].Value;
+    ViewData["PageSub"] = stored?.ContactName;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (L["rental.New"].Value, null) }
+        : new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (stored.Number, RentalView.Contract(stored.Id)), (L["rental.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+    var isDraft = stored is null or { Status: RentalStatus.Draft };
+    var movable = stored is null or { Status: RentalStatus.Draft or RentalStatus.Reserved };
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="contract-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (stored is not null)
+    {
+        <input type="hidden" name="Id" value="@stored.Id" />
+    }
+    else
+    {
+        <input type="hidden" name="Key" value="@Model.Key" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (isDraft)
+            {
+                <mat-field name="ContactId" kind="picker" label="@L["rental.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" required full />
+            }
+            @if (movable)
+            {
+                <mat-field name="FromDate" kind="date" label="@L["rental.Field.From"]" value="@DocumentFormat.Iso(Model.FromDate)" required />
+                <mat-field name="ToDate" kind="date" label="@L["rental.Field.To"]" value="@DocumentFormat.Iso(Model.ToDate)" hint="@(stored is { LineCount: > 0 } ? L["rental.Field.To.Moves"].Value : null)" required />
+            }
+            <mat-field name="Cycle" kind="select" label="@L["rental.Field.Cycle"]" value="@Model.Cycle" options="Model.Cycles" />
+            <mat-field name="AgreedDeposit" label="@L["rental.Field.AgreedDeposit"]" value="@Model.AgreedDeposit" inputmode="decimal" maxlength="24" autocomplete="off" hint="@L["rental.Field.AgreedDeposit.Hint"]" />
+            <mat-field name="Notes" kind="textarea" label="@L["rental.Field.Notes"]" value="@Model.Notes" maxlength="4000" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["rental.Action.Save"].Value" back="@(stored is null ? RentalModule.ContractPages : RentalView.Contract(stored.Id))"
+                 delete-handler="@(stored is { Status: RentalStatus.Draft } ? "Delete" : null)" delete-confirm="@L["rental.Delete.Contract.Confirm"]" />
+</form>

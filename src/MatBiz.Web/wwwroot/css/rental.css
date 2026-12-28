@@ -1,0 +1,8 @@
+/* The calendar of what is rented out (E-12): units as rows, days as columns of one width, a bar over the days of a contract. Only MatUi's variables, no colour of its own. */
+.biz-rentcal { table-layout: fixed; min-width: 52rem; --mat-table-pad-x: 2px; --mat-table-pad-y: 3px; }
+.biz-rentcal__unit { width: 13rem; }
+.biz-rentcal th[scope="row"], .biz-rentcal__unit { padding: var(--mat-space-2) var(--mat-space-4); white-space: normal; background: transparent; }
+.biz-rentcal__day { text-align: center; }
+.biz-rentcal__day.is-today { color: var(--mat-accent-text); }
+.biz-rentcal__free { border-left: 1px solid var(--mat-border); }
+.biz-rentcal__free.is-today { background: var(--mat-accent-soft); }

@@ -1,0 +1,24 @@
+@model IReadOnlyList<MatBiz.Contracts.Rental.RentalContractDto>
+@using MatBiz.Web.Areas.Rental
+@* Contracts in short, at a unit and at a contact. *@
+<mat-table caption="@L["rental.Contracts.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["rental.Column.Contract"]</th>
+            <th scope="col">@L["rental.Column.Contact"]</th>
+            <th scope="col">@L["rental.Column.Period"]</th>
+            <th scope="col">@L["rental.Column.Status"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr data-contract="@c.Number">
+                <td class="mat-table__primary" data-label="@L["rental.Column.Contract"]"><a class="mat-nowrap" href="@RentalView.Contract(c.Id)">@c.Number</a></td>
+                <td data-label="@L["rental.Column.Contact"]">@c.ContactName</td>
+                <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(c.FromDate, c.ToDate)</td>
+                <td data-label="@L["rental.Column.Status"]"><span class="@RentalView.Status(c).Css">@RentalView.Status(c).Label</span></td>
+            </tr>
+        }
+    </tbody>
+</mat-table>

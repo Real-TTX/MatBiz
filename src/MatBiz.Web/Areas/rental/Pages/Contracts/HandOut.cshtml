@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.HandOutModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    ViewData["Title"] = L["rental.HandOut.Title"].Value;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, RentalView.Contract(c.Id)), (L["rental.HandOut.Title"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/checks.js" asp-append-version="true"></script>
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="contract-handout">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    @if (Model.DepositHref is { } deposit)
+    {
+        <div class="mat-alert mat-alert--warning" role="status" data-deposit-missing>
+            @UiHtml.Icon("alert")
+            <div class="mat-alert__body">@L["rental.HandOut.Deposit"] <a href="@deposit">@L["rental.Deposit.Action.Received"]</a></div>
+        </div>
+    }
+    <div class="mat-card" data-check-group>
+        <div class="mat-card__body">
+            <div class="mat-checks" role="group" aria-label="@L["rental.Section.Lines"]">
+                @if (Model.Waiting.Count > 1)
+                {
+                    <label class="mat-check" data-check-all hidden>
+                        <input type="checkbox" />
+                        <span class="mat-check__text"><strong>@L["rental.All"]</strong></span>
+                    </label>
+                }
+                @foreach (var l in Model.Waiting)
+                {
+                    <label class="mat-check">
+                        <input type="checkbox" name="Lines" value="@l.Id" checked="@Model.Lines.Contains(l.Id)" data-check-item />
+                        <span class="mat-check__text"><span>@RentalView.Times(l.Quantity) <strong>@l.UnitName</strong></span><small>@RentalView.Span(l.FromDate, l.ToDate)</small></span>
+                    </label>
+                }
+            </div>
+        </div>
+    </div>
+    <mat-buttons save-icon="export" save="@L["rental.Action.HandOut"].Value" back="@RentalView.Contract(c.Id)" />
+</form>

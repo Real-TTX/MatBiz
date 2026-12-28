@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.CancelModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    ViewData["Title"] = L["rental.Cancel.Title"].Value;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, RentalView.Contract(c.Id)), (L["rental.Cancel.Title"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="contract-cancel">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["rental.Field.Reason"]" value="@Model.Reason" maxlength="500" autocomplete="off" hint="@L["rental.Cancel.Hint"]" full />
+        </div>
+    </div>
+    <mat-buttons save-icon="x" save="@L["rental.Cancel.Title"].Value" back="@RentalView.Contract(c.Id)" />
+</form>

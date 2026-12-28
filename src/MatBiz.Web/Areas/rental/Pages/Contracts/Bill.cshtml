@@ -1,0 +1,88 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.BillModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var due = Model.Due;
+    ViewData["Title"] = L["rental.Bill.Title"].Value;
+    ViewData["PageSub"] = due.Number + " \u00b7 " + due.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (due.Number, RentalView.Contract(due.ContractId)), (L["rental.Bill.Title"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+    var something = due.Amount > 0m || due.Retained > 0m;
+}
+<form class="mat-form mat-mb-4" method="get" asp-page="/Contracts/Bill" asp-route-id="@Model.Id" novalidate>
+    <input type="hidden" name="id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="until" kind="date" label="@L["rental.Field.Until"]" value="@DocumentFormat.Iso(due.Until)" hint="@L["rental.Field.Until.Hint"]" />
+        </div>
+        <div class="mat-card__foot"><button type="submit" class="mat-btn mat-btn--secondary" data-bill-show>@UiHtml.Icon("refresh")<span>@L["rental.Bill.Show"]</span></button></div>
+    </div>
+</form>
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-until="@DocumentFormat.Iso(due.Until)" novalidate id="contract-bill">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Until" value="@DocumentFormat.Iso(due.Until)" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card @(something ? "mat-card--flush" : null)" data-bill-sections>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Section.Due"]</h2></div>
+        <div class="mat-card__body">
+            @if (!something)
+            {
+                <p class="mat-muted">@L["rental.Error.NothingToBill"]</p>
+            }
+            else
+            {
+                <mat-table caption="@L["rental.Section.Due"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["rental.Column.Unit"]</th>
+                            <th scope="col">@L["rental.Column.Period"]</th>
+                            <th scope="col" class="mat-num">@L["rental.Column.Amount"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in due.Sections)
+                        {
+                            <tr data-section>
+                                <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">@RentalView.Times(s.Quantity) @s.UnitName</td>
+                                <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(s.FromDate, s.ToDate)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]">@RentalView.Money(s.Amount, due.Currency)</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]"><strong>@L["rental.Lines.Sum"]</strong></td>
+                            <td data-label="@L["rental.Column.Period"]"></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]" data-bill-amount><strong>@RentalView.Money(due.Amount, due.Currency)</strong></td>
+                        </tr>
+                        @if (due.Retained > 0m)
+                        {
+                            <tr data-bill-retained>
+                                <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">@L["rental.Bill.Retained"]</td>
+                                <td data-label="@L["rental.Column.Period"]"></td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]">@RentalView.Money(due.Retained, due.Currency)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        @if (something)
+        {
+            if (Model.OtherInvoice is { } other)
+            {
+                <input type="hidden" name="Again" value="true" />
+                <button type="submit" class="mat-btn mat-btn--primary" data-bill-save data-confirm="@(other.Number is { } standing ? L["rental.Bill.Again", standing] : L["rental.Bill.Again.Draft"])" data-confirm-ok="@L["rental.Bill.Save"]">@L["rental.Bill.Save"]</button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" data-bill-save>@L["rental.Bill.Save"]</button>
+            }
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@RentalView.Contract(due.ContractId)">@UiHtml.Icon("back")<span>@L["rental.Action.Back"]</span></a>
+    </div>
+</form>

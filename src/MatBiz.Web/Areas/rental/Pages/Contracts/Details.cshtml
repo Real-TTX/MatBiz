@@ -1,0 +1,288 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.DetailsModel
+@using MatBiz.Domain.Rental
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    var status = RentalView.Status(c);
+    var writes = Model.Has(RentalModule.Write);
+    var open = c.Status is not (RentalStatus.Closed or RentalStatus.Cancelled);
+    var adds = writes && (c.Status is RentalStatus.Draft or RentalStatus.Reserved);
+    var waits = c.Lines.Any(l => l.HandedOutOn is null);
+    var agreed = c.AgreedDeposit ?? c.SuggestedDeposit;
+    ViewData["Title"] = c.Number;
+    ViewData["PageSub"] = c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+}
+@section TopActions {
+    @if (writes && c.Status == RentalStatus.Draft && c.Lines.Count > 0)
+    {
+        <form method="post" asp-page-handler="Reserve" asp-route-id="@c.Id">
+            <input type="hidden" name="Id" value="@c.Id" />
+            <input type="hidden" name="Revision" value="@c.Revision" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-contract-reserve>@UiHtml.Icon("lock")<span>@L["rental.Action.Reserve"]</span></button>
+        </form>
+    }
+    @if (writes && c.Status == RentalStatus.Reserved)
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.HandOut(c.Id)" data-contract-handout>@UiHtml.Icon("export")<span>@L["rental.Action.HandOut"]</span></a>
+    }
+    @if (writes && c.Status == RentalStatus.Out)
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.Return(c.Id)" data-contract-return>@UiHtml.Icon("undo")<span>@L["rental.Action.Return"]</span></a>
+        @if (waits)
+        {
+            <a class="mat-btn mat-btn--secondary" href="@RentalView.HandOut(c.Id)" data-contract-handout>@UiHtml.Icon("export")<span>@L["rental.Action.HandOut"]</span></a>
+        }
+    }
+    @if (Model.CanBill)
+    {
+        <a class="mat-btn @(c.Status == RentalStatus.Returned ? "mat-btn--primary" : "mat-btn--secondary")" href="@RentalView.Bill(c.Id)" data-contract-bill>@UiHtml.Icon("currency")<span>@L["rental.Action.Bill"]</span></a>
+    }
+    @if (writes && c.Status == RentalStatus.Returned)
+    {
+        <form method="post" asp-page-handler="Close" asp-route-id="@c.Id">
+            <input type="hidden" name="Id" value="@c.Id" />
+            <input type="hidden" name="Revision" value="@c.Revision" />
+            @if (Model.IsUnbilled)
+            {
+                <input type="hidden" name="Waive" value="true" />
+                <button type="submit" class="mat-btn mat-btn--secondary" data-contract-close data-confirm="@L["rental.Action.Close.Waive"]" data-confirm-ok="@L["rental.Action.Close"]" data-confirm-danger>@UiHtml.Icon("check")<span>@L["rental.Action.Close"]</span></button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn @(Model.CanBill ? "mat-btn--secondary" : "mat-btn--primary")" data-contract-close>@UiHtml.Icon("check")<span>@L["rental.Action.Close"]</span></button>
+            }
+        </form>
+    }
+    @if (writes && open)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@RentalView.EditContract(c.Id)" data-contract-edit>@UiHtml.Icon("edit")<span>@L["rental.Action.Edit"]</span></a>
+    }
+    @if (writes && c.Status == RentalStatus.Reserved)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@RentalView.Cancel(c.Id)" data-contract-cancel>@UiHtml.Icon("x")<span>@L["rental.Action.Cancel"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@if (c.Status == RentalStatus.Cancelled && c.CancelReason is { } why)
+{
+    <div class="mat-alert mat-alert--info" role="status" data-cancel-reason>
+        @UiHtml.Icon("info")
+        <div class="mat-alert__body">@why</div>
+    </div>
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card @(c.Lines.Count == 0 ? null : "mat-card--flush")" data-contract-lines>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["rental.Section.Lines"]</h2>
+                @if (adds)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@RentalView.LinePage(c.Id)" data-line-new>@L["rental.Line.New"]</a>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (c.Lines.Count == 0)
+                {
+                    <p class="mat-muted">@L["rental.Lines.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["rental.Section.Lines"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["rental.Column.Unit"]</th>
+                                <th scope="col">@L["rental.Column.Period"]</th>
+                                <th scope="col" class="mat-num">@L["rental.Column.Quantity"]</th>
+                                <th scope="col" class="mat-num">@L["rental.Column.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in c.Lines)
+                            {
+                                var state = RentalView.Line(l);
+                                <tr data-line="@l.UnitNumber">
+                                    <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">
+                                        @if (writes && open && c.Status != RentalStatus.Returned && l.ReturnedOn is null)
+                                        {
+                                            <a href="@RentalView.LinePage(c.Id, l.Id)" data-line-edit>@l.UnitName</a>
+                                        }
+                                        else
+                                        {
+                                            @l.UnitName
+                                        }
+                                        @if (state is { } pill)
+                                        {
+                                            <text> </text><span class="@pill.Css" data-line-state>@pill.Label</span>
+                                        }
+                                        @if (l.ReturnNote is { } note)
+                                        {
+                                            <div class="mat-small mat-text-muted mat-pre-line">@note</div>
+                                        }
+                                    </td>
+                                    <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(l.FromDate, l.ToDate)</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Quantity"]">@l.Quantity</td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]" data-line-amount>@RentalView.Money(l.Amount, c.Currency)</td>
+                                </tr>
+                            }
+                            @* the last row and not a tfoot: on a phone MatUi lays out the rows of the body only *@
+                            <tr data-contract-sum>
+                                <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]"><strong>@L["rental.Lines.Sum"]</strong></td>
+                                <td data-label="@L["rental.Column.Period"]"></td>
+                                <td data-label="@L["rental.Column.Quantity"]"></td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]" data-rent><strong>@RentalView.Money(c.Rent, c.Currency)</strong></td>
+                            </tr>
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        @if (c.Status is not (RentalStatus.Draft or RentalStatus.Cancelled) || c.Deposits.Count > 0)
+        {
+            <div class="mat-card @(c.Deposits.Count == 0 ? null : "mat-card--flush")" id="deposit" data-contract-deposit>
+                <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                    <h2 class="mat-card__title">@L["rental.Section.Deposit"]</h2>
+                    @if (writes && open)
+                    {
+                        <div class="mat-btn-row mat-btn-row--plain">
+                            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@RentalView.Deposit(c.Id, RentalDepositKind.Received)" data-deposit-received>@L["rental.Deposit.Action.Received"]</a>
+                            @if (c.HeldDeposit > 0m)
+                            {
+                                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@RentalView.Deposit(c.Id, RentalDepositKind.Refunded)" data-deposit-refunded>@L["rental.Deposit.Action.Refunded"]</a>
+                                @if (RentalRules.IsBillable(c.Status))
+                                {
+                                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@RentalView.Deposit(c.Id, RentalDepositKind.Retained)" data-deposit-retained>@L["rental.Deposit.Action.Retained"]</a>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="mat-card__body">
+                    @if (c.Deposits.Count == 0)
+                    {
+                        <p class="mat-muted">@(agreed is { } sum && sum > 0m ? L["rental.Deposit.None.Of", RentalView.Money(sum, c.Currency)] : L["rental.Deposit.None"])</p>
+                    }
+                    else
+                    {
+                        <mat-table caption="@L["rental.Section.Deposit"]">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["rental.Column.What"]</th>
+                                    <th scope="col">@L["rental.Column.Date"]</th>
+                                    <th scope="col" class="mat-num">@L["rental.Column.Amount"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in c.Deposits)
+                                {
+                                    <tr data-deposit="@d.Kind">
+                                        <td class="mat-table__primary" data-label="@L["rental.Column.What"]">
+                                            @if (writes && open)
+                                            {
+                                                <a href="@RentalView.Deposit(c.Id, d.Id)" data-deposit-open>@L["rental.Deposit." + d.Kind]</a>
+                                            }
+                                            else
+                                            {
+                                                @L["rental.Deposit." + d.Kind]
+                                            }
+                                            @if (d.InvoiceTaxCase is not null && !d.IsBilled)
+                                            {
+                                                <text> </text><span class="mat-pill mat-pill--info" data-deposit-waits>@L["rental.Deposit.Waits"]</span>
+                                            }
+                                            @if ((d.Reason ?? d.Method) is { } said)
+                                            {
+                                                <div class="mat-small mat-text-muted">@said</div>
+                                            }
+                                        </td>
+                                        <td class="mat-nowrap" data-label="@L["rental.Column.Date"]">@RentalView.Day(d.Date)</td>
+                                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]">@RentalView.Money(d.Kind == RentalDepositKind.Received ? d.Amount : -d.Amount, c.Currency)</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td class="mat-table__primary" data-label="@L["rental.Column.What"]"><strong>@L["rental.Deposit.Held"]</strong></td>
+                                    <td data-label="@L["rental.Column.Date"]"></td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]" data-held><strong>@RentalView.Money(c.HeldDeposit, c.Currency)</strong></td>
+                                </tr>
+                            </tbody>
+                        </mat-table>
+                    }
+                </div>
+            </div>
+        }
+        @if (c.Billings.Count > 0)
+        {
+            <div class="mat-card mat-card--flush" data-contract-billings>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Section.Billed"]</h2></div>
+                <div class="mat-card__body">
+                    <mat-table caption="@L["rental.Section.Billed"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["rental.Column.Unit"]</th>
+                                <th scope="col">@L["rental.Column.Period"]</th>
+                                <th scope="col">@L["rental.Column.Invoice"]</th>
+                                <th scope="col" class="mat-num">@L["rental.Column.Amount"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var b in c.Billings)
+                            {
+                                <tr>
+                                    <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">@b.UnitName</td>
+                                    <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(b.FromDate, b.ToDate)</td>
+                                    <td data-label="@L["rental.Column.Invoice"]"><a class="mat-nowrap" href="@RentalView.Invoice(b.InvoiceId)" data-billing-invoice>@(b.InvoiceNumber ?? L["rental.Invoice.Draft"].Value)</a></td>
+                                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]">@RentalView.Money(b.Amount, c.Currency)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                </div>
+            </div>
+        }
+        @if (c.Notes is { } notes)
+        {
+            <div class="mat-card" data-contract-notes>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Field.Notes"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@notes</p></div>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-contract-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["rental.Column.Status"]</dt>
+                    <dd><span class="@status.Css" data-status="@c.Status">@status.Label</span></dd>
+                    <dt>@L["rental.Column.Contact"]</dt>
+                    <dd>
+                        @if (Model.ContactHref is { } contact) { <a href="@contact" data-contract-contact>@c.ContactName</a> } else { @(c.ContactName ?? "\u2013") }
+                        @foreach (var part in Model.Address)
+                        {
+                            <div class="mat-small mat-text-muted">@part</div>
+                        }
+                    </dd>
+                    <dt>@L["rental.Field.From"]</dt>
+                    <dd class="mat-nowrap">@RentalView.DayLong(c.FromDate)</dd>
+                    <dt>@L["rental.Fact.Back"]</dt>
+                    <dd>@L["rental.Fact.Back.At", RentalView.DayLong(c.ToDate), Model.ReturnHour]</dd>
+                    <dt>@L["rental.Field.Cycle"]</dt>
+                    <dd>@L["rental.Cycle." + c.Cycle]</dd>
+                    <dt>@L["rental.Field.AgreedDeposit"]</dt>
+                    <dd class="mat-nowrap" data-agreed>@(agreed is { } known ? RentalView.Money(known, c.Currency) : L["rental.Deposit.Unknown"].Value)</dd>
+                    @if (c.Status is not (RentalStatus.Draft or RentalStatus.Cancelled))
+                    {
+                        <dt>@L["rental.Fact.Unbilled"]</dt>
+                        <dd class="mat-nowrap" data-unbilled>@RentalView.Money(c.Unbilled, c.Currency)</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        <div class="mat-card" id="history">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+        </div>
+    </div>
+</div>

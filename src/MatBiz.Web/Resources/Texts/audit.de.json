@@ -62,6 +62,8 @@
   "audit.Record.site.siteOrder": "Auftrag",
   "audit.Record.site.measurementLine": "Zeile",
   "audit.Record.site.lineProgress": "Leistungsstand",
+  "audit.Record.rental.rentalLine": "Mietgerät",
+  "audit.Record.rental.rentalDeposit": "Kaution",
   "audit.Record.subscriptions.subscriptionLine": "Position",
   "audit.Record.subscriptions.subscriptionRun": "Lauf",
   "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",

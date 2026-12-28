@@ -1,0 +1,100 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Units.DetailsModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var u = Model.Unit;
+    var free = RentalView.Free(u);
+    ViewData["Title"] = u.Name;
+    ViewData["PageSub"] = u.Number;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Units.Title"].Value, RentalModule.UnitPages), (u.Number, null) };
+    ViewData["ActiveHref"] = RentalModule.UnitPages;
+}
+@section TopActions {
+    @if (Model.Has(RentalModule.Units))
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.EditUnit(u.Id)" data-unit-edit>@UiHtml.Icon("edit")<span>@L["rental.Action.Edit"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card @(Model.Contracts.Items.Count == 0 ? null : "mat-card--flush")" data-unit-contracts>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Contracts.Title"]</h2></div>
+            <div class="mat-card__body">
+                @if (Model.Contracts.Items.Count == 0)
+                {
+                    <p class="mat-muted">@L["rental.Unit.NoContracts"]</p>
+                }
+                else
+                {
+                    <partial name="~/Areas/rental/Pages/Contracts/_ContractRows.cshtml" model="Model.Contracts.Items" />
+                }
+            </div>
+            @if (Model.Contracts.Matching > Model.Contracts.Items.Count)
+            {
+                <div class="mat-card__foot"><a href="@RentalModule.ContractPages?unit=@u.Id">@L["rental.Contact.All", Model.Contracts.Matching]</a></div>
+            }
+        </div>
+        @if (u.Condition is { } condition)
+        {
+            <div class="mat-card" data-unit-condition>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Field.Condition"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@condition</p></div>
+            </div>
+        }
+        @if (u.Notes is { } notes)
+        {
+            <div class="mat-card" data-unit-notes>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["rental.Field.Notes"]</h2></div>
+                <div class="mat-card__body"><p class="mat-pre-line">@notes</p></div>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-unit-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["rental.Column.Free"]</dt>
+                    <dd><span class="@free.Css" data-free>@free.Label</span></dd>
+                    <dt>@L["rental.Field.Pieces"]</dt>
+                    <dd>@u.Quantity</dd>
+                    @if (u.OutOfService > 0)
+                    {
+                        <dt>@L["rental.Field.OutOfService"]</dt>
+                        <dd data-out-of-service>@u.OutOfService</dd>
+                    }
+                    <dt>@L["rental.Field.DayPrice"]</dt>
+                    <dd class="mat-nowrap">@RentalView.Money(u.DayPrice, u.Currency)</dd>
+                    <dt>@L["rental.Field.WeekPrice"]</dt>
+                    <dd class="mat-nowrap">@RentalView.Money(u.WeekPrice, u.Currency)</dd>
+                    <dt>@L["rental.Field.MonthPrice"]</dt>
+                    <dd class="mat-nowrap">@RentalView.Money(u.MonthPrice, u.Currency)</dd>
+                    <dt>@L["rental.Field.Deposit"]</dt>
+                    <dd class="mat-nowrap">@RentalView.Money(u.Deposit, u.Currency)</dd>
+                    @if (u.SerialNumber is { } serial)
+                    {
+                        <dt>@L["rental.Field.Serial"]</dt>
+                        <dd>@serial</dd>
+                    }
+                    @if (u.ItemName is { } item)
+                    {
+                        <dt>@L["rental.Field.Item"]</dt>
+                        <dd>@item</dd>
+                    }
+                    @if (Model.Level is { } level)
+                    {
+                        <dt>@L["rental.Fact.Stock"]</dt>
+                        <dd class="mat-nowrap" data-unit-stock>@DocumentFormat.QuantityUnit(level.OnHand, level.Unit, MatBiz.Kernel.Texts.BizLanguages.Current)</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        <div class="mat-card" id="history">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="Model.History" /></div>
+        </div>
+    </div>
+</div>

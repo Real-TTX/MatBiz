@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.IndexModel
+@using MatBiz.Contracts.Rental
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rental.Contracts.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var writes = Model.Has(RentalModule.Write);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<RentalContractDto>("number", @<a class="mat-nowrap" href="@RentalView.Contract(item.Id)">@item.Number</a>),
+            BizTable.Column<RentalContractDto>("contact", @<text>@item.ContactName</text>),
+            BizTable.Column<RentalContractDto>("period", @<span class="mat-nowrap">@RentalView.Span(item.FromDate, item.ToDate)</span>),
+            BizTable.Column<RentalContractDto>("status", @<span class="@RentalView.Status(item).Css" data-status="@item.Status">@RentalView.Status(item).Label</span>),
+            BizTable.Column<RentalContractDto>("rent", @<span class="mat-nowrap" data-rent>@RentalView.Money(item.Rent, item.Currency)</span>),
+        ],
+        c => writes && c.Status is not (MatBiz.Domain.Rental.RentalStatus.Closed or MatBiz.Domain.Rental.RentalStatus.Cancelled)
+            ? [new RowAction("edit", L["rental.Action.Edit"].Value, RentalView.EditContract(c.Id))]
+            : [new RowAction("eye", L["rental.Action.Open"].Value, RentalView.Contract(c.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@RentalView.NewContract()" data-contract-new>@UiHtml.Icon("plus")<span>@L["rental.New"]</span></a>
+    }
+}
+<div class="mat-list" data-rental-contracts>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(RentalModule.ContractIcon, L["rental.Empty.Contracts.Title"].Value, L["rental.Empty.Contracts.Text"].Value, writes ? RentalView.NewContract() : null, writes ? L["rental.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

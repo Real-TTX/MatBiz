@@ -185,6 +185,7 @@ public sealed class RentalContractService
                         Method = d.Method,
                         Reason = d.Reason,
                         InvoiceTaxCase = d.InvoiceTaxCase,
+                        IsBilled = d.InvoiceId is not null,
                         InvoiceId = invoices ? d.InvoiceId : null,
                     })],
                     Billings = !full || !invoices ? [] : [.. invoiced.Select(b => new RentalBillingDto

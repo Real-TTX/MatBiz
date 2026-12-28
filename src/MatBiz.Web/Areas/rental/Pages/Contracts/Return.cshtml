@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Rental.Pages.Contracts.ReturnModel
+@using MatBiz.Rental
+@using MatBiz.Web.Areas.Rental
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contract;
+    ViewData["Title"] = L["rental.Return.Title"].Value;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + c.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (c.Number, RentalView.Contract(c.Id)), (L["rental.Return.Title"].Value, null) };
+    ViewData["ActiveHref"] = RentalModule.ContractPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="contract-return">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Date" kind="date" label="@L["rental.Field.ReturnDate"]" value="@DocumentFormat.Iso(Model.Date)" required />
+            <mat-field name="ChargeUntil" kind="date" label="@L["rental.Field.ChargeUntil"]" value="@DocumentFormat.Iso(Model.ChargeUntil)" hint="@L["rental.Field.ChargeUntil.Hint", RentalView.Day(c.ToDate)]" />
+        </div>
+    </div>
+    @for (var i = 0; i < Model.Lines.Count; i++)
+    {
+        var entry = Model.Lines[i];
+        var line = c.Lines.First(l => l.Id == entry.Id);
+        <div class="mat-card" data-return-line="@line.UnitNumber">
+            <div class="mat-card__head"><h2 class="mat-card__title">@RentalView.Times(line.Quantity) @line.UnitName</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <input type="hidden" name="Lines[@i].Id" value="@entry.Id" />
+                <mat-field name="@($"Lines[{i}].State")" kind="select" label="@L["rental.Field.State"]" value="@entry.State" options="Model.States" full="@(line.Quantity == 1)" />
+                @if (line.Quantity > 1)
+                {
+                    <mat-field name="@($"Lines[{i}].Affected")" kind="number" label="@L["rental.Field.Affected"]" value="@entry.Affected" min="1" max="@line.Quantity" hint="@L["rental.Field.Affected.Hint"]" />
+                }
+                <mat-field name="@($"Lines[{i}].Note")" kind="textarea" label="@L["rental.Field.Note"]" value="@entry.Note" maxlength="1000" full />
+                <mat-field name="@($"Lines[{i}].Block")" kind="switch" label="@L["rental.Field.Block"]" value="@(entry.Block ? "true" : "false")" full />
+            </div>
+        </div>
+    }
+    <mat-buttons save-icon="check" save="@L["rental.Action.Return"].Value" back="@RentalView.Contract(c.Id)" />
+</form>
