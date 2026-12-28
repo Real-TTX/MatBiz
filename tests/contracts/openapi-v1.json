@@ -317,6 +317,225 @@
         }
       }
     },
+    "/api/apps/v1/archive/status": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/jobs": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfArchiveJobDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/jobs/{id}/retry": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveJobsByIdRetry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveJobDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveReceipts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfPaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/file": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveReceiptsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/pull": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveReceiptsPull",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/status": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putArchiveReceiptsByIdStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperReceiptStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/take": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveReceiptsByIdTake",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/audit": {
       "get": {
         "tags": [
@@ -21612,6 +21831,937 @@
         }
       }
     },
+    "/api/apps/v1/site/sites": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteSites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfSiteDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteSites",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteSitesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.putSiteSitesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.deleteSiteSitesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/status": {
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteSitesByIdStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/orders/{orderId}": {
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteSitesByIdOrdersByOrderId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.deleteSiteSitesByIdOrdersByOrderId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/progress": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteSitesByIdProgress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteProgressDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/progress/{orderLineId}": {
+      "put": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.putSiteSitesByIdProgressByOrderLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderLineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineProgressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteProgressDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/invoices": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteSitesByIdInvoices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteInvoiceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteSitesByIdInvoices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteBillingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteBillingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/sites/{id}/billing/preview": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteSitesByIdBillingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SiteInvoiceKind"
+            }
+          },
+          {
+            "name": "basis",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/BillingBasis"
+            }
+          },
+          {
+            "name": "percent",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "again",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteBillingPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteMeasurements",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfMeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteMeasurements",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements/{id}": {
+      "get": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.getSiteMeasurementsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.putSiteMeasurementsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.deleteSiteMeasurementsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements/{id}/finalize": {
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteMeasurementsByIdFinalize",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements/{id}/lines": {
+      "post": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.postSiteMeasurementsByIdLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements/{id}/lines/{lineId}": {
+      "put": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.putSiteMeasurementsByIdLinesByLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.deleteSiteMeasurementsByIdLinesByLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SiteRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/site/measurements/{id}/lines/{lineId}/price": {
+      "put": {
+        "tags": [
+          "site"
+        ],
+        "operationId": "site.putSiteMeasurementsByIdLinesByLineIdPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementPriceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/staff/me": {
       "get": {
         "tags": [
@@ -23667,6 +24817,191 @@
         ],
         "description": "What a booking did to an item."
       },
+      "ArchiveArtifact": {
+        "enum": [
+          "Pdf",
+          "Xml"
+        ],
+        "description": "Which file of a document a job files (C-07)."
+      },
+      "ArchiveJobDto": {
+        "required": [
+          "id",
+          "documentId",
+          "documentType",
+          "documentTypeName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The document.",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "description": "Its type (\u0060invoicing.invoice\u0060)."
+          },
+          "documentTypeName": {
+            "type": "string",
+            "description": "The type in the language of the reader."
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of the document inside MatBiz; null when the reader may not open it."
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ArchiveArtifact"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArchiveJobStatus"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often it was tried.",
+            "format": "int32"
+          },
+          "nextAttempt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is tried next; null when it is not.",
+            "format": "date-time"
+          },
+          "remoteId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the document in MatPaper; null while it is not there.",
+            "format": "int64"
+          },
+          "remoteStatus": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What MatPaper said (\u0060created\u0060, \u0060duplicate\u0060); null for nothing."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong last, in the language of the reader; null for nothing."
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A file of an issued document on its way to MatPaper."
+      },
+      "ArchiveJobStatus": {
+        "enum": [
+          "Pending",
+          "Done",
+          "Failed"
+        ],
+        "description": "Where a job stands."
+      },
+      "ArchiveStatusDto": {
+        "required": [
+          "connected",
+          "files",
+          "pending",
+          "failed",
+          "newReceipts"
+        ],
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "Whether the company is connected."
+          },
+          "files": {
+            "type": "boolean",
+            "description": "Whether an invoice issued now is filed."
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many files wait to be filed.",
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many could not be filed.",
+            "format": "int32"
+          },
+          "newReceipts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many fetched receipts nobody has looked at, or have changed since.",
+            "format": "int32"
+          },
+          "person": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person of MatPaper the key belongs to; null for unknown."
+          },
+          "canWrite": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the key may write; null as long as nobody checked."
+          },
+          "lastPull": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the last fetching did; null for none yet.",
+                "$ref": "#/components/schemas/PullResultDto"
+              }
+            ]
+          }
+        },
+        "description": "How the connection with MatPaper stands for a client (\u0060GET archive/status\u0060); never the key, never the address."
+      },
       "AssetDto": {
         "required": [
           "id",
@@ -25082,6 +26417,13 @@
         },
         "description": "What is there of a batch at a location."
       },
+      "BillingBasis": {
+        "enum": [
+          "Measured",
+          "Percent",
+          null
+        ]
+      },
       "BillingInput": {
         "type": "object",
         "properties": {
@@ -25111,6 +26453,11 @@
                 "$ref": "#/components/schemas/TimeGrouping"
               }
             ]
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills the hours although an invoice the project does not know names it already, a copy of a cancelled one for instance. Without it such an invoice is refused as \u0060invoice_exists\u0060.",
+            "default": false
           }
         },
         "description": "Which hours are billed, and how."
@@ -25239,6 +26586,21 @@
             ],
             "description": "The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.",
             "format": "uuid"
+          },
+          "otherInvoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An invoice, or a draft of one, the project does not know although it names it, while hours are billed that stood on an invoice before: they may be on it (a copy of the\r\ncancelled one). Null for none.",
+            "format": "uuid"
+          },
+          "otherInvoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft."
           }
         },
         "description": "What a run would bill now."
@@ -34036,6 +35398,33 @@
         ],
         "description": "How a field of an extension is entered."
       },
+      "LineProgressInput": {
+        "required": [
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "0 to 100 with two places; null takes the state away.",
+            "format": "double"
+          },
+          "day": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the line was that far; null for today. It is the day of supply of an invoice.",
+            "format": "date"
+          }
+        },
+        "description": "Sets the state of a line in percent."
+      },
       "LineRequest": {
         "required": [
           "input",
@@ -34919,6 +36308,332 @@
           }
         },
         "description": "A line of an order a line of an invoice can be matched to."
+      },
+      "MeasurementDto": {
+        "required": [
+          "id",
+          "siteId",
+          "siteNumber",
+          "siteName",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing, finishing or deleting.",
+            "format": "int64"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteNumber": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "measureDate": {
+            "type": "string",
+            "description": "The day it was measured: the day of supply of the invoice that bills it.",
+            "format": "date"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who measured.",
+            "format": "int64"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MeasurementStatus"
+          },
+          "isBilled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether an invoice (or its draft) covers it; null without the right to read invoices."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lineCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementLineDto"
+            },
+            "description": "The lines; only when one sheet is read."
+          }
+        },
+        "description": "A sheet of measurements."
+      },
+      "MeasurementInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new sheet: sent twice, it makes one.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "The site of a new sheet; one that exists stays where it is.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "measureDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was measured, not after today; null for today.",
+            "format": "date"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who measured; left out, the one who writes, and later who it was before.",
+            "format": "int64"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What makes or changes the head of a sheet."
+      },
+      "MeasurementLineDto": {
+        "required": [
+          "id",
+          "description",
+          "formula"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "orderLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of an order it measures; null for extra work.",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string",
+            "description": "What was measured: the name of the line of the order, or what somebody wrote for extra work."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room or the part of the building."
+          },
+          "formula": {
+            "type": "string",
+            "description": "The formula, \u00603 \u00D7 4,20 \u00D7 2,50\u0060."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the formula comes to.",
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of extra work, net or gross as the orders of the site are; null while nobody knows it, and without the right to read orders.",
+            "format": "double"
+          }
+        },
+        "description": "A line of a sheet."
+      },
+      "MeasurementLineInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new line: sent twice, it makes one.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the line that was read; null does not check.",
+            "format": "int64"
+          },
+          "orderLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of an order of the site; null for extra work.",
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What extra work it is; a line of an order has its own name."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formula": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Numbers with \u002B - \u00D7 / and parentheses, \u00603 \u00D7 4,20 \u00D7 2,50\u0060."
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit of extra work."
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of extra work, net or gross as the orders of the site are. Without the right to read orders it is ignored.",
+            "format": "double"
+          }
+        },
+        "description": "What makes or changes a line of a sheet."
+      },
+      "MeasurementPriceInput": {
+        "required": [
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price, net or gross as the orders of the site are; null while nobody knows it.",
+            "format": "double"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the line that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Sets the price of extra work, also on a finished sheet: who measures need not know it."
+      },
+      "MeasurementStatus": {
+        "enum": [
+          "Draft",
+          "Final"
+        ],
+        "description": "Whether a sheet of measurements counts."
       },
       "MeCompanyChoiceDto": {
         "required": [
@@ -36382,6 +38097,71 @@
         },
         "description": "A row of the overview of the one-stop shop."
       },
+      "PageResultOfArchiveJobDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveJobDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfAssetDto": {
         "required": [
           "items",
@@ -37097,6 +38877,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfMeasurementDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfMovementDto": {
         "required": [
           "items",
@@ -37241,6 +39086,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OpenItemDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfPaperReceiptDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaperReceiptDto"
             },
             "description": "The rows of this page."
           },
@@ -38267,6 +40177,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfSiteDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfStockRowDto": {
         "required": [
           "items",
@@ -38721,6 +40696,115 @@
           }
         },
         "description": "One page of a list."
+      },
+      "PaperReceiptDto": {
+        "required": [
+          "id",
+          "remoteId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remoteId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its number in MatPaper.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "correspondent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/ReceiptFactsDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperReceiptStatus"
+          },
+          "fileId": {
+            "type": "string",
+            "description": "Its file in MatBiz.",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "takenRecord": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was made of it; null for nothing.",
+                "$ref": "#/components/schemas/RecordRef"
+              }
+            ]
+          },
+          "takenHref": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of RecordRef? PaperReceiptDto.TakenRecord inside MatBiz; null for none the reader may open."
+          },
+          "received": {
+            "type": "string",
+            "description": "When it was fetched.",
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A receipt fetched from MatPaper."
+      },
+      "PaperReceiptStatus": {
+        "enum": [
+          "New",
+          "Taken",
+          "Done",
+          "Postponed",
+          "Changed",
+          "Gone"
+        ],
+        "description": "Where a receipt fetched from MatPaper stands (C-07)."
+      },
+      "PaperReceiptStatusInput": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "PaperReceiptStatus.New, PaperReceiptStatus.Done or PaperReceiptStatus.Postponed: the others are what happened, no choice.",
+            "$ref": "#/components/schemas/PaperReceiptStatus"
+          }
+        },
+        "description": "The body of \u0060PUT archive/receipts/{id}/status\u0060."
       },
       "PayableDto": {
         "required": [
@@ -42212,6 +44296,75 @@
         },
         "description": "An item of a proposal."
       },
+      "PullResultDto": {
+        "required": [
+          "at",
+          "found",
+          "added",
+          "changed",
+          "gone"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When.",
+            "format": "date-time"
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents are marked in MatPaper, without those MatBiz filed itself.",
+            "format": "int32"
+          },
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many are new.",
+            "format": "int32"
+          },
+          "changed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many were marked as changed.",
+            "format": "int32"
+          },
+          "gone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many are not marked over there any more.",
+            "format": "int32"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Whether the run came to its end. False: the list could not be read, or the run stopped early because MatPaper does not answer or takes too long. Then nothing was marked\r\nas gone, and the next run goes on."
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Whether the file of a document failed for the first time as if MatPaper or its storage were away: the next run by itself comes within the hour."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What went wrong, in the language of the one who fetched: the list, or single documents."
+          }
+        },
+        "description": "What fetching the marked documents did."
+      },
       "PurchaseInvoiceListItem": {
         "required": [
           "id",
@@ -43493,6 +45646,90 @@
           }
         },
         "description": "A goods receipt (W-03). It has no prices: who books it sees what came, not what it costs."
+      },
+      "ReceiptFactsDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number the seller gave the invoice."
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is to be paid; negative for a credit note.",
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correspondent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Whom it is from."
+          },
+          "sellerVatId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sellerIban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isEInvoice": {
+            "type": "boolean",
+            "description": "Whether the values come from an e-invoice."
+          }
+        },
+        "description": "What MatPaper knows of a receipt. It is a help, never the record: amounts and names come from its recognition or from a person there."
       },
       "ReceiptInput": {
         "type": "object",
@@ -47340,6 +49577,995 @@
         ],
         "description": "Where a share stands."
       },
+      "SiteBillingDto": {
+        "required": [
+          "invoice",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "description": "The draft.",
+            "$ref": "#/components/schemas/SiteInvoiceDto"
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether it was there already: its statement was brought up to date, its lines stay."
+          }
+        },
+        "description": "The draft of an invoice of a site."
+      },
+      "SiteBillingInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SiteInvoiceKind"
+          },
+          "basis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it goes by; null for what the last invoice of the site went by, and without one for the setting \u0060site.defaultBasis\u0060.",
+                "$ref": "#/components/schemas/BillingBasis"
+              }
+            ]
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How far every line is, for a progress invoice by BillingBasis.Percent. The final invoice needs none: it bills what was measured of a line or its own state, and the\r\nwhole line where nobody said anything (IReadOnlyList\u0026lt;string\u0026gt; SiteBillingPreviewDto.Assumed).",
+            "format": "double"
+          },
+          "day": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the site was that far, needed with decimal? SiteBillingInput.Percent: the last day of supply. Otherwise it comes from the sheets, or from the acceptance.",
+            "format": "date"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills although an invoice (or draft) that is none of the site names it, a copy of one that was cancelled for instance. Without it that is refused: \u0060invoice_exists\u0060."
+          }
+        },
+        "description": "Asks for a progress or the final invoice of a site."
+      },
+      "SiteBillingLineDto": {
+        "required": [
+          "source",
+          "name",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SiteBillingSource"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "A line of a SiteBillingPreviewDto."
+      },
+      "SiteBillingPreviewDto": {
+        "required": [
+          "siteId",
+          "subject",
+          "currency",
+          "statement"
+        ],
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SiteInvoiceKind"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/BillingBasis"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject of the invoice."
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day of supply.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day of supply: the day whose rate counts.",
+            "format": "date"
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteBillingLineDto"
+            }
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteInvoiceDto"
+            },
+            "description": "The invoices before that count, in their order."
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxShare"
+            },
+            "description": "The amounts of this invoice per rate."
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "retention": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customer keeps back of it.",
+            "format": "double"
+          },
+          "retentionDueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is to be paid now.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string",
+            "description": "What the invoice says at its end."
+          },
+          "unmeasured": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Lines nobody said anything about: nothing of them is billed."
+          },
+          "assumed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Lines the final invoice by BillingBasis.Percent bills in full although nobody said that they are done."
+          },
+          "waitsForFinal": {
+            "type": "boolean",
+            "description": "Whether something waits for the final invoice: more than was ordered, or extra work."
+          }
+        },
+        "description": "What an invoice would have; nothing is stored."
+      },
+      "SiteBillingSource": {
+        "enum": [
+          "Order",
+          "Excess",
+          "Extra"
+        ],
+        "description": "Where a line of an invoice of a site comes from."
+      },
+      "SiteDto": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the site (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060BV-2026-001\u0060), given by the server."
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SiteStatus"
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteStatus"
+            },
+            "description": "The states it can get now; the one that goes on comes first."
+          },
+          "nextStep": {
+            "description": "What comes next.",
+            "$ref": "#/components/schemas/SiteStep"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer (a contact); null for none.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer when the site was saved last."
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "managerId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who runs it; null for nobody.",
+            "format": "int64"
+          },
+          "managerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of who runs it; null for somebody who is no member any more."
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "acceptanceDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the customer accepted the work.",
+            "format": "date"
+          },
+          "warrantyUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of the warranty.",
+            "format": "date"
+          },
+          "retentionPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customer keeps back of every invoice, in percent of its gross amount; 0 for nothing.",
+            "format": "double"
+          },
+          "retentionDueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day what was kept back is due.",
+            "format": "date"
+          },
+          "reverseCharge": {
+            "type": "boolean",
+            "description": "The customer is a builder itself: its invoices get the tax case \u0022Steuerschuld des Empf\u00E4ngers\u0022 (\u00A7 13b UStG) as a proposal."
+          },
+          "privateCustomer": {
+            "type": "boolean",
+            "description": "The customer is a private person: its invoices say how much of them is labour (\u00A7 35a EStG)."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteOrderDto"
+            },
+            "description": "The orders, the first one first; only when one site is read."
+          },
+          "orderCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "orderNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the orders come to without tax; null without the right to read orders.",
+            "format": "double"
+          },
+          "billedNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What was billed without tax, less credit notes; null without the right to read invoices.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "progressPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How much of the orders is done, by value, 0 to 100; null while there is nothing to go by.",
+            "format": "double"
+          },
+          "draftInvoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The draft of an invoice that waits; null for none, and without the right to read invoices.",
+            "format": "uuid"
+          },
+          "hasFinalInvoice": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether it has its final invoice, also as a draft: nothing is measured, ordered or taken back then. Null without the right to read invoices."
+          },
+          "isFinalInvoiceOutdated": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether a progress invoice was cancelled behind the final one and its work is on no invoice now: the final one has to be made again. Null without the right to read invoices."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A construction site."
+      },
+      "SiteInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new site: sent twice, it makes one.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer (a contact). A site with orders keeps the one of its orders.",
+            "format": "uuid"
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "managerId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "warrantyUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "retentionPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the customer keeps back in percent, 0 to less than 100; left out, a new site takes the setting \u0060site.retentionPercent\u0060, an old one keeps its own.",
+            "format": "double"
+          },
+          "retentionDueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reverseCharge": {
+            "type": "boolean"
+          },
+          "privateCustomer": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The order a new site is made for: it becomes its first one, and gives the customer. Ignored for a site that exists.",
+            "format": "uuid"
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "What makes or changes a construction site."
+      },
+      "SiteInvoiceDto": {
+        "required": [
+          "documentId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The invoice (a document).",
+            "format": "uuid"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it is; null for one that was made of an order of the site without the site.",
+                "$ref": "#/components/schemas/SiteInvoiceKind"
+              }
+            ]
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Which one it is; null for one that was made without the site.",
+            "format": "int32"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SiteInvoiceStatus"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its net amount less credit notes; 0 for a cancelled one.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "retention": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customer keeps back of it.",
+            "format": "double"
+          },
+          "retentionDueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day that is due: the one of the site, which may be agreed after the invoice, else the one it was made with.",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "description": "An invoice of a site as it stands now."
+      },
+      "SiteInvoiceKind": {
+        "enum": [
+          "Progress",
+          "Final",
+          null
+        ]
+      },
+      "SiteInvoiceStatus": {
+        "enum": [
+          "Draft",
+          "Issued",
+          "Cancelled"
+        ],
+        "description": "Where an invoice of a site stands."
+      },
+      "SiteOrderDto": {
+        "required": [
+          "orderId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "The order (a document).",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isChangeOrder": {
+            "type": "boolean",
+            "description": "Whether it came after the first one (a Nachtrag)."
+          },
+          "isCancelled": {
+            "type": "boolean",
+            "description": "Whether it was cancelled since: nothing of it is billed."
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What it comes to without tax; null without the right to read orders.",
+            "format": "double"
+          }
+        },
+        "description": "An order of a site."
+      },
+      "SiteProgressDto": {
+        "required": [
+          "siteId"
+        ],
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteProgressOrderDto"
+            },
+            "description": "The orders with their lines."
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementLineDto"
+            },
+            "description": "Extra work that was measured and is in no order: it goes on the final invoice."
+          }
+        },
+        "description": "How far a site is."
+      },
+      "SiteProgressLineDto": {
+        "required": [
+          "orderLineId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Which line of the order it is, from 1.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ordered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The state somebody set in percent; null when the line is measured.",
+            "format": "double"
+          },
+          "day": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of that state; null when the line is measured, and when nobody said anything.",
+            "format": "date"
+          },
+          "done": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is done: the sum of the sheets that count, or the state in percent; null when nobody said anything.",
+            "format": "double"
+          },
+          "donePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How much of decimal SiteProgressLineDto.Ordered that is in percent, more than 100 when more was done; null when nobody said anything.",
+            "format": "double"
+          },
+          "billed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is on invoices and drafts, with what was done beyond the order; null without the right to read invoices.",
+            "format": "double"
+          }
+        },
+        "description": "How far a line of an order is."
+      },
+      "SiteProgressOrderDto": {
+        "required": [
+          "orderId",
+          "number",
+          "isChangeOrder",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number."
+          },
+          "isChangeOrder": {
+            "type": "boolean",
+            "description": "Whether it came after the first one."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteProgressLineDto"
+            },
+            "description": "Its item lines."
+          }
+        },
+        "description": "An order in a SiteProgressDto."
+      },
+      "SiteRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A change that was made against Revision."
+      },
+      "SiteStatus": {
+        "enum": [
+          "Planned",
+          "Running",
+          "Accepted",
+          "Closed"
+        ],
+        "description": "Where a construction site stands."
+      },
+      "SiteStatusInput": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "One of IReadOnlyList\u0026lt;SiteStatus\u0026gt; SiteDto.NextStatuses.",
+            "$ref": "#/components/schemas/SiteStatus"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of acceptance; needed for SiteStatus.Accepted, not after today.",
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Moves a site to another state."
+      },
+      "SiteStep": {
+        "enum": [
+          "None",
+          "AddOrder",
+          "Start",
+          "Measure",
+          "BillProgress",
+          "IssueInvoice",
+          "BillFinal",
+          "Close"
+        ],
+        "description": "What comes next at a site."
+      },
       "SmallBusinessDto": {
         "required": [
           "applies",
@@ -50570,6 +53796,58 @@
         },
         "description": "An amount at one tax case and rate: of a document, or the part of a cash discount that belongs to it."
       },
+      "TaxShare": {
+        "required": [
+          "taxCase",
+          "percent",
+          "net",
+          "tax"
+        ],
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "type": "string",
+            "description": "The tax case."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate it was billed with.",
+            "format": "double"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The net amount.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax.",
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Net and tax.",
+            "format": "double"
+          }
+        },
+        "description": "What an invoice has of one tax case and rate, as it was billed."
+      },
       "TenderKind": {
         "enum": [
           "Cash",
@@ -53068,6 +56346,9 @@
     },
     {
       "name": "rental"
+    },
+    {
+      "name": "site"
     },
     {
       "name": "staff"
