@@ -566,7 +566,7 @@ internal sealed class TaskSync(
                 {
                     // a person deleted the task: it does not come back. One that went with an earlier project does, in the one chosen since
                     link.Forget();
-                    (link.Status, link.NextAttempt) = (isThere ? TaskLinkStatus.Gone : TaskLinkStatus.Pending, Now);
+                    (link.Status, link.Attempts, link.NextAttempt, link.Error, link.ErrorDetail) = (isThere ? TaskLinkStatus.Gone : TaskLinkStatus.Pending, 0, Now, null, null);
                     await ReleaseAsync(link, ct);
                     return true;
                 }
