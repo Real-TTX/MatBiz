@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Vermietung" (id "rental", E-12): units that are rented out, contracts with their days and deposit, and the rent that becomes invoices section by section. -->
+
+</Project>
