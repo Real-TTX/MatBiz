@@ -8,6 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { account, check, launchOrExit, loadFlows, look, results, settle, views, watch } from './lib.mjs';
 
+// the flows count days as the browser and the company do; a CI machine in UTC is a day behind after midnight
+process.env.TZ = 'Europe/Berlin';
+
 const base = (process.argv[2] || 'http://localhost:2501').replace(/\/$/, '');
 const folder = path.resolve(process.argv[3] || path.join('docs', 'images'));
 const only = process.argv.slice(4);

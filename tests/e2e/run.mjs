@@ -11,6 +11,9 @@
 // Every module adds its own file (flows/40-stock.mjs); nobody changes this script for that.
 import { account, check, eachView, launchOrExit, loadFlows, look, noOverflow, results, shot } from './lib.mjs';
 
+// the flows count days as the browser and the company do; a CI machine in UTC is a day behind after midnight
+process.env.TZ = 'Europe/Berlin';
+
 const base = (process.argv[2] || 'http://localhost:2501').replace(/\/$/, '');
 const flows = await loadFlows();
 const only = (process.env.MATBIZ_E2E_ONLY || '').split(',').map(n => n.trim().replace(/\.mjs$/, '')).filter(Boolean);
