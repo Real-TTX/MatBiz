@@ -92,5 +92,20 @@ public sealed class BinTests(PaymentsFactory app)
         Assert.Equal("A-2", (await app.BinsAsync(admin, s => s.FindAsync(bin.Id)))!.Code);
     }
 
+    [DatabaseFact]
+    public async Task Without_a_location_the_pages_say_what_is_missing()
+    {
+        var admin = await app.WholesaleAsync();
+        await app.TurnAsync(admin, ModuleIds.Stock, true);
+        var item = await app.ArticleAsync(admin, "Kabel", 1m);
+        using var client = app.ClientAs(admin);
+        foreach (var page in new[] { "/pricelists/Bins", "/pricelists/Bins/Edit", "/pricelists/ItemBins?id=" + item })
+        {
+            var html = await client.GetStringAsync(new Uri(page, UriKind.Relative));
+            Assert.Contains("data-no-location", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("name=\"Code\"", html, StringComparison.Ordinal);
+        }
+    }
+
     private Task<BinDto> BinAsync(BizActor admin, Guid location, string code) => app.BinsAsync(admin, s => s.SaveAsync(new BinInput { LocationId = location, Code = code }));
 }

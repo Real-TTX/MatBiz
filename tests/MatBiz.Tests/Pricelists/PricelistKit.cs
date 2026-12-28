@@ -5,6 +5,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
+using MatBiz.Contracts.Stock;
 using MatBiz.Domain;
 using MatBiz.Items.Business;
 using MatBiz.Kernel.Documents;
@@ -14,6 +15,7 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
 using MatBiz.Pricelists;
 using MatBiz.Pricelists.Business;
+using MatBiz.Stock.Business;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +36,7 @@ internal static class PricelistKit
         if (stock)
         {
             await app.TurnAsync(admin, ModuleIds.Stock, true);
+            await app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(new LocationInput { Code = "HAUPT", Name = "Hauptlager" }));
         }
 
         return admin;

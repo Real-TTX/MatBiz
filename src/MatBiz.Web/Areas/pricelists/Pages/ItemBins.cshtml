@@ -1,5 +1,6 @@
 @page
 @model MatBiz.Web.Areas.Pricelists.Pages.ItemBinsModel
+@using MatBiz.Contracts.Stock
 @using MatBiz.Pricelists
 @using MatBiz.Web.Areas.Pricelists
 @{
@@ -11,6 +12,11 @@
 @if (Model.Head is { } head)
 {
     <partial name="_RecordHead" model="head" />
+}
+@if (Model.Places.Count == 0)
+{
+    <partial name="_NoLocation" model="@Model.Has(StockRights.Read)" />
+    return;
 }
 <div class="mat-card mat-card--flush" data-item-bins>
     <div class="mat-card__head"><h2 class="mat-card__title">@L["pricelists.Tab.Bins"]</h2></div>

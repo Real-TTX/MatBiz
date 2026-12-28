@@ -18,6 +18,9 @@ public sealed class IndexModel(BinService bins, SavedViewService views, IBizHost
 
     public bool CanWrite => bins.CanWrite;
 
+    /// <summary>Whether there is a location a bin could be in.</summary>
+    public bool HasLocations { get; private set; }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (!bins.Available)
@@ -25,6 +28,7 @@ public sealed class IndexModel(BinService bins, SavedViewService views, IBizHost
             return NotFound();
         }
 
+        HasLocations = (await bins.LocationsAsync(ct)).Count > 0;
         var definition = await bins.ListDefinitionAsync(ct);
         var state = await views.ApplyAsync(ListRequests.Read(Request, definition), definition, ct);
         List = ListViews.Page(definition, state, await bins.ListAsync(state.Request, ct), PricelistsModule.BinsPage);

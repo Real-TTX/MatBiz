@@ -1,5 +1,6 @@
 @page
 @model MatBiz.Web.Areas.Pricelists.Pages.Bins.EditModel
+@using MatBiz.Contracts.Stock
 @using MatBiz.Pricelists
 @{
     Layout = "_BizLayout";
@@ -10,6 +11,11 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["pricelists.Bins.Title"].Value, PricelistsModule.BinsPage), (title, null) };
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = PricelistsModule.BinsPage;
+}
+@if (stored is null && Model.Locations.Count == 0)
+{
+    <partial name="_NoLocation" model="@Model.Has(StockRights.Read)" />
+    return;
 }
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-location="@Model.LocationId" novalidate id="bin">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />

@@ -1,0 +1,6 @@
+@* there is nowhere a bin could be: the module stock has no location yet *@
+@model bool
+@using MatBiz.Pricelists
+<div data-no-location>
+    <partial name="_MatEmpty" model="@(new EmptyStateModel(PricelistsModule.BinIcon, L["pricelists.NoLocation.Title"].Value, L["pricelists.NoLocation.Text"].Value, true, Model ? "/stock/Locations" : null, Model ? L["pricelists.NoLocation.Open"].Value : null))" />
+</div>

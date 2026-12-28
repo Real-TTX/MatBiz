@@ -229,7 +229,7 @@ public sealed class CreditTests(PaymentsFactory app)
         var list = (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest()))).Items;
         Assert.Equal(3, list.Count);
         Assert.Equal(2, await app.CreditsAsync(admin, c => c.OverCountAsync()));
-        Assert.Equal(2, (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { [CreditList.ShowFilter] = CreditList.Over } }))).Total);
+        Assert.Equal(2, (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { [CreditList.ShowFilter] = CreditList.Over } }))).Matching);
         Assert.Equal("invalid_limit", await CodeAsync(() => app.LimitAsync(admin, own, -1m)));
         Assert.Equal("invalid_limit", await CodeAsync(() => app.CreditsAsync(admin, c => c.SaveAsync(own, new CreditInput { IsUnlimited = true, CreditLimit = 1m }))));
         Assert.Equal("not_found", await CodeAsync(() => app.LimitAsync(admin, Guid.NewGuid(), 1m)));

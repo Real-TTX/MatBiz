@@ -1,6 +1,7 @@
 @page
 @model MatBiz.Web.Areas.Pricelists.Pages.Bins.IndexModel
 @using MatBiz.Contracts.Pricelists
+@using MatBiz.Contracts.Stock
 @using MatBiz.Pricelists
 @using MatBiz.Web.Areas.Pricelists
 @using MatBiz.Web.Lists
@@ -19,11 +20,16 @@
             BizTable.Column<BinDto>("items", @<text>@item.Items</text>, keepLabel: true),
         ]);
 }
-@if (Model.CanWrite && list.Result.Total > 0)
+@if (Model.CanWrite && Model.HasLocations && list.Result.Total > 0)
 {
     @section TopActions {
         <a class="mat-btn mat-btn--primary" href="@PricelistsView.Bin()" data-bin-new>@UiHtml.Icon("plus")<span>@L["pricelists.Bins.New"]</span></a>
     }
+}
+@if (!Model.HasLocations)
+{
+    <partial name="_NoLocation" model="@Model.Has(StockRights.Read)" />
+    return;
 }
 <div class="mat-list" data-bins>
     <partial name="_BizViews" model="list.Views" />

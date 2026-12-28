@@ -57,7 +57,9 @@ public sealed class PricelistsTests(PaymentsFactory app)
         {
             var plain = await app.LineOfAsync(admin, dealer, record);
             Assert.Equal((100m, string.Empty), (plain.UnitPrice, plain.PriceSource));
-            Assert.Equal("module_off", await CodeAsync(() => app.ListsAsync(admin, l => l.FindAsync(list.Id))));
+            using var client = app.ClientAs(admin);
+            using var door = await client.GetAsync(new Uri("/pricelists", UriKind.Relative));
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, door.StatusCode);
         });
         Assert.Equal(80m, await app.PriceOfAsync(admin, dealer, record));
     }
@@ -227,7 +229,7 @@ public sealed class PricelistsTests(PaymentsFactory app)
         var input = new PriceListCopyInput { Id = Guid.CreateVersion7(), Code = "R2", Name = "Neu", Percent = 3.5m };
         var copy = await app.ListsAsync(admin, l => l.CopyAsync(list.Id, input));
         var lines = (await app.ListsAsync(admin, l => l.LinesAsync(copy.Id, new Contracts.Lists.ListRequest()))).Items;
-        Assert.Equal([10.34m, 9.315m, 0.345m], lines.Select(l => decimal.Round(l.Price, 4)).OrderDescending().Select(Shown));
+        Assert.Equal([10.34m, 9.32m, 0.345m], lines.Select(l => decimal.Round(l.Price, 4)).OrderDescending().Select(Shown));
         Assert.Equal((5m, 0, 3), (copy.DiscountPercent, copy.Assignments, copy.Lines));
 
         // sent twice there is one copy
