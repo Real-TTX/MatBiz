@@ -430,8 +430,7 @@ public sealed class PaperReceiptTests(InvoicingFactory app)
         var html = await client.AssertPageAsync(PaperKit.Page + "/Receipts");
         Assert.Contains("In MatPaper nicht mehr da", html, StringComparison.Ordinal);
         Assert.Contains("Als Eingangsrechnung erfassen", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("value=\"Done\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("value=\"Postponed\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("handler=Status", html, StringComparison.Ordinal);
         using (var answer = await client.PostFormAsync(PaperKit.Page + "/Receipts", new Dictionary<string, string> { ["receipt"] = id.ToString() }, PaperKit.Page + "/Receipts?handler=Take"))
         {
             Assert.StartsWith("/purchasing/", answer.Headers.Location!.ToString(), StringComparison.Ordinal);
@@ -490,7 +489,7 @@ public sealed class PaperReceiptTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
-    public async Task Whoever_may_not_open_the_invoice_gets_no_link_and_hears_that_it_worked()
+    public async Task Whoever_may_not_open_the_invoice_gets_no_link_and_is_not_asked_to_capture()
     {
         await using var paper = await FakePaper.StartAsync();
         var (company, admin) = await app.PaperCompanyAsync();
@@ -500,14 +499,13 @@ public sealed class PaperReceiptTests(InvoicingFactory app)
         var id = Assert.Single(await app.PaperReceiptsAsync(admin)).Id;
         var writer = TestActors.Person(company, KernelRights.ArchiveRead, KernelRights.ArchiveManage, PurchasingRights.InvoicesWrite);
         using var client = app.ClientAs(writer);
-        using (var answer = await client.PostFormAsync(PaperKit.Page + "/Receipts", new Dictionary<string, string> { ["receipt"] = id.ToString() }, PaperKit.Page + "/Receipts?handler=Take"))
-        {
-            Assert.Equal(PaperReceiptService.ListPage, answer.Headers.Location!.ToString());
-        }
 
-        var html = await client.AssertPageAsync(PaperKit.Page + "/Receipts");
-        Assert.Contains("Die Eingangsrechnung ist erfasst.", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("Eingangsrechnung \u00f6ffnen", html, StringComparison.Ordinal);
+        // a draft needs the right to read as well: without it there is no button that ends in a refusal
+        Assert.DoesNotContain("Als Eingangsrechnung erfassen", await client.AssertPageAsync(PaperKit.Page + "/Receipts"), StringComparison.Ordinal);
+        Assert.Equal(ArchiveErrors.NoTaker, await InvoicingFactory.CodeAsync(() => TakeAsync(writer, id)));
+
+        Assert.NotNull((await TakeAsync(admin, id)).TakenHref);
+        Assert.DoesNotContain("Eingangsrechnung \u00f6ffnen", await client.AssertPageAsync(PaperKit.Page + "/Receipts"), StringComparison.Ordinal);
         var receipt = Assert.Single(await app.PaperReceiptsAsync(writer));
         Assert.NotNull(receipt.TakenRecord);
         Assert.Null(receipt.TakenHref);

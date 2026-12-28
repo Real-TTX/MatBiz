@@ -12,7 +12,8 @@ namespace MatBiz.Purchasing.Business;
 /// </summary>
 internal sealed class ReceiptTaker(PurchasingContext context, IncomingInvoiceService invoices) : IReceiptTaker
 {
-    public bool CanTake => context.Actor.Has(PurchasingRights.InvoicesWrite);
+    // a draft is made by whoever may read it too (the editor asks for both)
+    public bool CanTake => context.Actor.Has(PurchasingRights.InvoicesWrite) && context.Actor.Has(PurchasingRights.InvoicesRead);
 
     public async Task<TakenReceipt> TakeAsync(Guid fileId, ReceiptFactsDto facts, CancellationToken ct = default)
     {

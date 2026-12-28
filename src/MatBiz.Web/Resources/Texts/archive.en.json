@@ -80,7 +80,6 @@
   "archive.Receipt.Open": "Open file",
   "archive.Receipt.Take": "Capture as incoming invoice",
   "archive.Receipt.Draft": "Open incoming invoice",
-  "archive.Receipt.Captured": "The incoming invoice is captured.",
   "archive.Receipt.Done": "Done",
   "archive.Receipt.Postpone": "Postpone",
   "archive.Receipt.Reopen": "Reopen",

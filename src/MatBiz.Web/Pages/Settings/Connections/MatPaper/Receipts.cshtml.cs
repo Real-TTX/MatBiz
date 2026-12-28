@@ -100,17 +100,8 @@ public sealed class ReceiptsModel(IBizHost host, PaperReceiptService receipts, P
         return null;
     });
 
-    /// <summary>"Als Eingangsrechnung erfassen": to the draft; whoever may not open it stays here and hears that it worked.</summary>
-    public Task<IActionResult> OnPostTakeAsync(Guid receipt, CancellationToken ct) => ActAsync(async () =>
-    {
-        var taken = await receipts.TakeAsync(receipt, ct);
-        if (taken.TakenHref is null)
-        {
-            Flash(Text.T("archive.Receipt.Captured"));
-        }
-
-        return taken.TakenHref;
-    });
+    /// <summary>"Als Eingangsrechnung erfassen": to the draft.</summary>
+    public Task<IActionResult> OnPostTakeAsync(Guid receipt, CancellationToken ct) => ActAsync(async () => (await receipts.TakeAsync(receipt, ct)).TakenHref);
 
     /// <summary>The look of a state.</summary>
     public static string Pill(PaperReceiptStatus status) => status switch

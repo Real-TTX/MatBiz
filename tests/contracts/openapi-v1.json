@@ -35705,7 +35705,7 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfAuditExportDto": {
+      "PageResultOfAssetDto": {
         "required": [
           "items",
           "total",
@@ -35718,7 +35718,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AuditExportDto"
+              "$ref": "#/components/schemas/AssetDto"
             },
             "description": "The rows of this page."
           },
@@ -35770,7 +35770,7 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfAssetDto": {
+      "PageResultOfAuditExportDto": {
         "required": [
           "items",
           "total",
@@ -35783,7 +35783,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AssetDto"
+              "$ref": "#/components/schemas/AuditExportDto"
             },
             "description": "The rows of this page."
           },
@@ -41632,7 +41632,7 @@
           },
           "complete": {
             "type": "boolean",
-            "description": "Whether the list was read; false changed nothing."
+            "description": "Whether the run came to its end. False: the list could not be read, or the run stopped early because MatPaper does not answer or takes too long. Then nothing was marked\r\nas gone, and the next run goes on."
           },
           "problems": {
             "type": "array",
