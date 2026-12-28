@@ -19,7 +19,10 @@
     <div class="mat-card">
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Limit" label="@L["pricelists.Field.Limit", c.Currency]" value="@Model.Limit" inputmode="decimal" maxlength="24" hint="@Model.LimitHint" />
-            <mat-field name="IsUnlimited" kind="switch" label="@L["pricelists.Field.IsUnlimited"]" value="@(Model.IsUnlimited ? "true" : "false")" />
+            @if (Model.CanBeUnlimited)
+            {
+                <mat-field name="IsUnlimited" kind="switch" label="@L["pricelists.Field.IsUnlimited"]" value="@(Model.IsUnlimited ? "true" : "false")" />
+            }
             <mat-field name="IsBlocked" kind="switch" label="@L["pricelists.Field.IsBlocked"]" value="@(Model.IsBlocked ? "true" : "false")" full />
             <mat-field name="BlockReason" label="@L["pricelists.Field.BlockReason"]" value="@Model.BlockReason" maxlength="500" hint="@L["pricelists.Field.BlockReason.Hint"]" full />
             <mat-field name="Notes" kind="textarea" label="@L["pricelists.Field.Notes"]" value="@Model.Notes" maxlength="2000" rows="3" full />

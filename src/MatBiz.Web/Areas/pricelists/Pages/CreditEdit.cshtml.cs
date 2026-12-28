@@ -40,6 +40,9 @@ public sealed class CreditEditModel(CreditService credits, IBizHost host) : Pric
         ? Text.T("pricelists.Field.Limit.Default", DocumentFormat.Money(standard, Credit.Currency, Language))
         : Text.T("pricelists.Field.Limit.None");
 
+    /// <summary>Whether "without a limit" says anything: there is one for everybody, or it was chosen while there was.</summary>
+    public bool CanBeUnlimited => credits.DefaultLimit is not null || IsUnlimited;
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (!await LoadAsync(ct))

@@ -176,6 +176,11 @@ public sealed class PricelistsPagesTests(PaymentsFactory app)
 
         Assert.Equal((1500m, true), await app.CreditOfAsync(admin, contact) is var credit ? (credit.Limit!.Value, credit.IsBlocked) : default);
 
+        // "without a limit" is asked only where there is one for everybody
+        Assert.DoesNotContain("name=\"IsUnlimited\"", await client.AssertPageAsync(page), StringComparison.Ordinal);
+        await app.SettingsAsync(admin, ModuleIds.Pricelists, (PricelistsModule.DefaultLimitKey, "500"));
+        Assert.Contains("name=\"IsUnlimited\"", await client.AssertPageAsync(page), StringComparison.Ordinal);
+
         // without the payments the page says that the open items are missing
         await app.WhileOffAsync(admin.CompanyId!.Value, ModuleIds.Payments, async () =>
             Assert.Contains("Das Modul Zahlungen ist aus.", WebUtility.HtmlDecode(await client.AssertPageAsync("/pricelists/ContactCredit?id=" + contact)), StringComparison.Ordinal));
