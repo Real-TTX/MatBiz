@@ -6,12 +6,15 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Tasks;
 using MatBiz.Contracts.Todos;
 using MatBiz.Kernel.Accounts;
+using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Tasks;
 using MatBiz.Kernel.Todos;
 using MatBiz.Tests.Notifications;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Tasks;
@@ -35,10 +38,20 @@ internal sealed record TaskOffice(BizFactory App, TestCompany Company, BizActor 
     /// <summary>Signs in at <paramref name="matDo"/> as a person does: address, code, "Erlauben".</summary>
     public async Task ConnectAsync(FakeMatDo matDo)
     {
+        matDo.Clock = App.Clock;
         await TasksAsync(t => t.StartConnectAsync(matDo.Address));
         matDo.Decide(allow: true);
         await TasksAsync(t => t.PollAsync());
     }
+
+    /// <summary>The name of the one who acts, as their account has it.</summary>
+    public Task<string> NameAsync() => App.AsAsync(Admin, async sp => (await sp.GetRequiredService<IAccounts>().FindAsync([Admin.PersonId!.Value])).Single().Name);
+
+    /// <summary>Somebody else of the company who may manage its connections, by default through the role of a manager.</summary>
+    public async Task<TaskOffice> ColleagueAsync(string role = "manager") => this with { Admin = await NotificationKit.ActorAsync(App, await App.CreatePersonAsync(Company.Id, role), Company) };
+
+    /// <summary>Takes the company out of use or uses it again.</summary>
+    public Task UseAsync(bool isActive) => TaskKit.UseAsync(App, c => c.Id == Company.Id, isActive);
 
     /// <summary>Delivers every event that waits.</summary>
     public Task DispatchAsync() => App.DispatchAsync();
@@ -90,6 +103,26 @@ internal static class TaskKit
 
     public static Task PublicUrlAsync(this BizFactory app, string? url) => app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<SettingsService>().SaveAsync(
         "kernel", SettingScope.Global, new SettingsInput(new Dictionary<string, string?> { [KernelSettings.PublicUrl] = url ?? string.Empty })));
+
+    /// <summary>Takes companies out of use or uses them again.</summary>
+    public static Task UseAsync(BizFactory app, System.Linq.Expressions.Expression<Func<Company, bool>> which, bool isActive) => app.AsAsync(
+        TestActors.System(null), sp => sp.GetRequiredService<KernelDbContext>().Set<Company>().Where(which).ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, isActive)));
+
+    /// <summary>The background worker with nobody but these companies: those of the other tests had a MatDo that is gone.</summary>
+    public static async Task WithWorkerAsync(this BizFactory app, TaskOffice[] offices, Func<TaskWorker, Task> action)
+    {
+        var mine = offices.Select(o => o.Company.Id).ToList();
+        var others = await app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<KernelDbContext>().Set<Company>().Where(c => c.IsActive && !mine.Contains(c.Id)).Select(c => c.Id).ToListAsync());
+        await UseAsync(app, c => others.Contains(c.Id), isActive: false);
+        try
+        {
+            await action(app.Services.GetRequiredService<TaskWorker>());
+        }
+        finally
+        {
+            await UseAsync(app, c => others.Contains(c.Id), isActive: true);
+        }
+    }
 
     public static string Key() => "sample.note.check:" + Guid.NewGuid().ToString("N");
 

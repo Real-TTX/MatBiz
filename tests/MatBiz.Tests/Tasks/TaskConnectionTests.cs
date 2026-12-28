@@ -10,11 +10,14 @@ using MatBiz.Host.Platform;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Tasks;
 using MatBiz.Tests.Backup;
 using MatBiz.Tests.Support;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -362,6 +365,329 @@ public sealed class TaskConnectionTests(BizFactory app)
         await office.ConnectAsync(matDo);
         await office.WorkAsync();
         Assert.Equal(2, matDo.Tasks.Count);
+    }
+
+    [DatabaseFact]
+    public async Task The_code_is_only_for_the_one_who_started_and_nobody_takes_their_place()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var anna = await app.OfficeAsync();
+        var ben = await anna.ColleagueAsync();
+        await anna.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+
+        // whoever confirms gives their account to the view of the one who started: the code of another is no use, only a trap
+        using var client = app.ClientAs(ben.Admin);
+        var html = await client.AssertPageAsync(TaskKit.Page);
+        Assert.Contains(await anna.NameAsync() + " verbindet gerade.", html, StringComparison.Ordinal);
+        Assert.All(new[] { "WXYZ-1234", "/Account/Apps/Link", "id=\"tasks-poll\"" }, secret => Assert.DoesNotContain(secret, html, StringComparison.Ordinal));
+        var other = await ben.StatusAsync();
+        Assert.Equal((null, null, null), (other.Code, other.VerificationUrl, other.ExpiresAt));
+
+        // the script opens the page anew when the mark differs: it has to be there and the same
+        var mark = Regex.Match(html, "data-cloud-code=\"([^\"]+)\"").Groups[1].Value;
+        using (var state = JsonDocument.Parse(await client.GetStringAsync(new Uri(TaskKit.Page + "?handler=State", UriKind.Relative))))
+        {
+            Assert.NotEmpty(mark);
+            Assert.Equal(("Pending", mark), (state.RootElement.GetProperty("state").GetString(), state.RootElement.GetProperty("code").GetString()));
+        }
+
+        // no start while it waits
+        Assert.Equal("sign_in_running", await TaskKit.CodeAsync(() => ben.TasksAsync(t => t.StartConnectAsync(matDo.Address))));
+        Assert.Single(Regex.Matches(await client.PressAsync("Connect", new() { ["Server"] = matDo.Address }), "verbindet gerade"));
+        Assert.Single(matDo.Calls("POST device/start"));
+        Assert.Equal("WXYZ-1234", (await anna.StatusAsync()).Code);
+
+        // but it can be cancelled
+        await client.PressAsync("Cancel");
+        Assert.Equal(TaskBoardState.NotConnected, (await anna.StatusAsync()).State);
+
+        // both at the same moment: the one who comes second waits
+        matDo.Answer = _ =>
+        {
+            matDo.Answer = null;
+            anna.TasksAsync(t => t.StartConnectAsync(matDo.Address)).GetAwaiter().GetResult();
+            return null;
+        };
+        Assert.Equal("sign_in_running", await TaskKit.CodeAsync(() => ben.TasksAsync(t => t.StartConnectAsync(matDo.Address))));
+        Assert.Equal((null, "WXYZ-1234"), await anna.StatusAsync() is var s ? (s.StartedBy, s.Code) : default);
+    }
+
+    [DatabaseFact]
+    public async Task Only_the_one_who_connected_sees_and_chooses_the_projects()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var anna = await app.OfficeAsync(matDo);
+        var ben = await anna.ColleagueAsync();
+        var name = await anna.NameAsync();
+        var team = matDo.AddProject("Geheimes", "Klang");
+        foreach (var call in new Func<TaskBoardService, Task>[] { t => t.ProjectsAsync(), t => t.SetProjectAsync(team.Id), t => t.CreateProjectAsync("X") })
+        {
+            Assert.Equal("forbidden", await TaskKit.CodeAsync(() => ben.TasksAsync(call)));
+        }
+
+        Assert.Empty(matDo.Calls("GET changes"));
+        Assert.DoesNotContain(matDo.Projects, p => p.Name == "X");
+        using var client = app.ClientAs(ben.Admin);
+        var html = await client.AssertPageAsync(TaskKit.Page + "?project=true");
+        Assert.Contains($"id=\"tasks-by\">{name}<", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"tasks-project\">MatBiz<", html, StringComparison.Ordinal);
+        Assert.Contains("Nur Aufgaben, die sieht, wer MatDo verbunden hat", html, StringComparison.Ordinal);
+        Assert.All(new[] { "Geheimes", "id=\"tasks-other-project\"", "id=\"tasks-choose\"", "Deine Aufgaben", "du selbst" }, words => Assert.DoesNotContain(words, html, StringComparison.Ordinal));
+
+        // a project to choose: everybody reads who has to
+        matDo.Delete(matDo.Projects.Single(p => p.Name == "MatBiz"));
+        Assert.Null(await ben.TasksAsync(t => t.CheckAsync()));
+        Assert.Equal($"Das Projekt „MatBiz“ gibt es in MatDo nicht mehr. {name} muss ein anderes wählen.", (await ben.StatusAsync()).Problem);
+        Assert.Equal("Das Projekt „MatBiz“ gibt es in MatDo nicht mehr. Wähle ein anderes.", (await anna.StatusAsync()).Problem);
+        Assert.DoesNotContain("id=\"tasks-choose\"", await client.AssertPageAsync(TaskKit.Page), StringComparison.Ordinal);
+
+        // switching off and ending stay with the right
+        await ben.TasksAsync(t => t.SetPushAsync(false));
+        await ben.TasksAsync(t => t.DisconnectAsync());
+        Assert.Equal(TaskBoardState.NotConnected, (await anna.StatusAsync()).State);
+    }
+
+    [DatabaseFact]
+    public async Task What_the_one_who_started_may_no_longer_do_counts_when_the_code_is_confirmed()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync();
+        foreach (var leaves in new[] { false, true })
+        {
+            var key = "connects-" + leaves.ToString().ToLowerInvariant();
+            var role = await app.AsAsync(office.Admin, async sp =>
+            {
+                var roles = sp.GetRequiredService<RoleService>();
+                var made = await roles.SaveAsync(new RoleInput { Key = key, Name = key }, revision: null);
+                return await roles.SetRightsAsync(made.Id, [KernelRights.ConnectionsManage], made.Revision);
+            });
+            var ben = await office.ColleagueAsync(key);
+            await ben.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+            if (leaves)
+            {
+                await app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<Kernel.Companies.CompanyMemberService>().SetCompaniesAsync(ben.Admin.PersonId!.Value, []));
+            }
+            else
+            {
+                await app.AsAsync(office.Admin, sp => sp.GetRequiredService<RoleService>().SetRightsAsync(role.Id, [], role.Revision));
+            }
+
+            matDo.Decide(allow: true);
+            var status = await office.TasksAsync(t => t.PollAsync());
+            Assert.Equal((TaskBoardState.NotConnected, "Die Anmeldung wurde in MatDo abgelehnt. Verbinde noch einmal."), (status.State, status.Problem));
+            Assert.Null((await LevelAsync(office)).Values.GetValueOrDefault(TaskSettings.Key)?.Value);
+        }
+
+        // what it asked for went no further than the sign-in
+        Assert.All(matDo.Asked, a => Assert.StartsWith("POST device/", a.Request, StringComparison.Ordinal));
+    }
+
+    [DatabaseFact]
+    public async Task A_fault_after_the_key_was_kept_is_no_failed_sign_in()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync();
+        await office.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+        matDo.Decide(allow: true);
+        Task TableAsync(string sql) => app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlRawAsync(sql));
+        var isAway = false;
+        matDo.Answer = http =>
+        {
+            if (!isAway && http.Request.Path.Value!.EndsWith("/me", StringComparison.Ordinal))
+            {
+                // the database fails right after the key was stored
+                isAway = true;
+                TableAsync("ALTER TABLE kernel.\"TaskLink\" RENAME TO \"TaskLinkAway\"").GetAwaiter().GetResult();
+            }
+
+            return null;
+        };
+        try
+        {
+            await app.Services.GetRequiredService<TaskSignIns>().AskAsync(office.Company.Id, CancellationToken.None);
+        }
+        finally
+        {
+            Assert.True(isAway);
+            await TableAsync("ALTER TABLE kernel.\"TaskLinkAway\" RENAME TO \"TaskLink\"");
+        }
+
+        Assert.Equal((TaskBoardState.Connected, null), await office.StatusAsync() is var s ? (s.State, s.Problem) : default);
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+        await office.WorkAsync();
+        Assert.Single(matDo.Live);
+    }
+
+    [DatabaseFact]
+    public async Task A_MatDo_that_hangs_holds_up_no_other_sign_in()
+    {
+        await using var silent = await FakeMatDo.StartAsync();
+        await using var matDo = await FakeMatDo.StartAsync();
+        var (hangs, office) = (await app.OfficeAsync(), await app.OfficeAsync());
+        await hangs.TasksAsync(t => t.StartConnectAsync(silent.Address));
+        await office.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+        matDo.Decide(allow: true);
+        var end = new TaskCompletionSource();
+        silent.Answer = _ => FakeMatDo.Silence(end.Task);
+        var waits = hangs.TasksAsync(t => t.PollAsync());
+        try
+        {
+            await silent.ArrivedAsync("POST device/poll");
+            var status = await office.TasksAsync(t => t.PollAsync()).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(TaskBoardState.Connected, status.State);
+            Assert.False(waits.IsCompleted);
+        }
+        finally
+        {
+            end.SetResult();
+        }
+
+        await Assert.ThrowsAsync<TaskBoardException>(() => waits);
+    }
+
+    [DatabaseFact]
+    public async Task What_a_check_found_is_over_once_MatDo_answers()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        async Task FailsAsync()
+        {
+            matDo.Answer = _ => Results.StatusCode(503);
+            await office.TasksAsync(t => t.CheckAsync());
+            matDo.Answer = null;
+            Assert.Equal("MatDo hat gerade ein Problem.", (await office.StatusAsync()).Problem);
+        }
+
+        // the worker reaches it again, also when no point is due
+        await FailsAsync();
+        Assert.Equal(0, await office.SendAsync());
+        Assert.Null((await office.StatusAsync()).Problem);
+        Assert.Equal("Connected", (await CardAsync(office.Admin)).State.ToString());
+
+        // or somebody chooses a project
+        await FailsAsync();
+        await office.TasksAsync(t => t.ProjectsAsync());
+        Assert.Null((await office.StatusAsync()).Problem);
+
+        // while it is still down it stays
+        await FailsAsync();
+        matDo.Answer = _ => Results.StatusCode(503);
+        await office.SendAsync();
+        Assert.Equal("MatDo hat gerade ein Problem.", (await office.StatusAsync()).Problem);
+    }
+
+    [DatabaseFact]
+    public async Task A_good_check_and_switching_off_end_what_went_wrong_with_a_point()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        matDo.Answer = _ => Results.StatusCode(503);
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+        await office.WorkAsync();
+        Assert.Equal("MatDo hat gerade ein Problem.", (await office.StatusAsync()).Problem);
+
+        // "funktioniert" and a warning beside it would contradict each other, before the worker comes
+        matDo.Answer = null;
+        Assert.Null(await office.TasksAsync(t => t.CheckAsync()));
+        Assert.Equal((1, null), await office.StatusAsync() is var s ? (s.Waiting, s.Problem) : default);
+
+        // switched off nobody tries it again: then it is no problem of now
+        matDo.Answer = _ => Results.StatusCode(503);
+        await office.SendAsync();
+        Assert.NotNull((await office.StatusAsync()).Problem);
+        await office.TasksAsync(t => t.SetPushAsync(false));
+        Assert.Null((await office.StatusAsync()).Problem);
+    }
+
+    [DatabaseFact]
+    public async Task A_sign_in_that_ended_says_nothing_about_a_connection_that_works()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+
+        // "Neu verbinden" from a tab that is old, refused over there
+        await office.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+        matDo.Decide(allow: false);
+        var status = await office.TasksAsync(t => t.PollAsync());
+        Assert.Equal((TaskBoardState.Connected, null), (status.State, status.Problem));
+        Assert.Equal("Connected", (await CardAsync(office.Admin)).State.ToString());
+
+        // and after a good check it does not come back in place of the true reason
+        Assert.Null(await office.TasksAsync(t => t.CheckAsync()));
+        matDo.Disconnect();
+        await office.TasksAsync(t => t.CheckAsync());
+        status = await office.StatusAsync();
+        Assert.Equal((TaskBoardState.Reconnect, "MatDo nimmt den Zugang nicht mehr an. Verbinde neu."), (status.State, status.Problem));
+    }
+
+    [DatabaseFact]
+    public async Task The_page_promises_only_what_happens()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        using var client = app.ClientAs(office.Admin);
+        const string Sends = "MatBiz sendet die Aufgaben an MatDo.";
+        await client.PressAsync("Push", new() { ["Push"] = "true" });
+        Assert.Contains(Sends, await client.AssertPageAsync(TaskKit.Page), StringComparison.Ordinal);
+
+        // another project while nothing is sent: what lies in MatDo stays where it is
+        await client.PressAsync("Push", new() { ["Push"] = "false" });
+        await client.AssertPageAsync(TaskKit.Page);
+        await client.PressAsync("Project", new() { ["ProjectId"] = "new", ["ProjectName"] = "ERP" });
+        Assert.Contains("Projekt gespeichert. Neue Aufgaben kommen dorthin.", await client.AssertPageAsync(TaskKit.Page), StringComparison.Ordinal);
+
+        // the key is refused while the page was open
+        matDo.Disconnect();
+        await office.TasksAsync(t => t.CheckAsync());
+        await client.PressAsync("Push", new() { ["Push"] = "true" });
+        var html = await client.AssertPageAsync(TaskKit.Page);
+        Assert.DoesNotContain(Sends, html, StringComparison.Ordinal);
+        Assert.Contains("id=\"tasks-reconnect\"", html, StringComparison.Ordinal);
+        Assert.True((await office.StatusAsync()).Push);
+    }
+
+    [DatabaseFact]
+    public async Task A_key_that_is_refused_while_the_page_is_drawn_says_connect_again()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        using var client = app.ClientAs(office.Admin);
+        matDo.Disconnect();
+        var html = await client.AssertPageAsync(TaskKit.Page + "?project=true");
+        Assert.Contains("id=\"tasks-reconnect\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"tasks-check\"", html, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(html, "MatDo nimmt den Zugang nicht mehr an"));
+    }
+
+    [DatabaseFact]
+    public async Task The_page_waits_for_the_projects_once_and_not_for_long()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        using var client = app.ClientAs(office.Admin);
+
+        // a wrong choice: the list that was just there is taken again
+        Assert.Contains("Dieses Projekt gibt es in MatDo nicht mehr.", await client.PressAsync("Project", new() { ["ProjectId"] = "4711" }), StringComparison.Ordinal);
+        Assert.Single(matDo.Calls("GET changes"));
+
+        // no answer to "Übernehmen": the page with the sentence does not ask again
+        matDo.Answer = http => http.Request.Path.Value!.EndsWith("/changes", StringComparison.Ordinal) ? Results.StatusCode(503) : null;
+        Assert.Contains("MatDo hat gerade ein Problem.", await client.PressAsync("Project", new() { ["ProjectId"] = "4711" }), StringComparison.Ordinal);
+        Assert.Equal(2, matDo.Calls("GET changes").Count);
+
+        // a MatDo that hangs: after a quarter of a minute the page is there, with "Trennen"
+        var end = new TaskCompletionSource();
+        matDo.Answer = http => http.Request.Path.Value!.EndsWith("/changes", StringComparison.Ordinal) ? FakeMatDo.Silence(end.Task) : null;
+        try
+        {
+            var html = await client.AssertPageAsync(TaskKit.Page + "?project=true").WaitAsync(TimeSpan.FromSeconds(35));
+            Assert.Contains("MatDo ist nicht erreichbar.", html, StringComparison.Ordinal);
+            Assert.Contains("id=\"tasks-disconnect\"", html, StringComparison.Ordinal);
+        }
+        finally
+        {
+            end.SetResult();
+        }
     }
 
     private Task<Contracts.Connections.ConnectionCardDto> CardAsync(Kernel.Hosting.BizActor actor) =>

@@ -45,7 +45,10 @@ public sealed class FakeTask
     /// <summary>Set by a person in MatDo: "complete" then moves the date and leaves it open.</summary>
     public string? Recurrence { get; set; }
 
-    public int Ticks { get; set; }
+    /// <summary>What was ticked off when, the newest last.</summary>
+    public List<(DateTimeOffset At, string? DueDate, string? NextDue)> Completions { get; } = [];
+
+    public int Ticks => Completions.Count;
 
     public bool IsCompleted { get; set; }
 
@@ -53,7 +56,7 @@ public sealed class FakeTask
 }
 
 /// <summary>
-/// A MatDo in this process, field by field like the real one (its docs/APP-API.md, <c>Api/AppsApi.cs</c> and <c>Services/Apps</c>, state of origin/dev): the sign-in of a
+/// A MatDo in this process, field by field like the real one (its docs/APP-API.md, <c>Api/AppsApi.cs</c> and <c>Services/Apps</c>, state of origin/main): the sign-in of a
 /// device, projects with unique names, tasks with their <c>clientId</c>. Nothing here ever leaves the machine.
 /// </summary>
 public sealed class FakeMatDo : IAsyncDisposable
@@ -80,6 +83,11 @@ public sealed class FakeMatDo : IAsyncDisposable
     /// <summary>The id of the account whoever confirms is signed in with.</summary>
     public string Account { get; set; } = "7";
 
+    /// <summary>The time of MatDo; it may be a little off (<see cref="Drift"/>).</summary>
+    public TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    public TimeSpan Drift { get; set; }
+
     /// <summary>The keys that work.</summary>
     public IReadOnlyCollection<string> Keys => _keys.Keys;
 
@@ -91,6 +99,20 @@ public sealed class FakeMatDo : IAsyncDisposable
 
     /// <summary>Answers instead, after it was done: the answer that gets lost.</summary>
     public Func<HttpContext, IResult?>? After { get; set; }
+
+    /// <summary>A MatDo that takes the call and says nothing before <paramref name="until"/> ends.</summary>
+    public static IResult Silence(Task until) => new Silent(until);
+
+    /// <summary>Waits until a call of this kind has arrived.</summary>
+    public async Task ArrivedAsync(string start)
+    {
+        for (var i = 0; i < 400 && Calls(start).Count == 0; i++)
+        {
+            await Task.Delay(25);
+        }
+
+        Assert.NotEmpty(Calls(start));
+    }
 
     public static async Task<FakeMatDo> StartAsync()
     {
@@ -235,24 +257,39 @@ public sealed class FakeMatDo : IAsyncDisposable
             ("PATCH", "tasks", 2) => WithTask(parts[1], t => Apply(t, body)),
             ("POST", "tasks", 3) when parts[2] == "complete" => WithTask(parts[1], t =>
             {
-                t.Ticks++;
-                t.IsCompleted = t.Recurrence is null;
+                if (t.IsCompleted)
+                {
+                    return null;
+                }
+
+                // a repeating one stays open and moves on, with every call anew
+                var next = t.Recurrence is null ? null : DateOnly.Parse(t.DueDate!, CultureInfo.InvariantCulture).AddDays(7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                t.Completions.Add((Clock.GetUtcNow() + Drift, t.DueDate, next));
+                (t.IsCompleted, t.DueDate) = (next is null, next ?? t.DueDate);
                 return null;
             }),
             ("POST", "tasks", 3) when parts[2] == "reopen" => WithTask(parts[1], t =>
             {
-                if (!t.IsCompleted)
+                if (t.IsCompleted)
                 {
-                    // on an open repeating task it takes back the last tick, else there is nothing to take back
-                    if (t.Recurrence is null)
+                    // a finished task keeps the date it has now
+                    t.IsCompleted = false;
+                    if (t.Completions.Count > 0 && t.Completions[^1].NextDue is null)
                     {
-                        return Error(409, "cannot_reopen", "Das geht nicht.");
+                        t.Completions.RemoveAt(t.Completions.Count - 1);
                     }
 
-                    t.Ticks--;
+                    return null;
                 }
 
-                t.IsCompleted = false;
+                // an open one only while it stands on the date its newest tick moved it to: it goes back
+                if (t.Completions.Count == 0 || t.Completions[^1].NextDue is null || t.Completions[^1].NextDue != t.DueDate)
+                {
+                    return Error(409, "cannot_reopen", "Das geht nicht.");
+                }
+
+                t.DueDate = t.Completions[^1].DueDate;
+                t.Completions.RemoveAt(t.Completions.Count - 1);
                 return null;
             }),
             ("DELETE", "tasks", 2) => WithTask(parts[1], t =>
@@ -266,7 +303,7 @@ public sealed class FakeMatDo : IAsyncDisposable
 
     private static IResult NotFound() => Error(404, "not_found", "Das gibt es nicht.");
 
-    /// <summary>A project with its tasks, as "Projekt löschen" does.</summary>
+    /// <summary>A project with the tasks that are in it now, as "Projekt löschen" does: one that was moved before lives on.</summary>
     public void Delete(FakeProject project)
     {
         lock (_lock)
@@ -283,7 +320,7 @@ public sealed class FakeMatDo : IAsyncDisposable
 
     private IResult MakeProject(string name)
     {
-        if (Projects.Any(p => !p.IsDeleted && p.Team is null && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (Projects.Any(p => p.Id != "1" && !p.IsDeleted && p.Team is null && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
             return Error(422, "invalid", "Diesen Namen gibt es schon.", "name");
         }
@@ -316,6 +353,12 @@ public sealed class FakeMatDo : IAsyncDisposable
 
     private IResult? Apply(FakeTask task, JsonObject body)
     {
+        // what is refused changes nothing
+        if (body.ContainsKey("content") && string.IsNullOrWhiteSpace(body["content"]?.GetValue<string>()))
+        {
+            return Error(422, "invalid", "Der Titel fehlt.", "content");
+        }
+
         if (body.ContainsKey("projectId"))
         {
             var id = body["projectId"]!.GetValue<string>();
@@ -329,17 +372,13 @@ public sealed class FakeMatDo : IAsyncDisposable
 
         if (body.ContainsKey("content"))
         {
-            if (string.IsNullOrWhiteSpace(body["content"]?.GetValue<string>()))
-            {
-                return Error(422, "invalid", "Der Titel fehlt.", "content");
-            }
-
-            task.Content = body["content"]!.GetValue<string>();
+            task.Content = Cut(body["content"]!.GetValue<string>().Trim(), 500);
         }
 
         if (body.ContainsKey("description"))
         {
-            task.Description = body["description"]?.GetValue<string>();
+            // the whole text is replaced: nothing of what stood there stays by itself
+            task.Description = body["description"]?.GetValue<string>().Trim() is { Length: > 0 } text ? Cut(text, 10_000) : null;
         }
 
         if (body.ContainsKey("dueDate"))
@@ -359,7 +398,19 @@ public sealed class FakeMatDo : IAsyncDisposable
     private static object Json(FakeTask t) => new
     {
         id = t.Id, projectId = t.ProjectId, content = t.Content, description = t.Description, priority = t.Priority, dueDate = t.DueDate, recurrence = t.Recurrence, isCompleted = t.IsCompleted, labels = Array.Empty<string>(),
+        completions = Enumerable.Reverse(t.Completions).Select((c, i) => new { id = (t.Completions.Count - i).ToString(CultureInfo.InvariantCulture), at = c.At, by = "Anna", dueDate = c.DueDate, nextDue = c.NextDue }),
     };
 
+    private static string Cut(string text, int length) => text.Length > length ? text[..length] : text;
+
     private string NextId() => (++_next).ToString(CultureInfo.InvariantCulture);
+
+    private sealed class Silent(Task until) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            await Task.WhenAny(until, Task.Delay(Timeout.Infinite, httpContext.RequestAborted));
+            httpContext.Response.StatusCode = 503;
+        }
+    }
 }

@@ -547,6 +547,9 @@ public sealed class TaskSyncTests(BizFactory app)
 
         await office.TasksAsync(t => t.CreateProjectAsync("MatBiz"));
         await office.SendAsync();
+
+        // the first call finds out that the task went with its project, the next one makes it anew
+        await office.SendAsync();
         Assert.Equal("Notiz „Eins neu“ hat noch keinen Text", Assert.Single(matDo.Live).Content);
 
         // "Prüfen" finds it too, before any point changes
@@ -615,8 +618,17 @@ public sealed class TaskSyncTests(BizFactory app)
             await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
             await office.WorkAsync();
             Assert.Null(Assert.Single(matDo.Tasks).Description);
+
+            // an administrator gets the way to the field, everybody else whom to ask
+            const string Field = "href=\"/Settings/General?level=global\"";
             using var client = app.ClientAs(office.Admin);
-            Assert.Contains("id=\"tasks-no-links\"", await client.AssertPageAsync(TaskKit.Page), StringComparison.Ordinal);
+            var html = await client.AssertPageAsync(TaskKit.Page);
+            Assert.Contains("id=\"tasks-no-links\"", html, StringComparison.Ordinal);
+            Assert.Contains(Field, html, StringComparison.Ordinal);
+            using var other = app.ClientAs((await office.ColleagueAsync()).Admin);
+            html = await other.AssertPageAsync(TaskKit.Page);
+            Assert.Contains("Bitte einen Administrator, die öffentliche Adresse von MatBiz einzutragen.", html, StringComparison.Ordinal);
+            Assert.DoesNotContain(Field, html, StringComparison.Ordinal);
         }
         finally
         {
@@ -626,5 +638,374 @@ public sealed class TaskSyncTests(BizFactory app)
         app.Clock.Advance(TaskSync.PlanEvery + TimeSpan.FromMinutes(1));
         await office.WorkAsync();
         Assert.Equal(TaskKit.PublicUrl + "/sample/Edit?id=4711", Assert.Single(matDo.Tasks).Description);
+    }
+
+    [DatabaseFact]
+    public async Task A_new_address_takes_no_word_away_that_somebody_wrote_in_MatDo()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        const string Path = "/sample/Edit?id=4711";
+        async Task AddressAsync(string? url)
+        {
+            await app.PublicUrlAsync(url);
+            app.Clock.Advance(TaskSync.PlanEvery + TimeSpan.FromMinutes(1));
+            await office.WorkAsync();
+        }
+
+        try
+        {
+            await app.PublicUrlAsync(null);
+            await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+            await office.WorkAsync();
+            var task = Assert.Single(matDo.Tasks);
+            task.Description = "Rückruf am Montag";
+            await AddressAsync(TaskKit.PublicUrl);
+            Assert.Equal(TaskKit.PublicUrl + Path + "\nRückruf am Montag", task.Description);
+            await AddressAsync("https://new.example.test");
+            Assert.Equal("https://new.example.test" + Path + "\nRückruf am Montag", task.Description);
+            await AddressAsync(null);
+            Assert.Equal("Rückruf am Montag", task.Description);
+        }
+        finally
+        {
+            await app.PublicUrlAsync(TaskKit.PublicUrl);
+        }
+
+        // the answer to a creation was lost, and somebody writes before MatBiz asks again
+        matDo.After = _ => Results.StatusCode(502);
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Verloren"));
+        app.Clock.Advance(TaskSync.PlanEvery + TimeSpan.FromMinutes(1));
+        await office.WorkAsync();
+        await office.WorkAsync();
+        matDo.After = null;
+        var lost = matDo.Tasks.Single(t => t.Content.Contains("Verloren", StringComparison.Ordinal));
+        lost.Description += "\nSchon bestellt";
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await office.SendAsync();
+        Assert.Equal(TaskKit.PublicUrl + Path + "\nSchon bestellt", lost.Description);
+        Assert.Equal(0, (await office.StatusAsync()).Waiting);
+    }
+
+    [Fact]
+    public void The_text_of_a_task_keeps_what_is_not_the_link()
+    {
+        foreach (var (text, old, link, expected) in new (string?, string?, string?, string?)[]
+        {
+            (null, null, "https://a/1", "https://a/1"),
+            (" ", "https://a/1", null, null),
+            ("https://a/1", "https://a/1", "https://b/1", "https://b/1"),
+            ("https://a/1", "https://a/1", null, null),
+            ("vor https://a/1 nach", "https://a/1", "https://b/1", "vor https://b/1 nach"),
+            ("https://a/1\r\nWort", "https://a/1", null, "Wort"),
+
+            // a longer link begins the same: it is another one
+            ("https://a/12", "https://a/1", "https://b/1", "https://b/1\nhttps://a/12"),
+            ("https://b/1\nWort", "https://a/1", "https://b/1", "https://b/1\nWort"),
+            ("Wort", "https://a/1", null, "Wort"),
+        })
+        {
+            Assert.Equal(expected, TaskNotes.With(text, old, link));
+        }
+
+        // MatDo would cut the end off: then the link stays away
+        var full = new string('x', TaskNotes.MaxLength);
+        Assert.Equal(full, TaskNotes.With(full, null, "https://b/1"));
+    }
+
+    [DatabaseFact]
+    public async Task What_failed_after_a_lost_answer_is_shown_at_the_next_try()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var signal = TaskKit.Signal(TaskKit.Key(), "Alt");
+        matDo.After = _ => Results.StatusCode(502);
+        await office.RaiseAsync(signal);
+        await office.WorkAsync();
+        matDo.After = null;
+        var task = Assert.Single(matDo.Tasks);
+        task.IsCompleted = true;
+        task.Completions.Add((app.Clock.GetUtcNow(), task.DueDate, null));
+
+        // the point changed; MatDo says which task it is, and then fails
+        await office.RaiseAsync(signal with { Args = ["Neu"], DueDate = new DateOnly(2026, 6, 25) });
+        await office.DispatchAsync();
+        matDo.Answer = http => http.Request.Method == "PATCH" ? Results.StatusCode(503) : null;
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await office.SendAsync();
+        Assert.Equal("Notiz „Alt“ hat noch keinen Text", task.Content);
+        Assert.Equal(1, (await office.StatusAsync()).Waiting);
+
+        matDo.Answer = null;
+        app.Clock.Advance(TimeSpan.FromMinutes(5));
+        await office.SendAsync();
+        Assert.Equal(("Notiz „Neu“ hat noch keinen Text", "2026-06-25", false), (task.Content, task.DueDate, task.IsCompleted));
+        Assert.Single(matDo.Tasks);
+    }
+
+    [DatabaseFact]
+    public async Task A_project_chosen_while_a_call_was_on_its_way_stays()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var signal = TaskKit.Signal(TaskKit.Key(), "Eins");
+        await office.RaiseAsync(signal);
+        await office.WorkAsync();
+        var next = matDo.AddProject("Danach");
+        matDo.Delete(matDo.Projects.Single(p => p.Name == "MatBiz"));
+        void ChooseDuring(string call) => matDo.Answer = http =>
+        {
+            if (http.Request.Method + " " + http.Request.Path.Value is var asked && asked.StartsWith(call, StringComparison.Ordinal))
+            {
+                matDo.Answer = null;
+                office.TasksAsync(t => t.SetProjectAsync(next.Id)).GetAwaiter().GetResult();
+            }
+
+            return null;
+        };
+
+        // the worker finds out that the old one is gone, just when somebody has chosen
+        ChooseDuring("GET /api/apps/v1/projects/");
+        await office.RaiseAsync(signal with { Args = ["Zwei"] });
+        await office.WorkAsync();
+        Assert.Equal((false, "Danach"), await office.StatusAsync() is var s ? (s.NeedsProject, s.Project) : default);
+        await office.SendAsync();
+        await office.SendAsync();
+        Assert.Equal((next.Id, "Notiz „Zwei“ hat noch keinen Text"), Assert.Single(matDo.Live) is var task ? (task.ProjectId, task.Content) : default);
+
+        // the same while the first project is made: a name that is taken asks nobody any more
+        matDo.AddProject("MatBiz");
+        var other = await app.OfficeAsync();
+        await other.TasksAsync(t => t.StartConnectAsync(matDo.Address));
+        matDo.Answer = http =>
+        {
+            if (http.Request.Method == "POST" && http.Request.Path.Value!.EndsWith("/projects", StringComparison.Ordinal))
+            {
+                matDo.Answer = null;
+                other.TasksAsync(t => t.SetProjectAsync(next.Id)).GetAwaiter().GetResult();
+            }
+
+            return null;
+        };
+        matDo.Decide(allow: true);
+        await other.TasksAsync(t => t.PollAsync());
+        Assert.Equal((false, "Danach"), await other.StatusAsync() is var o ? (o.NeedsProject, o.Project) : default);
+    }
+
+    [DatabaseFact]
+    public async Task Connected_again_what_happened_meanwhile_goes_out_at_once_also_after_a_failed_check()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var key = TaskKit.Key();
+        await office.RaiseAsync(TaskKit.Signal(key, "Erledigt"));
+        await office.WorkAsync();
+        await office.TasksAsync(t => t.DisconnectAsync());
+        await office.SinkAsync(s => s.ResolveAsync(key));
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Neu"));
+        await office.DispatchAsync();
+
+        matDo.Answer = http =>
+        {
+            if (!http.Request.Path.Value!.EndsWith("/me", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            matDo.Answer = null;
+            return Results.StatusCode(503);
+        };
+        await office.ConnectAsync(matDo);
+        Assert.Null(matDo.Answer);
+        await office.SendAsync();
+        Assert.Equal([true, false], matDo.Tasks.Select(t => t.IsCompleted));
+    }
+
+    [DatabaseFact]
+    public async Task A_task_moved_before_its_project_was_deleted_goes_on()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var (stays, closes, lost) = (TaskKit.Key(), TaskKit.Key(), TaskKit.Key());
+        await office.RaiseAsync(TaskKit.Signal(stays, "Bleibt"));
+        await office.RaiseAsync(TaskKit.Signal(closes, "Erledigt"));
+        await office.WorkAsync();
+
+        // a third one is made, but nobody hears of it; it stays in the project
+        matDo.After = _ => Results.StatusCode(502);
+        await office.RaiseAsync(TaskKit.Signal(lost, "Verloren"));
+        await office.WorkAsync();
+        matDo.After = null;
+
+        // tidying up: into a project of one's own, then the empty one goes
+        var mine = matDo.AddProject("Büro");
+        var moved = matDo.Tasks.Where(t => !t.Content.Contains("Verloren", StringComparison.Ordinal)).ToList();
+        moved.ForEach(t => t.ProjectId = mine.Id);
+        matDo.Delete(matDo.Projects.Single(p => p.Name == "MatBiz"));
+        await office.TasksAsync(t => t.CheckAsync());
+        Assert.True((await office.StatusAsync()).NeedsProject);
+
+        // one is done before anybody chose
+        await office.SinkAsync(s => s.ResolveAsync(closes));
+        await office.WorkAsync();
+        await office.TasksAsync(t => t.SetProjectAsync(mine.Id));
+        await office.SendAsync();
+        await office.SendAsync();
+        Assert.Equal([false, true], moved.Select(t => t.IsCompleted));
+        Assert.Equal(["Bleibt", "Erledigt", "Verloren"], matDo.Live.Select(t => t.Content.Split('„', '“')[1]).Order(StringComparer.Ordinal));
+        Assert.All(matDo.Live, t => Assert.Equal(mine.Id, t.ProjectId));
+    }
+
+    [DatabaseFact]
+    public async Task A_tick_whose_answer_was_lost_does_not_move_a_repeating_task_twice()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var keys = Enumerable.Range(0, 3).Select(_ => TaskKit.Key()).ToList();
+        foreach (var key in keys)
+        {
+            await office.RaiseAsync(TaskKit.Signal(key, key));
+        }
+
+        await office.WorkAsync();
+        var tasks = keys.Select(key => matDo.Tasks.Single(t => t.Content.Contains(key, StringComparison.Ordinal))).ToList();
+        tasks.ForEach(t => t.Recurrence = "FREQ=WEEKLY");
+
+        // its clock is a little behind; the tick arrives, its answer does not
+        matDo.Drift = TimeSpan.FromMinutes(-3);
+        matDo.After = _ => Results.StatusCode(502);
+        await office.SinkAsync(s => s.ResolveAsync(keys[0]));
+        await office.WorkAsync();
+        matDo.After = null;
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await office.SendAsync();
+        Assert.Equal((1, "2026-06-27"), (tasks[0].Ticks, tasks[0].DueDate));
+
+        // the process ends while the tick is on its way
+        await office.SinkAsync(s => s.ResolveAsync(keys[1]));
+        await office.DispatchAsync();
+        using (var stop = new CancellationTokenSource())
+        {
+            matDo.After = _ =>
+            {
+                stop.Cancel();
+                return Results.StatusCode(502);
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.AsAsync(TestActors.System(office.Company.Id), sp => sp.GetRequiredService<TaskBoardService>().RunDueAsync(stop.Token)));
+        }
+
+        matDo.After = null;
+        app.Clock.Advance(TaskSync.Lease);
+        await office.SendAsync();
+        Assert.Equal((1, "2026-06-27"), (tasks[1].Ticks, tasks[1].DueDate));
+
+        // one that never arrived is sent again; nothing was asked about it as long as nothing went wrong
+        Assert.Equal(2, matDo.Calls("PATCH tasks").Count);
+        matDo.Answer = _ => Results.StatusCode(503);
+        await office.SinkAsync(s => s.ResolveAsync(keys[2]));
+        await office.WorkAsync();
+        matDo.Answer = null;
+        Assert.Equal(0, tasks[2].Ticks);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await office.SendAsync();
+        Assert.Equal(1, tasks[2].Ticks);
+        Assert.Equal((0, null), await office.StatusAsync() is var s ? (s.Waiting, s.Problem) : default);
+    }
+
+    [DatabaseFact]
+    public async Task A_point_that_comes_back_after_a_lost_tick_opens_its_task()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        var signal = TaskKit.Signal(TaskKit.Key());
+        await office.RaiseAsync(signal);
+        await office.WorkAsync();
+        matDo.After = _ => Results.StatusCode(502);
+        await office.SinkAsync(s => s.ResolveAsync(signal.Key));
+        await office.WorkAsync();
+        matDo.After = null;
+        var task = Assert.Single(matDo.Tasks);
+        Assert.True(task.IsCompleted);
+        await office.RaiseAsync(signal);
+        await office.DispatchAsync();
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await office.SendAsync();
+        Assert.False(task.IsCompleted);
+        Assert.Single(matDo.Tasks);
+    }
+
+    [DatabaseFact]
+    public async Task A_company_out_of_use_sends_nothing_and_catches_up_afterwards()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        await app.WithWorkerAsync([office], async worker =>
+        {
+            await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Wartet"));
+            await office.DispatchAsync();
+            await office.UseAsync(false);
+            var calls = matDo.Asked.Count;
+            app.Clock.Advance(TimeSpan.FromHours(2));
+            Assert.Equal(0, await worker.RunOnceAsync());
+            Assert.Equal(calls, matDo.Asked.Count);
+
+            await office.UseAsync(true);
+            Assert.Equal(1, await worker.RunOnceAsync());
+            Assert.Single(matDo.Live);
+        });
+    }
+
+    [DatabaseFact]
+    public async Task A_MatDo_that_hangs_holds_up_no_other_company()
+    {
+        await using var silent = await FakeMatDo.StartAsync();
+        await using var matDo = await FakeMatDo.StartAsync();
+        var (hangs, office) = (await app.OfficeAsync(silent), await app.OfficeAsync(matDo));
+        await hangs.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+        await office.RaiseAsync(TaskKit.Signal(TaskKit.Key()));
+        await office.DispatchAsync();
+        await app.WithWorkerAsync([hangs, office], async worker =>
+        {
+            var end = new TaskCompletionSource();
+            silent.Answer = _ => FakeMatDo.Silence(end.Task);
+            var pass = worker.RunOnceAsync();
+            try
+            {
+                await silent.ArrivedAsync("POST tasks");
+                await matDo.ArrivedAsync("POST tasks");
+                Assert.False(pass.IsCompleted);
+            }
+            finally
+            {
+                end.SetResult();
+            }
+
+            Assert.Equal(2, await pass);
+        });
+        Assert.Single(matDo.Live);
+    }
+
+    [DatabaseFact]
+    public async Task A_pass_takes_no_further_point_when_its_time_is_over()
+    {
+        await using var matDo = await FakeMatDo.StartAsync();
+        var office = await app.OfficeAsync(matDo);
+        for (var i = 0; i < 5; i++)
+        {
+            await office.RaiseAsync(TaskKit.Signal(TaskKit.Key(), "Punkt " + i));
+        }
+
+        // slow, but it answers: no call fails
+        await office.DispatchAsync();
+        matDo.After = _ =>
+        {
+            app.Clock.Advance(TaskSync.Budget / 2);
+            return null;
+        };
+        Assert.Equal(2, await office.SendAsync());
+        Assert.Equal(2, matDo.Tasks.Count);
+        matDo.After = null;
+        Assert.Equal(3, await office.SendAsync());
+        Assert.Equal(5, matDo.Tasks.Count);
     }
 }
