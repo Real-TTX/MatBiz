@@ -104,6 +104,20 @@ public sealed class PaperTroubleTests(InvoicingFactory app)
         Assert.Equal((2, 0, false), (second.Added, second.Gone, second.Complete));
         var third = await app.PullAsync(admin);
         Assert.Equal((2, 1, true), (third.Added, third.Gone, third.Complete));
+
+        // a list with many slow pages ends too, and then nothing is changed
+        paper.PageSize = 1;
+        paper.Put("Beleg 6");
+        paper.Answer = http =>
+        {
+            app.Clock.Advance(http.Request.Query.ContainsKey("page") ? PaperPatience.Budget / 2 : TimeSpan.Zero);
+            return null;
+        };
+        paper.Asked.Clear();
+        var list = await app.PullAsync(admin);
+        Assert.Equal((0, false), (list.Added, list.Complete));
+        Assert.StartsWith("MatPaper ist nicht erreichbar.", Assert.Single(list.Problems), StringComparison.Ordinal);
+        Assert.Equal(2, paper.Asked.Count);
     }
 
     [DatabaseFact]

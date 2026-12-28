@@ -74,7 +74,7 @@ internal static class ArchiveServices
                 ConnectTimeout = TimeSpan.FromSeconds(5),
             })
             .RemoveAllLoggers();
-        services.TryAddSingleton<IPaperArchive>(sp => new PaperClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILogger<PaperClient>>()));
+        services.TryAddSingleton<IPaperArchive>(sp => new PaperClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<PaperClient>>()));
         services.TryAddSingleton<PaperPulls>();
         services.AddContractFallback<IReceiptTaker, NullReceiptTaker>();
 

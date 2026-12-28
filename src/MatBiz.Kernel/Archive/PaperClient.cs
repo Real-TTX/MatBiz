@@ -11,7 +11,7 @@ namespace MatBiz.Kernel.Archive;
 /// <see cref="IPaperArchive"/> over the API of MatPaper (<c>/api/v1</c>, its docs/API.md). The key goes into the header and nowhere else: the client follows no redirect and
 /// logs nothing itself (<see cref="ArchiveServices"/>), and the log gets only the kind of trouble.
 /// </summary>
-internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClient> logger) : IPaperArchive
+internal sealed class PaperClient(IHttpClientFactory clients, TimeProvider clock, ILogger<PaperClient> logger) : IPaperArchive
 {
     /// <summary>The name of the HTTP client.</summary>
     public const string HttpClientName = "MatBiz.Paper";
@@ -85,9 +85,10 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
         // oldest first: a new document comes near the end and moves few pages; a list that moved is read again
         var query = $"documents?tagMatch=all&review=reviewed&sort=oldest&pageSize={PageSize}&tag={Uri.EscapeDataString(tag)}"
             + (string.IsNullOrWhiteSpace(type) ? string.Empty : "&type=" + Uri.EscapeDataString(type));
+        var start = clock.GetTimestamp();
         for (var round = 1; ; round++)
         {
-            if (await ListAsync(target, query, ct) is { } list)
+            if (await ListAsync(target, query, start, ct) is { } list)
             {
                 return list;
             }
@@ -134,12 +135,18 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
     }
 
     /// <summary>All pages; null when what came together is not the whole list.</summary>
-    private async Task<IReadOnlyList<PaperDocument>?> ListAsync(PaperTarget target, string query, CancellationToken ct)
+    private async Task<IReadOnlyList<PaperDocument>?> ListAsync(PaperTarget target, string query, long start, CancellationToken ct)
     {
         var found = new Dictionary<long, PaperDocument>();
         int? total = null;
         for (var page = 1; page <= MaxPages; page++)
         {
+            if (clock.GetElapsedTime(start) >= PaperPatience.Budget)
+            {
+                // every page has its own time, but there may be many: whoever answers that slowly holds up the others
+                throw Problem(PaperProblem.Unreachable, "the list takes too long");
+            }
+
             var (items, count) = await JsonAsync(target, HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"{query}&page={page}"), null, ListTime,
                 root => Page(root, target), ct);
             if (total is { } before && before != count)
