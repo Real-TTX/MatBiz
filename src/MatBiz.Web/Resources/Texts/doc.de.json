@@ -52,6 +52,7 @@
   "doc.Problem.date_too_early": "Das Jahr stimmt nicht: vor {0} wird nichts gebucht.",
   "doc.Problem.field_required": "Dieses Feld muss ausgefüllt sein.",
   "doc.Problem.field_invalid": "Der Wert dieses Felds passt nicht und wurde nicht übernommen.",
+  "doc.Problem.tax_supply_unclear": "Ware oder Leistung? Prüfe den Steuerfall.",
   "doc.Problem.tax_line_only": "Diesen Steuerfall gibt es nur je Position, nicht für den ganzen Beleg.",
   "doc.Problem.quantity_exceeds_open": "Die Menge ist größer als die offene Menge ({0}).",
   "doc.Problem.counter_quantity_sign": "Ein Gegenbeleg hat das umgekehrte Vorzeichen: höchstens {0}.",

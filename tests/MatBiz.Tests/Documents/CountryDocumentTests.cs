@@ -62,7 +62,9 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         var munich = await ContactAsync(company, new ContactInput { Name = "Studio M\u00fcnchen GmbH", IsCustomer = true, IsBusiness = true, Street = "Ring 1", PostalCode = "80331", City = "M\u00fcnchen", Country = "DE", VatId = "DE318204667" });
         var supply = await BillAsync(company, munich, ("Verst\u00e4rker", 1m, 900m, TaxRateClasses.Standard));
         Assert.Equal(TaxCaseKeys.IntraEuSupply, supply.TaxCase);
-        Assert.Empty(supply.Problems);
+
+        // the line has no item: whether it is goods is asked, and nothing else
+        Assert.Equal(["tax_supply_unclear"], supply.Problems.Select(p => p.Code));
         Assert.Equal((0m, 900m), (supply.Totals.Tax, supply.Totals.Payable));
         Assert.Equal(TaxTexts.NoteAtIntraEuSupply, Assert.Single(supply.Notes).Key);
     }

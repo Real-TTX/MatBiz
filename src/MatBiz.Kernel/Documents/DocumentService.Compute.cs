@@ -43,6 +43,7 @@ internal sealed partial class DocumentService
         public const string AddressMissing = "address_missing";
         public const string FieldRequired = "field_required";
         public const string FieldInvalid = "field_invalid";
+        public const string TaxSupplyUnclear = "tax_supply_unclear";
         public const string TaxLineOnly = "tax_line_only";
         public const string QuantityExceedsOpen = "quantity_exceeds_open";
         public const string CounterLineUnknown = "counter_line_unknown";
@@ -93,6 +94,13 @@ internal sealed partial class DocumentService
         Check(input.EInvoiceFormat is null || Enum.IsDefined(input.EInvoiceFormat.Value), nameof(DocumentInput.EInvoiceFormat), "doc.Error.EInvoiceFormat");
         Check(Clean(input.BuyerReference) is not { Length: > EInvoiceFormats.BuyerReferenceLength }, nameof(DocumentInput.BuyerReference), "doc.Error.TooLong", EInvoiceFormats.BuyerReferenceLength);
         Check(input.Stated is null || type.IsReceived, nameof(DocumentInput.Stated), "doc.Error.StatedNotSupported");
+
+        // the proposal of the tax case follows what the document sells, and whom to; what a person chose stays
+        if (document.Kind == DocumentKind.Regular)
+        {
+            input = document.Id == 0 ? input : await Supply.FollowAsync(type, Read<DocumentPartyDto>(document.Contact), input, ct);
+            input = await Supply.SettleAsync(type, input, ct);
+        }
 
         var party = input.Contact is null ? null : input.Contact with { Country = Clean(input.Contact.Country)?.ToUpperInvariant(), VatId = Clean(input.Contact.VatId) };
         document.DocumentDate = input.DocumentDate ?? document.DocumentDate;
@@ -267,6 +275,7 @@ internal sealed partial class DocumentService
         var situation = await taxes.SituationAsync(type.Direction, party, ct: ct);
         if (document.TaxCase is null && document.Kind == DocumentKind.Regular)
         {
+            // where what is sold does not decide (ApplyAsync): the case of the type, the one for goods where nobody sees one
             document.TaxCase = profile.Case(type.DefaultTaxCase)?.Key ?? TaxEngine.Suggest(profile, situation);
         }
 
@@ -344,6 +353,8 @@ internal sealed partial class DocumentService
                 Add(problems, problem.Code, problem.Field is null ? nameof(DocumentInput.TaxCase) : TaxField(problem.Field), lineId);
             }
         }
+
+        await SupplyNoticeAsync(document, type, SupplyCases.Of(profile, situation), problems, ct);
 
         if (document.Kind != DocumentKind.Regular)
         {
@@ -431,6 +442,26 @@ internal sealed partial class DocumentService
         }
 
         return problems;
+    }
+
+    /// <summary>
+    /// Says that nobody can tell whether the tax case is right: goods and services are taxed differently for this partner, and the lines do not say what
+    /// they are (or say the other thing). Not where the case is fixed at the contact and no line speaks against it.
+    /// </summary>
+    private async Task SupplyNoticeAsync(Document document, DocumentTypeDefinition type, SupplyCases cases, List<DocumentProblemDto> problems, CancellationToken ct)
+    {
+        if (document.Kind != DocumentKind.Regular || !cases.Differ || !await Supply.AppliesAsync(type, Read<StatedTotals>(document.Stated)?.Taxes is { Count: > 0 }, ct))
+        {
+            return;
+        }
+
+        var sold = await Supply.SoldAsync(
+            [.. document.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => (l.ItemAppId, l.TaxCaseOwn ? l.TaxCase : null))], differ: true, ct);
+        if (cases.IsUnclear(document.TaxCase, sold)
+            && !(sold.All(l => l.Kind is null) && await Supply.IsContactsAsync(document.ContactAppId, document.TaxCase, ct)))
+        {
+            Notice(problems, Codes.TaxSupplyUnclear, nameof(DocumentInput.TaxCase));
+        }
     }
 
     /// <summary>The totals of a document; amounts no column can hold are refused (<c>invalid</c>) instead of failing in the database.</summary>

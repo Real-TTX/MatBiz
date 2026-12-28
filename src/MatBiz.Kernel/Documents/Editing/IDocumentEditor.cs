@@ -20,7 +20,8 @@ public interface IDocumentEditor
     /// <summary>
     /// <paramref name="input"/> with the contact <paramref name="contactId"/> (generation 2's <c>Copy</c>): its snapshot (billing address: the default
     /// of the kind, else the main address; shipping address apart when it differs; the person <paramref name="personId"/>, else the main one), its
-    /// payment term (another contact without one: the default of the company) and its tax case, else the one <c>TaxEngine.Suggest</c> gives. When
+    /// payment term (another contact without one: the default of the company) and its tax case, else the one proposed for what the lines sell (the one
+    /// for goods without lines; a line of the other kind gets its own, see <c>SupplyCases</c>). When
     /// <paramref name="input"/> already has this contact, only the person, its e-mail and the e-mail for invoices are taken anew: addresses, tax case,
     /// terms and language stay as they are.
     /// </summary>
@@ -31,10 +32,17 @@ public interface IDocumentEditor
     /// A line of <paramref name="quantity"/> of the item <paramref name="itemId"/> for <paramref name="input"/> (generation 2's <c>SaveLineAsync</c>):
     /// text, unit and rate class of the item, the price for the quantity, the price group of the contact, the date and the price mode of the
     /// document, then the price sources of the modules that are on (<c>doc.priceRule</c>). A typed price (<paramref name="typed"/>) wins over all.
-    /// <c>PriceSource</c> names where the price came from; without any price <c>PriceMissing</c> is set and the price is 0.
+    /// <c>PriceSource</c> names where the price came from; without any price <c>PriceMissing</c> is set and the price is 0. The line has its own tax case
+    /// when it needs another one than the one proposed for the document (a service beside goods for a business abroad).
     /// </summary>
     /// <exception cref="Contracts.BizException"><c>not_found</c> (field <c>ItemId</c>): there is no such item; <c>tax_rate_missing</c> from the item.</exception>
     Task<DocumentLineInput> ResolveLineAsync(string typeId, DocumentInput input, Guid itemId, decimal quantity, decimal? typed = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// The tax case MatBiz proposes for what the lines of <paramref name="input"/> sell to its contact: the one for services when all that is known of
+    /// them are services, else the one for goods. What is fixed at the contact or chosen in the document does not count.
+    /// </summary>
+    Task<string> SuggestTaxCaseAsync(string typeId, DocumentInput input, CancellationToken ct = default);
 
     /// <summary>
     /// <paramref name="input"/> with the prices that fit now: every line of an item whose price is the editor's (<c>PriceSource</c> set) gets the price
@@ -47,7 +55,8 @@ public interface IDocumentEditor
     /// <summary>
     /// <paramref name="after"/> (a document whose head changed: contact, date, price mode) with the prices that fit now: a line whose price is what the
     /// item gave under <paramref name="before"/> (not typed by hand) gets the price under <paramref name="after"/>; every other line keeps its price.
-    /// <see cref="PricesFollowed.Changed"/> names the lines whose price changed. Lines are matched by their id.
+    /// <see cref="PricesFollowed.Changed"/> names the lines whose price changed. Lines are matched by their id. For another contact the tax cases proposed
+    /// for the lines follow too.
     /// </summary>
     Task<PricesFollowed> FollowPricesAsync(string typeId, DocumentInput before, DocumentInput after, CancellationToken ct = default);
 

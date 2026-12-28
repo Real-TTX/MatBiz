@@ -146,7 +146,7 @@ internal sealed partial class DocumentService
         }
 
         var first = sources[0];
-        if (sources.Any(s => !SameBuyer(s, first) || s.PriceMode != first.PriceMode || s.TaxCase != first.TaxCase || s.Currency != first.Currency))
+        if (sources.Any(s => !SameBuyer(s, first) || s.PriceMode != first.PriceMode || s.Currency != first.Currency) || !await SameTaxAsync(sources, type, ct))
         {
             throw new BizException("sources_differ", "doc.Error.SourcesDiffer") { Field = nameof(SuccessorInput.Sources) };
         }
@@ -260,7 +260,11 @@ internal sealed partial class DocumentService
                 {
                     if (wanted.TryGetValue(line.AppId, out var quantity))
                     {
-                        successor.Lines.Add(CopyLine(line, successor, ++position, quantity, type));
+                        var taken = CopyLine(line, successor, ++position, quantity, type);
+
+                        // goods of one order and services of another on one bill: each line keeps the case it has
+                        taken.TaxCaseOwn |= source.TaxCase != successor.TaxCase;
+                        successor.Lines.Add(taken);
                     }
 
                     continue;
@@ -281,6 +285,18 @@ internal sealed partial class DocumentService
         await SavedAsync(successor, type, isNew: true, transaction.GetDbTransaction(), ct);
         await transaction.CommitAsync(ct);
         return saved;
+    }
+
+    /// <summary>Whether <paramref name="sources"/> can stand on one document: they have one tax case, or those for goods and for services of the same buyer.</summary>
+    private async Task<bool> SameTaxAsync(IReadOnlyList<Document> sources, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        if (sources.All(s => s.TaxCase == sources[0].TaxCase))
+        {
+            return true;
+        }
+
+        var cases = await Supply.CasesAsync(type, Read<DocumentPartyDto>(sources[0].Contact), ct);
+        return sources.All(s => s.TaxCase == cases.Goods || s.TaxCase == cases.Service);
     }
 
     /// <summary>The fields a successor takes from its source, those the caller gives over them; a value of the wrong type is refused, not left out.</summary>

@@ -58,6 +58,8 @@ internal sealed class DocumentEditor(
     /// <summary>The code of the item's refusal when a price cannot be converted on a day without a tax rate.</summary>
     internal const string TaxRateMissing = "tax_rate_missing";
 
+    private readonly SupplyProposal _supply = new(taxes, items, contacts);
+
     private BizActor Actor => host.Actor;
 
     public async Task<DocumentInput> NewAsync(string typeId, DocumentDefaults? defaults = null, CancellationToken ct = default)
@@ -123,17 +125,27 @@ internal sealed class DocumentEditor(
         var shipping = bought || snapshot.Shipping.AppId == snapshot.Billing.AppId ? null : Address(snapshot.Shipping, snapshot, person);
 
         var profile = await taxes.ForCompanyAsync(ct);
-        var taxCase = profile.Case(type.DefaultTaxCase) is { } given ? given.Key
-            : snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction ? own
-            : TaxEngine.Suggest(profile, await taxes.SituationAsync(type.Direction, party, ct: ct));
+        var fixedCase = snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction ? own : null;
+        if (await _supply.AppliesAsync(type, SupplyProposal.IsStated(type, input), ct))
+        {
+            // the lines too: what is no proposal for the contact before stays
+            input = await _supply.ProposeAsync(type, input.Contact, input with { Contact = party }, fixedCase, ct);
+        }
+        else
+        {
+            input = input with
+            {
+                TaxCase = profile.Case(type.DefaultTaxCase)?.Key ?? fixedCase ?? TaxEngine.Suggest(profile, await taxes.SituationAsync(type.Direction, party, ct: ct)),
+            };
+        }
 
+        var taxCase = input.TaxCase;
         var result = input with
         {
             ContactId = snapshot.AppId,
             Contact = party,
             BillingAddress = billing,
             ShippingAddress = shipping,
-            TaxCase = taxCase,
             ExemptionReason = profile.Case(taxCase)?.Requires.HasFlag(TaxRequirement.ExemptionReason) == true ? input.ExemptionReason : null,
             Language = snapshot.Language,
         };
@@ -205,7 +217,7 @@ internal sealed class DocumentEditor(
         }
 
         var group = await PriceGroupAsync(input, ct);
-        var taxCase = await ProposedCaseAsync(type, input, itemId, ct);
+        var taxCase = await ProposedCaseAsync(type, input, itemId, ct) ?? await SupplyCaseAsync(type, input, itemId, ct);
         var (line, offer) = await PriceAsync(type, input, input.PriceMode, itemId, quantity, group, taxCase, ct, strict: true);
         if (line is null)
         {
@@ -291,6 +303,12 @@ internal sealed class DocumentEditor(
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
         var type = Write(typeId);
+        if (before.ContactId != after.ContactId)
+        {
+            // for another contact goods and services can be taxed in another way
+            after = await _supply.FollowAsync(type, before.Contact, after, ct);
+        }
+
         if (!type.ShowPrices || type.IsReceived)
         {
             // nobody sees a price here that could follow, or it is the one a supplier wrote (W-04): the ones of the document before stay
@@ -837,6 +855,36 @@ internal sealed class DocumentEditor(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The own case of a line that sells <paramref name="itemId"/>, when the one proposed for the document is for the other kind (a service beside goods);
+    /// null when it follows the document, also when somebody chose the case there or the contact has a fixed one.
+    /// </summary>
+    private async Task<string?> SupplyCaseAsync(DocumentTypeDefinition type, DocumentInput input, Guid itemId, CancellationToken ct)
+    {
+        if (!await _supply.AppliesAsync(type, SupplyProposal.IsStated(type, input), ct))
+        {
+            return null;
+        }
+
+        var cases = await _supply.CasesAsync(type, input.Contact, ct);
+        if (!cases.Differ)
+        {
+            return null;
+        }
+
+        var sold = await _supply.SoldAsync([(itemId, null), .. SupplyProposal.Of(input)], differ: true, ct);
+        var lines = sold.Skip(1).ToList();
+        var head = string.IsNullOrWhiteSpace(input.TaxCase) ? cases.ForDocument(lines) : input.TaxCase.Trim();
+        return cases.ForLine(head, sold[0].Kind, lines) is { } own && !await _supply.IsContactsAsync(input.ContactId, head, ct) ? own : null;
+    }
+
+    public async Task<string> SuggestTaxCaseAsync(string typeId, DocumentInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var cases = await _supply.CasesAsync(Write(typeId), input.Contact, ct);
+        return cases.ForDocument(await _supply.SoldAsync(SupplyProposal.Of(input), cases.Differ, ct));
     }
 
     /// <summary>The offer that wins by <paramref name="rule"/>: the most specific (on a tie the lower), or with <c>lowest</c> the lowest.</summary>

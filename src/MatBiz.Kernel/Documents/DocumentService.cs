@@ -15,6 +15,7 @@ using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -44,6 +45,8 @@ internal sealed partial class DocumentService(
     private TaxProfile? _profile;
 
     private BizActor Actor => host.Actor;
+
+    private SupplyProposal Supply => new(taxes, services.GetRequiredService<Contracts.Items.IItemReader>(), services.GetRequiredService<Contracts.Contacts.IContactReader>());
 
     // ------------------------------------------------------------------------------------------------------------- reading
 

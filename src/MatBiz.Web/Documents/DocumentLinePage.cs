@@ -484,7 +484,10 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     {
         var taxes = Service<ITaxProfiles>();
         var profile = await taxes.ForCompanyAsync(ct);
-        var cases = profile.Offered(type.Direction, line.TaxCase);
+
+        // what an item can propose here is among the choices, also a case that is switched off
+        var supply = SupplyCases.Of(profile, await taxes.SituationAsync(type.Direction, document.Contact, ct: ct));
+        var cases = profile.Offered(type.Direction, line.TaxCase, supply.Goods, supply.Service);
         var day = SupplyDay.Of(document.DocumentDate, document.SupplyDate, document.SupplyDateTo);
         var classes = profile.Rates.Where(r => r.Country == profile.Country).Select(r => r.RateClass).Distinct(StringComparer.Ordinal).ToList();
         if (line.RateClass is { } own && !classes.Contains(own))
@@ -547,11 +550,14 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         var quantity = DocumentFormat.TryRead(line.Quantity, Language, out var q) && q != 0m ? q : 1m;
 
-        // a tax case somebody chose at the line counts like that of the document: under an export no margin scheme is proposed (E-01)
+        // the margin scheme and the case for goods or services come and go with the item; every other case is the person's
         var input = DocumentInputs.From(document);
-        if (line.TaxCase is { Length: > 0 } own && own != TaxCaseKeys.Margin)
+        var chosen = string.IsNullOrEmpty(line.TaxCase) || line.TaxCase == TaxCaseKeys.Margin || await WasProposedAsync(input, line, ct) ? null : line.TaxCase;
+
+        // a tax case somebody chose at the line counts like that of the document: under an export no margin scheme is proposed (E-01)
+        if (chosen is not null)
         {
-            input = input with { TaxCase = own };
+            input = input with { TaxCase = chosen };
         }
 
         DocumentLineInput resolved;
@@ -574,7 +580,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var taken = DocumentFormBinder.Line(resolved, Language);
         if (type.IsReceived)
         {
-            return (OnPaper(line, taken, await FilledAsync(document, line, ct)), unknown);
+            var paper = OnPaper(line, taken, await FilledAsync(document, line, ct));
+            paper.TaxCase = chosen ?? resolved.TaxCase;
+            return (paper, unknown);
         }
 
         taken.Drawn = line.Drawn;
@@ -583,8 +591,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         taken.Quantity = resolved.Quantity == quantity ? line.Quantity : DocumentFormat.Number(resolved.Quantity, Language);
         taken.DiscountPercent = line.DiscountPercent;
 
-        // the margin scheme comes and goes with the item; every other case is the person's
-        taken.TaxCase = resolved.TaxCase ?? (line.TaxCase == TaxCaseKeys.Margin ? null : line.TaxCase);
+        taken.TaxCase = resolved.TaxCase == TaxCaseKeys.Margin ? resolved.TaxCase : chosen ?? resolved.TaxCase;
         taken.Fields = resolved.Fields is null ? line.Fields : new Dictionary<string, string?>(line.Fields.Concat(taken.Fields).GroupBy(f => f.Key).Select(g => g.Last()), StringComparer.Ordinal);
         taken.Ext = line.Ext;
         taken.SourceLineId = line.SourceLineId;
@@ -612,7 +619,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         }
 
         var rated = LineId is not null || (line.RateClass != NewLine().RateClass && !string.IsNullOrEmpty(Stated(line.RateClass, null, before?.RateClass)));
-        (item.Drawn, item.Quantity, item.DiscountPercent, item.RateClass, item.TaxCase) = (line.Drawn, line.Quantity, line.DiscountPercent, rated ? line.RateClass : item.RateClass, line.TaxCase);
+        (item.Drawn, item.Quantity, item.DiscountPercent, item.RateClass) = (line.Drawn, line.Quantity, line.DiscountPercent, rated ? line.RateClass : item.RateClass);
         (item.Name, item.Description, item.Unit) =
             (Stated(line.Name, item.Name, before?.Name), Stated(line.Description, item.Description, before?.Description), Stated(line.Unit, item.Unit, before?.Unit));
         if (priced)
@@ -622,6 +629,25 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         (item.Fields, item.Ext, item.SourceLineId) = (fields, line.Ext, line.SourceLineId);
         return item;
+    }
+
+    /// <summary>Whether the tax case of <paramref name="line"/> is only what the item chosen before brought along.</summary>
+    private async Task<bool> WasProposedAsync(DocumentInput input, DocumentLineForm line, CancellationToken ct)
+    {
+        if (!Guid.TryParse(line.FilledBy, out var before))
+        {
+            return false;
+        }
+
+        try
+        {
+            return (await Editor.ResolveLineAsync(TypeId, input, before, 1m, null, ct)).TaxCase == line.TaxCase;
+        }
+        catch (BizException ex) when (ex.Code == "not_found" || ex.Code == TaxProblems.RateMissing)
+        {
+            // the item is gone: nobody can tell any more, so the case stays
+            return false;
+        }
     }
 
     /// <summary>

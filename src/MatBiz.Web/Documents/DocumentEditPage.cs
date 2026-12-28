@@ -964,7 +964,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
 
         var profile = await taxes.ForCompanyAsync(ct);
-        var suggested = TaxEngine.Suggest(profile, await taxes.SituationAsync(type.Direction, input.Contact, ct: ct));
+        var suggested = await Editor.SuggestTaxCaseAsync(TypeId, input, ct);
         var cases = profile.Offered(type.Direction, calculated.TaxCase, input.TaxCase, suggested);
         var terms = await Terms.ListAsync(ct);
         var (persons, addresses) = await ChoicesAsync(input, ct);

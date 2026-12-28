@@ -165,7 +165,7 @@ Beispieldaten (`DienstleistungDemo`, alles erfunden, Domain nur `.example`): Fir
 
 ### Offen, nicht Teil dieses Pakets
 
-- **Steuerfall von Hand:** Eine von Hand geschriebene Rechnung an ein Unternehmen im EU-Ausland schlägt die innergemeinschaftliche Lieferung
+- **Steuerfall von Hand (behoben am 28.12.2026, `SupplyCases`):** Eine von Hand geschriebene Rechnung an ein Unternehmen im EU-Ausland schlägt die innergemeinschaftliche Lieferung
   vor (`SituationAsync` ohne Angabe heißt Ware), auch wenn nur Leistungen darauf stehen. Abos und Projekte schlagen richtig `eu-service`
   vor. Bis das im Belegkern gelöst ist, trägt man den Steuerfall am Kontakt ein, wie es die Beispielfirma tut. Eigener Vorschlag: der
   Fall folgt der Art der Positionen.

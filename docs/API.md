@@ -198,7 +198,12 @@ und `counter_quantity_sign` (die Menge eines Gegenbelegs hat das umgekehrte Vorz
 keinen Steuerfall, keinen Käufer und keine seiner Anschriften (`billingAddress`, `shippingAddress`): Sie bleiben die des Originals; fehlt
 `buyerReference`, bleibt auch dessen Leitweg-ID; fehlt `supplyDate`, bleiben `supplyDate` und `supplyDateTo` zusammen, wie sie waren.
 
-Mehrere Quellen in `POST from` haben denselben Käufer, Preismodus, Steuerfall, dieselbe Währung und denselben Prozentrabatt. Ein Rabatt als
+Der Steuerfall folgt dem, was der Beleg verkauft oder einkauft: `POST prepare` nennt den Fall des Kontakts, sonst den für Ware; `POST line` gibt einer Leistung ihren
+eigenen (`taxCase` der Position), wenn sie im Land des Partners anders versteuert wird. Haben alle Positionen denselben, wird er beim Speichern der des Belegs. Wer
+`taxCase` am Beleg weglässt, bekommt den Vorschlag nach den Artikeln der Positionen. Ein Fall, der dem Vorschlag nicht entspricht, bleibt. Kann MatBiz nicht erkennen,
+ob es Ware oder Leistung ist (Position ohne Artikel), steht `tax_supply_unclear` als Hinweis im Beleg; er hält das Festschreiben nicht auf.
+
+Mehrere Quellen in `POST from` haben denselben Käufer, Preismodus, Steuerfall (oder die beiden für Ware und Leistung), dieselbe Währung und denselben Prozentrabatt. Ein Rabatt als
 Betrag gehört zu einem Beleg: Hat eine der Quellen einen, antwortet der Server mit `sources_differ` (`field: Sources`); übernimm sie einzeln.
 Ein Nachfolger bekommt vom Betrag den Anteil nach dem Wert seiner Positionen, der letzte den Rest, ein Abzug seinen mit umgekehrtem Vorzeichen.
 
