@@ -32,6 +32,7 @@ internal sealed class MatDoClient(IHttpClientFactory clients, ILogger<MatDoClien
 
     private static readonly TimeSpan ShortTime = TimeSpan.FromSeconds(15);
 
+    /// <summary>For the list when somebody chose from it; a page that is only drawn waits no longer than for any other call.</summary>
     private static readonly TimeSpan ListTime = TimeSpan.FromSeconds(60);
 
     public Task<TaskSignIn> StartSignInAsync(string address, string deviceName, CancellationToken ct = default) =>
@@ -77,8 +78,8 @@ internal sealed class MatDoClient(IHttpClientFactory clients, ILogger<MatDoClien
         }
     }
 
-    public Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(TaskTarget target, CancellationToken ct = default) =>
-        SendAsync<IReadOnlyList<TaskBoardProjectDto>>(target, HttpMethod.Get, "changes", null, ListTime, (_, root) =>
+    public Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(TaskTarget target, bool isDrawing = false, CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<TaskBoardProjectDto>>(target, HttpMethod.Get, "changes", null, isDrawing ? ShortTime : ListTime, (_, root) =>
         [
             .. root.GetProperty("projects").EnumerateArray()
                 .Where(p => !Flag(p, "isInbox") && !Flag(p, "isArchived") && Text(p, "name", TaskSettings.NameLength, target) is not null)
@@ -104,6 +105,9 @@ internal sealed class MatDoClient(IHttpClientFactory clients, ILogger<MatDoClien
         body["clientId"] = clientId.ToString("D");
         return SendAsync(target, HttpMethod.Post, "tasks", body, ShortTime, Answer, ct);
     }
+
+    public Task<TaskAnswer> ReadTaskAsync(TaskTarget target, string id, CancellationToken ct = default) =>
+        SendAsync(target, HttpMethod.Patch, Task(id), [], ShortTime, Answer, ct);
 
     public Task<TaskAnswer> UpdateTaskAsync(TaskTarget target, string id, TaskChange change, CancellationToken ct = default) =>
         SendAsync(target, HttpMethod.Patch, Task(id), Body(change), ShortTime, Answer, ct);
@@ -138,7 +142,7 @@ internal sealed class MatDoClient(IHttpClientFactory clients, ILogger<MatDoClien
 
         if (change.Link)
         {
-            body["description"] = task.Link;
+            body["description"] = change.Description;
         }
 
         if (change.DueDate)
@@ -159,7 +163,14 @@ internal sealed class MatDoClient(IHttpClientFactory clients, ILogger<MatDoClien
         return body;
     }
 
-    private static TaskAnswer Answer(HttpStatusCode status, JsonElement root) => new(IdOf(root), status == HttpStatusCode.Created, Flag(root, "isCompleted"));
+    private static TaskAnswer Answer(HttpStatusCode status, JsonElement root) => new(IdOf(root), status == HttpStatusCode.Created, Flag(root, "isCompleted"))
+    {
+        // a text of people goes back as it came: not cleaned, not cut
+        Description = root.TryGetProperty("description", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null,
+        LastTick = root.TryGetProperty("completions", out var ticks) && ticks.ValueKind == JsonValueKind.Array
+            ? ticks.EnumerateArray().Select(t => t.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.String && at.TryGetDateTimeOffset(out var moment) ? moment : (DateTimeOffset?)null).Max()
+            : null,
+    };
 
     /// <summary>An id of MatDo: a number as a text.</summary>
     private static string IdOf(JsonElement item)

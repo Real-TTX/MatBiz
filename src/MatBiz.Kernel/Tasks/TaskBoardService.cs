@@ -3,6 +3,7 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Tasks;
+using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Ai;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
@@ -18,6 +19,10 @@ namespace MatBiz.Kernel.Tasks;
 /// <summary>
 /// The connection of the company with MatDo (<c>/Settings/Connections/MatDo</c>, C-08): sign in like a device, check, choose the project, disconnect. The key comes from MatDo
 /// itself, nobody types it, and it never leaves again; it only ever goes to the address it came from. The points themselves go out through <see cref="TaskSync"/>.
+/// <para>
+/// The right is enough to see the state, to check, to switch the sending and to disconnect. Two things belong to one person, for what goes out is their view, their own points
+/// included: the code goes only to the one who started, and only the one who connected sees and chooses the projects of their account.
+/// </para>
 /// </summary>
 public sealed class TaskBoardService
 {
@@ -26,6 +31,9 @@ public sealed class TaskBoardService
 
     /// <summary>The page of the connection.</summary>
     public const string Page = "/Settings/Connections/MatDo";
+
+    /// <summary>Somebody else's sign-in waits.</summary>
+    internal const string SomebodyConnectsCode = "sign_in_running";
 
     /// <summary>The longest name of a device MatDo keeps.</summary>
     private const int DeviceLength = 120;
@@ -37,11 +45,15 @@ public sealed class TaskBoardService
     private readonly TaskSignIns _signIns;
     private readonly ITaskBoard _board;
     private readonly ConnectionChecks _checks;
+    private readonly IAccounts _accounts;
     private readonly IAuditLog _audit;
+
+    /// <summary>What MatDo listed in this scope: one request never waits twice for the list.</summary>
+    private (long KeyRevision, IReadOnlyList<TaskBoardProjectDto> Projects)? _listed;
 
     // the context is internal, so the constructor is too: the kernel registers a factory
     internal TaskBoardService(
-        IBizHost host, KernelDbContext db, TaskStore store, TaskSync sync, TaskSignIns signIns, ITaskBoard board, ConnectionChecks checks, IAuditLog audit)
+        IBizHost host, KernelDbContext db, TaskStore store, TaskSync sync, TaskSignIns signIns, ITaskBoard board, ConnectionChecks checks, IAccounts accounts, IAuditLog audit)
     {
         _host = host;
         _db = db;
@@ -50,6 +62,7 @@ public sealed class TaskBoardService
         _signIns = signIns;
         _board = board;
         _checks = checks;
+        _accounts = accounts;
         _audit = audit;
     }
 
@@ -62,6 +75,11 @@ public sealed class TaskBoardService
         var waiting = _signIns.Of(companyId);
         if (waiting is { End: null })
         {
+            if (waiting.Actor.PersonId != _host.Actor.PersonId)
+            {
+                return new TaskBoardStatusDto(TaskBoardState.Pending, waiting.Address) { StartedBy = await NameAsync(waiting.Actor.PersonId, ct) };
+            }
+
             return new TaskBoardStatusDto(TaskBoardState.Pending, waiting.Address)
             {
                 Code = waiting.SignIn.UserCode,
@@ -85,9 +103,11 @@ public sealed class TaskBoardService
             Waiting = g.Count(l => l.Status == TaskLinkStatus.Pending),
             Failed = g.Count(l => l.Status == TaskLinkStatus.Failed),
         }).FirstOrDefaultAsync(ct);
-        var trouble = await links.Where(l => l.Error != null).OrderByDescending(l => l.UpdateDate).Select(l => new { l.Error, l.ErrorDetail }).FirstOrDefaultAsync(ct);
+        var trouble = !binding.Push ? null : await links.Where(l => l.Error != null).OrderByDescending(l => l.UpdateDate).Select(l => new { l.Error, l.ErrorDetail }).FirstOrDefaultAsync(ct);
         var check = await _checks.LastAsync(ConnectionId, ct);
         var state = binding.IsRefused || !isHere ? TaskBoardState.Reconnect : TaskBoardState.Connected;
+        var isMine = binding.Person == _host.Actor.PersonId;
+        var connectedBy = await NameAsync(binding.Person, ct);
         return new TaskBoardStatusDto(state, binding.Target.Address)
         {
             DeviceName = binding.Device,
@@ -95,25 +115,39 @@ public sealed class TaskBoardService
             Project = binding.ProjectId is null ? null : binding.Project,
             Team = binding.Team,
             NeedsProject = state == TaskBoardState.Connected && binding.ProjectProblem is not null,
+            ConnectedBy = connectedBy,
+            IsMine = isMine,
             Push = binding.Push,
             Open = counts?.Open ?? 0,
             Waiting = counts?.Waiting ?? 0,
             Failed = counts?.Failed ?? 0,
             PausedUntil = binding.PausedUntil,
             LastCheck = check,
-            Problem = ended ?? (binding.IsRefused ? Text.T(TaskBoardException.KeyOf(TaskBoardProblem.Unauthorized))
+
+            // a sign-in that ended without a key says nothing about a connection that works
+            Problem = (state == TaskBoardState.Connected ? null : ended) ?? (binding.IsRefused ? Text.T(TaskBoardException.KeyOf(TaskBoardProblem.Unauthorized))
                 : !isHere ? Text.T("tasks.Problem.PersonGone")
-                : binding.ProjectProblem is { } project ? Text.T(project == TaskSettings.ProjectTaken ? "tasks.Problem.ProjectTaken" : "tasks.Problem.ProjectGone", binding.Project)
+                : binding.ProjectProblem is { } project ? ProjectProblem(project, binding.Project, isMine ? null : connectedBy)
                 : check?.MessageKey is { } message ? Text.T(message)
                 : trouble is not null ? Text.T(trouble.Error!, trouble.ErrorDetail ?? string.Empty) : null),
         };
     }
 
+    private static string ProjectProblem(string problem, string project, string? other) => (problem == TaskSettings.ProjectTaken, other) switch
+    {
+        (true, null) => Text.T("tasks.Problem.ProjectTaken", project),
+        (true, _) => Text.T("tasks.Problem.ProjectTaken.Other", project, other),
+        (false, null) => Text.T("tasks.Problem.ProjectGone", project),
+        _ => Text.T("tasks.Problem.ProjectGone.Other", project, other),
+    };
+
     /// <summary>
     /// "Verbinden" and "Neu verbinden": asks MatDo for a code and waits in the background until somebody confirms it there. While the company is connected the stored address
     /// counts, not <paramref name="address"/>: another MatDo needs "Trennen" first.
     /// </summary>
-    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>; at the field <see cref="TaskSettings.Address"/>: <c>invalid</c> or what MatDo said.</exception>
+    /// <exception cref="BizException">
+    /// <c>no_company</c>, <c>forbidden</c>, <c>sign_in_running</c> (somebody else's code waits); at the field <see cref="TaskSettings.Address"/>: <c>invalid</c> or what MatDo said.
+    /// </exception>
     public async Task StartConnectAsync(string? address, CancellationToken ct = default)
     {
         var companyId = Demand();
@@ -123,11 +157,16 @@ public sealed class TaskBoardService
             throw new BizException(BizActor.ForbiddenCode, "kernel.Error.Forbidden");
         }
 
+        await DemandNobodyConnectsAsync(companyId, ct);
         var server = (await _store.BindingAsync(ct))?.Target.Address ?? AiSettings.AddressOf(address)
             ?? throw new BizException("invalid", "tasks.Error.Address") { Field = TaskSettings.Address };
         try
         {
-            await _signIns.StartAsync(_host.Actor, companyId, server, await DeviceAsync(companyId, ct), ct);
+            if (!await _signIns.StartAsync(_host.Actor, companyId, server, await DeviceAsync(companyId, ct), ct))
+            {
+                // both pressed at the same moment
+                await DemandNobodyConnectsAsync(companyId, ct);
+            }
         }
         catch (TaskBoardException ex)
         {
@@ -148,11 +187,12 @@ public sealed class TaskBoardService
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>.</exception>
     public void CancelConnect() => _signIns.Forget(Demand());
 
-    /// <summary>
-    /// Keeps the key of a confirmed sign-in together with its address, in one save. Not cancelled by anybody: MatDo gives the key out once. What comes after it (the account,
-    /// the project, the points) may fail, the worker catches up on it.
-    /// </summary>
-    internal async Task FinishAsync(string address, string device, string token)
+    /// <summary>Whether the one who started a sign-in may still connect: rights, membership and account as they are now, not as they were when it began.</summary>
+    internal async Task<bool> MayStillConnectAsync() =>
+        _host.Actor.PersonId is { } person && await _sync.SeerAsync(person, CancellationToken.None) is { } seer && (seer.IsAdmin || seer.Rights.Contains(KernelRights.ConnectionsManage));
+
+    /// <summary>Keeps the key of a confirmed sign-in together with its address, in one save. Not cancelled by anybody: MatDo gives the key out once.</summary>
+    internal async Task KeepKeyAsync(string address, string device, string token)
     {
         Demand();
         await _store.WriteAsync(
@@ -168,6 +208,11 @@ public sealed class TaskBoardService
                 [TaskSettings.PausedUntil] = null,
             },
             onlyFor: null, CancellationToken.None);
+    }
+
+    /// <summary>What comes after the key: the entry in the audit log, the account, the project, the points. It may fail, the worker catches up on it.</summary>
+    internal async Task SettleAsync()
+    {
         await NoteAsync(CancellationToken.None, TaskSettings.Address, TaskSettings.Key);
         await _checks.ClearAsync(ConnectionId, CancellationToken.None);
         await CheckAsync(CancellationToken.None);
@@ -177,7 +222,7 @@ public sealed class TaskBoardService
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>.</exception>
     public async Task<string?> CheckAsync(CancellationToken ct = default)
     {
-        Demand();
+        var companyId = Demand();
         if (await _store.BindingAsync(ct) is not { } binding)
         {
             return "tasks.Problem.NotConnected";
@@ -189,6 +234,9 @@ public sealed class TaskBoardService
             await _sync.PrepareAsync(check: true, ct);
             await _sync.WakeAsync(ct);
             await _sync.PlanAsync(null, retry: true, ct);
+
+            // else its sentence would come back once the key is refused, in place of the true reason
+            _signIns.ForgetEnded(companyId);
         }
         catch (TaskBoardException ex)
         {
@@ -224,32 +272,43 @@ public sealed class TaskBoardService
         await _checks.ClearAsync(ConnectionId, ct);
     }
 
-    /// <summary>The projects of MatDo the tasks can go to; asks MatDo.</summary>
-    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, or what MatDo said.</exception>
-    public Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(CancellationToken ct = default)
+    /// <summary>The projects of MatDo the tasks can go to, for a page that is drawn: asks MatDo, but not for long. Only for the one who connected.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, <c>not_connected</c>, or what MatDo said.</exception>
+    public async Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(CancellationToken ct = default)
     {
-        Demand();
-        return WithAsync((binding, stop) => _board.ProjectsAsync(binding.Target, stop), ct);
+        await DemandMineAsync(ct);
+        return await ListAsync(isDrawing: true, ct);
     }
 
-    /// <summary>Takes a project of MatDo; the open tasks move there.</summary>
-    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, <c>not_found</c> at the field <see cref="TaskSettings.ProjectId"/>, or what MatDo said.</exception>
+    private async Task<IReadOnlyList<TaskBoardProjectDto>> ListAsync(bool isDrawing, CancellationToken ct)
+    {
+        if (_listed is { } known && (await _store.BindingAsync(ct))?.KeyRevision == known.KeyRevision)
+        {
+            return known.Projects;
+        }
+
+        var (revision, projects) = await WithAsync(async (binding, stop) => (binding.KeyRevision, await _board.ProjectsAsync(binding.Target, isDrawing, stop)), ct);
+        _listed = (revision, projects);
+        return projects;
+    }
+
+    /// <summary>Takes a project of MatDo; the open tasks move there. Only for the one who connected: whoever is in its team reads what they see.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, <c>not_connected</c>, <c>not_found</c> at the field <see cref="TaskSettings.ProjectId"/>, or what MatDo said.</exception>
     public async Task SetProjectAsync(string? projectId, CancellationToken ct = default)
     {
-        Demand();
-        var chosen = await WithAsync(
-            async (binding, stop) => (await _board.ProjectsAsync(binding.Target, stop)).FirstOrDefault(p => p.Id == projectId), ct)
+        await DemandMineAsync(ct);
+        var chosen = (await ListAsync(isDrawing: false, ct)).FirstOrDefault(p => p.Id == projectId)
             ?? throw new BizException("not_found", "tasks.Error.Project") { Field = TaskSettings.ProjectId };
         await KeepProjectAsync(chosen, ct);
     }
 
-    /// <summary>Makes a project of this name in MatDo and takes it.</summary>
+    /// <summary>Makes a project of this name in MatDo and takes it. Only for the one who connected.</summary>
     /// <exception cref="BizException">
     /// <c>no_company</c>, <c>forbidden</c>; at the field <see cref="TaskSettings.Project"/>: <c>required</c>, <c>too_long</c>, <c>taken</c>; or what MatDo said.
     /// </exception>
     public async Task CreateProjectAsync(string? name, CancellationToken ct = default)
     {
-        Demand();
+        await DemandMineAsync(ct);
         var wanted = TaskWords.Clean(name, TaskSettings.NameLength + 1) ?? throw new BizException("required", "tasks.Error.ProjectName") { Field = TaskSettings.Project };
         if (SettingRules.Validate(TaskSettings.All, new Dictionary<string, string?>(StringComparer.Ordinal) { [TaskSettings.Project] = wanted }, companyLevel: true).FirstOrDefault() is { Value: { } error })
         {
@@ -307,7 +366,14 @@ public sealed class TaskBoardService
         var binding = await _store.BindingAsync(ct) ?? throw new BizException("not_connected", "tasks.Problem.NotConnected");
         try
         {
-            return await ask(binding, ct);
+            var answer = await ask(binding, ct);
+            if ((await _checks.LastAsync(ConnectionId, ct))?.MessageKey is not null)
+            {
+                // MatDo has just answered: what the last check found is over
+                await _checks.SaveAsync(ConnectionId, nameof(ConnectionState.Connected), ct: ct);
+            }
+
+            return answer;
         }
         catch (TaskBoardException ex)
         {
@@ -328,6 +394,28 @@ public sealed class TaskBoardService
 
     private Task NoteAsync(CancellationToken ct, params string[] names) => _audit.WriteAsync(
         SettingsService.ChangedAction, summary: $"{KernelManifest.ModuleId} ({SettingsService.LevelName(SettingScope.Company)}): {string.Join(", ", names)}", ct: ct);
+
+    private async Task<string> NameAsync(long? personId, CancellationToken ct) =>
+        (personId is { } id ? (await _accounts.FindAsync([id], ct)).FirstOrDefault()?.Name : null) is { Length: > 0 } name ? name : Text.T("tasks.Somebody");
+
+    private async Task DemandNobodyConnectsAsync(long companyId, CancellationToken ct)
+    {
+        if (_signIns.Of(companyId) is { End: null } waiting && waiting.Actor.PersonId != _host.Actor.PersonId)
+        {
+            throw new BizException(SomebodyConnectsCode, "tasks.SomebodyConnects", await NameAsync(waiting.Actor.PersonId, ct));
+        }
+    }
+
+    /// <summary>The projects are those of the account of one person, and what goes there is what this person sees: nobody else lists or chooses them.</summary>
+    private async Task DemandMineAsync(CancellationToken ct)
+    {
+        Demand();
+        var binding = await _store.BindingAsync(ct) ?? throw new BizException("not_connected", "tasks.Problem.NotConnected");
+        if (binding.Person != _host.Actor.PersonId)
+        {
+            throw new BizException(BizActor.ForbiddenCode, "tasks.Error.NotYours", await NameAsync(binding.Person, ct));
+        }
+    }
 
     private long Demand()
     {

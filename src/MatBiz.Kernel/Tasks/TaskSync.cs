@@ -1,9 +1,11 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Tasks;
 using MatBiz.Contracts.Todos;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -28,13 +30,19 @@ namespace MatBiz.Kernel.Tasks;
 /// </summary>
 internal sealed class TaskSync(
     IBizHost host, KernelDbContext db, TaskStore store, ITaskBoard board, TaskTurns turns, TodoService todos, IModules modules, IAccounts accounts, IPeopleReader people,
-    IRightsResolver rights, IKernelSettings settings, ILogger<TaskSync> logger)
+    IRightsResolver rights, IKernelSettings settings, ConnectionChecks checks, ILogger<TaskSync> logger)
 {
     /// <summary>The most points a pass sends per company: MatDo takes 600 calls a minute.</summary>
     public const int BatchSize = 100;
 
     /// <summary>How often all points are looked through: for what no event tells (a severity, a right, the public address).</summary>
     public static readonly TimeSpan PlanEvery = TimeSpan.FromHours(1);
+
+    /// <summary>How long a pass sends for one company: a MatDo that is slow but answers holds up nobody else for long, the rest goes with the next pass.</summary>
+    internal static readonly TimeSpan Budget = TimeSpan.FromMinutes(2);
+
+    /// <summary>How far the clocks of MatBiz and MatDo may differ when a tick is looked up.</summary>
+    internal static readonly TimeSpan ClockDrift = TimeSpan.FromMinutes(5);
 
     /// <summary>How long a row belongs to the one who sends it: longer than its calls can take.</summary>
     internal static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
@@ -46,10 +54,13 @@ internal sealed class TaskSync(
     // ------------------------------------------------------------------------------------------------------------- setting up
 
     /// <summary>The rights of the person who connected; null when they do not work here any more: then nobody can say what may go out.</summary>
-    public async Task<TaskSeer?> SeerAsync(TaskBinding binding, CancellationToken ct)
+    public Task<TaskSeer?> SeerAsync(TaskBinding binding, CancellationToken ct) => SeerAsync(binding.Person, ct);
+
+    /// <summary>The rights a person has in the company at this moment; null when they do not work here.</summary>
+    public async Task<TaskSeer?> SeerAsync(long personId, CancellationToken ct)
     {
-        if ((await accounts.FindAsync([binding.Person], ct)).FirstOrDefault() is not { IsActive: true } person
-            || (!person.IsAdmin && (await people.FindAsync([binding.Person], ct)).Count == 0))
+        if ((await accounts.FindAsync([personId], ct)).FirstOrDefault() is not { IsActive: true } person
+            || (!person.IsAdmin && (await people.FindAsync([personId], ct)).Count == 0))
         {
             return null;
         }
@@ -80,6 +91,9 @@ internal sealed class TaskSync(
                 }
 
                 binding = known;
+
+                // what happened while nothing could go out told nobody: the points are looked through again
+                turns.PlanSoon(host.Actor.CompanyId ?? 0);
             }
 
             if (binding.OwnerNow != binding.Owner)
@@ -95,19 +109,20 @@ internal sealed class TaskSync(
             if (await SameAsync(binding, ct) is { ProjectId: null, ProjectProblem: null } without)
             {
                 var id = await board.EnsureProjectAsync(without.Target, without.Project, ct);
-                await store.WriteAsync(Values((TaskSettings.ProjectId, id), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, id is null ? TaskSettings.ProjectTaken : null)), without, ct);
+                await store.WriteAsync(Values((TaskSettings.ProjectId, id), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, id is null ? TaskSettings.ProjectTaken : null)), without, ct, sameProject: true);
                 turns.PlanSoon(host.Actor.CompanyId ?? 0);
             }
 
             return await store.BindingAsync(ct);
         }, ct);
 
-    /// <summary>What waits or was refused is tried at the next pass. A row on its way keeps its lease, so nobody sends it twice.</summary>
+    /// <summary>What waits or was refused is tried at the next pass, and what went wrong with it before is over. A row on its way keeps its lease, so nobody sends it twice.</summary>
     public async Task WakeAsync(CancellationToken ct)
     {
         var now = Now;
         await db.Set<TaskLink>().Where(l => (l.Status == TaskLinkStatus.Pending || l.Status == TaskLinkStatus.Failed) && (l.LeaseUntil == null || l.LeaseUntil <= now)).ExecuteUpdateAsync(
             set => set.SetProperty(l => l.Status, TaskLinkStatus.Pending).SetProperty(l => l.Attempts, 0).SetProperty(l => l.NextAttempt, now)
+                .SetProperty(l => l.Error, (string?)null).SetProperty(l => l.ErrorDetail, (string?)null)
                 .SetProperty(l => l.UpdateDate, now).SetProperty(l => l.Revision, l => l.Revision + 1),
             ct);
         turns.PlanSoon(host.Actor.CompanyId ?? 0);
@@ -235,10 +250,11 @@ internal sealed class TaskSync(
 
     /// <summary>
     /// Sends what is due, at most <paramref name="max"/> points; how many it tried. The first call MatDo does not answer ends the pass; the points wait with growing pauses, a
-    /// refused key and too many calls stop all of them.
+    /// refused key and too many calls stop all of them. After <see cref="Budget"/> it takes no further point. A check that failed is made again first: MatDo may be back.
     /// </summary>
     public async Task<int> RunDueAsync(int max, CancellationToken ct)
     {
+        var start = host.Clock.GetTimestamp();
         if (await UsableAsync(ct) is not { } binding || await SeerAsync(binding, ct) is null)
         {
             return 0;
@@ -246,9 +262,20 @@ internal sealed class TaskSync(
 
         try
         {
-            if (!binding.IsReady && await PrepareAsync(check: false, ct) is not { IsReady: true })
+            var failed = (await checks.LastAsync(TaskBoardService.ConnectionId, ct))?.MessageKey is not null;
+            if (failed || !binding.IsReady)
             {
-                return 0;
+                var now = await PrepareAsync(check: failed, ct);
+                if (failed && now?.KeyRevision == binding.KeyRevision)
+                {
+                    await checks.SaveAsync(TaskBoardService.ConnectionId, nameof(ConnectionState.Connected), ct: ct);
+                    db.ChangeTracker.Clear();
+                }
+
+                if (now is not { IsReady: true })
+                {
+                    return 0;
+                }
             }
         }
         catch (TaskBoardException ex)
@@ -262,13 +289,19 @@ internal sealed class TaskSync(
             await PlanAsync(null, retry: false, ct);
         }
 
-        var now = Now;
+        var due = Now;
         var ids = await db.Set<TaskLink>().AsNoTracking()
-            .Where(l => l.Status == TaskLinkStatus.Pending && l.NextAttempt <= now && (l.LeaseUntil == null || l.LeaseUntil <= now))
+            .Where(l => l.Status == TaskLinkStatus.Pending && l.NextAttempt <= due && (l.LeaseUntil == null || l.LeaseUntil <= due))
             .OrderBy(l => l.NextAttempt).ThenBy(l => l.Id).Select(l => l.Id).Take(max).ToListAsync(ct);
         var tried = 0;
         foreach (var id in ids)
         {
+            // before a row is taken, never in the middle of one
+            if (host.Clock.GetElapsedTime(start) >= Budget)
+            {
+                break;
+            }
+
             if (await ClaimAsync(id, ct) is not { } link)
             {
                 continue;
@@ -350,6 +383,8 @@ internal sealed class TaskSync(
     {
         // noted before the call: after a crash or a lost answer the same id is asked for again, and MatDo answers the same task
         var first = !link.MayExist;
+        var earlier = link.SentLink;
+        var isElsewhere = link.SentProjectId is { } project && project != wish.ProjectId;
         link.Send(wish);
         link.MayExist = true;
         await db.SaveChangesAsync(ct);
@@ -360,9 +395,9 @@ internal sealed class TaskSync(
         }
         catch (TaskBoardException ex) when (ex.Problem == TaskBoardProblem.NotThere)
         {
-            // MatDo had it and a person deleted it: just now, or long ago for another occasion
+            // MatDo had it and a person deleted it: just now, or long ago for another occasion. One that went with an earlier project comes back in the one chosen since
             link.Forget();
-            link.Status = first ? TaskLinkStatus.Pending : TaskLinkStatus.Gone;
+            link.Status = first || isElsewhere ? TaskLinkStatus.Pending : TaskLinkStatus.Gone;
             link.NextAttempt = Now;
             return;
         }
@@ -373,25 +408,45 @@ internal sealed class TaskSync(
         }
 
         (link.RemoteTaskId, link.IsDoneThere) = (answer.Id, false);
-        if (!answer.IsNew)
+        if (answer.IsNew)
         {
-            // an earlier call made it: what it says may be old
-            await db.SaveChangesAsync(ct);
-            await ShowAsync(target, answer.Id, TaskChange.All(wish), ct);
+            return;
         }
+
+        // an earlier call made it: what it says may be old, so nothing counts as sent before it was shown
+        (link.IsDoneThere, link.SentTitle, link.SentLink) = (answer.IsCompleted, null, earlier);
+        await db.SaveChangesAsync(ct);
+        await ShowAsync(target, answer.Id, WithNotes(TaskChange.All(wish), answer, earlier), ct);
+        link.Send(wish);
+        link.IsDoneThere = false;
     }
 
     private async Task UpdateAsync(TaskLink link, TaskTarget target, TaskPush wish, CancellationToken ct)
     {
-        await board.UpdateTaskAsync(target, link.RemoteTaskId!, link.Changes(wish), ct);
+        var change = await WithNotesAsync(target, link, wish, ct);
+        if (change.Any)
+        {
+            await board.UpdateTaskAsync(target, link.RemoteTaskId!, change, ct);
+        }
+
         link.Send(wish);
+    }
+
+    /// <summary>What changes about a task that is there. A new link goes into the text as it is now: people write into it.</summary>
+    private async Task<TaskChange> WithNotesAsync(TaskTarget target, TaskLink link, TaskPush wish, CancellationToken ct) =>
+        link.Changes(wish) is { Link: true } change ? WithNotes(change, await board.ReadTaskAsync(target, link.RemoteTaskId!, ct), link.SentLink) : link.Changes(wish);
+
+    private static TaskChange WithNotes(TaskChange change, TaskAnswer there, string? earlier)
+    {
+        var text = TaskNotes.With(there.Description, earlier, change.Task.Link);
+        return text == there.Description ? change with { Link = false } : change with { Description = text };
     }
 
     private async Task ReopenAsync(TaskLink link, TaskTarget target, TaskPush wish, CancellationToken ct)
     {
         try
         {
-            await ShowAsync(target, link.RemoteTaskId!, link.Changes(wish) with { Title = true }, ct);
+            await ShowAsync(target, link.RemoteTaskId!, await WithNotesAsync(target, link, wish, ct) with { Title = true }, ct);
         }
         catch (TaskBoardException ex) when (ex.Problem == TaskBoardProblem.NotThere)
         {
@@ -402,7 +457,7 @@ internal sealed class TaskSync(
         }
 
         link.Send(wish);
-        link.IsDoneThere = false;
+        (link.IsDoneThere, link.CompleteTriedAt) = (false, null);
     }
 
     /// <summary>Changes a task and opens it when it is ticked off. Only then: on an open repeating task "reopen" takes back a tick.</summary>
@@ -426,7 +481,7 @@ internal sealed class TaskSync(
                 await db.SaveChangesAsync(ct);
             }
 
-            await (delete ? board.DeleteTaskAsync(target, link.RemoteTaskId, ct) : board.CompleteTaskAsync(target, link.RemoteTaskId, ct));
+            await (delete ? board.DeleteTaskAsync(target, link.RemoteTaskId, ct) : TickAsync(link, target, ct));
         }
         catch (TaskBoardException ex) when (ex.Problem == TaskBoardProblem.NotThere || (link.RemoteTaskId is null && IsProject(ex)))
         {
@@ -439,7 +494,33 @@ internal sealed class TaskSync(
         }
         else
         {
-            link.IsDoneThere = true;
+            (link.IsDoneThere, link.CompleteTriedAt) = (true, null);
+        }
+    }
+
+    /// <summary>Ticks the task off, once: MatDo moves a repeating one to its next date with every tick, so one whose answer was lost is looked up there first.</summary>
+    private async Task TickAsync(TaskLink link, TaskTarget target, CancellationToken ct)
+    {
+        if (link.CompleteTriedAt is { } tried)
+        {
+            var there = await board.ReadTaskAsync(target, link.RemoteTaskId!, ct);
+            if (there.IsCompleted || there.LastTick?.UtcDateTime >= tried - ClockDrift)
+            {
+                return;
+            }
+        }
+
+        // noted before the call: the process may end while it is on the way
+        link.CompleteTriedAt = Now;
+        await db.SaveChangesAsync(ct);
+        try
+        {
+            await board.CompleteTaskAsync(target, link.RemoteTaskId!, ct);
+        }
+        catch (TaskBoardException ex) when (!ex.MayHaveArrived)
+        {
+            link.CompleteTriedAt = null;
+            throw;
         }
     }
 
@@ -460,6 +541,7 @@ internal sealed class TaskSync(
                     return true;
                 }
 
+                Again(link);
                 await LoseProjectAsync(binding, ct);
                 return false;
             }
@@ -471,6 +553,7 @@ internal sealed class TaskSync(
 
         if (IsProject(ex))
         {
+            Again(link);
             await LoseProjectAsync(binding, ct);
             return false;
         }
@@ -512,22 +595,27 @@ internal sealed class TaskSync(
     }
 
     /// <summary>
-    /// The project is gone and its tasks with it: somebody chooses another one, then the open points get new tasks there. What a person had deleted alone before stays deleted.
+    /// The project is gone: somebody chooses another one. Its tasks may live on, a person may have moved them before; so every row keeps which one is its own, and what became of
+    /// it shows when it is moved to the new project (there: it moves; not there: <see cref="TroubleAsync"/>, a new one). What a person had deleted alone before stays deleted.
     /// </summary>
     private async Task LoseProjectAsync(TaskBinding binding, CancellationToken ct)
     {
-        await store.WriteAsync(Values((TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, TaskSettings.ProjectGone)), binding, ct);
-        var lost = binding.ProjectId;
-        var links = await db.Set<TaskLink>().Where(l => l.SentProjectId == lost && !l.IsDoneThere && l.Status != TaskLinkStatus.Gone).ToListAsync(ct);
+        await store.WriteAsync(Values((TaskSettings.ProjectId, null), (TaskSettings.Team, null), (TaskSettings.ProjectProblem, TaskSettings.ProjectGone)), binding, ct, sameProject: true);
+        var (lost, now) = (binding.ProjectId, Now);
+        var links = await db.Set<TaskLink>()
+            .Where(l => l.SentProjectId == lost && !l.IsDoneThere && l.Status != TaskLinkStatus.Gone && (l.LeaseUntil == null || l.LeaseUntil <= now)).ToListAsync(ct);
         foreach (var link in links)
         {
-            link.Forget();
-            (link.Status, link.PendingAction, link.Attempts, link.NextAttempt, link.LeaseUntil, link.Error, link.ErrorDetail) = (TaskLinkStatus.Pending, TaskAction.Create, 0, Now, null, null, null);
+            Again(link);
         }
 
         await db.SaveChangesAsync(ct);
         turns.PlanSoon(host.Actor.CompanyId ?? 0);
     }
+
+    /// <summary>The row waits for the next pass as if nothing had been tried; which task it has stays.</summary>
+    private void Again(TaskLink link) =>
+        (link.Status, link.Attempts, link.NextAttempt, link.LeaseUntil, link.Error, link.ErrorDetail) = (TaskLinkStatus.Pending, 0, Now, null, null, null);
 
     private static bool IsProject(TaskBoardException ex) => ex is { Problem: TaskBoardProblem.Refused, Wrong: "projectId" };
 

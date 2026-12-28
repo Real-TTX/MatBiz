@@ -14,7 +14,7 @@ namespace MatBiz.Web.Pages.Settings.Connections;
 /// <summary>
 /// The page "MatDo" (<c>/Settings/Connections/MatDo</c>, C-08): an address, then a code that is confirmed in MatDo; afterwards the account, the project, the switch, checking and
 /// ending. It belongs to the company, so the right <see cref="KernelRights.ConnectionsManage"/> is enough. Opening it asks nobody outside, except for the list of the
-/// projects while somebody has to choose one.
+/// projects while the one who connected chooses one, and then not for long.
 /// </summary>
 [RequireRight(KernelRights.ConnectionsManage)]
 public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSettings settings) : SettingsPageModel(host)
@@ -49,6 +49,12 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
     /// <summary>Whether MatBiz knows its own address: without it a task has no way back.</summary>
     public bool HasLinks => KernelSettings.PublicUrlOf(settings) is not null;
 
+    /// <summary>Whether the reader may enter that address.</summary>
+    public bool IsAdmin => Host.Actor.IsAdmin;
+
+    /// <summary>What <c>cloud-link.js</c> compares: the code, for everybody else who signs in. Never null, else the page would open anew again and again.</summary>
+    public string Mark => MarkOf(Status);
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (Refuse(KernelRights.ConnectionsManage) is { } refused)
@@ -56,7 +62,7 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
             return refused;
         }
 
-        await LoadAsync(ct);
+        await LoadAsync(asks: true, ct);
         return Page();
     }
 
@@ -69,7 +75,7 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
         }
 
         var status = await tasks.StatusAsync(ct);
-        return new JsonResult(new { state = status.State.ToString(), code = status.Code });
+        return new JsonResult(new { state = status.State.ToString(), code = MarkOf(status) });
     }
 
     /// <summary>"Verbinden" and "Neu verbinden".</summary>
@@ -118,10 +124,25 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
     }
 
     /// <summary>The switch for the tasks.</summary>
-    public Task<IActionResult> OnPostPushAsync(CancellationToken ct) => DoAsync(() => tasks.SetPushAsync(Push, ct), Push ? "tasks.PushOn" : "tasks.PushOff", ct);
+    public Task<IActionResult> OnPostPushAsync(CancellationToken ct) => DoAsync(
+        async () =>
+        {
+            await tasks.SetPushAsync(Push, ct);
+            if (!Push)
+            {
+                Flash(Text.T("tasks.PushOff"));
+            }
+            else if (await tasks.StatusAsync(ct) is { State: TaskBoardState.Connected, NeedsProject: false })
+            {
+                // the wish is kept either way; that something goes out is only said when it does
+                Flash(Text.T("tasks.PushOn"));
+            }
+        }, null, ct);
 
     /// <summary>"Trennen", after the question.</summary>
     public Task<IActionResult> OnPostDisconnectAsync(CancellationToken ct) => DoAsync(() => tasks.DisconnectAsync(ct), "tasks.Disconnected", ct);
+
+    private static string MarkOf(TaskBoardStatusDto status) => status.Code ?? status.StartedBy ?? string.Empty;
 
     private async Task<IActionResult> DoAsync(Func<Task> work, string? done, CancellationToken ct)
     {
@@ -137,8 +158,17 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
         catch (BizException ex)
         {
             var (server, project, name) = (Server, ProjectId, ProjectName);
-            await LoadAsync(ct);
+
+            // MatDo has just not answered: the page does not wait for it a second time
+            await LoadAsync(asks: Choose && ex is not TaskBoardException, ct);
             (Server, ProjectId, ProjectName) = (server ?? Server, project ?? ProjectId, name ?? ProjectName);
+
+            var words = Text.T(ex.TextKey, [.. ex.Args]);
+            if (words == Status.Problem || Status.StartedBy is not null)
+            {
+                // the page says it already
+                return Page();
+            }
 
             // the field is on the page only while there is no connection; "Neu verbinden" has none, its problem stands above
             AddError(ex.Field switch
@@ -147,7 +177,7 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
                 TaskSettings.ProjectId when Projects is not null => nameof(ProjectId),
                 TaskSettings.Project when Projects is not null => nameof(ProjectName),
                 _ => null,
-            }, Text.T(ex.TextKey, [.. ex.Args]));
+            }, words);
             return Page();
         }
 
@@ -159,11 +189,12 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
         return Redirect(TaskBoardService.Page);
     }
 
-    private async Task LoadAsync(CancellationToken ct)
+    /// <summary>Reads the state and, with <paramref name="asks"/>, the projects of MatDo while there is one to choose.</summary>
+    private async Task LoadAsync(bool asks, CancellationToken ct)
     {
         Status = await tasks.StatusAsync(ct);
         (Server, Push) = (Status.Address, Status.Push);
-        if (Status.State != TaskBoardState.Connected || !(Status.NeedsProject || Choose))
+        if (!asks || !Status.IsMine || Status.State != TaskBoardState.Connected || !(Status.NeedsProject || Choose))
         {
             return;
         }
@@ -181,7 +212,13 @@ public sealed class MatDoModel(IBizHost host, TaskBoardService tasks, IKernelSet
         }
         catch (BizException ex)
         {
-            AddError(null, Text.T(ex.TextKey, [.. ex.Args]));
+            // MatDo may have refused the key just now: then the state is another one and says so itself
+            Status = await tasks.StatusAsync(ct);
+            Push = Status.Push;
+            if (Status.State == TaskBoardState.Connected)
+            {
+                AddError(null, Text.T(ex.TextKey, [.. ex.Args]));
+            }
         }
     }
 }

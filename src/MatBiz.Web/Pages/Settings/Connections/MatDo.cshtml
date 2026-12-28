@@ -43,11 +43,34 @@
 }
 @if (known && !Model.HasLinks)
 {
-    <div class="mat-alert mat-alert--info" id="tasks-no-links">@UiHtml.Icon("info")<div class="mat-alert__body">@L["tasks.NoLinks"]</div></div>
+    <div class="mat-alert mat-alert--info" id="tasks-no-links">
+        @UiHtml.Icon("info")
+        <div class="mat-alert__body">
+            <p>@(Model.IsAdmin ? L["tasks.NoLinks"] : L["tasks.NoLinks.Ask"])</p>
+            @if (Model.IsAdmin)
+            {
+                <a class="mat-btn mat-btn--primary mat-btn--sm" href="/Settings/General?level=global" id="tasks-links-open">@UiHtml.Icon("settings")<span>@L["tasks.NoLinks.Open"]</span></a>
+            }
+        </div>
+    </div>
 }
-@if (s.State == TaskBoardState.Pending)
+@if (s.State == TaskBoardState.Pending && s.StartedBy is { } starter)
 {
-    <form class="mat-form" method="post" id="tasks-pending" data-cloud-link="@(TaskBoardService.Page)?handler=State" data-cloud-code="@s.Code">
+    <form class="mat-form" method="post" id="tasks-other" data-cloud-link="@(TaskBoardService.Page)?handler=State" data-cloud-code="@Model.Mark">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Connection"]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <p id="tasks-starter">@L["tasks.SomebodyConnects", starter]</p>
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Cancel" id="tasks-cancel">@L["connections.MatCloud.Cancel"]</button>
+        </div>
+    </form>
+}
+else if (s.State == TaskBoardState.Pending)
+{
+    <form class="mat-form" method="post" id="tasks-pending" data-cloud-link="@(TaskBoardService.Page)?handler=State" data-cloud-code="@Model.Mark">
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["tasks.Pending"]</h2></div>
             <div class="mat-card__body mat-stack">
@@ -96,6 +119,11 @@ else if (known)
                     <dt>@L["tasks.Account"]</dt>
                     <dd id="tasks-account">@account</dd>
                 }
+                @if (s.ConnectedBy is { } by)
+                {
+                    <dt>@L["tasks.ConnectedBy"]</dt>
+                    <dd id="tasks-by">@by</dd>
+                }
                 <dt>@L["tasks.Field.Address"]</dt>
                 <dd>@s.Address</dd>
                 <dt>@L["tasks.Device"]</dt>
@@ -123,7 +151,7 @@ else if (known)
                     <dd>@UiDates.Stamp(check.At.UtcDateTime)</dd>
                 }
             </dl>
-            @if (!lost && Model.Projects is null)
+            @if (!lost && s.IsMine && Model.Projects is null)
             {
                 <div class="mat-btn-row">
                     <a class="mat-btn mat-btn--secondary" href="@(TaskBoardService.Page)?project=true" id="tasks-other-project">@L["tasks.Project.Other"]</a>

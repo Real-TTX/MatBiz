@@ -53,16 +53,18 @@ internal sealed class TaskStore(IBizHost host, KernelDbContext db, SettingsStore
 
     /// <summary>
     /// Writes <paramref name="values"/> (null: no value; the key in plain text, it is encrypted here). With <paramref name="onlyFor"/> nothing is written once another key
-    /// is connected, or none: what the old one answered says nothing about it.
+    /// is connected, or none: what the old one answered says nothing about it. With <paramref name="sameProject"/> also not once somebody chose another project.
     /// </summary>
     /// <returns>Whether it was written.</returns>
-    public async Task<bool> WriteAsync(IReadOnlyDictionary<string, string?> values, TaskBinding? onlyFor, CancellationToken ct)
+    public async Task<bool> WriteAsync(IReadOnlyDictionary<string, string?> values, TaskBinding? onlyFor, CancellationToken ct, bool sameProject = false)
     {
         var companyId = host.Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
         for (var round = 1; ; round++)
         {
             var rows = (await store.RowsForChangeAsync(companyId, KernelManifest.ModuleId, ct)).Where(r => Known.Contains(r.Key)).ToDictionary(r => r.Key, StringComparer.Ordinal);
-            if (onlyFor is not null && (rows.GetValueOrDefault(TaskSettings.Key) is not { Value: not null } key || key.Revision != onlyFor.KeyRevision))
+            if (onlyFor is not null
+                && (rows.GetValueOrDefault(TaskSettings.Key) is not { Value: not null } key || key.Revision != onlyFor.KeyRevision
+                    || (sameProject && (rows.GetValueOrDefault(TaskSettings.ProjectId)?.Value ?? string.Empty) != (onlyFor.ProjectId ?? string.Empty))))
             {
                 Detach();
                 return false;

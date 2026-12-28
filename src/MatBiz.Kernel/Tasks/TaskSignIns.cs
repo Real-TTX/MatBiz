@@ -16,7 +16,7 @@ namespace MatBiz.Kernel.Tasks;
 internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes, TimeProvider clock, IHostApplicationLifetime lifetime, ILogger<TaskSignIns> logger) : IDisposable
 {
     private readonly ConcurrentDictionary<long, Waiting> _waiting = new();
-    private readonly SemaphoreSlim _one = new(1, 1);
+    private readonly Lock _change = new();
 
     /// <summary>The sign-in of the company: waiting, or how it ended without a key (until the next one); null for none.</summary>
     public Waiting? Of(long companyId)
@@ -30,19 +30,42 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
         return waiting;
     }
 
-    /// <summary>Gets a code and asks about it until it is decided; an earlier one is no longer asked about.</summary>
+    /// <summary>
+    /// Gets a code and asks about it until it is decided; an earlier one of the same person is no longer asked about. False when another person's sign-in waits: whoever confirms
+    /// a code gives their account to the view of the one who started, so nobody's code takes the place of another's.
+    /// </summary>
     /// <exception cref="TaskBoardException">MatDo gives no code.</exception>
-    public async Task StartAsync(BizActor actor, long companyId, string address, string device, CancellationToken ct)
+    public async Task<bool> StartAsync(BizActor actor, long companyId, string address, string device, CancellationToken ct)
     {
         var start = await board.StartSignInAsync(address, device, ct);
         var waiting = new Waiting(actor, address, device, start, clock.GetUtcNow() + start.ExpiresIn, CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStopping));
-        Forget(companyId);
-        _waiting[companyId] = waiting;
+        lock (_change)
+        {
+            if (Of(companyId) is { End: null } other && other.Actor.PersonId != actor.PersonId)
+            {
+                waiting.Stop();
+                return false;
+            }
+
+            Forget(companyId);
+            _waiting[companyId] = waiting;
+        }
 
         // the loop outlives the request: it takes nothing of its flow along (the request, its actor, its language)
         using (ExecutionContext.SuppressFlow())
         {
             _ = Task.Run(() => AskUntilDecidedAsync(companyId, waiting), CancellationToken.None);
+        }
+
+        return true;
+    }
+
+    /// <summary>Forgets how a sign-in ended; one that waits goes on.</summary>
+    public void ForgetEnded(long companyId)
+    {
+        if (_waiting.GetValueOrDefault(companyId) is { End: not null } ended)
+        {
+            Remove(companyId, ended);
         }
     }
 
@@ -61,17 +84,23 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
     /// <exception cref="TaskBoardException">MatDo does not answer.</exception>
     public async Task AskAsync(long companyId, CancellationToken ct)
     {
-        await _one.WaitAsync(ct);
+        if (Of(companyId) is not { End: null } waiting)
+        {
+            return;
+        }
+
+        // the turn belongs to this sign-in: a MatDo that hangs holds up no other company
+        await waiting.Turn.WaitAsync(ct);
         try
         {
-            if (Of(companyId) is { End: null } waiting)
+            if (waiting.End is null && _waiting.GetValueOrDefault(companyId) == waiting)
             {
                 await AskAsync(companyId, waiting);
             }
         }
         finally
         {
-            _one.Release();
+            waiting.Turn.Release();
         }
     }
 
@@ -81,8 +110,15 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
         {
             Forget(companyId);
         }
+    }
 
-        _one.Dispose();
+    /// <summary>Takes away exactly this sign-in, never a newer one.</summary>
+    private void Remove(long companyId, Waiting waiting)
+    {
+        if (_waiting.TryRemove(new KeyValuePair<long, Waiting>(companyId, waiting)))
+        {
+            waiting.Stop();
+        }
     }
 
     private async Task AskAsync(long companyId, Waiting waiting)
@@ -93,20 +129,42 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
             return;
         }
 
-        // cancelled or started anew while MatDo answered: the key of an earlier code is not kept
-        if (answer.Token is { } token && _waiting.GetValueOrDefault(companyId) == waiting)
+        if (answer.Token is not { } token)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            using (scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(waiting.Actor))
-            {
-                await scope.ServiceProvider.GetRequiredService<TaskBoardService>().FinishAsync(waiting.Address, waiting.Device, token);
-            }
-
-            Forget(companyId);
+            waiting.Decide(answer.Result);
             return;
         }
 
-        waiting.Decide(answer.Result);
+        await using var scope = scopes.CreateAsyncScope();
+        using (scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(waiting.Actor))
+        {
+            var service = scope.ServiceProvider.GetRequiredService<TaskBoardService>();
+            if (!await service.MayStillConnectAsync())
+            {
+                // the code was valid for minutes: the right may have gone meanwhile
+                waiting.Decide(TaskSignInResult.Denied);
+                return;
+            }
+
+            // cancelled while MatDo answered: the key of that code is not kept
+            if (_waiting.GetValueOrDefault(companyId) != waiting)
+            {
+                return;
+            }
+
+            await service.KeepKeyAsync(waiting.Address, waiting.Device, token);
+
+            // the company is connected: whatever happens from here on, this sign-in did not fail
+            Remove(companyId, waiting);
+            try
+            {
+                await service.SettleAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("The new connection with MatDo of the company {Company} could not be set up at once ({Kind}); the worker goes on with it.", companyId, ex.GetType().Name);
+            }
+        }
     }
 
     private async Task AskUntilDecidedAsync(long companyId, Waiting waiting)
@@ -157,6 +215,9 @@ internal sealed class TaskSignIns(ITaskBoard board, IServiceScopeFactory scopes,
         public DateTimeOffset ExpiresAt { get; } = expiresAt;
 
         public CancellationToken Token { get; } = stop.Token;
+
+        /// <summary>One question at a time. Never disposed: one that is running still gives it back.</summary>
+        public SemaphoreSlim Turn { get; } = new(1, 1);
 
         /// <summary>How it ended; null while it waits.</summary>
         public TaskSignInResult? End => (TaskSignInResult?)_end;

@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Kernel.Data.Migrations
 {
     [DbContext(typeof(KernelDbContext))]
-    [Migration("20261227230622_TaskLink")]
+    [Migration("20261228025533_TaskLink")]
     partial class TaskLink
     {
         /// <inheritdoc />
@@ -3119,6 +3119,9 @@ namespace MatBiz.Kernel.Data.Migrations
                     b.Property<long>("CompanyId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("CompleteTriedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");

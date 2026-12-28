@@ -21,8 +21,8 @@ public interface ITaskBoard
     /// <summary>Makes the project (<c>POST projects</c>); null when MatDo has one of this name already.</summary>
     Task<string?> EnsureProjectAsync(TaskTarget target, string name, CancellationToken ct = default);
 
-    /// <summary>The projects tasks can go to, by name: no inbox and no archived one (<c>GET changes</c>, only its projects).</summary>
-    Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(TaskTarget target, CancellationToken ct = default);
+    /// <summary>The projects tasks can go to, by name: no inbox and no archived one (<c>GET changes</c>, only its projects). <paramref name="isDrawing"/>: a page waits for it, so it gets less time.</summary>
+    Task<IReadOnlyList<TaskBoardProjectDto>> ProjectsAsync(TaskTarget target, bool isDrawing = false, CancellationToken ct = default);
 
     /// <summary>Whether the account still sees the project (<c>GET projects/{id}/members</c>).</summary>
     Task<bool> HasProjectAsync(TaskTarget target, string projectId, CancellationToken ct = default);
@@ -30,10 +30,13 @@ public interface ITaskBoard
     /// <summary>Makes a task (<c>POST tasks</c>). The same <paramref name="clientId"/> again answers the same task; <see cref="TaskBoardProblem.NotThere"/> when that one was deleted.</summary>
     Task<TaskAnswer> CreateTaskAsync(TaskTarget target, Guid clientId, TaskPush task, CancellationToken ct = default);
 
+    /// <summary>The task as it is now (<c>PATCH tasks/{id}</c> without a field: MatDo changes nothing and answers the whole task; it has no call of its own for one task).</summary>
+    Task<TaskAnswer> ReadTaskAsync(TaskTarget target, string id, CancellationToken ct = default);
+
     /// <summary>Changes the fields of <paramref name="change"/> (<c>PATCH tasks/{id}</c>); what a person wrote into other fields stays.</summary>
     Task<TaskAnswer> UpdateTaskAsync(TaskTarget target, string id, TaskChange change, CancellationToken ct = default);
 
-    /// <summary>Ticks the task off (<c>POST tasks/{id}/complete</c>).</summary>
+    /// <summary>Ticks the task off (<c>POST tasks/{id}/complete</c>). A repeating task moves on with every call, so it is never sent twice blindly.</summary>
     Task CompleteTaskAsync(TaskTarget target, string id, CancellationToken ct = default);
 
     /// <summary>Opens a task that is ticked off (<c>POST tasks/{id}/reopen</c>); only for one MatDo says is completed: on an open repeating one it takes back the last tick.</summary>
@@ -98,17 +101,30 @@ public sealed record TaskAccount(string Id, string Name);
 /// <param name="Id">Its id in MatDo.</param>
 /// <param name="IsNew">Whether this call made it (201); false when it was there already (200).</param>
 /// <param name="IsCompleted">Whether it is ticked off.</param>
-public sealed record TaskAnswer(string Id, bool IsNew, bool IsCompleted);
+public sealed record TaskAnswer(string Id, bool IsNew, bool IsCompleted)
+{
+    /// <summary>Its text, with what people wrote there; never kept and never logged.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>When it was ticked off last, by the clock of MatDo; null for never.</summary>
+    public DateTimeOffset? LastTick { get; init; }
+
+    /// <summary>Keeps the words of people out of logs.</summary>
+    public override string ToString() => Id;
+}
 
 /// <summary>Which fields of a task change: only those MatBiz changed itself, so that what a person did in MatDo stays.</summary>
 /// <param name="Task">The task as it should be.</param>
 /// <param name="Title">Whether the title goes along.</param>
-/// <param name="Link">Whether the link goes along.</param>
+/// <param name="Link">Whether the text goes along (<see cref="Description"/>).</param>
 /// <param name="DueDate">Whether the date goes along.</param>
 /// <param name="Priority">Whether the priority goes along.</param>
 /// <param name="Project">Whether the project goes along.</param>
 public sealed record TaskChange(TaskPush Task, bool Title, bool Link, bool DueDate, bool Priority, bool Project)
 {
+    /// <summary>The whole text of the task: MatDo replaces it, so for a task that is there it carries what people wrote (<see cref="TaskNotes"/>).</summary>
+    public string? Description { get; init; } = Task.Link;
+
     /// <summary>Whether anything goes along.</summary>
     public bool Any => Title || Link || DueDate || Priority || Project;
 

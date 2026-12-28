@@ -79,6 +79,11 @@ internal sealed class TaskLink : CompanyEntity, INotAudited, INotInChangeLog
     /// <summary>MatBiz ticked the task off.</summary>
     public bool IsDoneThere { get; set; }
 
+    /// <summary>
+    /// A tick went out and nobody knows whether it arrived: MatDo moves a repeating task on with every one, so it is looked up before the next. Null once that is known.
+    /// </summary>
+    public DateTime? CompleteTriedAt { get; set; }
+
     public TaskLinkStatus Status { get; set; }
 
     public TaskAction PendingAction { get; set; }
@@ -121,11 +126,11 @@ internal sealed class TaskLink : CompanyEntity, INotAudited, INotInChangeLog
     /// <summary>There is no task any more: the next one is a new one, with an id of its own.</summary>
     public void Forget()
     {
-        (RemoteTaskId, MayExist, IsDoneThere, ClientId) = (null, false, false, Guid.CreateVersion7());
+        (RemoteTaskId, MayExist, IsDoneThere, CompleteTriedAt, ClientId) = (null, false, false, null, Guid.CreateVersion7());
         (SentTitle, SentLink, SentDueDate, SentPriority, SentProjectId) = (null, null, null, 0, null);
     }
 
-    /// <summary>What has to go to MatDo so that the task is as the point: always from what is true now, never from an event, so a call that runs twice changes nothing.</summary>
+    /// <summary>What has to go to MatDo so that the task is as the point: always from what is true now, never from an event, so one that comes twice changes nothing.</summary>
     /// <param name="fate">What became of the point.</param>
     /// <param name="wish">The task as it should be; only with <see cref="TodoFate.Open"/>.</param>
     public TaskAction Next(TodoFate fate, TaskPush? wish)
@@ -134,13 +139,64 @@ internal sealed class TaskLink : CompanyEntity, INotAudited, INotInChangeLog
         {
             return Status == TaskLinkStatus.Gone ? TaskAction.None
                 : RemoteTaskId is null ? TaskAction.Create
-                : IsDoneThere ? TaskAction.Reopen
+                : IsDoneThere || CompleteTriedAt is not null ? TaskAction.Reopen
                 : Changes(wish).Any ? TaskAction.Update : TaskAction.None;
         }
 
         return Status == TaskLinkStatus.Gone || (RemoteTaskId is null && !MayExist) ? TaskAction.None
             : fate == TodoFate.Deleted ? TaskAction.Delete
             : IsDoneThere ? TaskAction.None : TaskAction.Complete;
+    }
+}
+
+/// <summary>
+/// The text of a task in MatDo: the link of MatBiz and whatever people wrote around it. MatDo takes only the whole text, so a new link goes into what is there now and never
+/// takes a word of theirs away.
+/// </summary>
+internal static class TaskNotes
+{
+    /// <summary>The longest text MatDo keeps; it cuts the rest off.</summary>
+    public const int MaxLength = 10_000;
+
+    /// <summary>The text with <paramref name="link"/> in the place of <paramref name="old"/>, else in front of it; as it is when there is no room.</summary>
+    public static string? With(string? text, string? old, string? link)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return link;
+        }
+
+        string next;
+        if (old is not null && PlaceOf(text, old) is >= 0 and var at)
+        {
+            var after = text[(at + old.Length)..];
+            next = text[..at] + (link is not null ? link + after : after.StartsWith("\r\n", StringComparison.Ordinal) ? after[2..] : after.StartsWith('\n') ? after[1..] : after);
+        }
+        else if (link is null || PlaceOf(text, link) >= 0)
+        {
+            return text;
+        }
+        else
+        {
+            next = link + "\n" + text;
+        }
+
+        return next.Length > MaxLength ? text : string.IsNullOrWhiteSpace(next) ? null : next;
+    }
+
+    /// <summary>Where the link stands by itself: a longer one that begins the same is another link.</summary>
+    private static int PlaceOf(string text, string link)
+    {
+        for (var at = text.IndexOf(link, StringComparison.Ordinal); at >= 0; at = text.IndexOf(link, at + 1, StringComparison.Ordinal))
+        {
+            var end = at + link.Length;
+            if ((at == 0 || char.IsWhiteSpace(text[at - 1])) && (end == text.Length || char.IsWhiteSpace(text[end])))
+            {
+                return at;
+            }
+        }
+
+        return -1;
     }
 }
 

@@ -70,10 +70,11 @@ internal static class TaskServices
         services.TryAddScoped(sp => new TaskSync(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<TaskStore>(), sp.GetRequiredService<ITaskBoard>(),
             sp.GetRequiredService<TaskTurns>(), sp.GetRequiredService<TodoService>(), sp.GetRequiredService<IModules>(), sp.GetRequiredService<IAccounts>(),
-            sp.GetRequiredService<IPeopleReader>(), sp.GetRequiredService<IRightsResolver>(), sp.GetRequiredService<IKernelSettings>(), sp.GetRequiredService<ILogger<TaskSync>>()));
+            sp.GetRequiredService<IPeopleReader>(), sp.GetRequiredService<IRightsResolver>(), sp.GetRequiredService<IKernelSettings>(), sp.GetRequiredService<ConnectionChecks>(),
+            sp.GetRequiredService<ILogger<TaskSync>>()));
         services.TryAddScoped(sp => new TaskBoardService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<TaskStore>(), sp.GetRequiredService<TaskSync>(),
-            sp.GetRequiredService<TaskSignIns>(), sp.GetRequiredService<ITaskBoard>(), sp.GetRequiredService<ConnectionChecks>(), sp.GetRequiredService<IAuditLog>()));
+            sp.GetRequiredService<TaskSignIns>(), sp.GetRequiredService<ITaskBoard>(), sp.GetRequiredService<ConnectionChecks>(), sp.GetRequiredService<IAccounts>(), sp.GetRequiredService<IAuditLog>()));
         services.TryAddScoped(sp => new TaskOnTodo(sp.GetRequiredService<TaskSync>()));
         services.TryAddScoped(sp => new TaskOnModule(sp.GetRequiredService<TaskSync>()));
 

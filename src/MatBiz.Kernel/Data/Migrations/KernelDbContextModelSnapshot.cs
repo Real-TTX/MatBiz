@@ -3328,6 +3328,9 @@ namespace MatBiz.Kernel.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("CompleteTriedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");
 

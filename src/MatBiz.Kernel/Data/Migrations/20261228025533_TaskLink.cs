@@ -24,6 +24,7 @@ namespace MatBiz.Kernel.Data.Migrations
                     RemoteTaskId = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                     MayExist = table.Column<bool>(type: "boolean", nullable: false),
                     IsDoneThere = table.Column<bool>(type: "boolean", nullable: false),
+                    CompleteTriedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     PendingAction = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Attempts = table.Column<int>(type: "integer", nullable: false),

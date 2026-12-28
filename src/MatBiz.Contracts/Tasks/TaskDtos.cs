@@ -23,7 +23,10 @@ public enum TaskBoardState
 /// <param name="Address">The address of MatDo; null for none.</param>
 public sealed record TaskBoardStatusDto(TaskBoardState State, string? Address)
 {
-    /// <summary>The code to compare in MatDo, while <see cref="TaskBoardState.Pending"/>.</summary>
+    /// <summary>Who signs in while <see cref="TaskBoardState.Pending"/>, for everybody else; null for the person itself, who gets the code.</summary>
+    public string? StartedBy { get; init; }
+
+    /// <summary>The code to compare in MatDo, while <see cref="TaskBoardState.Pending"/>; only for the person who started.</summary>
     public string? Code { get; init; }
 
     /// <summary>The page of MatDo that confirms it.</summary>
@@ -37,6 +40,12 @@ public sealed record TaskBoardStatusDto(TaskBoardState State, string? Address)
 
     /// <summary>The account in MatDo that gets the tasks; null as long as nobody asked.</summary>
     public string? Account { get; init; }
+
+    /// <summary>Who connected: what this person sees goes out; null as long as nobody did.</summary>
+    public string? ConnectedBy { get; init; }
+
+    /// <summary>Whether the reader is that person: only they see and choose the projects of their account.</summary>
+    public bool IsMine { get; init; }
 
     /// <summary>The project in MatDo; null as long as there is none.</summary>
     public string? Project { get; init; }
