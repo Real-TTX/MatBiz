@@ -957,3 +957,30 @@ am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.vo
   `used_margin_currency`, `used_margin_negative`, `used_part_of_piece`; als Hinweis `used_margin_expected` und `used_margin_export` (§ 25a auf einer Ausfuhr).
 - Codes am Ankaufbeleg, sperrend: `used_piece_in_stock`, `used_other_price` (Mengenware mit § 25a hat einen Preis; für einen anderen einen eigenen Artikel anlegen),
   `used_voucher_price`; als Hinweis `used_voucher_without_price`. Stornieren verweigert `used_piece_sold`, solange ein Verkauf auf seinem Preis beruht.
+
+### `pricelists` (Preislisten & Großhandel, E-15)
+
+Unter `/api/apps/v1/pricelists` (Modul `pricelists`, eine Erweiterung; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `pricelists.read` (Listen, Preise,
+Lagerplätze), `pricelists.write` (Listen, Preise, Zuordnungen), `pricelists.credit` (Kreditlimit und Sperre, auch zum Lesen), `pricelists.bins` (Lagerplätze ändern),
+`pricelists.export` (CSV). `pricelists.overrideLimit` bestätigt Aufträge trotz Limit oder Sperre.
+
+| Weg | Was |
+|---|---|
+| `GET/POST lists`, `GET/PUT/DELETE lists/{id}` | Preislisten (Liste, K-12: `status` `current`/`other`, `q`); anlegen darf die `id` wählen |
+| `POST lists/{id}/copy` | Kopie mit allen Preisen, `percent` auf jeden Preis; Zuordnungen kommen nicht mit |
+| `GET/POST lists/{id}/lines`, `DELETE lists/{id}/lines/{lineId}` | die Preise; `POST` mit der `id` eines Preises ändert ihn |
+| `GET/POST lists/{id}/assignments`, `DELETE lists/{id}/assignments/{assignmentId}` | für wen die Liste gilt: `contactId` oder `priceGroup`, dazu `rank` |
+| `GET contacts/{contactId}/lists` | die Listen eines Kontakts in der Reihenfolge, in der sie gelten |
+| `GET quote?contactId=&itemId=&quantity=&day=&priceMode=` | der Preis einer neuen Position mit Quelle → `PriceQuoteDto`, in der Währung der Firma, `priceMode` `Net` (Vorgabe) oder `Gross` |
+| `GET credit`, `GET/PUT credit/{contactId}` | Limit, Sperre und was dagegen steht (`openItems`, `openOrders`, `used`, `free`, `isOver`); `show` `over`/`blocked` |
+| `GET/POST bins`, `GET/DELETE bins/{id}` | Lagerplätze (`location`); nur mit dem Modul `stock`, sonst `404 module_off` |
+| `GET items/{itemId}/bins`, `PUT items/{itemId}/bins/{locationId}` | wo ein Artikel liegt; `binId` leer nimmt ihn vom Platz |
+
+- Was der Server nicht kennt, ist `null`, nicht 0: `openItems` ohne das Modul `payments`, `openOrders` ohne `sales`. Beträge in anderer Währung stehen in
+  `otherCurrencies` und zählen nicht zu `used`. In beiden Fällen ist `isComplete` `false`: `isOver: false` heißt dann nicht „im Limit“.
+- `limit` ist, was gilt (das eigene Limit oder das aus den Einstellungen), `creditLimit` das eigene. `revision` 0 heißt: noch nichts gespeichert.
+- Codes: `code_exists`, `list_has_prices` (Währung und Preisart bleiben, solange die Liste Preise hat), `discount_currency`, `price_exists`, `assignment_exists`,
+  `unknown_item`, `unknown_contact`, `unknown_group`, `unknown_location`, `unknown_bin`, `bin_in_use`, `invalid_price`, `invalid_quantity`, `invalid_percent`,
+  `invalid_period`, `invalid_currency`, `invalid_rank`, `invalid_limit`, `required`, `too_long`, `conflict`.
+- Codes am Auftrag: `credit_limit_exceeded`, `delivery_blocked`, `credit_unknown` (nicht alles Offene ist bekannt); sperrend nur mit `creditLimitMode` `block` und ohne
+  `pricelists.overrideLimit`.
