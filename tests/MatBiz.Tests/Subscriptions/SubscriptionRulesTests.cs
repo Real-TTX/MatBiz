@@ -3,14 +3,19 @@ using MatBiz.Contacts.Business;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Contracts.Todos;
 using MatBiz.Domain.Documents;
+using MatBiz.Items.Business;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Todos;
 using MatBiz.Subscriptions.Business;
+using MatBiz.Tests.Documents.Editing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -350,6 +355,94 @@ public sealed class SubscriptionRulesTests(SubscriptionsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_tax_case_of_a_line_of_goods_is_kept_when_the_line_is_saved_again()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var goods = await ItemAsync(admin, ItemKind.Goods);
+        var made = await app.StartedAsync(admin, s => s with { Lines = [Line("Kaffee", 2m, 100m) with { ItemId = goods, TaxCase = Goods }] }, await FrenchAsync(admin));
+
+        // the template says what is stored, not what the core would write to the invoice
+        var template = (await app.SubsAsync(admin, s => s.TemplateAsync(made.Id)))!;
+        Assert.Equal((Services, Goods, Goods), (template.TaxCase, template.Lines[0].OwnTaxCase, template.Lines[0].TaxCase));
+
+        using var client = app.ClientAs(admin);
+        var page = $"/subscriptions/Line?id={made.Id}&line={made.Lines[0].Id}";
+        var fields = EditorForms.FormOf(await client.AssertPageAsync(page), "line-form");
+        Assert.Equal(Goods, fields["Line.TaxCase"]);
+        fields["Line.UnitPrice"] = "110";
+        using var saved = await client.PostFormAsync(page, fields, page + "&handler=Save");
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, saved.StatusCode);
+        var stored = await app.StoredAsync(admin, made.Id);
+        Assert.Equal((110m, Goods), (stored.Lines[0].UnitPrice, stored.Lines[0].TaxCase));
+
+        // more goods beside them get their own case too
+        template = (await app.SubsAsync(admin, s => s.TemplateAsync(made.Id)))!;
+        Assert.Equal(Goods, (await app.AsAsync(admin, sp => sp.GetRequiredService<IDocumentEditor>().ResolveLineAsync(InvoicingDocuments.Invoice, DocumentInputs.From(template), goods, 1m))).TaxCase);
+        Assert.Equal(1, await app.PassAsync(company));
+        var invoice = Assert.Single(await app.InvoicesAsync(admin));
+        Assert.Equal((DocumentPhase.Issued, Goods, 0m), (invoice.Phase, invoice.Lines[0].TaxCase, invoice.Totals.Tax));
+    }
+
+    [DatabaseFact]
+    public async Task Another_customer_takes_the_proposed_cases_of_the_lines_along()
+    {
+        var company = await app.SubscriptionCompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (goods, service) = (await ItemAsync(admin, ItemKind.Goods), await ItemAsync(admin, ItemKind.Service));
+        var paris = await FrenchAsync(admin);
+        var zurich = await app.CustomerAsync(admin, c => c with { Name = "Seeklang AG", Country = "CH", City = "Zuerich", PostalCode = "8001" });
+        var hamburg = await app.CustomerAsync(admin);
+        var unnumbered = await FrenchAsync(admin, c => c with { Name = "Sans Numero SARL", VatId = null });
+        var agreed = await FrenchAsync(admin, c => c with { Name = "Accord SARL", TaxCase = Services });
+        var made = await app.StartedAsync(
+            admin,
+            s => s with { Lines = [Line("Wartung", 1m, 100m) with { ItemId = service }, Line("Kaffee", 1m, 50m) with { ItemId = goods, TaxCase = Goods }] },
+            paris);
+
+        // back and forth: the goods never end under the case for services, and nothing stays that no longer fits
+        await MovedAsync(zurich, null, "export", "outside-scope", "export");
+        await MovedAsync(paris, null, Goods, Services, Goods);
+        await MovedAsync(hamburg, null, null, "taxable", "taxable");
+        await MovedAsync(paris, null, Goods, Services, Goods);
+        await MovedAsync(unnumbered, null, null, "taxable", "taxable");
+        await MovedAsync(paris, null, Goods, Services, Goods);
+
+        // the case fixed at the customer holds for everything
+        await MovedAsync(agreed, null, null, Services, Services);
+
+        // what a person chose stays: at a line, and for the whole subscription
+        await ChangeAsync(admin, made.Id, s => s with { ContactId = paris, Lines = [s.Lines[0] with { TaxCase = "reverse-charge" }, s.Lines[1] with { TaxCase = Services }] });
+        var stored = await ChangeAsync(admin, made.Id, s => s with { ContactId = zurich });
+        Assert.Equal(["reverse-charge", Services], stored.Lines.Select(l => l.TaxCase));
+        await ChangeAsync(admin, made.Id, s => s with { ContactId = hamburg, TaxCase = "taxable", Lines = [.. s.Lines.Select(l => l with { TaxCase = null })] });
+        stored = await ChangeAsync(admin, made.Id, s => s with { ContactId = paris });
+        Assert.Equal(("taxable", null, null), (stored.TaxCase, stored.Lines[0].TaxCase, stored.Lines[1].TaxCase));
+
+        async Task MovedAsync(Guid customer, string? ofService, string? ofGoods, params string[] billed)
+        {
+            var now = await ChangeAsync(admin, made.Id, s => s with { ContactId = customer });
+            Assert.Equal((ofService, ofGoods), (now.Lines[0].TaxCase, now.Lines[1].TaxCase));
+            var template = (await app.SubsAsync(admin, s => s.TemplateAsync(made.Id)))!;
+            Assert.Equal(billed, template.Lines.Select(l => l.TaxCase));
+            Assert.DoesNotContain(template.Problems, p => p.Blocking);
+        }
+    }
+
+    private const string Goods = "intra-eu-supply";
+
+    private const string Services = "eu-service";
+
+    private Task<Guid> FrenchAsync(BizActor actor, Func<ContactInput, ContactInput>? change = null) => app.CustomerAsync(actor, c =>
+    {
+        var french = c with { Name = "Lune SARL", Country = "FR", City = "Paris", PostalCode = "75001", VatId = "FR40303265045" };
+        return change?.Invoke(french) ?? french;
+    });
+
+    private Task<Guid> ItemAsync(BizActor actor, ItemKind kind) => app.AsAsync(actor, async sp =>
+        (await sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = kind == ItemKind.Goods ? "Kaffee" : "Wartung", Kind = kind, SalesPrice = 100m })).Id);
+
+    [DatabaseFact]
     public async Task A_locked_customer_gets_no_further_invoice()
     {
         var company = await app.SubscriptionCompanyAsync();
@@ -429,7 +522,7 @@ public sealed class SubscriptionRulesTests(SubscriptionsFactory app)
         {
             Id = s.Id, Name = s.Name, ContactId = s.ContactId, Interval = s.Interval, StartDate = s.StartDate, EndDate = s.EndDate, AutoIssue = s.AutoIssue, AutoSend = s.AutoSend, Title = s.Title,
             StatePeriod = s.StatePeriod, TaxCase = s.TaxCase, ExemptionReason = s.ExemptionReason, PriceMode = s.PriceMode,
-            Lines = [.. s.Lines.Select(l => new DocumentLineInput { Id = l.Id, Kind = l.Kind, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Unit = l.Unit, RateClass = l.RateClass, TaxCase = l.TaxCase })],
+            Lines = [.. s.Lines.Select(l => new DocumentLineInput { Id = l.Id, Kind = l.Kind, ItemId = l.ItemId, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Unit = l.Unit, RateClass = l.RateClass, TaxCase = l.TaxCase })],
         };
         return await app.SubsAsync(actor, x => x.SaveAsync(change(input), s.Revision));
     }

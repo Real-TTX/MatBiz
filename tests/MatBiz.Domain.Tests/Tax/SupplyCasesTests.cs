@@ -114,6 +114,30 @@ public sealed class SupplyCasesTests
     }
 
     [Fact]
+    public void Line_by_line_another_partner_changes_only_what_was_proposed()
+    {
+        const string E = TaxCaseKeys.Export;
+        const string O = TaxCaseKeys.OutsideScope;
+        const string T = TaxCaseKeys.Taxable;
+        var (abroad, home) = (new SupplyCases(E, O), new SupplyCases(T, T));
+        var (goods, service) = (Goods with { OwnCase = G }, Service with { OwnCase = S });
+
+        // the case of the document is the one for services, with goods beside them
+        Assert.Equal((E, null), (Eu.Moved(abroad, goods, S, O), Eu.Moved(abroad, Service, S, O)));
+        Assert.Equal((null, null), (Eu.Moved(home, goods, S, T), Eu.Moved(home, Service, S, T)));
+        Assert.Equal((G, null), (home.Moved(Eu, Goods, T, S), home.Moved(Eu, Service, T, S)));
+        Assert.Equal((null, S), (Eu.Moved(Eu, goods, S, G), Eu.Moved(Eu, service, G, G)));
+
+        // chosen by a person: a case that is no proposal, a line that follows the other case, the case of the document, a line nobody knows
+        Assert.Equal(TaxCaseKeys.Exempt, Eu.Moved(abroad, Goods with { OwnCase = TaxCaseKeys.Exempt }, S, O));
+        Assert.Equal(S, Eu.Moved(abroad, Goods with { OwnCase = S }, S, O));
+        Assert.Equal(T, home.Moved(Eu, Goods with { OwnCase = T }, T, S));
+        Assert.Null(Eu.Moved(abroad, Goods, S, O));
+        Assert.Null(home.Moved(Eu, Goods, null, T));
+        Assert.Equal(G, Eu.Moved(abroad, Free with { OwnCase = G }, S, O));
+    }
+
+    [Fact]
     public void What_nobody_can_tell_is_unclear()
     {
         Assert.False(Eu.IsUnclear(G, []));

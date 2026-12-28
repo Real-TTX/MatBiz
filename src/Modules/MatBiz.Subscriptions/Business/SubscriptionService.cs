@@ -134,8 +134,18 @@ public sealed class SubscriptionService
         }
 
         var date = found.NextRunDate ?? SubscriptionScope.NextFrom(found, await _scope.TodayAsync(ct)) ?? found.StartDate;
-        var draft = await _scope.Documents.CalculateAsync(InvoicingDocuments.Invoice, await _scope.InvoiceAsync(found, date, ct) with { Id = found.AppId }, ct);
-        return draft with { Id = found.AppId, Revision = found.Revision };
+        var input = await _scope.InvoiceAsync(found, date, ct) with { Id = found.AppId };
+        var draft = await _scope.Documents.CalculateAsync(InvoicingDocuments.Invoice, input, ct);
+
+        // the cases as they are stored here: the core may write the one all lines have to the invoice, and a page would lose it at its line
+        var own = found.Lines.ToDictionary(l => l.AppId, l => l.TaxCase);
+        return draft with
+        {
+            Id = found.AppId,
+            Revision = found.Revision,
+            TaxCase = input.TaxCase ?? draft.TaxCase,
+            Lines = [.. draft.Lines.Select(l => l with { OwnTaxCase = own.GetValueOrDefault(l.Id) })],
+        };
     }
 
     /// <summary>What a new subscription starts with where <paramref name="input"/> says nothing: today, issuing and sending as the settings of the module say.</summary>
@@ -533,6 +543,7 @@ public sealed class SubscriptionService
             SubscriptionScope.DemandUnlocked(customer);
         }
 
+        var (customerBefore, caseBefore) = (subscription.ContactAppId, subscription.TaxCase);
         subscription.ContactAppId = contact;
         Require(Enum.IsDefined(input.Interval), nameof(SubscriptionInput.Interval), "subscriptions.Error.Interval");
         subscription.Interval = input.Interval;
@@ -577,6 +588,11 @@ public sealed class SubscriptionService
         subscription.DiscountLabel = Clean(input.DiscountLabel, Subscription.TitleLength, nameof(SubscriptionInput.DiscountLabel));
 
         ApplyLines(subscription, input.Lines ?? []);
+        if (!isNew && customerBefore != contact)
+        {
+            await FollowCustomerAsync(subscription, customerBefore, caseBefore, ct);
+        }
+
         var name = Clean(input.Name, Subscription.NameLength, nameof(SubscriptionInput.Name));
         if (name is not null || string.IsNullOrEmpty(subscription.Name))
         {
@@ -588,6 +604,30 @@ public sealed class SubscriptionService
         if (subscription.Status == SubscriptionStatus.Active && (!linesFollow || await _scope.NeedsReasonAsync(worked.TaxCase, ct)))
         {
             DemandReason(subscription, worked);
+        }
+    }
+
+    /// <summary>
+    /// The own tax cases of the lines for another customer than <paramref name="before"/>: one proposed for goods or a service goes along, one a person chose stays.
+    /// Of a customer who is gone nobody knows what was proposed, so the lines stay as they are.
+    /// </summary>
+    private async Task FollowCustomerAsync(Subscription subscription, Guid before, string? caseBefore, CancellationToken ct)
+    {
+        if (await _scope.Contacts.SnapshotAsync(before, ct: ct) is null)
+        {
+            return;
+        }
+
+        var (old, now) = (await _scope.OfCustomerAsync(before, ct), await _scope.OfCustomerAsync(subscription.ContactAppId, ct));
+        var lines = subscription.Lines.OrderBy(l => l.Position).ToList();
+        var moved = await _scope.Editor.MoveTaxCasesAsync(
+            InvoicingDocuments.Invoice,
+            old with { TaxCase = caseBefore is null && subscription.TaxCase is null ? old.TaxCase : null },
+            now with { TaxCase = subscription.TaxCase ?? now.TaxCase, Lines = [.. lines.Select(SubscriptionScope.LineInput)] },
+            ct);
+        foreach (var (line, given) in lines.Zip(moved.Lines))
+        {
+            line.TaxCase = given.TaxCase;
         }
     }
 

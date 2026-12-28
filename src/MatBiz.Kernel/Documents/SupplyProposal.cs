@@ -64,6 +64,24 @@ internal sealed class SupplyProposal(ITaxProfiles taxes, IItemReader items, ICon
     }
 
     /// <summary>
+    /// The lines of <paramref name="after"/> for its partner, who was that of <paramref name="before"/> until now, line by line (<see cref="SupplyCases.Moved"/>):
+    /// for a template whose own case is not worked out from its lines. The case fixed at the contact holds for all of them.
+    /// </summary>
+    public async Task<DocumentInput> MoveAsync(DocumentTypeDefinition type, DocumentInput before, DocumentInput after, CancellationToken ct)
+    {
+        var (old, now) = (await CasesAsync(type, before.Contact, ct), await CasesAsync(type, after.Contact, ct));
+        if (!await AppliesAsync(type, IsStated(type, after), ct))
+        {
+            return after;
+        }
+
+        var lines = await SoldAsync(Of(after), old.Differ || now.Differ, ct);
+        return With(after, await IsContactsAsync(after.ContactId, after.TaxCase, ct)
+            ? old.Cleared(lines)
+            : [.. lines.Select(l => l with { OwnCase = old.Moved(now, l, before.TaxCase?.Trim(), after.TaxCase?.Trim()) })]);
+    }
+
+    /// <summary>
     /// <paramref name="input"/> as it is stored: without a case it gets the one for what it sells; when every line has the other one, that is the case of
     /// the document (<see cref="SupplyCases.Settle"/>).
     /// </summary>
@@ -83,6 +101,12 @@ internal sealed class SupplyProposal(ITaxProfiles taxes, IItemReader items, ICon
         var cases = await CasesAsync(type, input.Contact, ct);
         var own = Of(input);
         if (!cases.Differ || own.Count == 0 || own.Any(l => string.IsNullOrWhiteSpace(l.OwnCase)))
+        {
+            return input;
+        }
+
+        // the case fixed at the contact holds for whatever is sold: a line that says another one moves only itself
+        if (await IsContactsAsync(input.ContactId, input.TaxCase, ct))
         {
             return input;
         }

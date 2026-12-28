@@ -217,7 +217,10 @@ internal sealed class DocumentEditor(
         }
 
         var group = await PriceGroupAsync(input, ct);
-        var taxCase = await ProposedCaseAsync(type, input, itemId, ct) ?? await SupplyCaseAsync(type, input, itemId, ct);
+
+        // a module hears the case the item would get, not that of the services beside it: an export stays one, whatever came first (E-01)
+        var supply = await SupplyCaseAsync(type, input, itemId, ct);
+        var taxCase = await ProposedCaseAsync(type, supply is null ? input : input with { TaxCase = supply }, itemId, ct) ?? supply;
         var (line, offer) = await PriceAsync(type, input, input.PriceMode, itemId, quantity, group, taxCase, ct, strict: true);
         if (line is null)
         {
@@ -878,6 +881,13 @@ internal sealed class DocumentEditor(
         var lines = sold.Skip(1).ToList();
         var head = string.IsNullOrWhiteSpace(input.TaxCase) ? cases.ForDocument(lines) : input.TaxCase.Trim();
         return cases.ForLine(head, sold[0].Kind, lines) is { } own && !await _supply.IsContactsAsync(input.ContactId, head, ct) ? own : null;
+    }
+
+    public Task<DocumentInput> MoveTaxCasesAsync(string typeId, DocumentInput before, DocumentInput after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return _supply.MoveAsync(Write(typeId), before, after, ct);
     }
 
     public async Task<string> SuggestTaxCaseAsync(string typeId, DocumentInput input, CancellationToken ct = default)

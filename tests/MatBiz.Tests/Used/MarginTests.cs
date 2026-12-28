@@ -1,12 +1,16 @@
 using System.Text.Json;
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Todos;
 using MatBiz.Contracts.Used;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Todos;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Payments;
@@ -208,6 +212,44 @@ public sealed class MarginTests(PaymentsFactory app)
         Assert.Equal(0m, (await app.TotalsAsync(admin)).Margin);
 
         async Task<IEnumerable<string?>> TodosAsync() => (await app.AsAsync(admin, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery()))).Items.Select(t => t.Key);
+    }
+
+    [DatabaseFact]
+    public async Task An_export_stays_one_whatever_was_added_first()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync());
+        var piece = await app.BoughtAsync(admin);
+        var service = await app.ItemAsync(admin, "Verpackung", 20m, ItemKind.Service);
+        foreach (var (kind, forService) in new[] { (ContactKind.Company, TaxCaseKeys.OutsideScope), (ContactKind.Person, TaxCaseKeys.Taxable) })
+        {
+            var zurich = await app.CustomerAsync(admin, c => c with
+            {
+                Kind = kind, Name = kind == ContactKind.Company ? "Seeklang AG" : null, FirstName = "Urs", LastName = "Keller", Street = "Bahnhofstrasse 10", PostalCode = "8001", City = "Zuerich", Country = "CH",
+            });
+            foreach (var items in new[] { new[] { service, piece }, [piece, service] })
+            {
+                // each line is saved before the next one is added, as on the pages
+                var draft = await app.DocsAsync(admin, async d => await d.CreateAsync(InvoicingDocuments.Invoice, await app.InputAsync(admin, InvoicingDocuments.Invoice, zurich)));
+                foreach (var item in items)
+                {
+                    draft = await AddAsync(draft, item);
+                }
+
+                Assert.Equal((kind, TaxCaseKeys.Export), (kind, draft.Lines.Single(l => l.ItemId == piece).TaxCase));
+                Assert.Equal((kind, forService), (kind, draft.Lines.Single(l => l.ItemId == service).TaxCase));
+            }
+        }
+
+        // at home it is sold under the margin scheme as ever, also beside a service
+        var home = await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [service, piece]);
+        Assert.Equal([TaxCaseKeys.Taxable, TaxCaseKeys.Margin], home.Lines.Select(l => l.TaxCase));
+
+        Task<DocumentDto> AddAsync(DocumentDto draft, Guid item) => app.AsAsync(admin, async sp =>
+        {
+            var editor = sp.GetRequiredService<IDocumentEditor>();
+            var line = await editor.ResolveLineAsync(draft.TypeId, DocumentInputs.From(draft), item, 1m);
+            return await editor.ChangeLineAsync(draft.Id, draft.Revision, new LineChange(LineChangeKind.Add, Line: line));
+        });
     }
 
     [DatabaseFact]

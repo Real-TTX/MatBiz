@@ -79,6 +79,27 @@ public sealed record SupplyCases(string Goods, string Service)
         Differ && head == ForDocument(lines) ? [.. lines.Select(l => l is { Kind: { } kind, OwnCase: null } && For(kind) != head ? l with { OwnCase = For(kind) } : l)] : lines;
 
     /// <summary>
+    /// The own case of <paramref name="line"/> for another partner (<paramref name="now"/>), line by line, where the case of the document is not worked out
+    /// from its lines (a subscription). A line that had what is proposed for its kind under these cases, as its own or as the one of the document, gets
+    /// what is proposed now; null when that is the case of the document. Every other case stays.
+    /// </summary>
+    /// <param name="now">The cases of the partner from now on.</param>
+    /// <param name="line">The line.</param>
+    /// <param name="before">The case the document had; null when a person chose it: the lines that follow it go on doing so.</param>
+    /// <param name="after">The case the document has now.</param>
+    public string? Moved(SupplyCases now, SupplyLine line, string? before, string? after)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(line);
+        if (line.Kind is not { } kind || !(line.OwnCase is { } own ? Differ && own == For(kind) : before == For(kind)))
+        {
+            return line.OwnCase;
+        }
+
+        return now.For(kind) == after ? null : now.For(kind);
+    }
+
+    /// <summary>
     /// Whether nobody can tell from <paramref name="lines"/> that <paramref name="head"/> is right: the case for goods for lines none of which is known
     /// to be goods, or the case for services when all that is known are goods.
     /// </summary>

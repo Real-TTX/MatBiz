@@ -45,6 +45,13 @@ public interface IDocumentEditor
     Task<string> SuggestTaxCaseAsync(string typeId, DocumentInput input, CancellationToken ct = default);
 
     /// <summary>
+    /// <paramref name="after"/> with the own tax cases its lines need for its contact, when it had the contact of <paramref name="before"/> until now: for a
+    /// template that stores its lines and follows the case of its customer (a subscription). A line whose case was the one proposed for what it sells gets
+    /// the one proposed now, every other case stays. The case of <paramref name="before"/> is null when a person chose it.
+    /// </summary>
+    Task<DocumentInput> MoveTaxCasesAsync(string typeId, DocumentInput before, DocumentInput after, CancellationToken ct = default);
+
+    /// <summary>
     /// <paramref name="input"/> with the prices that fit now: every line of an item whose price is the editor's (<c>PriceSource</c> set) gets the price
     /// for its quantity, the contact, the date and the price mode, with its source; a typed price (<c>PriceSource</c> null) stays. With
     /// <paramref name="recognise"/> a line without a source whose price is what the item gives now gets its source (a stored draft does not keep it).

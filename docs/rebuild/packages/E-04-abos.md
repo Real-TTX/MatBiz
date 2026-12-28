@@ -157,6 +157,7 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
   ein Punkt, bis sie ausgestellt oder gelöscht ist. „Vertrag kündigen" sagt es vorher.
 - **Steuer:** Steuerfall und Grund der Befreiung stehen im Formular. Der Grund gilt unabhängig vom Steuerfall des Kopfes, kommt aber nur auf Rechnungen, die ihn brauchen. Fehlt er, startet ein Abo
   nicht, das selbst ausstellt, und ein laufendes wird so nicht gespeichert. Braucht ihn nur eine Position, bleibt der Weg zu ihr offen. Ohne Steuerfall am Kunden wird der einer Dienstleistung vorgeschlagen, nicht der einer Lieferung.
+  Ware hat dann ihren eigenen Fall an der Position. Bekommt das Abo einen anderen Kunden, gehen vorgeschlagene Fälle mit, von Hand gewählte bleiben (28.12.2026).
 - **Preise:** Ein neues Abo aus dem Formular hat netto oder brutto wie neue Rechnungen (`InvoicingDefaults`); die Seiten nennen es am Einzelpreis.
 - **Kunde weg oder gesperrt:** Ohne Kunden öffnet sich das Formular trotzdem, damit jemand einen anderen wählt. Ein gesperrter Kunde bekommt keine Rechnung mehr: Der Lauf scheitert mit eigenem Satz.
 - **Abweichung Zeitplaner:** Er ist ein `IModuleJob` (K-05, jede Minute), kein eigener Hintergrunddienst: So läuft er je Firma und nur, wo das Modul an ist.

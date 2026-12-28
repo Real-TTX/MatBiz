@@ -126,6 +126,13 @@ public sealed class SupplyProposalTests(TaxFactory app)
         var fixedCase = await app.CustomerAsync(admin, c => c with { Name = "Lyon Audio", Street = "Rue 1", PostalCode = "69001", City = "Lyon", Country = "FR", VatId = "FR40303265045", TaxCase = TaxCaseKeys.IntraEuSupply });
         var contact = await WriteAsync(admin, InvoicingDocuments.Invoice, fixedCase, null, service);
         Assert.Equal((TaxCaseKeys.IntraEuSupply, null), (contact.TaxCase, contact.Lines[0].OwnTaxCase));
+
+        // also when the only line says the other one: a line without an item goes on following the contact
+        input = DocumentInputs.From(contact);
+        contact = await app.DocsAsync(admin, d => d.UpdateAsync(contact.Id, input with { Lines = [input.Lines[0] with { TaxCase = TaxCaseKeys.EuService }] }, contact.Revision));
+        Assert.Equal((TaxCaseKeys.IntraEuSupply, TaxCaseKeys.EuService), (contact.TaxCase, contact.Lines[0].OwnTaxCase));
+        contact = await EditorAsync(admin, e => e.ChangeLineAsync(contact.Id, contact.Revision, new LineChange(LineChangeKind.Add, Line: Line("Versand", 1m, 10m))));
+        Assert.Equal([TaxCaseKeys.EuService, TaxCaseKeys.IntraEuSupply], contact.Lines.Select(l => l.TaxCase));
     }
 
     [DatabaseFact]
