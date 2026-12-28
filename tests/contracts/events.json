@@ -4805,6 +4805,183 @@
     ]
   },
   {
+    "type": "rental.contract.billed",
+    "version": 1,
+    "moduleId": "rental",
+    "descriptionKey": "rental.Event.Billed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "rental.contract.handed-out",
+    "version": 1,
+    "moduleId": "rental",
+    "descriptionKey": "rental.Event.HandedOut",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "rental.contract.reserved",
+    "version": 1,
+    "moduleId": "rental",
+    "descriptionKey": "rental.Event.Reserved",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "rental.contract.returned",
+    "version": 1,
+    "moduleId": "rental",
+    "descriptionKey": "rental.Event.Returned",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "sales.delivery.cancelled",
     "version": 1,
     "moduleId": "sales",

@@ -47,16 +47,17 @@ public sealed class RentalContractTests(RentalFactory app)
         var (company, admin) = await app.RentalCompanyAsync();
         await app.ConfigureAsync(company, (RentalModule.DepositRequiredKey, "true"));
         var (tent, bench) = (await app.UnitAsync(admin), await app.UnitAsync(admin, u => u with { Quantity = 5, Deposit = 10m }));
-        var contract = await app.DraftAsync(admin, 0, 4, RentalCycle.AtEnd, tent, bench);
+        var draft = await app.DraftAsync(admin, 0, 4, RentalCycle.AtEnd, tent);
+        var contract = await app.ContractsAsync(admin, c => c.AddLineAsync(draft.Id, new RentalLineInput { UnitId = bench.Id, Quantity = 2 }));
         Assert.Equal(("not_reserved", null), await RefusalAsync(() => app.HandOutAsync(admin, contract)));
         Assert.Equal("status_not_allowed", await CodeAsync(() => app.ContractsAsync(admin, c => c.CloseAsync(contract.Id))));
         await app.ContractsAsync(admin, c => c.ReserveAsync(contract.Id));
 
-        // 110.00 is suggested: less is not enough
+        // 120.00 is suggested: less is not enough
         Assert.Equal(("deposit_missing", nameof(RentalContractDto.Deposits)), await RefusalAsync(() => app.HandOutAsync(admin, contract)));
         await app.DepositAsync(admin, contract, RentalDepositKind.Received, 100m);
         Assert.Equal("deposit_missing", await CodeAsync(() => app.HandOutAsync(admin, contract)));
-        await app.DepositAsync(admin, contract, RentalDepositKind.Received, 10m);
+        await app.DepositAsync(admin, contract, RentalDepositKind.Received, 20m);
         Assert.Equal("not_out", await CodeAsync(() => app.ReturnAsync(admin, contract)));
 
         // one after the other
