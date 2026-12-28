@@ -42,7 +42,7 @@ public sealed class SitePlatformTests(SiteFactory app)
             "/", "/Todos", "/site", $"/site/Details?id={site.Id}", $"/site/Details?id={site.Id}&tab=orders", $"/site/Details?id={site.Id}&tab=measurements", $"/site/Details?id={site.Id}&tab=files",
             $"/site/Edit?id={site.Id}", $"/site/Measurements", $"/site/Measurements/Details?id={sheet.Id}", $"/site/Measurements/Details?id={extra.Id}", $"/site/Contact?id={site.ContactId}",
             $"/site/Progress?id={site.Id}&line={order.Lines[0].Id}", api + "sites", api + $"sites/{site.Id}", api + $"sites/{site.Id}/progress", api + "measurements", api + $"measurements/{extra.Id}",
-            "/api/apps/v1/changes?since=0", "/api/apps/v1/search?q=Deich", "/api/apps/v1/search?q=" + invoice.Number,
+            "/api/apps/v1/changes?since=0", "/api/apps/v1/search?q=Deich",
         ];
         foreach (var page in pages)
         {
@@ -62,6 +62,7 @@ public sealed class SitePlatformTests(SiteFactory app)
         }
 
         // the invoices themselves are not for them, on no way
+        Assert.Empty((await app.AsAsync(foreman, sp => sp.GetRequiredService<ISearch>().SearchAsync(invoice.Number!))).Groups);
         Assert.Equal("forbidden", await CodeAsync(() => app.InvoicesAsync(foreman, site)));
         Assert.Equal("forbidden", await CodeAsync(() => app.PreviewAsync(foreman, site)));
         Assert.Equal("forbidden", await CodeAsync(() => app.SitesAsync(foreman, s => s.AddOrderAsync(site.Id, order.Id))));

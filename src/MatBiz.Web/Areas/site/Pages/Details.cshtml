@@ -9,7 +9,9 @@
     var s = Model.Site;
     var status = SiteView.Status(s.Status);
     var writes = Model.Has(SiteModule.Write);
-    var open = s.Status != SiteStatus.Closed;
+    // after the final invoice nothing is measured, ordered or taken back any more
+    var settled = s.NextStep == SiteStep.Close;
+    var open = s.Status != SiteStatus.Closed && !settled;
     var measures = Model.Has(SiteModule.Measure) && open;
     var step = SiteView.StepHref(s, Model.Has, Model.MayBill);
     ViewData["Title"] = s.Name;
@@ -24,7 +26,7 @@
     }
     @if (writes)
     {
-        foreach (var next in s.NextStatuses)
+        foreach (var next in s.NextStatuses.Where(n => !settled || n == SiteStatus.Closed))
         {
             var on = next == s.NextStatuses[0];
             if (next == SiteStatus.Accepted && s.Status == SiteStatus.Running)
@@ -42,7 +44,7 @@
                 </form>
             }
         }
-        if (open)
+        if (s.Status != SiteStatus.Closed)
         {
             <a class="mat-btn mat-btn--secondary" href="@SiteView.Edit(s.Id)" data-site-edit>@UiHtml.Icon("edit")<span>@L["site.Action.Edit"]</span></a>
         }
@@ -290,9 +292,10 @@
                         </div>
                         @if (s.OrderCount > 0 && s.BilledNet is { } billedNet && s.OrderNet is { } orderNet && orderNet > 0m)
                         {
-                            var share = SiteView.Share(billedNet * 100m / orderNet);
+                            var billedPart = decimal.Round(billedNet * 100m / orderNet, 1, MidpointRounding.AwayFromZero);
+                            var share = SiteView.Share(billedPart);
                             <div data-site-billed>
-                                <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Billed"]</span><strong class="mat-nowrap">@share&nbsp;%</strong></div>
+                                <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Billed"]</span><strong class="mat-nowrap">@SiteView.Percent(billedPart)</strong></div>
                                 <div class="mat-meter" role="meter" aria-label="@L["site.Fact.Billed"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share"><div class="mat-meter__fill" data-value="@share"></div></div>
                                 <div class="mat-small mat-text-muted">@L["site.Net", SiteView.Billed(s)!]</div>
                             </div>

@@ -79,7 +79,7 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   // the site is made at the order; 5 % are kept back for five years
   await go(`a[href*="/site/Edit"]`);
   check(path() === '/site/Edit', `the form of the site opens (${page.url()})`);
-  check((await text('#site-form')).includes('Hotel Hafenblick'), 'it has the customer of the order');
+  check((await page.inputValue('#site-form [name="Customer"]')).startsWith('Hotel Hafenblick'), 'it has the customer of the order');
   await page.fill('[name="Name"]', `Haus am Deich ${mark}`);
   await day(page, '#site-form [name="StartDate"]', -20);
   await page.fill('[name="RetentionPercent"]', '5');
@@ -131,10 +131,11 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
     check(path() === '/site/Measurements/Details' && await page.locator('[data-sheet-lines] tbody [data-line]').count() === lines.length, `the sheet has ${lines.length} lines`);
     return sheet;
   };
-  await measure('Erdgeschoss', 12, [[0, '3 \u00d7 4,20 \u00d7 2,50 + 8,5', 'Bad'], [1, '1', 'Flur']]);
+  const ground = await measure('Erdgeschoss', 12, [[0, '3 \u00d7 4,20 \u00d7 2,50 + 8,5', 'Bad'], [1, '1', 'Flur']]);
   await sound('the sheet');
   await picture('site-sheet');
   await confirmed('[data-sheet-finalize]');
+  await open(`/site/Measurements/Details?id=${ground}`);
   check(await page.locator('[data-status="Final"]').count() === 1 && await page.locator('[data-line-new], [data-line-edit]').count() === 0, 'a finished sheet changes no more');
 
   // the first progress invoice: a look, the draft, the issue
@@ -206,7 +207,7 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   const listed = await text('[data-site-invoices]');
   check([first, second, last].every(i => listed.includes(i.number)), 'the site has its three invoices');
   await open(details);
-  check(await page.locator('[data-bill-progress], [data-bill-final], [data-site-step="BillFinal"]').count() === 0, 'nothing is left to bill');
+  check(await page.locator('[data-bill-progress], [data-bill-final], [data-site-step="BillFinal"], [data-site-status="Running"]').count() === 0, 'nothing is left to bill or to take back');
   await open(`/site/Contact?id=${contact}`);
   check((await text('[data-contact-sites]')).includes(mark), 'the contact shows the site');
   await picture('site-contact');

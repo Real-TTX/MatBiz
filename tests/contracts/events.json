@@ -5856,6 +5856,168 @@
     ]
   },
   {
+    "type": "site.invoice.drafted",
+    "version": 1,
+    "moduleId": "site",
+    "descriptionKey": "site.Event.InvoiceDrafted",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sequence",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "documentId",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "site.measurement.finalized",
+    "version": 1,
+    "moduleId": "site",
+    "descriptionKey": "site.Event.MeasurementFinalized",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "siteId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "siteNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "measureDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "site.site.accepted",
+    "version": 1,
+    "moduleId": "site",
+    "descriptionKey": "site.Event.Accepted",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "acceptanceDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "site.site.created",
+    "version": 1,
+    "moduleId": "site",
+    "descriptionKey": "site.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "acceptanceDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "staff.absence.decided",
     "version": 1,
     "moduleId": "staff",

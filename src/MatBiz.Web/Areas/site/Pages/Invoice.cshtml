@@ -29,7 +29,7 @@
                     <mat-field name="percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" />
                     <mat-field name="day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
                 }
-                <mat-buttons save="@L["site.Action.Preview"].Value" />
+                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" data-bill-preview>@UiHtml.Icon("refresh")<span>@L["site.Action.Preview"]</span></button></div>
             </div>
         </div>
     </form>
@@ -158,7 +158,7 @@
                         <input type="hidden" name="Percent" value="@Model.Percent" />
                         <input type="hidden" name="Day" value="@DocumentFormat.Iso(Model.Day)" />
                         <input type="hidden" name="Again" value="@(Model.Again ? "true" : "false")" />
-                        <mat-buttons save="@L["site.Action.Draft"].Value" back="@SiteView.Details(s.Id, SiteView.InvoicesTab)" />
+                        <mat-buttons save-icon="file-text" save="@L["site.Action.Draft"].Value" back="@SiteView.Details(s.Id, SiteView.InvoicesTab)" />
                     </form>
                 </div>
             </div>
