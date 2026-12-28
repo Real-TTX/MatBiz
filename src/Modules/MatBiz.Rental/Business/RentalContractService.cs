@@ -1057,8 +1057,7 @@ public sealed class RentalContractService
             var contract = await RentalScope.HoldAsync(Db, id, ct);
             if (await change(contract, await RentalScope.LinesAsync(Db, contract, ct)))
             {
-                contract.Changes++;
-                await Db.SaveChangesAsync(ct);
+                await _scope.SaveAsync(Db, contract, ct);
             }
 
             await transaction.CommitAsync(ct);

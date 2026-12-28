@@ -63,7 +63,7 @@ else
                                     <a href="@RentalView.Unit(row.Unit.Id)">@row.Unit.Name</a>
                                     @if (!row.Unit.IsAvailable)
                                     {
-                                        <div><span class="mat-pill mat-pill--danger" data-blocked>@L["rental.Unit.Blocked"]</span></div>
+                                        <div><span class="mat-pill mat-pill--error" data-blocked>@L["rental.Unit.Blocked"]</span></div>
                                     }
                                     else if (row.Unit.Quantity > 1)
                                     {
@@ -93,7 +93,7 @@ else
         </table>
     </div>
     <div class="mat-card mat-card--flush mat-d-md-none" data-rental-days>
-        <div class="mat-schedule is-narrow">
+        <div class="mat-schedule">
             @{ var any = false; }
             @foreach (var day in calendar.Days)
             {

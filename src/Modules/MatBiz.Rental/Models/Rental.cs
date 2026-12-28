@@ -103,10 +103,6 @@ internal sealed class RentalContract : CompanyEntity
     public string? CancelReason { get; set; }
 
     public string? Notes { get; set; }
-
-    /// <summary>Rises with every change of a line, the deposit or what is billed, so the revision does too: whoever decides on an old page hears it.</summary>
-    [NoAudit]
-    public int Changes { get; set; }
 }
 
 /// <summary>A unit on a contract (table <c>rental.RentalLine</c>).</summary>

@@ -6,6 +6,7 @@ using MatBiz.Contracts.Rental;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Rental;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Home;
@@ -142,6 +143,26 @@ internal sealed class RentalScope(IServiceProvider services, RentalDbContext db,
         var lines = await context.RentalLine.Include(l => l.Unit).Where(l => l.ContractId == contract.Id).OrderBy(l => l.Id).ToListAsync(ct);
         lines.ForEach(l => l.Contract = contract);
         return lines;
+    }
+
+    /// <summary>
+    /// Saves a change of a held contract. Its revision rises also when only a line, the deposit or what is billed changed, so whoever decides on an older page hears it; the history names
+    /// what changed and not the contract as well.
+    /// </summary>
+    public async Task SaveAsync(RentalDbContext context, RentalContract contract, CancellationToken ct)
+    {
+        var before = contract.Revision;
+        await context.SaveChangesAsync(ct);
+        if (contract.Revision != before)
+        {
+            return;
+        }
+
+        var (now, person, after) = (Now, Actor.PersonId, before + 1);
+        await context.RentalContract.Where(c => c.Id == contract.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Revision, after).SetProperty(c => c.UpdateDate, now).SetProperty(c => c.UpdateUserId, person), ct);
+        await context.LogChangeAsync<RentalContract>(contract.AppId, after, ChangeKind.Updated, ct);
+        await context.Entry(contract).ReloadAsync(ct);
     }
 
     // ------------------------------------------------------------------------------------------------------------- what is taken

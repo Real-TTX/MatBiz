@@ -1,13 +1,17 @@
 @model IReadOnlyList<MatBiz.Contracts.Rental.RentalContractDto>
 @using MatBiz.Web.Areas.Rental
-@* Contracts in short, at a unit and at a contact. *@
+@{
+    var named = ViewData["Named"] is true;
+}
+@* Contracts in short, at a unit (with the customers) and at a contact (with the rent). *@
 <mat-table caption="@L["rental.Contracts.Title"]">
     <thead>
         <tr>
             <th scope="col">@L["rental.Column.Contract"]</th>
-            <th scope="col">@L["rental.Column.Contact"]</th>
+            @if (named) { <th scope="col">@L["rental.Column.Contact"]</th> }
             <th scope="col">@L["rental.Column.Period"]</th>
             <th scope="col">@L["rental.Column.Status"]</th>
+            @if (!named) { <th scope="col" class="mat-num">@L["rental.Column.Rent"]</th> }
         </tr>
     </thead>
     <tbody>
@@ -15,9 +19,10 @@
         {
             <tr data-contract="@c.Number">
                 <td class="mat-table__primary" data-label="@L["rental.Column.Contract"]"><a class="mat-nowrap" href="@RentalView.Contract(c.Id)">@c.Number</a></td>
-                <td data-label="@L["rental.Column.Contact"]">@c.ContactName</td>
+                @if (named) { <td data-label="@L["rental.Column.Contact"]">@c.ContactName</td> }
                 <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(c.FromDate, c.ToDate)</td>
                 <td data-label="@L["rental.Column.Status"]"><span class="@RentalView.Status(c).Css">@RentalView.Status(c).Label</span></td>
+                @if (!named) { <td class="mat-num mat-nowrap" data-label="@L["rental.Column.Rent"]">@RentalView.Money(c.Rent, c.Currency)</td> }
             </tr>
         }
     </tbody>

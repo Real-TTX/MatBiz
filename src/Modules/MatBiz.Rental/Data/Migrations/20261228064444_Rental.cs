@@ -62,7 +62,6 @@ namespace MatBiz.Rental.Data.Migrations
                     AgreedDeposit = table.Column<decimal>(type: "numeric(12,2)", nullable: true),
                     CancelReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Notes = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
-                    Changes = table.Column<int>(type: "integer", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false),
                     CreateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),

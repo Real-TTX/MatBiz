@@ -185,9 +185,6 @@ namespace MatBiz.Rental.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<int>("Changes")
-                        .HasColumnType("integer");
-
                     b.Property<string>("City")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

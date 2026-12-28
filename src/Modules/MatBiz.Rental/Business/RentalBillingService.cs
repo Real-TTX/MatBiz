@@ -171,7 +171,6 @@ public sealed class RentalBillingService
 
         // the news of an invoice may still be on its way; saved first: the days that are free again can be billed only then
         var draft = await SettleAsync(db, contract, ct);
-        await db.SaveChangesAsync(ct);
 
         var lines = await RentalScope.LinesAsync(db, contract, ct);
         var billed = await db.RentalBilling.Where(b => b.ContractId == contract.Id).ToListAsync(ct);
@@ -213,7 +212,6 @@ public sealed class RentalBillingService
         }
 
         goesAlong.ForEach(k => k.InvoiceId = invoice.Id);
-        contract.Changes++;
         db.Publish(RentalEvents.Billed, 1, new RentalBilledEvent
         {
             Id = contract.AppId,
@@ -225,7 +223,7 @@ public sealed class RentalBillingService
             Amount = open.Sum(o => o.Amount),
             Currency = invoice.Currency,
         });
-        await db.SaveChangesAsync(ct);
+        await _scope.SaveAsync(db, contract, ct);
         return (invoice.Id, false);
     }
 
@@ -315,7 +313,6 @@ public sealed class RentalBillingService
 
         await using var transaction = await Db.Database.BeginTransactionAsync(ct);
         await SettleAsync(Db, await RentalScope.HoldAsync(Db, contract, ct), ct);
-        await Db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
 
@@ -330,7 +327,7 @@ public sealed class RentalBillingService
     }
 
     /// <summary>
-    /// Brings what a held contract billed to where its invoices stand now. A closed contract whose rent is on no invoice any more is not closed any more.
+    /// Brings what a held contract billed to where its invoices stand now, and saves it. A closed contract whose rent is on no invoice any more is not closed any more.
     /// </summary>
     /// <returns>The newest draft that is still there; null for none.</returns>
     private async Task<Guid?> SettleAsync(RentalDbContext db, RentalContract contract, CancellationToken ct)
@@ -339,6 +336,7 @@ public sealed class RentalBillingService
         var kept = await db.RentalDeposit.Where(d => d.ContractId == contract.Id && d.InvoiceId != null).OrderBy(d => d.Id).ToListAsync(ct);
         kept.ForEach(k => k.Contract = contract);
         Guid? draft = null;
+        var freed = false;
         foreach (var id in billings.Select(b => b.InvoiceId).Concat(kept.Select(k => k.InvoiceId!.Value)).Distinct().ToList())
         {
             var (rows, entries) = (billings.Where(b => b.InvoiceId == id).ToList(), kept.Where(k => k.InvoiceId == id).ToList());
@@ -355,15 +353,21 @@ public sealed class RentalBillingService
                     // deleted as a draft, or taken back completely
                     rows.ForEach(r => r.UpdateState = UpdateState.Deleted);
                     entries.ForEach(e => e.InvoiceId = null);
-                    contract.Changes++;
+                    freed = true;
                     contract.Status = contract.Status == RentalStatus.Closed ? RentalStatus.Returned : contract.Status;
                     break;
             }
         }
 
-        if (db.ChangeTracker.HasChanges())
+        if (freed)
         {
+            await _scope.SaveAsync(db, contract, ct);
+        }
+        else if (db.ChangeTracker.HasChanges())
+        {
+            // the number of an invoice that was issued: no page decides by it
             db.ShowAnew(contract);
+            await db.SaveChangesAsync(ct);
         }
 
         return draft;

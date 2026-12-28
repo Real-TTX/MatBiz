@@ -7,6 +7,7 @@
     Layout = "_BizLayout";
     var u = Model.Unit;
     var free = RentalView.Free(u);
+    ViewData["Named"] = true;
     ViewData["Title"] = u.Name;
     ViewData["PageSub"] = u.Number;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["rental.Units.Title"].Value, RentalModule.UnitPages), (u.Number, null) };

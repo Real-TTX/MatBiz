@@ -1,7 +1,10 @@
+using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Rental;
 using MatBiz.Domain.Rental;
+using MatBiz.Kernel.Audit;
 using MatBiz.Rental;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
 namespace MatBiz.Tests.Rental;
@@ -24,6 +27,19 @@ public sealed class RentalReviewTests(RentalFactory app)
         Assert.Equal((billed.InvoiceId, true), Of(await app.BillingAsync(admin, b => b.BillAsync(contract.Id, revision: back.Revision))));
 
         static (Guid, bool) Of(RentalBillResultDto result) => (result.InvoiceId, result.Existing);
+    }
+
+    [DatabaseFact]
+    public async Task What_changes_below_a_contract_raises_its_revision_and_stands_once_in_its_history()
+    {
+        var (_, admin) = await app.RentalCompanyAsync();
+        var contract = await app.OutAsync(admin, 1, RentalCycle.AtEnd, await app.UnitAsync(admin));
+        var before = await HistoryAsync();
+        var paid = await app.DepositAsync(admin, contract, RentalDepositKind.Received, 50m);
+        Assert.True(paid.Revision > contract.Revision);
+        Assert.Equal(before + 1, await HistoryAsync());
+
+        Task<int> HistoryAsync() => app.AsAsync(admin, sp => sp.GetRequiredService<AuditTrail>().CountAsync(new RecordRef(RentalNames.ContractRecord, contract.Id)));
     }
 
     [DatabaseFact]

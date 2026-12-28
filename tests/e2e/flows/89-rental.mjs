@@ -59,13 +59,14 @@ export default async function rental({ page, base, view, check, shot, noOverflow
   check(await page.locator('[data-rental-units] tbody tr').count() >= 4, 'the demo has units');
   await picture('rental-units');
 
-  // a unit: without a price it is refused at its field
+  // a unit: a price that is none is refused at its field
   const name = `Bühne ${view.width}-${Date.now().toString(36)}`;
   await open(`${units}/Edit`);
   await page.fill('[name="Name"]', name);
   await page.fill('[name="Quantity"]', '2');
+  await page.fill('[name="DayPrice"]', 'viel');
   await go('#unit-form button[type="submit"].mat-btn--primary');
-  check((await text('#DayPrice-error')) !== '', 'a unit without a price is refused at its field');
+  check((await text('#DayPrice-error')) !== '', 'a price that is no number is refused at its field');
   await page.fill('[name="DayPrice"]', '80');
   await page.fill('[name="WeekPrice"]', '320');
   await page.fill('[name="Deposit"]', '200');
@@ -150,8 +151,8 @@ export default async function rental({ page, base, view, check, shot, noOverflow
   check(await page.locator('[data-status="Returned"]').count() === 1, 'the unit is back');
   await go('[data-deposit-retained]');
   await page.fill('[name="Amount"]', '50');
-  await go('#deposit-form [data-deposit-save]');
-  check((await text('#Reason-error')) !== '', 'nothing is kept without a reason');
+  await page.click('#deposit-form [data-deposit-save]');
+  check(path() === `${contracts}/Deposit` && await page.locator('[name="Reason"]:invalid, [name="Reason"][aria-invalid="true"]').count() === 1, 'nothing is kept without a reason');
   await page.fill('[name="Reason"]', 'Geländer verbogen');
   await picture('rental-deposit-retained');
   await go('#deposit-form [data-deposit-save]');

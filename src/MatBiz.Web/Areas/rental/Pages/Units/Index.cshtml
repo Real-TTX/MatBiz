@@ -15,9 +15,9 @@
             BizTable.Column<RentalUnitDto>("name", @<span><a href="@RentalView.Unit(item.Id)">@item.Name</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span></span>),
             BizTable.Column<RentalUnitDto>("serial", @<text>@item.SerialNumber</text>),
             BizTable.Column<RentalUnitDto>("free", @<span class="@RentalView.Free(item).Css" data-free>@RentalView.Free(item).Label</span>),
-            BizTable.Column<RentalUnitDto>("day", @<span class="mat-nowrap">@RentalView.Money(item.DayPrice, item.Currency)</span>),
-            BizTable.Column<RentalUnitDto>("week", @<span class="mat-nowrap">@RentalView.Money(item.WeekPrice, item.Currency)</span>),
-            BizTable.Column<RentalUnitDto>("month", @<span class="mat-nowrap">@RentalView.Money(item.MonthPrice, item.Currency)</span>),
+            BizTable.Column<RentalUnitDto>("day", @<span class="mat-nowrap">@RentalView.Money(item.DayPrice, item.Currency)</span>, keepLabel: true),
+            BizTable.Column<RentalUnitDto>("week", @<span class="mat-nowrap">@RentalView.Money(item.WeekPrice, item.Currency)</span>, keepLabel: true),
+            BizTable.Column<RentalUnitDto>("month", @<span class="mat-nowrap">@RentalView.Money(item.MonthPrice, item.Currency)</span>, keepLabel: true),
         ],
         u => changes ? [new RowAction("edit", L["rental.Action.Edit"].Value, RentalView.EditUnit(u.Id))] : [new RowAction("eye", L["rental.Action.Open"].Value, RentalView.Unit(u.Id))]);
 }
