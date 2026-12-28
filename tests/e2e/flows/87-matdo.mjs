@@ -1,9 +1,14 @@
 // The tasks in MatDo (C-08) with a small MatDo inside this process (127.0.0.1, a free port): an address, the code, "Erlauben" in the fake, then "Verbunden"; a point of
 // "Aufgaben" becomes a task with day and link, ticked off here it is ticked off there; another project; a key that is refused says "Neu verbinden". In 1360 px and in
-// 390 px; at the end MatDo is disconnected again, so no other flow meets it.
+// 390 px; at the end MatDo is disconnected again, so no other flow meets it. Lena Brandt gets the right for it for as long as the flow runs: she sees who connects, never the
+// code, and no way to another project.
 import http from 'node:http';
+import { newContext, shot as shotOf } from '../lib.mjs';
 
 const connection = '/Settings/Connections/MatDo';
+
+/** Lena Brandt of the demo (RoleDemo): a member of Klangwerk with the role "Mitarbeit". */
+const lena = { email: 'lena.brandt@klangwerk.example', password: process.env.MATBIZ_E2E_PASSWORD || 'Start12345' };
 
 /** The API of MatDo as far as MatBiz uses it (its docs/APP-API.md). */
 function startMatDo() {
@@ -13,7 +18,7 @@ function startMatDo() {
     response.end(JSON.stringify(body));
   };
   const error = (response, status, code, message, field) => json(response, { error: code, message, field }, status);
-  const show = task => ({ ...task, revision: 1, labels: [], comments: [] });
+  const show = task => ({ completions: [], ...task, revision: 1, labels: [], comments: [] });
   const server = http.createServer((request, response) => {
     const parts = [];
     request.on('data', part => parts.push(part));
@@ -45,7 +50,7 @@ function startMatDo() {
       } else if (call === 'GET changes') {
         json(response, { full: true, projects: matDo.projects, labels: [], tasks: matDo.tasks.map(show), deleted: [], cursor: '1.a' });
       } else if (call === 'POST projects') {
-        if (matDo.projects.some(p => !p.teamId && p.name.toLowerCase() === body.name.toLowerCase())) {
+        if (matDo.projects.some(p => !p.teamId && !p.isInbox && p.name.toLowerCase() === body.name.toLowerCase())) {
           error(response, 422, 'invalid', 'Diesen Namen gibt es schon.', 'name');
         } else {
           matDo.projects.push({ id: `${++matDo.next}`, name: body.name });
@@ -62,6 +67,15 @@ function startMatDo() {
         json(response, show(twin ?? matDo.tasks.at(-1)), twin ? 200 : 201);
       } else if (/^(PATCH|POST) tasks\/\d+/.test(call)) {
         const task = matDo.tasks.find(t => t.id === path.split('/')[1]);
+        if (!task) {
+          error(response, 404, 'not_found', 'Das gibt es nicht.');
+          return;
+        }
+
+        if (path.endsWith('/complete') && !task.isCompleted) {
+          task.completions = [{ id: `${++matDo.next}`, at: new Date().toISOString(), by: 'Anna Beispiel', dueDate: task.dueDate ?? null, nextDue: null }, ...task.completions ?? []];
+        }
+
         Object.assign(task, request.method === 'PATCH' ? body : { isCompleted: path.endsWith('/complete') });
         json(response, show(task));
       } else {
@@ -88,18 +102,18 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
     const response = await page.goto(base + path, { waitUntil: 'networkidle' });
     check(response?.status() === 200, `${path} answers 200 (${response?.status()})`);
   };
-  const picture = async name => {
-    check(await noOverflow(page), `${name} fits ${view.width} px`);
-    const cut = await page.locator('main .mat-btn:visible, main .mat-card:visible').evaluateAll(
+  const picture = async (name, page_ = page) => {
+    check(await noOverflow(page_), `${name} fits ${view.width} px`);
+    const cut = await page_.locator('main .mat-btn:visible, main .mat-card:visible').evaluateAll(
       (parts, width) => parts.filter(p => p.getBoundingClientRect().right > width + 1).map(p => p.textContent.trim().slice(0, 40)), view.width);
     check(cut.length === 0, `${name} shows everything${cut.length ? ` (${cut.join(', ')})` : ''}`);
-    await page.evaluate(() => {
+    await page_.evaluate(() => {
       window.scrollTo(0, 0);
       document.activeElement?.blur();
       document.querySelectorAll('.mat-toast').forEach(toast => toast.remove());
     });
-    await page.waitForTimeout(250);
-    await shot('matdo-' + name);
+    await page_.waitForTimeout(250);
+    await (page_ === page ? shot('matdo-' + name) : shotOf(page_, `${view.name}-matdo-${name}`));
   };
   // the worker comes once a minute
   const until = async (what, done) => {
@@ -110,6 +124,20 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
 
     check(done(), what);
   };
+
+  // the right of the page for "Mitarbeit", and back to the default at the end
+  const rightsForm = '#rights-form';
+  const manages = `${rightsForm} td[data-label="Mitarbeit"] input[name="Grant"][value$="|kernel.connections.manage"]`;
+  await open('/Company/Rights');
+  await page.locator(manages).scrollIntoViewIfNeeded();
+  await page.check(manages);
+  await go(`${rightsForm} > .mat-btn-row button[type="submit"]:not([formaction])`);
+  const hers = await newContext(page.context().browser(), view);
+  const other = await hers.newPage();
+  await other.goto(base + '/Account/Login', { waitUntil: 'networkidle' });
+  await other.fill('#login-form input[name="Email"]', lena.email);
+  await other.fill('#login-form input[name="Password"]', lena.password);
+  await Promise.all([other.waitForNavigation({ waitUntil: 'networkidle' }), other.click('#login-form button[type="submit"]')]);
 
   const matDo = await startMatDo();
   try {
@@ -126,6 +154,16 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
     await go('#tasks-poll');
     check((await text('#tasks-notice')) === 'Der Code ist noch nicht bestätigt.', 'it waits for the confirmation');
     await picture('code');
+
+    // somebody else sees who connects, not the code, and the page stays as it is until something changes
+    await other.goto(base + connection, { waitUntil: 'networkidle' });
+    check(/ verbindet gerade\.$/.test((await other.textContent('#tasks-starter')).trim()), 'Lena sees who connects');
+    check(!(await other.content()).includes('WXYZ-1234') && await other.locator('#tasks-open, #tasks-poll').count() === 0, 'but not the code');
+    let opened = 0;
+    other.on('framenavigated', () => opened++);
+    await other.waitForTimeout(7000);
+    check(opened === 0, `her page does not open anew by itself (${opened})`);
+    await picture('other', other);
 
     // "Erlauben" over there: the page goes on by itself
     matDo.allowed = true;
@@ -147,6 +185,9 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
     check(task?.dueDate === '2026-12-30' && task?.priority === 4, `with its day (${JSON.stringify(task)})`);
     await open(connection);
     await picture('connected');
+    await other.waitForSelector('#tasks-status', { timeout: 20_000 });
+    check((await other.textContent('#tasks-by')).trim() === await text('#tasks-by') && await other.locator('#tasks-other-project').count() === 0, 'Lena sees who connected, without another project');
+    await picture('other-connected', other);
     check(Number(await text('#tasks-count')) >= 1, 'the page counts it');
 
     // another project: the open tasks move
@@ -198,6 +239,12 @@ export default async function matdo({ page, base, view, check, shot, noOverflow,
     }
 
     await matDo.close();
+    await hers.close();
+    await open('/Company/Rights');
+    const reset = `${rightsForm} button[formaction*="handler=Reset"]:has-text("Mitarbeit")`;
+    await confirmed(reset);
+    check(!(await page.isChecked(manages)), 'Lena has her usual rights again');
+    await open(connection);
   }
 
   check(await page.locator('#tasks-status').count() === 0 && await page.locator('#tasks-connect').count() === 1, 'disconnected');
