@@ -151,7 +151,7 @@
                             <dd class="mat-nowrap"><strong data-payable>@SiteView.Money(p.Payable, p.Currency)</strong></dd>
                         }
                     </dl>
-                    <form method="post" asp-page-handler="" asp-route-id="@s.Id" asp-route-kind="@Model.Kind" id="billing-form">
+                    <form method="post" asp-page-handler="" asp-route-id="@s.Id" asp-route-kind="@Model.Kind" asp-route-basis="@Model.Basis" asp-route-percent="@Model.Percent" asp-route-day="@DocumentFormat.Iso(Model.Day)" asp-route-again="@(Model.Again ? "true" : "false")" id="billing-form">
                         <input type="hidden" name="Id" value="@s.Id" />
                         <input type="hidden" name="Kind" value="@Model.Kind" />
                         <input type="hidden" name="Basis" value="@Model.Basis" />

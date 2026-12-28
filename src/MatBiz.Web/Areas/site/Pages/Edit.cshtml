@@ -14,7 +14,7 @@
     ViewData["ActiveHref"] = SiteModule.SitePages;
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-orderId="@Model.OrderId" novalidate id="site-form">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-orderid="@Model.OrderId" novalidate id="site-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     @if (stored is not null)
     {
