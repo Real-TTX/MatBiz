@@ -51,6 +51,19 @@ public sealed class MeasureExpressionTests
     [InlineData("99999999999999999999999999999999", MeasureProblem.TooLarge)]
     public void What_is_no_formula_says_why(string? formula, MeasureProblem problem) => Assert.Equal(new MeasureResult(null, problem), MeasureExpression.Evaluate(formula));
 
+    [Theory]
+    [InlineData("1,250", null)]
+    [InlineData("2 \u00d7 1,250", null)]
+    [InlineData("1.250", null)]
+    [InlineData("1,25", "1.25")]
+    [InlineData("1,2505", "1.251")]
+    [InlineData("3 \u00d7 4.20", "12.6")]
+    public void Who_writes_thousands_with_a_comma_is_asked_for_a_clear_number(string formula, string? expected)
+    {
+        var result = MeasureExpression.Evaluate(formula, commaGroups: true);
+        Assert.Equal(expected is null ? new MeasureResult(null, MeasureProblem.Number) : new MeasureResult(decimal.Parse(expected, CultureInfo.InvariantCulture), null), result);
+    }
+
     [Fact]
     public void A_formula_has_a_longest_length_so_its_parentheses_never_go_too_deep()
     {

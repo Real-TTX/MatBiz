@@ -7,6 +7,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Site;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Lists;
+using MatBiz.Kernel.Texts;
 using MatBiz.Site.Data;
 using MatBiz.Site.Models;
 using Microsoft.EntityFrameworkCore;
@@ -129,7 +130,7 @@ public sealed class MeasurementService
                 }
 
                 sheet.Site = await SiteScope.HoldAsync(Db, input.SiteId, ct);
-                await SiteScope.RequireOpenAsync(Db, sheet.Site, ct);
+                await _scope.RequireOpenAsync(Db, sheet.Site, ct);
             }
 
             var today = await _scope.TodayAsync(ct);
@@ -208,7 +209,7 @@ public sealed class MeasurementService
             if (sheet.Status != MeasurementStatus.Final)
             {
                 Db.ExpectRevision(sheet, revision);
-                await SiteScope.RequireOpenAsync(Db, sheet.Site!, ct);
+                await _scope.RequireOpenAsync(Db, sheet.Site!, ct);
                 var lines = await Db.MeasurementLine.AsNoTracking().Where(l => l.MeasurementId == sheet.Id).OrderBy(l => l.Id).ToListAsync(ct);
                 if (lines.Count == 0)
                 {
@@ -325,7 +326,7 @@ public sealed class MeasurementService
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             var sheet = await SiteScope.HoldSheetAsync(Db, sheetId, ct);
-            await SiteScope.RequireOpenAsync(Db, sheet.Site!, ct);
+            await _scope.RequireOpenAsync(Db, sheet.Site!, ct);
             var line = await LineAsync(sheet, lineId, ct);
             if (line.OrderLineId is not null)
             {
@@ -373,7 +374,8 @@ public sealed class MeasurementService
             await change(sheet);
             if (Db.ChangeTracker.HasChanges())
             {
-                Db.ShowAnew(sheet);
+                // whoever finishes or deletes the sheet has seen its lines; writing one asks for no revision of the sheet, so two people beside each other meet no conflict
+                Db.Entry(sheet).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
                 await Db.SaveChangesAsync(ct);
             }
 
@@ -392,18 +394,14 @@ public sealed class MeasurementService
             throw new BizException("sheet_final", "site.Error.SheetFinal");
         }
 
-        await SiteScope.RequireOpenAsync(Db, sheet.Site!, ct);
+        await _scope.RequireOpenAsync(Db, sheet.Site!, ct);
         return sheet;
     }
 
     private async Task ApplyAsync(Measurement sheet, MeasurementLine line, MeasurementLineInput input, CancellationToken ct)
     {
         var location = SiteScope.Clean(input.Location, MeasurementLine.LocationLength, nameof(input.Location));
-        var result = MeasureExpression.Evaluate(input.Formula);
-        if (result.Value is not { } quantity)
-        {
-            throw SiteScope.At(nameof(input.Formula), "formula", "site.Error.Formula." + result.Problem);
-        }
+        var quantity = QuantityOf(line, input.Formula);
 
         if (quantity == 0m)
         {
@@ -447,6 +445,18 @@ public sealed class MeasurementService
         line.Quantity = quantity;
     }
 
+    /// <summary>What the formula comes to for the one who writes it. One that stays as it is keeps its quantity: a colleague with another decimal sign may have written it.</summary>
+    private decimal QuantityOf(MeasurementLine line, string? formula)
+    {
+        if (line.Formula.Length > 0 && line.Formula == formula?.Trim())
+        {
+            return line.Quantity;
+        }
+
+        var result = MeasureExpression.Evaluate(formula, commaGroups: BizLanguages.Normalize(_scope.Actor.Language) == "en");
+        return result.Value ?? throw SiteScope.At(nameof(MeasurementLineInput.Formula), "formula", "site.Error.Formula." + result.Problem);
+    }
+
     private async Task<DocumentLineDto> OrderLineAsync(long site, Guid line, CancellationToken ct) =>
         (await _scope.OrdersAsync(Db, [site], ct)).Where(o => o.Counts).SelectMany(o => o.Lines).FirstOrDefault(l => l.Id == line)
             ?? throw SiteScope.At(nameof(MeasurementLineInput.OrderLineId), "line_gone", "site.Error.LineNotFound");
@@ -473,7 +483,7 @@ public sealed class MeasurementService
         Db.ChangeTracker.Clear();
         await using var transaction = await Db.Database.BeginTransactionAsync(ct);
         var site = await SiteScope.HoldAsync(Db, siteId, ct);
-        await SiteScope.RequireOpenAsync(Db, site, ct);
+        await _scope.RequireOpenAsync(Db, site, ct);
         var line = await OrderLineAsync(site.Id, orderLineId, ct);
         var today = await _scope.TodayAsync(ct);
         if (!SiteRules.IsWorkDay(day ?? today, today))

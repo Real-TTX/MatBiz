@@ -158,10 +158,13 @@ internal sealed class SiteTodoSource(SiteScope scope) : ITodoSource
         var ordered = (await db.SiteOrder.AsNoTracking().Where(o => ids.Contains(o.SiteId)).Select(o => o.SiteId).Distinct().ToListAsync(ct)).ToHashSet();
         var sheets = (await db.Measurement.AsNoTracking().Where(m => ids.Contains(m.SiteId)).Select(m => new { m.SiteId, m.MeasureDate, IsOpen = m.Status == MeasurementStatus.Final && m.InvoiceId == null && db.MeasurementLine.Any(l => l.MeasurementId == m.Id && l.OrderLineId != null) }).ToListAsync(ct)).ToLookup(m => m.SiteId);
         var states = (await db.LineProgress.AsNoTracking().Where(p => ids.Contains(p.SiteId) && p.Percent > 0m).Select(p => new { p.SiteId, p.Day, p.InvoiceId }).ToListAsync(ct)).ToLookup(p => p.SiteId);
-        var invoices = (await db.SiteInvoice.AsNoTracking().Where(i => ids.Contains(i.SiteId) && i.Status != SiteInvoiceStatus.Cancelled).Select(i => new { i.SiteId, i.Kind, i.Status }).ToListAsync(ct)).ToLookup(i => i.SiteId);
+        var invoices = (await db.SiteInvoice.AsNoTracking().Where(i => ids.Contains(i.SiteId) && i.Status != SiteInvoiceStatus.Cancelled).Select(i => new { i.SiteId, i.Kind, i.Status, i.Basis }).ToListAsync(ct)).ToLookup(i => i.SiteId);
+        var billable = await scope.BillableAsync(db, ids, null, ct);
         foreach (var site in open.Where(s => ordered.Contains(s.Id)))
         {
-            if (site.Status == SiteStatus.Running && site.StartDate is { } start && start.AddDays(MeasureAfterDays) <= today && !sheets[site.Id].Any() && !states[site.Id].Any())
+            // what is billed by one state in percent needs no sheet
+            if (site.Status == SiteStatus.Running && site.StartDate is { } start && start.AddDays(MeasureAfterDays) <= today && !sheets[site.Id].Any() && !states[site.Id].Any()
+                && !invoices[site.Id].Any(i => i.Basis == BillingBasis.Percent))
             {
                 yield return Of(MeasureKind, site, "site.Todo.Measure", "site.Todo.Measure.Do", start.AddDays(MeasureAfterDays), start, SiteModule.Measure, "measurements");
             }
@@ -173,22 +176,22 @@ internal sealed class SiteTodoSource(SiteScope scope) : ITodoSource
 
             if (site is { Status: SiteStatus.Accepted, AcceptanceDate: { } accepted })
             {
-                yield return Of(BillKind, site, "site.Todo.Final", "site.Todo.Bill.Do", accepted, accepted, SiteModule.Bill, "invoices");
+                yield return Of(BillKind, site, "site.Todo.Final", "site.Todo.Bill.Do", accepted, accepted, SiteModule.ReadInvoices, "invoices");
                 continue;
             }
 
             var work = sheets[site.Id].Where(m => m.IsOpen).Select(m => m.MeasureDate).Concat(states[site.Id].Where(p => p.InvoiceId is null).Select(p => p.Day)).ToList();
-            if (work.Count > 0 && work.Min().AddDays(BillAfterDays) <= today)
+            if (work.Count > 0 && billable.Contains(site.Id) && work.Min().AddDays(BillAfterDays) <= today)
             {
-                yield return Of(BillKind, site, "site.Todo.Bill", "site.Todo.Bill.Do", work.Min().AddDays(BillAfterDays), work.Min(), SiteModule.Bill, "invoices");
+                yield return Of(BillKind, site, "site.Todo.Bill", "site.Todo.Bill.Do", work.Min().AddDays(BillAfterDays), work.Min(), SiteModule.ReadInvoices, "invoices");
             }
         }
 
-        // money that is kept back is asked for also when the site is closed; one point for each day it is due
+        // money that is kept back is asked for also when the site is closed; one point for each day it is due. The day of the site counts: it is often agreed after the invoices
         var until = today.AddDays(RetentionBeforeDays);
         var kept = await db.SiteInvoice.AsNoTracking().Include(i => i.Site)
-            .Where(i => i.Status == SiteInvoiceStatus.Issued && i.RetentionPercent > 0m && i.RetentionDueDate != null && i.RetentionDueDate <= until).OrderBy(i => i.Id).ToListAsync(ct);
-        foreach (var due in kept.GroupBy(i => (i.SiteId, Day: i.RetentionDueDate!.Value)))
+            .Where(i => i.Status == SiteInvoiceStatus.Issued && i.RetentionPercent > 0m && (i.Site!.RetentionDueDate ?? i.RetentionDueDate) <= until).OrderBy(i => i.Id).ToListAsync(ct);
+        foreach (var due in kept.GroupBy(i => (i.SiteId, Day: (i.Site!.RetentionDueDate ?? i.RetentionDueDate)!.Value)))
         {
             yield return Of(RetentionKind, due.First().Site!, "site.Todo.Retention", "site.Todo.Retention.Do", due.Key.Day, due.Key.Day, SiteModule.ReadInvoices, "invoices") with
             {

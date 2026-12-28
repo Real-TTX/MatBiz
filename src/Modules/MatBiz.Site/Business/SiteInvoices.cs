@@ -23,7 +23,7 @@ internal sealed class SiteInvoices(SiteScope scope)
     public async Task<Dictionary<long, List<InvoiceOfSite>>> ForAsync(
         SiteDbContext context, IReadOnlyCollection<long> sites, IReadOnlyCollection<OrderOfSite> orders, bool drafts, CancellationToken ct)
     {
-        var rows = await context.SiteInvoice.AsNoTracking().Where(i => sites.Contains(i.SiteId)).OrderBy(i => i.Id).ToListAsync(ct);
+        var rows = await context.SiteInvoice.AsNoTracking().Include(i => i.Site).Where(i => sites.Contains(i.SiteId)).OrderBy(i => i.Id).ToListAsync(ct);
         var ids = rows.Select(r => (r.SiteId, Id: r.DocumentId)).ToHashSet();
         return await scope.AsSystemAsync(async documents =>
         {
@@ -110,7 +110,9 @@ internal sealed record InvoiceOfSite(DocumentDto Document, SiteInvoice? Row, IRe
             Tax = billed.Tax,
             Gross = billed.Gross,
             Retention = billed.Retention,
-            RetentionDueDate = Row?.RetentionDueDate,
+
+            // a day that was agreed later holds for the invoices before too; what is printed on them stays
+            RetentionDueDate = Row?.Site?.RetentionDueDate ?? Row?.RetentionDueDate,
             Currency = Document.Currency,
         };
     }

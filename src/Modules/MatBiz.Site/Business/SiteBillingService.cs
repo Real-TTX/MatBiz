@@ -49,9 +49,6 @@ public sealed class SiteBillingService
     /// <summary>Whether the one who acts may bill sites: with the right for it, with orders to read, and with invoices to read and write.</summary>
     public bool MayBill => Needed.All(_scope.Actor.Has);
 
-    /// <summary>What an invoice goes by unless somebody says it.</summary>
-    public BillingBasis DefaultBasis => _scope.DefaultBasis;
-
     private static string[] Needed => [SiteModule.Read, SiteModule.Bill, SiteModule.ReadOrders, SiteModule.ReadInvoices, SiteModule.WriteInvoices];
 
     // ------------------------------------------------------------------------------------------------------------- reading
@@ -65,6 +62,17 @@ public sealed class SiteBillingService
         return [.. (await OfAsync(Db, site, drafts: true, ct)).Select(i => i.ToDto())];
     }
 
+    /// <summary>What the next invoice of a site goes by unless somebody says it: what the last one went by, and without one the setting.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>.</exception>
+    public async Task<BillingBasis> BasisAsync(Guid siteId, CancellationToken ct = default)
+    {
+        _scope.Demand(SiteModule.Read, SiteModule.ReadInvoices);
+        var site = await Db.BuildingSite.AsNoTracking().Where(s => s.AppId == siteId).Select(s => (long?)s.Id).FirstOrDefaultAsync(ct) ?? throw SiteScope.NotFound();
+        return await BasisAsync(Db, site, ct);
+    }
+
+    private async Task<BillingBasis> BasisAsync(SiteDbContext db, long site, CancellationToken ct) => (await _scope.BasesAsync(db, [site], ct))[site];
+
     private async Task<List<InvoiceOfSite>> OfAsync(SiteDbContext db, BuildingSite site, bool drafts, CancellationToken ct) =>
         (await _invoices.ForAsync(db, [site.Id], await _scope.OrdersAsync(db, [site.Id], ct), drafts, ct)).GetValueOrDefault(site.Id) ?? [];
 
@@ -77,7 +85,7 @@ public sealed class SiteBillingService
     {
         try
         {
-            await MakeAsync(siteId, input, keep: false, ct);
+            await MakeAsync(siteId, input, keep: false, refresh: false, ct);
         }
         catch (Looked looked)
         {
@@ -97,15 +105,27 @@ public sealed class SiteBillingService
     /// </exception>
     public async Task<SiteBillingDto> DraftAsync(Guid siteId, SiteBillingInput input, CancellationToken ct = default)
     {
-        var made = await MakeAsync(siteId, input, keep: true, ct);
+        var made = await MakeAsync(siteId, input, keep: true, refresh: false, ct);
         return new SiteBillingDto(new InvoiceOfSite(made.Document, made.Row, SiteInvoices.SharesOf(made.Document)).ToDto(), made.Existing);
     }
 
-    private async Task<Made> MakeAsync(Guid siteId, SiteBillingInput input, bool keep, CancellationToken ct)
+    /// <summary>Brings the statement of the draft that waits up to date; what somebody wrote and the lines stay.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>draft_gone</c>, and what the document core refuses.</exception>
+    public async Task<SiteInvoiceDto> RefreshAsync(Guid siteId, CancellationToken ct = default)
+    {
+        var made = await MakeAsync(siteId, new SiteBillingInput(), keep: true, refresh: true, ct);
+        return new InvoiceOfSite(made.Document, made.Row, SiteInvoices.SharesOf(made.Document)).ToDto();
+    }
+
+    private async Task<Made> MakeAsync(Guid siteId, SiteBillingInput input, bool keep, bool refresh, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.Demand(Needed);
-        await CheckAsync(input, ct);
+        if (!Enum.IsDefined(input.Kind) || (input.Basis is { } basis && !Enum.IsDefined(basis)))
+        {
+            throw SiteScope.At(nameof(input.Kind), "invalid", "site.Error.Kind");
+        }
+
         for (var attempt = 1; ; attempt++)
         {
             Db.ChangeTracker.Clear();
@@ -115,7 +135,7 @@ public sealed class SiteBillingService
                     async (work, token) =>
                     {
                         await using var db = await _scope.Services.JoinAsync<SiteDbContext>(work.Connection, work.Transaction, token);
-                        var made = await InsideAsync(db, siteId, input, token);
+                        var made = await InsideAsync(db, siteId, input, refresh, token);
                         return keep ? made : throw new Looked(await PreviewOfAsync(db, made, token));
                     },
                     ct);
@@ -131,14 +151,10 @@ public sealed class SiteBillingService
         }
     }
 
+    /// <summary>A progress invoice in percent needs to know how much, and since when.</summary>
     private async Task CheckAsync(SiteBillingInput input, CancellationToken ct)
     {
-        if (!Enum.IsDefined(input.Kind) || (input.Basis is { } basis && !Enum.IsDefined(basis)))
-        {
-            throw SiteScope.At(nameof(input.Kind), "invalid", "site.Error.Kind");
-        }
-
-        if (input.Kind == SiteInvoiceKind.Final || (input.Basis ?? DefaultBasis) == BillingBasis.Measured)
+        if (input.Kind == SiteInvoiceKind.Final || input.Basis == BillingBasis.Measured)
         {
             return;
         }
@@ -155,7 +171,7 @@ public sealed class SiteBillingService
     }
 
     /// <summary>The draft with everything that belongs to it, in the transaction of the document core. A refusal leaves nothing.</summary>
-    private async Task<Made> InsideAsync(SiteDbContext db, Guid siteId, SiteBillingInput input, CancellationToken ct)
+    private async Task<Made> InsideAsync(SiteDbContext db, Guid siteId, SiteBillingInput input, bool refresh, CancellationToken ct)
     {
         // whoever comes second waits here, and then sees what the first one did; the news of an invoice may still be on its way
         var site = await SiteScope.HoldAsync(db, siteId, ct);
@@ -163,10 +179,19 @@ public sealed class SiteBillingService
         await db.SaveChangesAsync(ct);
         if (rows.Find(r => r.Status == SiteInvoiceStatus.Draft) is { } draft)
         {
-            return draft.Kind == input.Kind ? await RefreshAsync(db, site, draft, ct) : throw new BizException("draft_exists", "site.Error.DraftExists");
+            return refresh || draft.Kind == input.Kind ? await RefreshAsync(db, site, draft, ct) : throw new BizException("draft_exists", "site.Error.DraftExists");
         }
 
-        await SiteScope.RequireOpenAsync(db, site, ct);
+        if (refresh)
+        {
+            // issued or deleted meanwhile: nobody asked for another one
+            throw new BizException("draft_gone", "site.Error.DraftGone");
+        }
+
+        // only a new invoice needs more than its kind
+        input = input with { Basis = input.Basis ?? await BasisAsync(db, site.Id, ct) };
+        await CheckAsync(input, ct);
+        await _scope.RequireOpenAsync(db, site, ct);
         if (input.Kind == SiteInvoiceKind.Final)
         {
             if (site is not { Status: SiteStatus.Accepted, AcceptanceDate: not null })
@@ -204,7 +229,7 @@ public sealed class SiteBillingService
             Site = site,
             Kind = input.Kind,
             Sequence = rows.Where(r => r is { Status: SiteInvoiceStatus.Issued, Kind: SiteInvoiceKind.Progress }).Select(r => r.Sequence).DefaultIfEmpty().Max() + 1,
-            Basis = input.Basis ?? DefaultBasis,
+            Basis = input.Basis.Value,
             DocumentId = Guid.CreateVersion7(),
             RetentionPercent = site.RetentionPercent,
             RetentionDueDate = site.RetentionDueDate,
@@ -267,9 +292,10 @@ public sealed class SiteBillingService
     private async Task<Work> WorkAsync(SiteDbContext db, BuildingSite site, List<OrderOfSite> orders, SiteBillingInput input, CancellationToken ct)
     {
         var final = input.Kind == SiteInvoiceKind.Final;
-        var percent = (input.Basis ?? DefaultBasis) == BillingBasis.Percent ? final ? 100m : input.Percent : null;
+        var percent = input.Basis == BillingBasis.Percent;
         var quantities = await _scope.QuantitiesAsync(orders, ct);
-        var shares = ProgressBilling.Shares(await LinesAsync(db, site, orders, quantities, percent, ct));
+        var done = await SiteScope.DoneAsync(db, [site.Id], ct);
+        var shares = ProgressBilling.Shares(SiteScope.LinesOf(orders, quantities, done, percent && !final ? input.Percent : null, rest: percent && final));
         var names = orders.SelectMany(o => o.Lines).ToDictionary(l => l.Id, l => l.Name);
         if (shares.BelowBilled is [var below, ..])
         {
@@ -286,40 +312,16 @@ public sealed class SiteBillingService
 
         if (taken.Count == 0 && (!final || (excess.Count == 0 && extras.Count == 0)))
         {
-            throw new BizException("nothing_to_bill", "site.Error.NothingToBill");
+            throw new BizException("nothing_to_bill", excess.Count > 0 || extras.Count > 0 ? "site.Preview.Waits" : "site.Error.NothingToBill");
         }
 
-        return new Work(quantities, taken, final ? excess : [], final ? extras : [], [.. shares.Unknown.Select(u => names[u])], !final && (excess.Count > 0 || extras.Count > 0));
+        List<string> assumed = percent && final ? [.. taken.Where(t => !done.ContainsKey(t.LineId)).Select(t => names[t.LineId])] : [];
+        return new Work(quantities, taken, final ? excess : [], final ? extras : [], [.. shares.Unknown.Select(u => names[u])], assumed, !final && (excess.Count > 0 || extras.Count > 0));
     }
 
     private static Task<List<MeasurementLine>> ExtrasAsync(SiteDbContext db, BuildingSite site, CancellationToken ct) =>
         db.MeasurementLine.AsNoTracking().Include(l => l.Measurement).Where(l => l.Measurement!.SiteId == site.Id && l.Measurement.Status == MeasurementStatus.Final && l.OrderLineId == null)
             .OrderBy(l => l.Measurement!.MeasureDate).ThenBy(l => l.Id).ToListAsync(ct);
-
-    /// <summary>The lines of the orders for the rule; a <paramref name="percent"/> holds for all of them, and at 100 what was measured beyond the order stays.</summary>
-    private static async Task<List<ProgressLine>> LinesAsync(
-        SiteDbContext db, BuildingSite site, List<OrderOfSite> orders, Dictionary<Guid, DocumentOpenQuantity> quantities, decimal? percent, CancellationToken ct)
-    {
-        var done = await SiteScope.DoneAsync(db, [site.Id], ct);
-        return
-        [
-            .. orders.SelectMany(o => o.Lines).Where(l => quantities.ContainsKey(l.Id)).Select(l =>
-            {
-                var known = quantities[l.Id];
-
-                // what was taken back from the order itself is not ordered any more
-                var ordered = known.Taken + known.Drafted + known.Open;
-                var state = done.GetValueOrDefault(l.Id)?.Of(l.Quantity);
-                if (percent is { } all)
-                {
-                    var at = ProgressBilling.DoneAt(ordered, all);
-                    state = all == 100m && state is { } measured && Math.Abs(measured) > Math.Abs(at) ? measured : at;
-                }
-
-                return new ProgressLine(l.Id, ordered, state, known.Taken, known.Drafted);
-            }),
-        ];
-    }
 
     /// <summary>The first and the last day of the work on the invoice.</summary>
     private static async Task<(DateOnly From, DateOnly To)> PeriodAsync(SiteDbContext db, BuildingSite site, Work work, List<InvoiceOfSite> earlier, SiteBillingInput input, bool percent, CancellationToken ct)
@@ -367,7 +369,21 @@ public sealed class SiteBillingService
         var first = orders[0].Document!;
         var language = await LanguageAsync(first, ct);
         var made = work.Taken.Count > 0 ? await SuccessorAsync(row.DocumentId, orders, work, ct) : null;
-        var head = made is null ? DocumentInputs.From(first) with { Id = row.DocumentId, Revision = null, DocumentDate = null, DueDate = null, ValidUntil = null, Fields = null } : DocumentInputs.From(made);
+
+        // without a line of an order the core makes no successor, so what an order must not hand on is left out here: a discount of a fixed amount belongs to its own lines and is granted
+        // with them, and which file goes with the invoice says the buyer
+        var head = made is not null ? DocumentInputs.From(made) : DocumentInputs.From(first) with
+        {
+            Id = row.DocumentId,
+            Revision = null,
+            DocumentDate = null,
+            DueDate = null,
+            ValidUntil = null,
+            Fields = null,
+            EInvoiceFormat = null,
+            DiscountAmount = null,
+            DiscountLabel = first.DiscountPercent is null or 0m ? null : first.DiscountLabel,
+        };
         var lines = made is null ? [] : head.Lines.ToList();
         var ordered = orders.SelectMany(o => o.Document!.Lines).ToDictionary(l => l.Id);
         foreach (var share in work.Excess)
@@ -403,9 +419,10 @@ public sealed class SiteBillingService
             });
         }
 
-        if (site.ReverseCharge)
+        if (site.ReverseCharge && !(await _scope.CompanyAsync(ct)).SmallBusiness)
         {
-            // only a proposal: the note, the rate and what the buyer must bring along say the tax cases, and a line with a case of its own keeps it
+            // only a proposal: the note, the rate and what the buyer must bring along say the tax cases, and a line with a case of its own keeps it. Who levies no tax (§ 19 UStG) leaves
+            // none to the buyer either (§ 13b Abs. 5 UStG)
             head = head with { TaxCase = TaxCaseKeys.ReverseCharge, ExemptionReason = null };
         }
 
@@ -530,6 +547,7 @@ public sealed class SiteBillingService
             Currency = document.Currency,
             Statement = await WriteAsync(site, row, document, made.Earlier, ct),
             Unmeasured = made.Work?.Unknown ?? [],
+            Assumed = made.Work?.Assumed ?? [],
             WaitsForFinal = made.Work?.Waits ?? false,
         };
     }
@@ -558,7 +576,8 @@ public sealed class SiteBillingService
         if (row.Kind == SiteInvoiceKind.Final)
         {
             var orders = (await _scope.OrdersAsync(Db, [site.Id], ct)).Where(o => o.Counts).ToList();
-            var shares = ProgressBilling.Shares(await LinesAsync(Db, site, orders, await _scope.QuantitiesAsync(orders, ct), row.Basis == BillingBasis.Percent ? 100m : null, ct));
+            var shares = ProgressBilling.Shares(SiteScope.LinesOf(
+                orders, await _scope.QuantitiesAsync(orders, ct), await SiteScope.DoneAsync(Db, [site.Id], ct), rest: row.Basis == BillingBasis.Percent));
             var here = document.Lines.Select(l => l.Id).ToHashSet();
             missing = shares.Lines.Count(s => s.Quantity != 0m)
                 + shares.Lines.Count(s => s.Excess != 0m && !here.Contains(SiteStatement.LineId(document.Id, s.LineId)))
@@ -652,7 +671,7 @@ public sealed class SiteBillingService
         }
 
         var orders = (await _scope.OrdersAsync(db, [site.Id], ct)).Where(o => o.Counts).ToList();
-        var open = ProgressBilling.Shares(await LinesAsync(db, site, orders, await _scope.QuantitiesAsync(orders, ct), null, ct)).Lines.Where(s => s.Quantity != 0m).Select(s => (Guid?)s.LineId).ToList();
+        var open = ProgressBilling.Shares(SiteScope.LinesOf(orders, await _scope.QuantitiesAsync(orders, ct), await SiteScope.DoneAsync(db, [site.Id], ct))).Lines.Where(s => s.Quantity != 0m).Select(s => (Guid?)s.LineId).ToList();
         if (open.Count > 0)
         {
             await FreeAsync(db, site, row, open, ct);
@@ -680,8 +699,9 @@ public sealed class SiteBillingService
     /// <param name="Excess">What was done beyond them.</param>
     /// <param name="Extras">The extra work.</param>
     /// <param name="Unknown">Lines nobody said anything about.</param>
+    /// <param name="Assumed">Lines nobody said anything about that are billed all the same.</param>
     /// <param name="Waits">Whether something waits for the final invoice.</param>
-    private sealed record Work(Dictionary<Guid, DocumentOpenQuantity> Quantities, List<ProgressShare> Taken, List<ProgressShare> Excess, List<MeasurementLine> Extras, List<string> Unknown, bool Waits);
+    private sealed record Work(Dictionary<Guid, DocumentOpenQuantity> Quantities, List<ProgressShare> Taken, List<ProgressShare> Excess, List<MeasurementLine> Extras, List<string> Unknown, List<string> Assumed, bool Waits);
 
     /// <summary>A draft that was made or found.</summary>
     private sealed record Made(BuildingSite Site, SiteInvoice Row, DocumentDto Document, List<InvoiceOfSite> Earlier, Work? Work, bool Existing);

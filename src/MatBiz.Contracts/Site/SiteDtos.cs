@@ -88,6 +88,9 @@ public sealed record SiteDto
     /// <summary>The draft of an invoice that waits; null for none, and without the right to read invoices.</summary>
     public Guid? DraftInvoiceId { get; init; }
 
+    /// <summary>Whether it has its final invoice, also as a draft: nothing is measured, ordered or taken back then. Null without the right to read invoices.</summary>
+    public bool? HasFinalInvoice { get; init; }
+
     public JsonElement? CustomFields { get; init; }
 
     public DateTime Created { get; init; }
@@ -203,6 +206,9 @@ public sealed record SiteProgressLineDto
 
     /// <summary>The state somebody set in percent; null when the line is measured.</summary>
     public decimal? Percent { get; init; }
+
+    /// <summary>The day of that state; null when the line is measured, and when nobody said anything.</summary>
+    public DateOnly? Day { get; init; }
 
     /// <summary>What is done: the sum of the sheets that count, or the state in percent; null when nobody said anything.</summary>
     public decimal? Done { get; init; }

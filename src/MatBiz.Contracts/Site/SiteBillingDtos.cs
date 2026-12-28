@@ -8,10 +8,13 @@ public sealed record SiteBillingInput
 {
     public SiteInvoiceKind Kind { get; init; }
 
-    /// <summary>What it goes by; null for the setting <c>site.defaultBasis</c>.</summary>
+    /// <summary>What it goes by; null for what the last invoice of the site went by, and without one for the setting <c>site.defaultBasis</c>.</summary>
     public BillingBasis? Basis { get; init; }
 
-    /// <summary>How far every line is, for a progress invoice by <see cref="BillingBasis.Percent"/>; the final invoice bills everything.</summary>
+    /// <summary>
+    /// How far every line is, for a progress invoice by <see cref="BillingBasis.Percent"/>. The final invoice needs none: it bills what was measured of a line or its own state, and the
+    /// whole line where nobody said anything (<see cref="SiteBillingPreviewDto.Assumed"/>).
+    /// </summary>
     public decimal? Percent { get; init; }
 
     /// <summary>The day the site was that far, needed with <see cref="Percent"/>: the last day of supply. Otherwise it comes from the sheets, or from the acceptance.</summary>
@@ -86,6 +89,9 @@ public sealed record SiteBillingPreviewDto
     /// <summary>Lines nobody said anything about: nothing of them is billed.</summary>
     public IReadOnlyList<string> Unmeasured { get; init; } = [];
 
+    /// <summary>Lines the final invoice by <see cref="BillingBasis.Percent"/> bills in full although nobody said that they are done.</summary>
+    public IReadOnlyList<string> Assumed { get; init; } = [];
+
     /// <summary>Whether something waits for the final invoice: more than was ordered, or extra work.</summary>
     public bool WaitsForFinal { get; init; }
 }
@@ -122,6 +128,7 @@ public sealed record SiteInvoiceDto
     /// <summary>What the customer keeps back of it.</summary>
     public decimal Retention { get; init; }
 
+    /// <summary>The day that is due: the one of the site, which may be agreed after the invoice, else the one it was made with.</summary>
     public DateOnly? RetentionDueDate { get; init; }
 
     public required string Currency { get; init; }

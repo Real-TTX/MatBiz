@@ -130,9 +130,10 @@ public sealed class SiteService
         var ids = sites.Select(s => s.Id).ToList();
         var orders = (await _scope.OrdersAsync(Db, ids, ct)).ToLookup(o => o.Row.SiteId);
         var done = await SiteScope.DoneAsync(Db, ids, ct);
-        var unbilled = (await Db.Measurement.AsNoTracking().Where(m => ids.Contains(m.SiteId) && m.Status == MeasurementStatus.Final && m.InvoiceId == null && Db.MeasurementLine.Any(l => l.MeasurementId == m.Id && l.OrderLineId != null)).Select(m => m.SiteId)
-            .Union(Db.LineProgress.AsNoTracking().Where(p => ids.Contains(p.SiteId) && p.InvoiceId == null && p.Percent > 0m).Select(p => p.SiteId)).ToListAsync(ct)).ToHashSet();
-        var invoices = _scope.SeesInvoices ? await _invoices.ForAsync(Db, ids, [.. orders.SelectMany(g => g)], drafts: true, ct) : [];
+        List<OrderOfSite> all = [.. orders.SelectMany(g => g)];
+        var invoices = _scope.SeesInvoices ? await _invoices.ForAsync(Db, ids, all, drafts: true, ct) : [];
+        var unbilled = _scope.SeesInvoices ? await _scope.BillableAsync(Db, ids, all, ct) : [];
+        var percent = _scope.SeesInvoices ? await RestsAsync([.. sites.Where(s => s.Status == SiteStatus.Running).Select(s => s.Id)], all, ct) : [];
         var names = await _scope.NamesAsync(sites.Select(s => s.ManagerId).OfType<long>(), ct);
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         return
@@ -150,7 +151,8 @@ public sealed class SiteService
                     Name = s.Name,
                     Status = s.Status,
                     NextStatuses = SiteRules.NextStatuses(s.Status),
-                    NextStep = StepOf(s, own.Count > 0, draft is not null, unbilled.Contains(s.Id), billed.Exists(i => i is { Counts: true, Row.Kind: SiteInvoiceKind.Final })),
+                    NextStep = StepOf(
+                        s, own.Count > 0, draft is not null, unbilled.Contains(s.Id), billed.Exists(i => i is { Counts: true, Row.Kind: SiteInvoiceKind.Final }), percent.TryGetValue(s.Id, out var rest) ? rest : null),
                     ContactId = s.ContactId,
                     ContactName = s.ContactName,
                     Street = s.Street,
@@ -181,6 +183,7 @@ public sealed class SiteService
                     Currency = own.Select(o => o.Document?.Currency).FirstOrDefault(c => c is not null) ?? currency,
                     ProgressPercent = ProgressOf(own, done),
                     DraftInvoiceId = draft?.Document.Id,
+                    HasFinalInvoice = _scope.SeesInvoices ? billed.Exists(i => i.Row?.Kind == SiteInvoiceKind.Final && i.Document.Phase is (DocumentPhase.Draft or DocumentPhase.Issued)) : null,
                     CustomFields = full ? CustomFieldJson.Element(s.CustomValues) : null,
                     Created = s.CreateDate,
                     Updated = s.UpdateDate,
@@ -189,11 +192,21 @@ public sealed class SiteService
         ];
     }
 
+    /// <summary>Of those of <paramref name="sites"/> that are billed in percent, whether something of their orders is not billed yet.</summary>
+    private async Task<Dictionary<long, bool>> RestsAsync(IReadOnlyCollection<long> sites, IReadOnlyCollection<OrderOfSite> orders, CancellationToken ct)
+    {
+        var percent = (await _scope.BasesAsync(Db, sites, ct)).Where(b => b.Value == BillingBasis.Percent).Select(b => b.Key).ToHashSet();
+        var own = orders.Where(o => o.Counts && percent.Contains(o.Row.SiteId)).ToList();
+        var quantities = await _scope.QuantitiesAsync(own, ct);
+        return own.GroupBy(o => o.Row.SiteId).ToDictionary(g => g.Key, g => g.SelectMany(o => o.Lines).Any(l => quantities.GetValueOrDefault(l.Id) is { } known && known.Open != 0m));
+    }
+
     /// <summary>What comes next. Who may not see invoices does not hear of them.</summary>
-    private SiteStep StepOf(BuildingSite site, bool orders, bool draft, bool unbilled, bool final)
+    /// <param name="percentRest">Whether something is left to bill of a site that is billed in percent, where nobody has to measure; null for one that is measured.</param>
+    private SiteStep StepOf(BuildingSite site, bool orders, bool draft, bool unbilled, bool final, bool? percentRest)
     {
         var step = SiteRules.NextStep(site.Status, orders, draft, unbilled, final);
-        return _scope.SeesInvoices ? step
+        return _scope.SeesInvoices ? step == SiteStep.Measure && percentRest is { } rest ? rest ? SiteStep.BillProgress : SiteStep.None : step
             : SiteRules.NextStep(site.Status, orders, hasDraft: false, hasUnbilled: false, hasFinal: false) is var open && open == SiteStep.BillFinal ? SiteStep.None : open;
     }
 
@@ -247,6 +260,7 @@ public sealed class SiteService
                             Unit = line.Unit,
                             Ordered = line.Quantity,
                             Percent = state?.Percent,
+                            Day = state?.Day,
                             Done = quantity,
                             DonePercent = state is null ? null : state.Percent ?? (line.Quantity == 0m ? null : Rounding.Commercial(quantity!.Value * 100m / line.Quantity, 1)),
                             Billed = quantities is null ? null : (billed is null ? 0m : billed.Taken + billed.Drafted) + Beyond(line.Id),
@@ -461,9 +475,9 @@ public sealed class SiteService
                         site.AcceptanceDate = day;
                         break;
                     case SiteStatus.Running when site.Status == SiteStatus.Accepted:
-                        if (live.Exists(i => i.Kind == SiteInvoiceKind.Final))
+                        if (live.Find(i => i.Kind == SiteInvoiceKind.Final) is { } final)
                         {
-                            throw new BizException("site_settled", "site.Error.Settled");
+                            throw _scope.Settled(final.Status);
                         }
 
                         site.AcceptanceDate = null;
@@ -517,10 +531,11 @@ public sealed class SiteService
             if (!orders.Exists(o => o.Row.OrderId == order))
             {
                 Db.ExpectRevision(site, revision);
-                await SiteScope.RequireOpenAsync(Db, site, ct);
+                await _scope.RequireOpenAsync(Db, site, ct);
                 var document = await OrderAsync(order, ct);
                 await RequireFreeAsync(order, ct);
                 RequireSame(site, document, orders);
+                await RequireSamePricesAsync(site, document, orders, ct);
                 (site.ContactId, site.ContactName) = (document.ContactId, document.Contact?.Name);
                 Db.Add(new SiteOrder { AppId = Guid.CreateVersion7(), Site = site, OrderId = order, IsChangeOrder = orders.Count > 0 });
                 Db.ShowAnew(site);
@@ -543,7 +558,7 @@ public sealed class SiteService
         {
             var site = await SiteScope.HoldAsync(Db, id, ct);
             Db.ExpectRevision(site, revision);
-            await SiteScope.RequireOpenAsync(Db, site, ct);
+            await _scope.RequireOpenAsync(Db, site, ct);
             var orders = await _scope.OrdersAsync(Db, [site.Id], ct);
             var gone = orders.Find(o => o.Row.OrderId == order) ?? throw SiteScope.NotFound();
             var lines = gone.Lines.Select(l => (Guid?)l.Id).ToList();
@@ -603,6 +618,19 @@ public sealed class SiteService
         if (await Db.SiteOrder.AsNoTracking().Where(o => o.OrderId == order).Select(o => o.Site!.Number).FirstOrDefaultAsync(ct) is { } number)
         {
             throw SiteScope.At(nameof(SiteInput.OrderId), "order_taken", "site.Error.OrderTaken", number);
+        }
+    }
+
+    /// <summary>
+    /// The price of extra work is net or gross, and in the currency, as the order was when somebody wrote it: when only cancelled orders are left, a new one has to be the same. Without
+    /// the prices, which can be taken away, any order can come.
+    /// </summary>
+    private async Task RequireSamePricesAsync(BuildingSite site, DocumentDto order, List<OrderOfSite> orders, CancellationToken ct)
+    {
+        if (!orders.Exists(o => o.Counts) && orders.FindLast(o => o.Document is not null)?.Document is { } last && (last.PriceMode != order.PriceMode || last.Currency != order.Currency)
+            && await Db.MeasurementLine.AnyAsync(l => l.Measurement!.SiteId == site.Id && l.OrderLineId == null && l.UnitPrice != null, ct))
+        {
+            throw SiteScope.At(nameof(SiteInput.OrderId), "order_differs", "site.Error.OrderDiffers.Extras");
         }
     }
 

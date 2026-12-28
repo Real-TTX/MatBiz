@@ -12,7 +12,7 @@ public enum MeasureProblem
     /// <summary>A character that is no number, no sign and no parenthesis.</summary>
     Character,
 
-    /// <summary>A number that is none: two separators, or a point before three digits, which could mean thousands.</summary>
+    /// <summary>A number that is none: two separators, or a separator before three digits that could mean thousands.</summary>
     Number,
 
     /// <summary>A sign or a parenthesis is missing or stands where none can.</summary>
@@ -32,7 +32,8 @@ public readonly record struct MeasureResult(decimal? Value, MeasureProblem? Prob
 
 /// <summary>
 /// Works out the formula of a measurement (E-07): <c>3 × 4,20 × 2,50</c> is 31.5. It knows + - × / and parentheses and nothing else: no code is run. A comma is the decimal
-/// separator and so is a point; a point before exactly three digits is refused, because <c>1.250</c> means 1250 to one person and 1.25 to another. A minus may stand before a number:
+/// separator and so is a point; a point before exactly three digits is refused, because <c>1.250</c> means 1250 to one person and 1.25 to another. For who writes thousands with a
+/// comma the same holds for the comma. A minus may stand before a number:
 /// a new sheet corrects an old one with a negative quantity.
 /// </summary>
 public static class MeasureExpression
@@ -47,7 +48,9 @@ public static class MeasureExpression
     public const int Places = 3;
 
     /// <summary>Works out <paramref name="formula"/>, rounded to three places, a half away from zero.</summary>
-    public static MeasureResult Evaluate(string? formula)
+    /// <param name="formula">What somebody typed.</param>
+    /// <param name="commaGroups">Whether a comma can mean thousands to the person (in English): before exactly three digits it is refused then, as the point always is.</param>
+    public static MeasureResult Evaluate(string? formula, bool commaGroups = false)
     {
         if (string.IsNullOrWhiteSpace(formula))
         {
@@ -61,7 +64,7 @@ public static class MeasureExpression
 
         try
         {
-            var reader = new Reader(formula);
+            var reader = new Reader(formula, commaGroups);
             var value = Rounding.Commercial(reader.All(), Places);
             return Math.Abs(value) > MaxQuantity ? new MeasureResult(null, MeasureProblem.TooLarge) : new MeasureResult(value, null);
         }
@@ -81,7 +84,7 @@ public static class MeasureExpression
     }
 
     /// <summary>Reads a sum of products of numbers and parentheses, from left to right.</summary>
-    private sealed class Reader(string text)
+    private sealed class Reader(string text, bool commaGroups)
     {
         private int _at;
 
@@ -181,7 +184,7 @@ public static class MeasureExpression
 
             var places = _at - first;
             var goesOn = _at < text.Length && text[_at] is ',' or '.';
-            return places == 0 || goesOn || (isPoint && places == 3) ? throw new MeasureException(MeasureProblem.Number) : whole + part;
+            return places == 0 || goesOn || ((isPoint || commaGroups) && places == 3) ? throw new MeasureException(MeasureProblem.Number) : whole + part;
         }
 
         /// <summary>The next sign that says something, in its plain form (0 for the begin of a number); null at the end.</summary>

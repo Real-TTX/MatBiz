@@ -55,6 +55,22 @@ internal sealed class SiteScope(IServiceProvider services, SiteDbContext db, IBi
     /// <summary>What an invoice goes by unless somebody says it.</summary>
     public BillingBasis DefaultBasis => Enum.TryParse<BillingBasis>(settings.Get(SiteModule.BasisKey), out var basis) ? basis : BillingBasis.Measured;
 
+    /// <summary>
+    /// What the next invoice of every one of <paramref name="sites"/> goes by unless somebody says it: what the last one that is issued went by, and without one the setting. Pages, API
+    /// and the next step all ask here. Whether one is issued say the documents: the news of it may still be on its way to the row.
+    /// </summary>
+    public async Task<Dictionary<long, BillingBasis>> BasesAsync(SiteDbContext context, IReadOnlyCollection<long> sites, CancellationToken ct)
+    {
+        var rows = await context.SiteInvoice.AsNoTracking().Where(i => sites.Contains(i.SiteId) && i.Status != SiteInvoiceStatus.Cancelled).OrderBy(i => i.Id)
+            .Select(i => new { i.SiteId, i.Basis, i.DocumentId }).ToListAsync(ct);
+        var ids = rows.Select(r => r.DocumentId).ToList();
+        var issued = ids.Count == 0
+            ? []
+            : (await AsSystemAsync(d => d.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], Ids: ids), ct))).Where(d => d.Phase == DocumentPhase.Issued).Select(d => d.Id).ToHashSet();
+        var last = rows.Where(r => issued.Contains(r.DocumentId)).GroupBy(r => r.SiteId).ToDictionary(g => g.Key, g => g.Last().Basis);
+        return sites.ToDictionary(s => s, s => last.TryGetValue(s, out var basis) ? basis : DefaultBasis);
+    }
+
     /// <summary>Whether invoices for private customers say how much of them is labour.</summary>
     public bool LabourNote => settings.GetBool(SiteModule.LabourNoteKey);
 
@@ -133,20 +149,25 @@ internal sealed class SiteScope(IServiceProvider services, SiteDbContext db, IBi
         return found;
     }
 
-    /// <summary>Stops whoever wants to measure at a site that is closed or has its final invoice.</summary>
+    /// <summary>Stops whoever wants to measure at a site that is closed or has its final invoice, also as a draft.</summary>
     /// <exception cref="BizException"><c>site_closed</c>, <c>site_settled</c>.</exception>
-    public static async Task RequireOpenAsync(SiteDbContext context, BuildingSite site, CancellationToken ct)
+    public async Task RequireOpenAsync(SiteDbContext context, BuildingSite site, CancellationToken ct)
     {
         if (!SiteRules.IsOpen(site.Status))
         {
             throw new BizException("site_closed", "site.Error.Closed");
         }
 
-        if (await context.SiteInvoice.AnyAsync(i => i.SiteId == site.Id && i.Kind == SiteInvoiceKind.Final && i.Status != SiteInvoiceStatus.Cancelled, ct))
+        if (await context.SiteInvoice.Where(i => i.SiteId == site.Id && i.Kind == SiteInvoiceKind.Final && i.Status != SiteInvoiceStatus.Cancelled)
+                .Select(i => (SiteInvoiceStatus?)i.Status).FirstOrDefaultAsync(ct) is { } final)
         {
-            throw new BizException("site_settled", "site.Error.Settled");
+            throw Settled(final);
         }
     }
+
+    /// <summary>The refusal at a site with a final invoice. A draft can be deleted, so it says that; who may not see invoices does not hear of it.</summary>
+    public BizException Settled(SiteInvoiceStatus final) =>
+        new("site_settled", final == SiteInvoiceStatus.Draft && SeesInvoices ? "site.Error.FinalDraft" : "site.Error.Settled");
 
     /// <summary>The customer of a site: one that is new has to be there, one nobody knows any more stays as it was.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>contact_not_found</c>.</exception>
@@ -223,13 +244,67 @@ internal sealed class SiteScope(IServiceProvider services, SiteDbContext db, IBi
         var done = (await context.MeasurementLine.AsNoTracking()
                 .Where(l => sites.Contains(l.Measurement!.SiteId) && l.Measurement.Status == MeasurementStatus.Final && l.OrderLineId != null)
                 .GroupBy(l => l.OrderLineId!.Value).Select(g => new { g.Key, Sum = g.Sum(l => l.Quantity) }).ToListAsync(ct))
-            .ToDictionary(g => g.Key, g => new DoneOfLine(g.Sum, null));
-        foreach (var state in await context.LineProgress.AsNoTracking().Where(p => sites.Contains(p.SiteId)).Select(p => new { p.OrderLineId, p.Percent }).ToListAsync(ct))
+            .ToDictionary(g => g.Key, g => new DoneOfLine(g.Sum, null, null));
+        foreach (var state in await context.LineProgress.AsNoTracking().Where(p => sites.Contains(p.SiteId)).Select(p => new { p.OrderLineId, p.Percent, p.Day }).ToListAsync(ct))
         {
-            done[state.OrderLineId] = new DoneOfLine(null, state.Percent);
+            done[state.OrderLineId] = new DoneOfLine(null, state.Percent, state.Day);
         }
 
         return done;
+    }
+
+    /// <summary>The lines of the orders for the rule (<see cref="ProgressBilling.Shares"/>).</summary>
+    /// <param name="orders">The orders that count.</param>
+    /// <param name="quantities">What is ordered, billed and open of them.</param>
+    /// <param name="done">What is done of them.</param>
+    /// <param name="percent">One state for every line of a progress invoice; at 100 what was measured beyond the order stays. Null goes by what is done of each line.</param>
+    /// <param name="rest">For the final invoice of a site that is billed in percent: what is done of a line counts, and a line nobody said anything about is done.</param>
+    public static List<ProgressLine> LinesOf(
+        IEnumerable<OrderOfSite> orders, Dictionary<Guid, DocumentOpenQuantity> quantities, Dictionary<Guid, DoneOfLine> done, decimal? percent = null, bool rest = false) =>
+    [
+        .. orders.SelectMany(o => o.Lines).Where(l => quantities.ContainsKey(l.Id)).Select(l =>
+        {
+            var known = quantities[l.Id];
+
+            // what was taken back from the order itself is not ordered any more
+            var ordered = known.Taken + known.Drafted + known.Open;
+            var state = done.GetValueOrDefault(l.Id)?.Of(l.Quantity);
+            if (rest)
+            {
+                state ??= ordered;
+            }
+            else if (percent is { } all)
+            {
+                var at = ProgressBilling.DoneAt(ordered, all);
+                state = all == 100m && state is { } measured && Math.Abs(measured) > Math.Abs(at) ? measured : at;
+            }
+
+            return new ProgressLine(l.Id, ordered, state, known.Taken, known.Drafted);
+        }),
+    ];
+
+    /// <summary>
+    /// Those of <paramref name="sites"/> with work the next progress invoice takes. A sheet or a state no invoice covers is not enough: what goes beyond the order waits for the final
+    /// invoice, and an invoice made beside the site may have it already. A line with less done than is billed counts, because somebody has to look at it.
+    /// </summary>
+    public async Task<HashSet<long>> BillableAsync(SiteDbContext context, IReadOnlyCollection<long> sites, IReadOnlyCollection<OrderOfSite>? orders, CancellationToken ct)
+    {
+        var marked = await context.Measurement.AsNoTracking()
+            .Where(m => sites.Contains(m.SiteId) && m.Status == MeasurementStatus.Final && m.InvoiceId == null && context.MeasurementLine.Any(l => l.MeasurementId == m.Id && l.OrderLineId != null)).Select(m => m.SiteId)
+            .Union(context.LineProgress.AsNoTracking().Where(p => sites.Contains(p.SiteId) && p.InvoiceId == null && p.Percent > 0m).Select(p => p.SiteId)).ToListAsync(ct);
+        if (marked.Count == 0)
+        {
+            return [];
+        }
+
+        var own = (orders ?? await OrdersAsync(context, marked, ct)).Where(o => o.Counts && marked.Contains(o.Row.SiteId)).ToList();
+        var done = await DoneAsync(context, marked, ct);
+        var quantities = await QuantitiesAsync(own, ct);
+        return
+        [
+            .. own.GroupBy(o => o.Row.SiteId).Where(g => ProgressBilling.Shares(LinesOf(g, quantities, done)) is var shares && (shares.BelowBilled.Count > 0 || shares.Lines.Any(s => s.Quantity != 0m)))
+                .Select(g => g.Key),
+        ];
     }
 }
 
@@ -248,7 +323,8 @@ internal sealed record OrderOfSite(SiteOrder Row, DocumentDto? Document)
 /// <summary>What is done of a line of an order.</summary>
 /// <param name="Measured">The sum of its sheets; null for a state in percent.</param>
 /// <param name="Percent">The state in percent; null when it is measured.</param>
-internal sealed record DoneOfLine(decimal? Measured, decimal? Percent)
+/// <param name="Day">The day of the state in percent; null when it is measured.</param>
+internal sealed record DoneOfLine(decimal? Measured, decimal? Percent, DateOnly? Day)
 {
     /// <summary>The quantity that is done of <paramref name="ordered"/>.</summary>
     public decimal Of(decimal ordered) => Measured ?? ProgressBilling.DoneAt(ordered, Percent ?? 0m);
