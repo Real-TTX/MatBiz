@@ -215,6 +215,16 @@ public sealed class SiteService
         var orders = await _scope.OrdersAsync(Db, [site.Id], ct);
         var done = await SiteScope.DoneAsync(Db, [site.Id], ct);
         var quantities = _scope.SeesInvoices ? await _scope.QuantitiesAsync(orders, ct) : null;
+
+        // what was done beyond an order has a line of its own on the final invoice, which the order knows nothing of
+        var own = new List<DocumentDto>();
+        if (_scope.SeesInvoices)
+        {
+            own.AddRange(((await _invoices.ForAsync(Db, [site.Id], orders, drafts: true, ct)).GetValueOrDefault(site.Id) ?? [])
+                .Where(i => i.Row is not null && i.Document.Phase is (DocumentPhase.Draft or DocumentPhase.Issued)).Select(i => i.Document));
+        }
+
+        decimal Beyond(Guid line) => own.Sum(d => d.Lines.FirstOrDefault(l => l.Id == SiteStatement.LineId(d.Id, line))?.Quantity ?? 0m);
         var extras = await Db.MeasurementLine.AsNoTracking().Where(l => l.Measurement!.SiteId == site.Id && l.Measurement.Status == MeasurementStatus.Final && l.OrderLineId == null)
             .OrderBy(l => l.Id).ToListAsync(ct);
         return new SiteProgressDto
@@ -239,7 +249,7 @@ public sealed class SiteService
                             Percent = state?.Percent,
                             Done = quantity,
                             DonePercent = state is null ? null : state.Percent ?? (line.Quantity == 0m ? null : Rounding.Commercial(quantity!.Value * 100m / line.Quantity, 1)),
-                            Billed = quantities is null ? null : billed is null ? 0m : billed.Taken + billed.Drafted,
+                            Billed = quantities is null ? null : (billed is null ? 0m : billed.Taken + billed.Drafted) + Beyond(line.Id),
                         };
                     }),
                 ])),

@@ -210,7 +210,7 @@ public sealed record SiteProgressLineDto
     /// <summary>How much of <see cref="Ordered"/> that is in percent, more than 100 when more was done; null when nobody said anything.</summary>
     public decimal? DonePercent { get; init; }
 
-    /// <summary>What is on invoices and drafts; null without the right to read invoices.</summary>
+    /// <summary>What is on invoices and drafts, with what was done beyond the order; null without the right to read invoices.</summary>
     public decimal? Billed { get; init; }
 }
 

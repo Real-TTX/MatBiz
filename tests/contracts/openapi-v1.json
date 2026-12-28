@@ -47930,7 +47930,7 @@
               "number",
               "string"
             ],
-            "description": "What is on invoices and drafts; null without the right to read invoices.",
+            "description": "What is on invoices and drafts, with what was done beyond the order; null without the right to read invoices.",
             "format": "double"
           }
         },

@@ -96,6 +96,7 @@ public sealed class SiteBillingTests(SiteFactory app)
         Assert.Equal((3000m, 178.50m), (invoices.Sum(i => i.Net), invoices.Sum(i => i.Retention)));
         Assert.All(await app.OpenAsync(admin, order), q => Assert.Equal(0m, q.Open));
         Assert.Equal(SiteStep.Close, (await app.NowAsync(admin, site)).NextStep);
+        Assert.All((await app.SitesAsync(admin, s => s.ProgressAsync(site.Id))).Orders[0].Lines, l => Assert.Equal(l.Done, l.Billed));
 
         // it is the last one, and nothing is measured any more
         Assert.Equal("site_settled", await CodeAsync(() => app.FinalAsync(admin, site)));
