@@ -16,24 +16,21 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["site.Sites.Title"].Value, SiteModule.SitePages), (s.Number, SiteView.Details(s.Id, SiteView.InvoicesTab)), (title, null) };
     ViewData["ActiveHref"] = SiteModule.SitePages;
 }
-@if (Model.Kind == SiteInvoiceKind.Progress)
-{
-    <form class="mat-form" method="get" id="billing-basis">
-        <input type="hidden" name="id" value="@s.Id" />
-        <input type="hidden" name="kind" value="@Model.Kind" />
-        <div class="mat-card">
-            <div class="mat-card__body mat-form__grid">
-                <mat-field name="basis" kind="select" label="@L["site.Field.Basis"]" value="@Model.Basis" options="Model.Bases" full />
-                @if (Model.Basis == BillingBasis.Percent)
-                {
-                    <mat-field name="percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" />
-                    <mat-field name="day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
-                }
-                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" data-bill-preview>@UiHtml.Icon("refresh")<span>@L["site.Action.Preview"]</span></button></div>
-            </div>
+<form class="mat-form" method="get" id="billing-basis">
+    <input type="hidden" name="id" value="@s.Id" />
+    <input type="hidden" name="kind" value="@Model.Kind" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="basis" kind="select" label="@L["site.Field.Basis"]" value="@Model.Basis" options="Model.Bases" full />
+            @if (Model.Kind == SiteInvoiceKind.Progress && Model.Basis == BillingBasis.Percent)
+            {
+                <mat-field name="percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" />
+                <mat-field name="day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
+            }
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" data-bill-preview>@UiHtml.Icon("refresh")<span>@L["site.Action.Preview"]</span></button></div>
         </div>
-    </form>
-}
+    </div>
+</form>
 @if (Model.Problem is { } problem)
 {
     <div class="mat-alert mat-alert--warning" role="status" data-bill-problem="@Model.ProblemCode">
@@ -55,6 +52,13 @@
         <div class="mat-alert mat-alert--info" role="status" data-unmeasured>
             @UiHtml.Icon("info")
             <div class="mat-alert__body">@L["site.Preview.Unmeasured", string.Join(", ", p.Unmeasured)]</div>
+        </div>
+    }
+    @if (p.Assumed.Count > 0)
+    {
+        <div class="mat-alert mat-alert--warning" role="status" data-assumed>
+            @UiHtml.Icon("alert")
+            <div class="mat-alert__body">@L["site.Preview.Assumed", string.Join(", ", p.Assumed)]</div>
         </div>
     }
     @if (p.WaitsForFinal)

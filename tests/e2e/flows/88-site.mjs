@@ -144,12 +144,14 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   check(/950,00/.test(await text('[data-net]')), `40 of the plaster and one door are 950.00 (${await text('[data-net]')})`);
   check(/56,53/.test(await text('[data-retention]')), `5 % of the gross amount are kept back (${await text('[data-retention]')})`);
   await picture('site-invoice-first');
+  const issue = async one => {
+    await open(`${invoices}/Details?id=${one}`);
+    await confirmed('form[data-action="issue"] button[data-confirm]');
+    return { id: one, number: (await text('h1')).replace('Rechnung ', '') };
+  };
   const bill = async () => {
     await go('#billing-form button[type="submit"]');
-    const draft = id();
-    await open(`${invoices}/Details?id=${draft}`);
-    await confirmed('form[data-action="issue"] button[data-confirm]');
-    return { id: draft, number: (await text('h1')).replace('Rechnung ', '') };
+    return issue(id());
   };
   const first = await bill();
   check(/\d{4}/.test(first.number), `it has a number (${first.number})`);
@@ -163,7 +165,23 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   check(/700,00/.test(await text('[data-net]')) && await page.locator('[data-preview-line]').count() === 1, `only the new 35 are billed (${await text('[data-net]')})`);
   check((await text('[data-preview-earlier]')).includes(first.number), 'the first one is listed');
   await picture('site-invoice-second');
-  const second = await bill();
+  await go('#billing-form button[type="submit"]');
+  const draft = id();
+
+  // somebody writes on the draft: it is not issued until the site brought its statement up to date, and what was written stays
+  await open(`${invoices}/Edit?id=${draft}`);
+  const ending = '#doc-form [name="Input.ClosingText"]';
+  await pick(page, ending, `${(await page.inputValue(ending)).replace('833,00', '1,00')}\n\nVielen Dank.`);
+  await go('#doc-form .mat-btn-row--form button[type="submit"]:not([formaction])');
+  await open(`${invoices}/Details?id=${draft}`);
+  check((await text('main')).includes('Aufstellung aktualisieren'), 'the draft names the button that helps');
+  await picture('site-draft-stale');
+  await open(`${details}&tab=invoices`);
+  await picture('site-tab-draft');
+  await go('[data-statement-refresh]');
+  const fresh = await text('main');
+  check(id() === draft && fresh.includes('Vielen Dank.') && !fresh.includes('Drücke auf der Baustelle'), `the statement is right again and the text stays (${page.url()})`);
+  const second = await issue(draft);
 
   // extra work, the rest, the acceptance
   await measure('Dachgeschoss', 3, [[0, '30', 'Studio'], [1, '3', 'Studio']]);
@@ -189,8 +207,19 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   const statement = await text('main');
   check(statement.includes(first.number) && statement.includes(second.number), 'the final invoice lists both');
   check(/1\.200,00/.test(await text('[data-net]')), `25 + 5 more of the plaster, three doors, three hours: 1,200.00 (${await text('[data-net]')})`);
+  check(await page.inputValue('#billing-basis [name="basis"]') === 'Measured', 'it goes by the measurements, as the ones before');
   await picture('site-invoice-final');
-  const last = await bill();
+  await go('#billing-form button[type="submit"]');
+  const closingDraft = id();
+
+  // while it is a draft the site offers nothing it would refuse
+  for (const tab of ['overview', 'orders', 'measurements']) {
+    await open(`${details}&tab=${tab}`);
+    check(await page.locator('[data-sheet-new], [data-progress-edit], [data-order-add], [data-order-remove], [data-site-status]').count() === 0, `${tab}: nothing is offered that the draft of the final invoice refuses`);
+  }
+
+  await picture('site-final-draft');
+  const last = await issue(closingDraft);
   await picture('site-final-document');
   const pdf = await page.request.get(base + (await page.getAttribute('[data-doc-pdf]', 'href')));
   check(pdf.status() === 200 && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'the paper is a PDF');
@@ -208,11 +237,63 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   check([first, second, last].every(i => listed.includes(i.number)), 'the site has its three invoices');
   await open(details);
   check(await page.locator('[data-bill-progress], [data-bill-final], [data-site-step="BillFinal"], [data-site-status="Running"]').count() === 0, 'nothing is left to bill or to take back');
+
+  // a site billed in percent: no measurement is asked for, the final invoice goes on in percent and names what nobody said
+  await percentSite({ page, open, go, pick, day, text, check, picture, confirmed, id, issue, mark, contact });
   await open(`/site/Contact?id=${contact}`);
   check((await text('[data-contact-sites]')).includes(mark), 'the contact shows the site');
   await picture('site-contact');
   await confirmedOr(page, go, details, base);
   check(await page.locator('[data-status="Closed"]').count() >= 1, 'the site is closed');
+}
+
+/** An order over one line, its site, a state in percent, one invoice at 50 % and the look at the final one. */
+async function percentSite({ page, open, go, pick, day, text, check, picture, confirmed, id, issue, mark, contact }) {
+  await open('/sales/Orders/Edit');
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), pick(page, '#doc-form [name="Input.ContactId"]', contact)]);
+  await go('#doc-form [data-doc-add]');
+  const order = id();
+  await page.fill('#line-form [name="Line.Name"]', 'Estrich');
+  await page.fill('#line-form [name="Line.Quantity"]', '10');
+  await page.fill('#line-form [name="Line.UnitPrice"]', '30,00');
+  await go('#line-form [data-line-save]');
+  await open(`/sales/Orders/Details?id=${order}`);
+  await confirmed('form[data-action="confirm"] button[data-confirm]');
+  await go('a[href*="/site/Edit"]');
+  await page.fill('[name="Name"]', `Anbau ${mark}`);
+  await day(page, '#site-form [name="StartDate"]', -20);
+  await go('#site-form button[type="submit"].mat-btn--primary');
+  const site = id();
+  if (await page.locator('[data-site-status="Running"]').count() > 0) {
+    await go('[data-site-status="Running"]');
+  }
+
+  // a state is from the day it was said, and the page says so
+  await open(`/site/Details?id=${site}&tab=measurements`);
+  await go('[data-progress-edit]');
+  await page.fill('#progress-form [name="Percent"]', '30');
+  await day(page, '#progress-form [name="Day"]', -10);
+  await go('#progress-form [data-progress-save]');
+  await go('[data-progress-edit]');
+  check(await page.inputValue('#progress-form [name="Day"]') === '' && (await text('#progress-form')).includes('Stand vom'), 'the day of the state is said and today does not take its place');
+  await picture('site-progress');
+  await page.fill('#progress-form [name="Percent"]', '');
+  await go('#progress-form [data-progress-save]');
+
+  await open(`/site/Invoice?id=${site}&kind=Progress&basis=Percent&percent=50&day=${new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)}`);
+  check(/150,00/.test(await text('[data-net]')), `half of 300.00 (${await text('[data-net]')})`);
+  await go('#billing-form button[type="submit"]');
+  await issue(id());
+  await open(`/site/Details?id=${site}`);
+  check(await page.locator('[data-site-step="BillProgress"]').count() === 1 && await page.locator('[data-site-done]').count() === 0, 'the next step is the next invoice, not a measurement');
+  await picture('site-percent');
+  await go('[data-site-accept]');
+  await day(page, '#site-accept [name="Day"]', -1);
+  await go('#site-accept button[type="submit"].mat-btn--primary');
+  await open(`/site/Invoice?id=${site}&kind=Final`);
+  check(await page.inputValue('#billing-basis [name="basis"]') === 'Percent' && (await text('[data-assumed]')).includes('Estrich'), 'the final invoice goes on in percent and names what nobody said');
+  check(/150,00/.test(await text('[data-net]')), `the other half (${await text('[data-net]')})`);
+  await picture('site-percent-final');
 }
 
 /** Closes the site, with the question when there is one. */

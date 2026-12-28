@@ -9,8 +9,8 @@
     var s = Model.Site;
     var status = SiteView.Status(s.Status);
     var writes = Model.Has(SiteModule.Write);
-    // after the final invoice nothing is measured, ordered or taken back any more
-    var settled = s.NextStep == SiteStep.Close;
+    // with the final invoice, also as a draft, nothing is measured, ordered or taken back any more
+    var settled = s.HasFinalInvoice == true && s.Status != SiteStatus.Closed;
     var open = s.Status != SiteStatus.Closed && !settled;
     var measures = Model.Has(SiteModule.Measure) && open;
     var step = SiteView.StepHref(s, Model.Has, Model.MayBill);
@@ -26,7 +26,7 @@
     }
     @if (writes)
     {
-        foreach (var next in s.NextStatuses.Where(n => !settled || n == SiteStatus.Closed))
+        foreach (var next in s.NextStatuses.Where(n => n == SiteStatus.Closed ? s.DraftInvoiceId is null : !settled))
         {
             var on = next == s.NextStatuses[0];
             if (next == SiteStatus.Accepted && s.Status == SiteStatus.Running)
@@ -231,6 +231,13 @@
                         }
                     </div>
                 }
+                else if (Model.MayBill && s.DraftInvoiceId is not null)
+                {
+                    <form method="post" asp-page-handler="Refresh" asp-route-id="@s.Id">
+                        <input type="hidden" name="Id" value="@s.Id" />
+                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-statement-refresh>@L["site.Action.Refresh"]</button>
+                    </form>
+                }
             </div>
             <div class="mat-card__body">
                 @if (Model.Invoices.Count == 0)
@@ -286,10 +293,13 @@
                 <div class="mat-card" data-site-progress>
                     <div class="mat-card__head"><h2 class="mat-card__title">@L["site.Column.Progress"]</h2></div>
                     <div class="mat-card__body mat-stack">
-                        <div>
-                            <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Done"]</span><strong class="mat-nowrap">@SiteView.Percent(s.ProgressPercent)</strong></div>
-                            <div class="mat-meter" role="meter" aria-label="@L["site.Fact.Done"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@SiteView.Share(s.ProgressPercent ?? 0m)"><div class="mat-meter__fill" data-value="@SiteView.Share(s.ProgressPercent ?? 0m)"></div></div>
-                        </div>
+                        @if (s.ProgressPercent is { } progress)
+                        {
+                            <div data-site-done>
+                                <div class="mat-d-flex mat-justify-between"><span>@L["site.Fact.Done"]</span><strong class="mat-nowrap">@SiteView.Percent(progress)</strong></div>
+                                <div class="mat-meter" role="meter" aria-label="@L["site.Fact.Done"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@SiteView.Share(progress)"><div class="mat-meter__fill" data-value="@SiteView.Share(progress)"></div></div>
+                            </div>
+                        }
                         @if (s.OrderCount > 0 && s.BilledNet is { } billedNet && s.OrderNet is { } orderNet && orderNet > 0m)
                         {
                             var billedPart = decimal.Round(billedNet * 100m / orderNet, 1, MidpointRounding.AwayFromZero);

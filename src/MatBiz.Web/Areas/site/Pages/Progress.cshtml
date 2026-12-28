@@ -21,7 +21,7 @@
         <div class="mat-card__head"><h2 class="mat-card__title">@line.Name</h2></div>
         <div class="mat-card__body mat-form__grid">
             <mat-field name="Percent" label="@L["site.Field.Percent"]" value="@Model.Percent" inputmode="decimal" maxlength="6" autocomplete="off" hint="@L["site.Field.Percent.Hint", SiteView.Quantity(line.Ordered, line.Unit)]" />
-            <mat-field name="Day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" />
+            <mat-field name="Day" kind="date" label="@L["site.Field.PercentDay"]" value="@DocumentFormat.Iso(Model.Day)" hint="@(line.Day is { } known ? L["site.Field.PercentDay.Hint", SiteView.Day(known)].Value : null)" />
         </div>
     </div>
     <div class="mat-btn-row mat-btn-row--form">

@@ -87,7 +87,7 @@ public sealed class InvoiceModel(SiteService sites, SiteBillingService billing, 
         }
 
         Site = site;
-        Basis ??= billing.DefaultBasis;
+        Basis ??= await billing.BasisAsync(Id, ct);
         if (Kind == SiteInvoiceKind.Progress && Basis == BillingBasis.Percent)
         {
             Day ??= await sites.TodayAsync(ct);

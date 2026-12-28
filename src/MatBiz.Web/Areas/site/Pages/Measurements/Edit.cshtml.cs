@@ -129,7 +129,14 @@ public sealed class EditModel(MeasurementService sheets, SiteService sites, IBiz
             Sites = [new Choice(chosen.ToString("D"), (await sites.FindAsync(chosen, ct))?.Name ?? Text.T("site.Filter.Unknown"))];
         }
 
-        Persons = Pages.EditModel.Choices(await sites.PeopleAsync(ct), PersonId, Stored?.PersonId == PersonId ? Stored?.PersonName : null);
+        var people = await sites.PeopleAsync(ct);
+        Persons = Pages.EditModel.Choices(people, PersonId, Stored?.PersonId == PersonId ? Stored?.PersonName : null);
+        if (Stored is null ? people.Any(p => p.PersonId == Acts) : Stored.PersonId is not null)
+        {
+            // somebody measured: left empty it stays who it was, so "nobody" is no choice
+            Persons = [.. Persons.Where(p => p.Value.Length > 0)];
+        }
+
         NewKey();
         return Page();
     }

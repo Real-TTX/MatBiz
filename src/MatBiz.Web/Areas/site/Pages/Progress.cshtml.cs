@@ -6,6 +6,7 @@ using MatBiz.Site;
 using MatBiz.Site.Business;
 using MatBiz.Web.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MatBiz.Web.Areas.Site.Pages;
 
@@ -35,8 +36,11 @@ public sealed class ProgressModel(SiteService sites, MeasurementService sheets, 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
-            Day = await sites.TodayAsync(ct);
-            return await ShowAsync(true, ct);
+            var shown = await ShowAsync(true, ct);
+
+            // a state that is there keeps its day while nobody changes it: today stands there only for a new one
+            Day = shown is PageResult && Item.Day is null ? await sites.TodayAsync(ct) : null;
+            return shown;
         },
         BackTo(SiteView.Details(Id, SiteView.MeasurementsTab)));
 

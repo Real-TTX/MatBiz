@@ -126,6 +126,16 @@ public sealed class DetailsModel(
         },
         BackTo(SiteView.Details(Id)));
 
+    /// <summary>Brings the statement of the draft that waits up to date, and opens it.</summary>
+    public Task<IActionResult> OnPostRefreshAsync(CancellationToken ct) => TryAsync(
+        async () =>
+        {
+            var draft = await billing.RefreshAsync(Id, ct);
+            Flash(Text.T("site.Flash.Refreshed"));
+            return Redirect(SiteView.Invoice(draft.DocumentId));
+        },
+        BackTo(SiteView.Details(Id, SiteView.InvoicesTab)));
+
     /// <summary>Takes an order off.</summary>
     public Task<IActionResult> OnPostRemoveOrderAsync(Guid order, CancellationToken ct) =>
         DoAsync(() => sites.RemoveOrderAsync(Id, order, Revision, ct), Text.T("site.Flash.OrderRemoved"), SiteView.Details(Id, SiteView.OrdersTab));
