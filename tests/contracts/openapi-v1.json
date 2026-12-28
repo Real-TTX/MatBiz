@@ -24529,6 +24529,11 @@
                 "$ref": "#/components/schemas/TimeGrouping"
               }
             ]
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills the hours although an invoice the project does not know names it already, a copy of a cancelled one for instance. Without it such an invoice is refused as \u0060invoice_exists\u0060.",
+            "default": false
           }
         },
         "description": "Which hours are billed, and how."
@@ -24657,6 +24662,21 @@
             ],
             "description": "The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.",
             "format": "uuid"
+          },
+          "otherInvoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An invoice, or a draft of one, the project does not know although it names it, while hours are billed that stood on an invoice before: they may be on it (a copy of the\r\ncancelled one). Null for none.",
+            "format": "uuid"
+          },
+          "otherInvoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft."
           }
         },
         "description": "What a run would bill now."

@@ -307,7 +307,10 @@ public enum BillingRunStatus
 /// <param name="From">From this day; null for the first open entry.</param>
 /// <param name="To">Until this day; null for today.</param>
 /// <param name="Grouping">How they become lines; null for the setting.</param>
-public sealed record BillingInput(DateOnly? From = null, DateOnly? To = null, TimeGrouping? Grouping = null);
+/// <param name="Again">
+/// Bills the hours although an invoice the project does not know names it already, a copy of a cancelled one for instance. Without it such an invoice is refused as <c>invoice_exists</c>.
+/// </param>
+public sealed record BillingInput(DateOnly? From = null, DateOnly? To = null, TimeGrouping? Grouping = null, bool Again = false);
 
 /// <summary>What a run would bill now.</summary>
 public sealed record BillingPreviewDto
@@ -336,6 +339,15 @@ public sealed record BillingPreviewDto
 
     /// <summary>The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.</summary>
     public Guid? DraftId { get; init; }
+
+    /// <summary>
+    /// An invoice, or a draft of one, the project does not know although it names it, while hours are billed that stood on an invoice before: they may be on it (a copy of the
+    /// cancelled one). Null for none.
+    /// </summary>
+    public Guid? OtherInvoiceId { get; init; }
+
+    /// <summary>Its number; null for a draft.</summary>
+    public string? OtherInvoiceNumber { get; init; }
 }
 
 /// <summary>A line of the invoice for hours.</summary>

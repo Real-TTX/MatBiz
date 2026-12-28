@@ -35,6 +35,10 @@ public sealed class BillModel(ProjectService projects, ProjectBillingService bil
     [BindProperty]
     public string? Shown { get; set; }
 
+    /// <summary>The person saw that another invoice names the project, and bills the hours all the same.</summary>
+    [BindProperty]
+    public bool Again { get; set; }
+
     /// <summary>Something else would be billed than the person saw: they look at it once more.</summary>
     public bool HasChanged { get; private set; }
 
@@ -79,7 +83,7 @@ public sealed class BillModel(ProjectService projects, ProjectBillingService bil
                 return await ShowAsync(ct);
             }
 
-            var result = await billing.BillAsync(Id, Input, ct);
+            var result = await billing.BillAsync(Id, Input with { Again = Again }, ct);
             Flash(Text.T(result.Existing ? "projects.Flash.DraftThere" : "projects.Flash.Billed", ProjectView.Hours(result.Run.Hours)));
             return Redirect("/Open/invoicing.invoice/" + result.Run.DocumentId.ToString("D"));
         },

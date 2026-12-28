@@ -190,6 +190,25 @@ export default async function projects({ page, base, view, check, shot, noOverfl
   await go('#bill-form button.mat-btn--primary');
   check(new URL(page.url()).pathname === '/invoicing/Invoices/Details' && page.url() !== invoice, 'a new draft has the hours');
 
+  // its invoice is cancelled and written anew by hand: the project asks before it bills the same hours once more
+  await confirm('form[data-action="issue"] button[data-confirm]');
+  const issued = new URL(page.url()).searchParams.get('id');
+  await page.fill('#reason-cancel', 'Falscher Monat');
+  await confirm('form[data-action="cancel"] button[data-confirm]');
+  await open(`${list}/Bill?id=${id}`);
+  check(await page.locator('[data-bill-other]').count() === 0, 'a cancelled invoice alone asks nothing');
+  await page.goto(`${base}/invoicing/Invoices/Edit?copyOf=${issued}`, { waitUntil: 'networkidle' });
+  await go('#doc-form button[type="submit"].mat-btn--primary');
+  const copy = new URL(page.url()).searchParams.get('id');
+  await open(`${list}/Bill?id=${id}`);
+  check((await text('[data-bill-other]')).includes('nennt dieses Projekt schon'), 'the page names the copy');
+  check(await page.locator('[data-bill-again][data-confirm]').count() === 1, 'billing all the same is asked about');
+  await picture('projects-bill-other');
+  await page.goto(`${base}/invoicing/Invoices/Edit?id=${copy}`, { waitUntil: 'networkidle' });
+  await confirm('main button[formaction*="handler=Delete"]');
+  await open(`${list}/Bill?id=${id}`);
+  check(await page.locator('[data-bill-other]').count() === 0 && await page.locator('#bill-form button.mat-btn--primary').count() === 1, 'without the copy nobody is asked');
+
   // the hours of everybody, the views of the list, the tab of the contact
   await open(`${list}/Times/All?project=${id}`);
   check(await page.locator('[data-times] tbody tr').count() === (view.width > 700 ? 3 : 2), 'the hours of the project');

@@ -8,7 +8,10 @@ using MatBiz.Contracts.Projects;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Projects;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Projects;
+using MatBiz.Tests.Documents.Editing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
@@ -195,6 +198,95 @@ public sealed class ProjectBillingTests(ProjectsFactory app)
             await app.DispatchAsync();
             return issued;
         }
+    }
+
+    [DatabaseFact]
+    public async Task A_copy_of_the_cancelled_invoice_is_asked_about()
+    {
+        var admin = TestActors.Admin(await app.ProjectCompanyAsync());
+        var project = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, project.Id, 4m);
+        var run = (await app.BillAsync(admin, project.Id)).Run;
+        await app.IssueAsync(admin, await app.GetAsync(admin, run.DocumentId));
+        await app.CancelAsync(admin, run.DocumentId);
+
+        // cancelled alone: the hours are open again, and nobody is asked, also before the news of it arrives
+        var page = $"/projects/Bill?id={project.Id}";
+        using var client = app.ClientAs(admin);
+        Assert.Null((await PreviewAsync()).OtherInvoiceId);
+        await app.DispatchAsync();
+        Assert.Null((await PreviewAsync()).OtherInvoiceId);
+        Assert.DoesNotContain("data-bill-other", await client.AssertPageAsync(page), StringComparison.Ordinal);
+
+        // the cancelled invoice written anew by hand: the project knows nothing of it
+        var copy = await CopyAsync(run.DocumentId);
+        Assert.Equal((4m, copy.Id, null), ((await PreviewAsync()).Hours, (await PreviewAsync()).OtherInvoiceId, (await PreviewAsync()).OtherInvoiceNumber));
+        Assert.Equal("invoice_exists", await CodeAsync(() => app.BillAsync(admin, project.Id)));
+        copy = await app.IssueAsync(admin, copy);
+        var refused = await Assert.ThrowsAsync<BizException>(() => app.BillAsync(admin, project.Id));
+        Assert.Equal(("invoice_exists", "projects.Error.InvoiceExists", copy.Number), (refused.Code, refused.TextKey, refused.Args.Single()));
+        Assert.Equal(4m, (await app.StoredAsync(admin, project.Id)).UnbilledHours);
+
+        // over the interface the same, with a code of its own
+        using (var api = await client.PostJsonAsync($"{ProjectsFactory.ProjectsApi}projects/{project.Id}/bill", new { }))
+        {
+            Assert.Equal((System.Net.HttpStatusCode.UnprocessableEntity, true), (api.StatusCode, (await api.Content.ReadAsStringAsync()).Contains("invoice_exists", StringComparison.Ordinal)));
+        }
+
+        // the page says what to do, and yes means yes
+        var html = await client.AssertPageAsync(page);
+        Assert.Contains($"Die Rechnung {copy.Number} nennt dieses Projekt schon.", System.Net.WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        var fields = EditorForms.FormOf(html, "bill-form");
+        Assert.Equal("true", fields["Again"]);
+        using (var plain = await client.PostFormAsync(page, new Dictionary<string, string>(fields) { ["Again"] = "false" }, page))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.OK, plain.StatusCode);
+        }
+
+        using (var yes = await client.PostFormAsync(page, fields, page))
+        {
+            Assert.StartsWith("/Open/invoicing.invoice/", yes.Headers.Location!.ToString(), StringComparison.Ordinal);
+        }
+
+        // hours of other days were on no invoice yet: nobody is asked about them
+        await app.IssueAsync(admin, await app.GetAsync(admin, (await app.BillAsync(admin, project.Id)).Run.DocumentId));
+        await app.BookAsync(admin, project.Id, 1m, day: Today.AddDays(-9));
+        Assert.Null((await PreviewAsync()).OtherInvoiceId);
+        Assert.False((await app.BillAsync(admin, project.Id)).Existing);
+
+        Task<BillingPreviewDto> PreviewAsync() => app.BillingAsync(admin, b => b.PreviewAsync(project.Id, new BillingInput()));
+        Task<DocumentDto> CopyAsync(Guid invoice) => app.AsAsync(admin, async sp =>
+            await sp.GetRequiredService<IDocuments>().CreateAsync(InvoicingDocuments.Invoice, await sp.GetRequiredService<IDocumentEditor>().CopyAsync(invoice)));
+    }
+
+    [DatabaseFact]
+    public async Task An_invoice_for_something_else_may_name_the_project()
+    {
+        var admin = TestActors.Admin(await app.ProjectCompanyAsync());
+        var project = await app.ProjectAsync(admin);
+        var travel = await app.InputAsync(admin, InvoicingDocuments.Invoice, project.ContactId!.Value, Line("Reisekosten", 1m, 50m)) with { Reference = project.Number };
+        await app.IssueAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(InvoicingDocuments.Invoice, travel)));
+        await app.BookAsync(admin, project.Id, 2m);
+        Assert.False((await app.BillAsync(admin, project.Id)).Existing);
+
+        // a cancelled invoice with another reference: its copy is found by the same words, but only for the same customer
+        var other = await app.ProjectAsync(admin);
+        await app.BookAsync(admin, other.Id, 2m);
+        var draft = await app.GetAsync(admin, (await app.BillAsync(admin, other.Id)).Run.DocumentId);
+        draft = await app.DocsAsync(admin, d => d.UpdateAsync(draft.Id, DocumentInputs.From(draft) with { Reference = "Bestellung 4711" }, draft.Revision));
+        await app.IssueAsync(admin, draft);
+        await app.CancelAsync(admin, draft.Id);
+        await WriteAsync(await app.CustomerAsync(admin));
+        Assert.Null(await OtherAsync());
+        Assert.Equal(await WriteAsync(other.ContactId!.Value), await OtherAsync());
+
+        async Task<Guid> WriteAsync(Guid customer)
+        {
+            var input = await app.InputAsync(admin, InvoicingDocuments.Invoice, customer, Line("Arbeitszeit", 2m, 90m)) with { Reference = "Bestellung 4711" };
+            return (await app.DocsAsync(admin, d => d.CreateAsync(InvoicingDocuments.Invoice, input))).Id;
+        }
+
+        async Task<Guid?> OtherAsync() => (await app.BillingAsync(admin, b => b.PreviewAsync(other.Id, new BillingInput()))).OtherInvoiceId;
     }
 
     [DatabaseFact]

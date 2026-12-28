@@ -184,7 +184,8 @@ reicht allein für Projekte, Geld und die Stunden aller; die Stoppuhr gehört zu
 ### Bekannte Grenzen
 
 - Ändert oder löscht jemand im Entwurf eine Position, bleiben ihre Stunden trotzdem berechnet; der Betrag im Reiter „Abrechnung“ kommt nach dem Ausstellen von der Rechnung.
-- Eine Kopie der Rechnung kennt das Projekt nicht.
+- Eine Kopie der Rechnung kennt das Projekt nicht. Es findet sie am Bezug und fragt nach, bevor es dieselben Tage noch einmal abrechnet (`invoice_exists`, wie E-09). Wer die Zeilen
+  ohne Bezug abtippt, wird nicht gefragt.
 - `Wert` rechnet alle abrechenbaren Stunden mit dem heutigen Stundensatz, auch schon berechnete.
 - „Eine Position je Eintrag“ geht bis zu so vielen Einträgen, wie ein Beleg Positionen hat.
 

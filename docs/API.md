@@ -754,12 +754,14 @@ eingeschaltet sind), `.export`. Die Summen der Stunden sieht, wer Projekte liest
 | `GET times/week?day=&person=` | eine Woche ab Montag mit der Summe je Tag |
 | `GET times/projects` | die Projekte, auf die sich buchen lässt, das zuletzt benutzte zuerst; den Kunden dazu nur mit `projects.read` |
 | `GET timer`, `POST timer/start`, `…/stop`, `…/discard` | die Stoppuhr der Person (`204`: keine läuft; `day` ist der Tag der Firma, an dem sie anfing); `stop` antwortet mit den gebuchten Einträgen |
-| `GET projects/{id}/billing/preview?from=&to=&grouping=` | was berechnet würde; ohne `to` bis heute |
-| `POST projects/{id}/bill` | den Rechnungsentwurf anlegen (`from`, `to`, `grouping`: `Total`, `PerPerson`, `PerEntry`); braucht auch `invoicing.read` und `.write` |
+| `GET projects/{id}/billing/preview?from=&to=&grouping=` | was berechnet würde; ohne `to` bis heute. `otherInvoiceId`, `otherInvoiceNumber`: eine Rechnung (ohne Nummer ein Entwurf), auf der diese Stunden schon stehen können |
+| `POST projects/{id}/bill` | den Rechnungsentwurf anlegen (`from`, `to`, `grouping`: `Total`, `PerPerson`, `PerEntry`, `again`); braucht auch `invoicing.read` und `.write` |
 | `GET projects/{id}/billing/runs` | die Abrechnungen mit ihren Rechnungen, die neueste zuerst |
 
 - Ein Projekt hat höchstens einen Entwurf. `bill` antwortet, solange er da ist, mit ihm und `existing: true`. Wird er gelöscht oder die ausgestellte Rechnung ganz zurückgenommen
   (auch in mehreren Gutschriften), sind die Stunden wieder offen; eine Teilgutschrift gibt nichts frei.
+- Standen Stunden dieser Tage schon einmal auf einer Rechnung und nennt eine andere, die das Projekt nicht kennt, es als Bezug (die Kopie der stornierten), antwortet `bill` mit
+  `invoice_exists`. `again: true` berechnet sie trotzdem.
 - Stunden sind Viertelstunden von 0,25 bis 24 (`invalid_hours`), je Person und Tag höchstens 24 (`day_full`), höchstens 7 Tage im Voraus (`too_far_ahead`). Was auf einer Rechnung
   oder ihrem Entwurf steht, ist fest (`time_billed`). Pausierte und beendete Projekte nehmen keine Stunden an (`project_closed`), lassen sich aber noch abrechnen.
 - Die Stoppuhr zählt die wirklich vergangene Zeit, rundet das Ganze auf die nächste Viertelstunde und verteilt sie auf die Tage der Firma. Nach 16 Stunden gilt sie als vergessen

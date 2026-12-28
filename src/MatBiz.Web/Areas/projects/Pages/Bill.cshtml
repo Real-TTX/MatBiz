@@ -25,6 +25,16 @@
         </div>
     </div>
 }
+else if (preview?.OtherInvoiceId is { } other)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-bill-other>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@(preview.OtherInvoiceNumber is { } number ? L["projects.Error.InvoiceExists", number] : L["projects.Error.InvoiceExists.Draft"])</p>
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/Open/invoicing.invoice/@other">@(preview.OtherInvoiceNumber is null ? L["projects.Bill.OpenDraft"] : L["projects.Bill.OpenInvoice"])</a>
+        </div>
+    </div>
+}
 @if (Model.HasChanged)
 {
     <div class="mat-alert mat-alert--warning" role="alert" data-bill-changed>
@@ -93,7 +103,15 @@
                 }
             </div>
         </div>
-        @if (preview is { DraftId: null, Lines.Count: > 0 })
+        @if (preview is { DraftId: null, OtherInvoiceId: not null, Lines.Count: > 0 })
+        {
+            <input type="hidden" name="Again" value="true" />
+            <div class="mat-btn-row mat-btn-row--form">
+                <button type="submit" class="mat-btn mat-btn--primary" data-bill-again data-confirm="@L["projects.Bill.Again"]" data-confirm-ok="@L["projects.Bill.Make"]">@UiHtml.Icon("file-text")<span>@L["projects.Bill.Make"]</span></button>
+                <a class="mat-btn mat-btn--secondary" href="@back">@L["projects.Back"]</a>
+            </div>
+        }
+        else if (preview is { DraftId: null, Lines.Count: > 0 })
         {
             <mat-buttons save="@L["projects.Bill.Make"].Value" save-icon="file-text" back="@back" />
         }

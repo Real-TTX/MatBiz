@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Projects;
 using MatBiz.Domain;
@@ -66,6 +67,7 @@ public sealed class ProjectBillingService
         var item = await ItemAsync(project, ct);
         var lines = Lines(times, grouping, rate ?? 0m, item, await LanguageAsync(project, ct));
         var period = TimeBilling.Period(times);
+        var other = draft is null ? await OtherInvoiceAsync(Db.BillingRun.AsNoTracking(), project, times, freed, ct) : null;
         return new BillingPreviewDto
         {
             ProjectId = project.AppId,
@@ -78,7 +80,63 @@ public sealed class ProjectBillingService
             Currency = (await _scope.CompanyAsync(ct)).Currency,
             Lines = lines,
             DraftId = draft,
+            OtherInvoiceId = other?.Id,
+            OtherInvoiceNumber = other?.Number,
         };
+    }
+
+    /// <summary>
+    /// The invoice (else the draft) that names the project although none of its runs made it, while <paramref name="times"/> are from days that stood on an invoice before: a copy of
+    /// the cancelled one says the same hours, and the project cannot know. It is found by its reference, the number of the project or what the cancelled invoice had there. Without
+    /// such days nobody is asked: an invoice for something else may name the project as often as it likes.
+    /// </summary>
+    private async Task<(Guid Id, string? Number)?> OtherInvoiceAsync(IQueryable<BillingRun> runs, Project project, List<BillableTime> times, List<long> freed, CancellationToken ct)
+    {
+        if (TimeBilling.Period(times) is not var (from, to))
+        {
+            return null;
+        }
+
+        var all = await runs.Where(r => r.ProjectId == project.Id).Select(r => new { r.Id, r.Status, r.FromDate, r.ToDate, r.DocumentAppId }).ToListAsync(ct);
+        var before = all.Where(r => (r.Status == BillingRunStatus.Discarded || freed.Contains(r.Id)) && r.FromDate <= to && r.ToDate >= from).ToList();
+        if (before.Count == 0)
+        {
+            return null;
+        }
+
+        // a deleted draft is gone and says nothing any more
+        var named = new HashSet<(string Reference, Guid? Contact)> { (project.Number, null) };
+        foreach (var run in before)
+        {
+            if (await _scope.Documents.GetAsync(run.DocumentAppId, ct) is { Reference: { Length: > 0 } reference, ContactId: { } contact } && reference != project.Number)
+            {
+                named.Add((reference, contact));
+            }
+        }
+
+        var own = all.Select(r => r.DocumentAppId).ToHashSet();
+        foreach (var phase in new[] { DocumentPhase.Issued, DocumentPhase.Draft })
+        {
+            foreach (var (reference, contact) in named)
+            {
+                for (var page = 1; ; page++)
+                {
+                    var query = new DocumentQuery(InvoicingDocuments.Invoice, Phase: phase, ContactId: contact, Page: new PageQuery(page, PageQuery.MaxPageSize)) { Reference = reference, Kind = DocumentKind.Regular };
+                    var found = await _scope.Documents.ListAsync(query, ct);
+                    if (found.Items.FirstOrDefault(d => !own.Contains(d.Id)) is { } other)
+                    {
+                        return (other.Id, phase == DocumentPhase.Draft ? null : other.Number);
+                    }
+
+                    if (found.Items.Count < PageQuery.MaxPageSize)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -153,8 +211,8 @@ public sealed class ProjectBillingService
 
     /// <summary>Makes the draft of an invoice with the open billable hours. While a draft of the project is there, that one is the answer.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>module_off</c>, <c>not_found</c>, <c>end_before_start</c>, <c>no_customer</c>, <c>contact_locked</c>, <c>no_rate</c>, <c>nothing_to_bill</c>, and what the document
-    /// core refuses.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>module_off</c>, <c>not_found</c>, <c>end_before_start</c>, <c>no_customer</c>, <c>contact_locked</c>, <c>no_rate</c>, <c>nothing_to_bill</c>, <c>invoice_exists</c>
+    /// (another invoice may have these hours already; <see cref="BillingInput.Again"/> bills them all the same), and what the document core refuses.
     /// </exception>
     public async Task<BillingResultDto> BillAsync(Guid projectId, BillingInput input, CancellationToken ct = default)
     {
@@ -203,6 +261,13 @@ public sealed class ProjectBillingService
         var rate = _scope.RateOf(project) ?? throw new BizException("no_rate", "projects.Error.NoRate");
         var grouping = input.Grouping ?? _scope.Grouping;
         var times = await BillableAsync(entries, ct);
+        if (!input.Again && await OtherInvoiceAsync(db.BillingRun.AsNoTracking(), project, times, [], ct) is { } other)
+        {
+            throw other.Number is { } number
+                ? new BizException("invoice_exists", "projects.Error.InvoiceExists", number)
+                : new BizException("invoice_exists", "projects.Error.InvoiceExists.Draft");
+        }
+
         var invoice = await _scope.Documents.CreateAsync(InvoicingDocuments.Invoice, await InvoiceAsync(project, customer, times, grouping, rate, ct), ct);
         var (from, to) = TimeBilling.Period(times)!.Value;
         var run = new BillingRun
