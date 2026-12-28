@@ -151,8 +151,11 @@ Modul `site` (Contracts 0.78.0, Domain 0.44.0), Seiten unter `/site`, API unter 
 - `DraftAsync` macht Entwurf, Zeile in `SiteInvoice` und Vermerke in einer Transaktion (`TogetherAsync`, Sperre auf der Baustelle). Dafür treten `CreateSuccessorAsync` und `UpdateAsync` des Kerns
   der umgebenden Transaktion bei. Ein Abbruch lässt nichts zurück; zwei Leute zugleich bekommen denselben Entwurf. Nach dem Anlegen liest der Dienst die Mengen noch einmal, falls jemand nebenbei abrechnet.
 - Ein zweiter Klick öffnet den vorhandenen Entwurf (`existing`): Seine Positionen bleiben, seine Aufstellung folgt dem heutigen Stand. Was danach gemessen wird, kommt auf die nächste Rechnung. Text, den jemand um die Aufstellung herum schrieb, bleibt.
+  Auf der Seite geht das mit „Aufstellung aktualisieren“ (Reiter Rechnungen, solange ein Entwurf da ist); die Hinweise am Beleg nennen diesen Knopf.
 - `PreviewAsync` macht dasselbe und rollt es zurück: Vorschau und Entwurf können nicht auseinanderlaufen.
 - **Abschlag**: Stand minus berechnet, höchstens die beauftragte Menge. **Schlussrechnung**: der Rest, dazu Mehrmengen und Zusatzleistungen ohne Quelle, nach der Abnahme, höchstens eine.
+- **Grundlage** (Aufmaß oder Prozent): Ohne Angabe gilt die der letzten ausgestellten Rechnung der Baustelle, sonst die Einstellung (`SiteScope.BasesAsync`, eine Stelle für Seite, API und nächsten Schritt). In
+  Prozent nimmt die Schlussrechnung je Position, was gemessen oder als Stand eingetragen ist, und sonst die ganze Position. Diese nennt die Vorschau (`Assumed`).
 - Leistungszeitraum: vom Tag nach der letzten Rechnung (sonst Beginn der Baustelle) bis zum letzten Aufmaß; bei der Schlussrechnung bis zur Abnahme. Der Tag des Knopfdrucks zählt nie.
 - Die Aufstellung ist ein Absatz im Schlusstext („Aufstellung BV-…“) und nennt jede Rechnung mit Netto und Steuer je Satz, wie sie berechnet wurde. Stimmt sie beim Ausstellen nicht mehr mit den
   Belegen überein, verhindert `SiteInvoiceValidator` das Ausstellen.
@@ -172,7 +175,15 @@ Modul `site` (Contracts 0.78.0, Domain 0.44.0), Seiten unter `/site`, API unter 
 - **Prüferrolle (S-03)**: bekommt `site.read` nicht; das Modul steht nicht in `AuditExportService.ForAuditors`. Abschlags- und Schlussrechnungen samt Aufstellung sind Rechnungen der Buchhaltung, der Prüfer
   liest sie dort. Aufmaße sind Arbeitsunterlagen mit Orten und Personen; verlangt ein Prüfer sie als Nachweis, gibt der Inhaber das Recht einzeln.
 - **Geschlossener Monat (S-03)**: Das Modul hat keine eigene Regel. Der Belegkern meldet `period_locked` am Entwurf und verweigert das Ausstellen; Entwurf und Rechnung entstehen nur über `IDocuments`. Die gemeinsame
-  Transaktion lässt bei einem Fehler nichts zurück. Ein Aufmaß aus einem geschlossenen Monat bleibt erlaubt und bestimmt nur den Leistungszeitraum.
+  Transaktion lässt bei einem Fehler nichts zurück. Ein Aufmaß aus einem geschlossenen Monat bleibt erlaubt und bestimmt nur den Leistungszeitraum. Mit einem Datum im offenen Monat geht der Entwurf danach hinaus.
+- Steht auf der Schlussrechnung keine Auftragsposition mehr, übernimmt sie vom Auftrag weder den festen Rabatt (er gehört zu dessen Positionen und ist mit ihnen gewährt) noch das Format der E-Rechnung (das bestimmt
+  der Empfänger). Ein Rabatt in Prozent gilt weiter.
+- Wer § 19 UStG nutzt, stellt auch einem Bauleister keine Rechnung nach § 13b (§ 13b Abs. 5 UStG): Der Schalter bleibt, die Abrechnung beachtet ihn dann nicht.
+- „Abschlagsrechnung“ ist nur dann der nächste Schritt und unter „Zu erledigen“, wenn eine etwas zu berechnen hätte. Mehrmengen warten auf die Schlussrechnung.
+- Eine Baustelle, die in Prozent abgerechnet wird, braucht kein Aufmaß: kein „Aufmaß fehlt“, der nächste Schritt ist die nächste Rechnung, und ist alles berechnet, keiner.
+- Der Tag des Einbehalts an der Baustelle gilt auch für frühere Rechnungen („Zu erledigen“, Reiter). Auf der ausgestellten Rechnung bleibt der gedruckte.
+- Jede Zeile hebt die Revision ihres Blatts. Abschließen und Löschen von einer alten Seite aus ist ein Konflikt; zwei Leute, die nebeneinander Zeilen schreiben, stören sich nicht.
+- In einem Rechenansatz ist für englische Benutzer auch ein Komma vor genau drei Ziffern nicht eindeutig. Ein unveränderter Ansatz wird nicht neu gelesen.
 - Die Tabelle heißt `BuildingSite`: `Site` ist der Namensraum.
 
 ### Bekannte Grenzen
@@ -190,8 +201,9 @@ Form der Schlussrechnung („Zuwachs“ statt Abzugsblock), Leistungszeitraum ei
 
 ### Geprüft
 
-- `MatBiz.slnx` baut ohne Warnung. `MatBiz.Domain.Tests` vollständig (3149).
+- `MatBiz.slnx` baut ohne Warnung. `MatBiz.Domain.Tests` vollständig (3158).
 - Tests des Moduls, `DocumentTogetherTests`, Vertrag, Ereignisse, Katalog, Türen, Architektur, Migration, Module, Texte, Belege. Nicht gelaufen: die ganze Suite, `MatBiz.Rendering.Tests`.
 - Ablauf `88-site` in 1360 und 390 px, Bilder neben Projekten, Kunden und Belegen angesehen.
 - Vertragsdateien: nur Ergänzungen.
+- Nach der Prüfung vom 28.12.2026 (24 Befunde): alle behoben, je mit einem Test in `SiteReviewBillingTests`, `SiteReviewPageTests` oder `MeasureExpressionTests`. Mit ausgebauten Korrekturen wurde jeder davon rot.
 - Der Änderungsstrom des Kerns nennt jeden Beleg mit seiner bloßen Kennung (`kernel.document`), auch wer keine Rechnungen sieht. Das gab es schon vor diesem Paket; das Modul selbst nennt nichts.
