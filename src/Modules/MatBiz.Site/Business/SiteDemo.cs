@@ -15,7 +15,7 @@ namespace MatBiz.Site.Business;
 
 /// <summary>
 /// The demo data of the module for „Klangwerk HiFi GmbH": the hotel of the confirmed order as a construction site that runs, with a finished sheet of the lobby and one of the bar somebody
-/// still writes on. It makes no invoice: the figures of the demo stay as the other modules say.
+/// still writes on. It makes no invoice (the figures of the demo stay as the other modules say); the one over half of the order counts as an earlier one.
 /// </summary>
 public sealed class SiteDemo(SiteService sites, MeasurementService sheets, IDocuments documents, ModuleSwitchService modules, IBizHost host) : IDemoData
 {
@@ -53,7 +53,9 @@ public sealed class SiteDemo(SiteService sites, MeasurementService sheets, IDocu
 
         var lines = (await documents.GetAsync(order.Id, ct))!.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
         var lobby = await sheets.SaveAsync(new MeasurementInput { SiteId = site.Id, Title = T("Lobby"), MeasureDate = today.AddDays(-4), PersonId = person }, ct: ct);
-        string[] measured = ["2 \u00d7 8", "1", "2 \u00d7 6,5 + 3"];
+
+        // half of the order is billed by the demo of the invoices already: the lobby is further than that
+        string[] measured = ["2 \u00d7 8", "2", "2 \u00d7 6,5 + 7"];
         foreach (var (line, formula) in lines.Zip(measured))
         {
             await sheets.AddLineAsync(lobby.Id, new MeasurementLineInput { OrderLineId = line.Id, Location = T("Lobby.Place"), Formula = formula }, ct);

@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,5 +61,24 @@ public sealed class DocumentTogetherTests(InvoicingFactory app)
         }
 
         async Task<int> CountAsync() => (await app.DocsAsync(admin, d => d.ListAsync(new Contracts.Documents.DocumentQuery(InvoicingDocuments.Invoice)))).Total;
+    }
+
+    [DatabaseFact]
+    public async Task A_successor_and_its_change_belong_to_the_transaction_around_them()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var order = await app.OrderAsync(admin, null, InvoicingFactory.Line("Putz", 10m, 20m));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.DocsAsync(admin, documents => documents.TogetherAsync<int>(async (_, ct) =>
+        {
+            var draft = await documents.CreateSuccessorAsync(new Contracts.Documents.SuccessorInput(InvoicingDocuments.Invoice, [order.Id]), ct);
+            var changed = await documents.UpdateAsync(draft.Id, DocumentInputs.From(draft) with { Subject = "Anders" }, draft.Revision, ct);
+            Assert.Equal(("Anders", 10m), (changed.Subject, (await documents.OpenQuantitiesAsync(order.Id, InvoicingDocuments.Invoice, ct))[0].Drafted));
+            throw new InvalidOperationException("Something after it fails.");
+        })));
+
+        // nothing of it is left: no draft, and the order is as open as before
+        Assert.Equal(0, (await app.DocsAsync(admin, d => d.ListAsync(new Contracts.Documents.DocumentQuery(InvoicingDocuments.Invoice)))).Total);
+        Assert.Equal((0m, 10m), (await app.DocsAsync(admin, d => d.OpenQuantitiesAsync(order.Id, InvoicingDocuments.Invoice))).Select(q => (q.Drafted, q.Open)).Single());
     }
 }

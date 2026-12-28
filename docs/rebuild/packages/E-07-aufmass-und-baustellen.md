@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-06, V-09]
-status: offen
+status: in-arbeit
 ---
 
 # E-07 · Aufmaß & Baustellen
@@ -139,3 +139,51 @@ Schema `site`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Auftrag, Position u
   ungeprüftes Wissen oder gar nicht. Das Paket erfindet keine Werte (Texte aus V-03, Einbehalt als Eingabe); ein Beispiel jeder
   Rechnungsart geht als „zu prüfen“ in die Prüfung durch den Steuerberater (S-04, vor M3). Abschlags- und Schlussrechnungen gehören
   hierher (V-04 und W-02 verweisen auf dieses Paket).
+
+## Umsetzung
+
+Modul `site` (Contracts 0.74.0, Domain 0.44.0), Seiten unter `/site`, API unter `/api/apps/v1/site` (`docs/API.md`, Abschnitt `site`), Ablauf `tests/e2e/flows/88-site.mjs`.
+
+### Wie abgerechnet wird
+
+- **Nur die Belege sagen, was berechnet ist.** `SiteBillingService` liest die offenen Mengen der Aufträge aus `IDocuments`, auch die aus Rechnungen, die ohne die Baustelle entstanden. Eigene Tabellen halten
+  nur Baustelle, Zuordnung, Blätter, Stände und je Rechnung Art, Folge und Beleg-Id. Eine stornierte, gelöschte oder gutgeschriebene Menge ist dadurch von selbst wieder offen.
+- `DraftAsync` macht Entwurf, Zeile in `SiteInvoice` und Vermerke in einer Transaktion (`TogetherAsync`, Sperre auf der Baustelle). Dafür treten `CreateSuccessorAsync` und `UpdateAsync` des Kerns
+  der umgebenden Transaktion bei. Ein Abbruch lässt nichts zurück; zwei Leute zugleich bekommen denselben Entwurf. Nach dem Anlegen liest der Dienst die Mengen noch einmal, falls jemand nebenbei abrechnet.
+- Ein zweiter Klick öffnet den vorhandenen Entwurf (`existing`): Seine Positionen bleiben, seine Aufstellung folgt dem heutigen Stand. Was danach gemessen wird, kommt auf die nächste Rechnung. Text, den jemand um die Aufstellung herum schrieb, bleibt.
+- `PreviewAsync` macht dasselbe und rollt es zurück: Vorschau und Entwurf können nicht auseinanderlaufen.
+- **Abschlag**: Stand minus berechnet, höchstens die beauftragte Menge. **Schlussrechnung**: der Rest, dazu Mehrmengen und Zusatzleistungen ohne Quelle, nach der Abnahme, höchstens eine.
+- Leistungszeitraum: vom Tag nach der letzten Rechnung (sonst Beginn der Baustelle) bis zum letzten Aufmaß; bei der Schlussrechnung bis zur Abnahme. Der Tag des Knopfdrucks zählt nie.
+- Die Aufstellung ist ein Absatz im Schlusstext („Aufstellung BV-…“) und nennt jede Rechnung mit Netto und Steuer je Satz, wie sie berechnet wurde. Stimmt sie beim Ausstellen nicht mehr mit den
+  Belegen überein, verhindert `SiteInvoiceValidator` das Ausstellen.
+
+### Entscheidungen
+
+- **Einbehalt ändert weder Betrag noch Steuer** (Quelle: § 10 Abs. 1 und § 13 Abs. 1 UStG; Ausnahme § 17 UStG nach BFH V R 31/12, `ToCheck`). Er ist ein Anteil vom Brutto, bei § 13b vom Netto (VOB/B § 17
+  Abs. 6). Er steht in der Aufstellung und unter „Zu erledigen“, 30 Tage vor seiner Fälligkeit; die Schlussrechnung verlangt diesen Tag.
+- **§ 13b** ist nur ein Vorschlag des Steuerfalls `reverse_charge` am Beleg; Satz, Hinweis und Code macht die Steuer-Engine. Nicht zusammen mit Bruttopreisen und nicht zusammen mit „Privatkunde“.
+- **Lohnanteil** (§ 35a EStG): Leistung 100 %, Ware 0 %, ohne Artikel unbekannt. Solange einer unbekannt ist, fehlt der Block, und der Beleg sagt es (Hinweis, keine Sperre).
+- Was unbekannt ist, wird gesagt: Positionen ohne Aufmaß (`unmeasured`), Zusatzleistung ohne Preis (`price_missing`). Der Preis einer Zusatzleistung lässt sich auch am abgeschlossenen Blatt nachtragen
+  (eigene Seite, Recht `site.write` und Lesen von Aufträgen), sonst käme niemand zur Schlussrechnung.
+- Aufträge einer Baustelle müssen auf eine Rechnung passen: gleicher Kunde, Währung, Preisart, Steuerfall und Rabatt.
+- Die Kopie einer stornierten Rechnung nennt die Baustelle, gehört aber zu keinem Auftrag: Die Seite fragt einmal nach (`invoice_exists`), der Beleg warnt.
+- Preise sieht nur, wer Aufträge lesen darf; Rechnungen, „abgerechnet“ und die Schritte dazu nur, wer Rechnungen lesen darf. Zum Abrechnen braucht es beides und `site.bill`.
+- Weitere Seiten: Abnahme, Auftrag zuordnen, Stand in Prozent, Blatt, Zeile, Preis. Symbol `ruler`, weil der Symbolsatz keinen Helm hat.
+- **Prüferrolle (S-03)**: bekommt `site.read` nicht; das Modul steht nicht in `AuditExportService.ForAuditors`. Abschlags- und Schlussrechnungen samt Aufstellung sind Rechnungen der Buchhaltung, der Prüfer
+  liest sie dort. Aufmaße sind Arbeitsunterlagen mit Orten und Personen; verlangt ein Prüfer sie als Nachweis, gibt der Inhaber das Recht einzeln.
+- **Geschlossener Monat (S-03)**: Das Modul hat keine eigene Regel. Entwurf und Rechnung entstehen über `IDocuments`, dessen `period_locked` kommt unverändert auf Seite und API an, und die gemeinsame
+  Transaktion lässt nichts zurück. Der Belegtag ist der Tag des Entwurfs; ein Aufmaß aus einem geschlossenen Monat bleibt erlaubt und bestimmt nur den Leistungszeitraum.
+- Die Tabelle heißt `BuildingSite`: `Site` ist der Namensraum.
+
+### Bekannte Grenzen
+
+- Ist nach der Abnahme nichts mehr zu berechnen, gibt es keine Schlussrechnung (`nothing_to_bill`); die Baustelle lässt sich trotzdem schließen.
+- Eine Rechnung, die auch Aufträge außerhalb der Baustelle enthält, steht ganz in der Aufstellung.
+- Ein Rabatt am Auftrag gilt auch für Mehrmengen und Zusatzleistungen; Zusatzleistungen haben den Regelsatz.
+- Der Einbehalt sperrt keine Mahnung: V-10 kennt keinen Teil mit eigener Fälligkeit.
+- Kein Aufbewahrungshinweis für Privatkunden (§ 14 Abs. 4 Nr. 9 UStG): Der Wortlaut gehört in V-03 und zum Steuerberater.
+- Kein CSV und kein `GET changes` für Baustellen und Blätter; für ein Telefon ohne Netz (X-02) muss es dazukommen.
+
+### Für den Steuerberater (S-04)
+
+Form der Schlussrechnung („Zuwachs“ statt Abzugsblock), Leistungszeitraum einer Abschlagsrechnung, Einbehalt und § 17 UStG, Text zu den Lohnkosten, ob Aufmaße als Nachweis zur Rechnung aufzubewahren sind.
