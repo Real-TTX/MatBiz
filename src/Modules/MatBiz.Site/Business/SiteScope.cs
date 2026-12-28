@@ -161,13 +161,17 @@ internal sealed class SiteScope(IServiceProvider services, SiteDbContext db, IBi
         if (await context.SiteInvoice.Where(i => i.SiteId == site.Id && i.Kind == SiteInvoiceKind.Final && i.Status != SiteInvoiceStatus.Cancelled)
                 .Select(i => (SiteInvoiceStatus?)i.Status).FirstOrDefaultAsync(ct) is { } final)
         {
-            throw Settled(final);
+            throw await SettledAsync(context, site, final, ct);
         }
     }
 
-    /// <summary>The refusal at a site with a final invoice. A draft can be deleted, so it says that; who may not see invoices does not hear of it.</summary>
-    public BizException Settled(SiteInvoiceStatus final) =>
-        new("site_settled", final == SiteInvoiceStatus.Draft && SeesInvoices ? "site.Error.FinalDraft" : "site.Error.Settled");
+    /// <summary>The refusal at a site with a final invoice. It names the way out when there is one: a draft can be deleted, one that is out of date can be cancelled. Who may not see invoices does not hear of it.</summary>
+    public async Task<BizException> SettledAsync(SiteDbContext context, BuildingSite site, SiteInvoiceStatus final, CancellationToken ct) => new(
+        "site_settled",
+        !SeesInvoices ? "site.Error.Settled"
+            : final == SiteInvoiceStatus.Draft ? "site.Error.FinalDraft"
+            : (await OutdatedAsync(context, [site.Id], null, ct)).Count > 0 ? "site.Error.FinalOutdated"
+            : "site.Error.Settled");
 
     /// <summary>The customer of a site: one that is new has to be there, one nobody knows any more stays as it was.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>contact_not_found</c>.</exception>
@@ -282,6 +286,41 @@ internal sealed class SiteScope(IServiceProvider services, SiteDbContext db, IBi
             return new ProgressLine(l.Id, ordered, state, known.Taken, known.Drafted);
         }),
     ];
+
+    /// <summary>
+    /// Those of <paramref name="sites"/> whose final invoice is out of date: a progress invoice was cancelled behind it, and its work is on no invoice now. What somebody took back with a
+    /// credit note is meant so and does not count.
+    /// </summary>
+    public async Task<HashSet<long>> OutdatedAsync(SiteDbContext context, IReadOnlyCollection<long> sites, IReadOnlyCollection<OrderOfSite>? orders, CancellationToken ct)
+    {
+        var rows = (await context.SiteInvoice.AsNoTracking().Where(i => sites.Contains(i.SiteId)).OrderBy(i => i.Id).Select(i => new { i.SiteId, i.Kind, i.Basis, i.DocumentId }).ToListAsync(ct))
+            .GroupBy(i => i.SiteId).Where(g => g.Any(i => i.Kind == SiteInvoiceKind.Final) && g.Any(i => i.Kind == SiteInvoiceKind.Progress)).SelectMany(g => g).ToList();
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        // the documents say it: the news of a cancelled one may still be on its way to the row
+        var ids = rows.Select(r => r.DocumentId).ToList();
+        var phases = (await AsSystemAsync(d => d.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], Ids: ids), ct))).ToDictionary(d => d.Id, d => d.Phase);
+        var cancelled = rows.Where(r => r.Kind == SiteInvoiceKind.Progress && phases.TryGetValue(r.DocumentId, out var phase) && phase == DocumentPhase.Cancelled).Select(r => r.SiteId).ToHashSet();
+        var finals = rows.Where(r => r.Kind == SiteInvoiceKind.Final && cancelled.Contains(r.SiteId) && phases.TryGetValue(r.DocumentId, out var phase) && phase == DocumentPhase.Issued)
+            .GroupBy(r => r.SiteId).ToDictionary(g => g.Key, g => g.Last().Basis);
+        if (finals.Count == 0)
+        {
+            return [];
+        }
+
+        List<long> looked = [.. finals.Keys];
+        var own = (orders ?? await OrdersAsync(context, looked, ct)).Where(o => o.Counts && finals.ContainsKey(o.Row.SiteId)).ToList();
+        var done = await DoneAsync(context, looked, ct);
+        var quantities = await QuantitiesAsync(own, ct);
+        return
+        [
+            .. own.GroupBy(o => o.Row.SiteId)
+                .Where(g => ProgressBilling.Shares(LinesOf(g, quantities, done, rest: finals[g.Key] == BillingBasis.Percent)).Lines.Any(s => s.Quantity != 0m)).Select(g => g.Key),
+        ];
+    }
 
     /// <summary>
     /// Those of <paramref name="sites"/> with work the next progress invoice takes. A sheet or a state no invoice covers is not enough: what goes beyond the order waits for the final

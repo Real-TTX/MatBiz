@@ -160,11 +160,12 @@ internal sealed class SiteTodoSource(SiteScope scope) : ITodoSource
         var states = (await db.LineProgress.AsNoTracking().Where(p => ids.Contains(p.SiteId) && p.Percent > 0m).Select(p => new { p.SiteId, p.Day, p.InvoiceId }).ToListAsync(ct)).ToLookup(p => p.SiteId);
         var invoices = (await db.SiteInvoice.AsNoTracking().Where(i => ids.Contains(i.SiteId) && i.Status != SiteInvoiceStatus.Cancelled).Select(i => new { i.SiteId, i.Kind, i.Status, i.Basis }).ToListAsync(ct)).ToLookup(i => i.SiteId);
         var billable = await scope.BillableAsync(db, ids, null, ct);
+        var bases = await scope.BasesAsync(db, ids, ct);
         foreach (var site in open.Where(s => ordered.Contains(s.Id)))
         {
-            // what is billed by one state in percent needs no sheet
+            // what is billed by one state in percent needs no sheet: so says the last invoice or the setting, and a first draft that waits
             if (site.Status == SiteStatus.Running && site.StartDate is { } start && start.AddDays(MeasureAfterDays) <= today && !sheets[site.Id].Any() && !states[site.Id].Any()
-                && !invoices[site.Id].Any(i => i.Basis == BillingBasis.Percent))
+                && bases[site.Id] != BillingBasis.Percent && !invoices[site.Id].Any(i => i.Basis == BillingBasis.Percent))
             {
                 yield return Of(MeasureKind, site, "site.Todo.Measure", "site.Todo.Measure.Do", start.AddDays(MeasureAfterDays), start, SiteModule.Measure, "measurements");
             }

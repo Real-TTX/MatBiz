@@ -12,11 +12,21 @@ namespace MatBiz.Site.Business;
 
 /// <summary>
 /// The statement at the end of an invoice of a site: what was done in all, every invoice before with the tax it was billed with, this one, what the customer keeps back, what is to be
-/// paid now, and for a private customer the labour. It is one paragraph that begins with its own heading, so it is found and written anew when something changed; what a person wrote
-/// around it stays.
+/// paid now, and for a private customer the labour. Its lines are known by their fixed words, in every language, so it is found and written anew when something changed; what a person
+/// wrote around it stays, also right above or below it without an empty line.
 /// </summary>
 internal static class SiteStatement
 {
+    /// <summary>Stands where a value goes when the fixed words of a line are looked for.</summary>
+    private const string Hole = "\u0001";
+
+    /// <summary>The texts of the lines below the heading.</summary>
+    private static readonly string[] LineKeys =
+    [
+        "site.Statement.Total", "site.Statement.Earlier", "site.Statement.Current", "site.Statement.RetentionDue", "site.Statement.Retention", "site.Statement.Payable",
+        "site.Statement.RetentionTotal", "site.Statement.Labour",
+    ];
+
     /// <summary>The statement as text, in the language of the invoice.</summary>
     public static string Write(BuildingSite site, SiteInvoice row, DocumentDto document, IReadOnlyList<InvoiceOfSite> earlier, IReadOnlyList<TaxShare>? labour, string language)
     {
@@ -80,39 +90,62 @@ internal static class SiteStatement
     /// <summary><paramref name="closing"/> with <paramref name="statement"/> instead of the one it had, or at its end.</summary>
     public static string Put(string? closing, string number, string statement)
     {
-        var parts = Parts(closing);
-        var at = parts.FindIndex(p => IsStatement(p, number));
-        if (at < 0)
-        {
-            parts.Add(statement);
-        }
-        else
-        {
-            parts[at] = statement;
-            for (var i = parts.Count - 1; i > at; i--)
-            {
-                if (IsStatement(parts[i], number))
-                {
-                    parts.RemoveAt(i);
-                }
-            }
-        }
-
+        var (before, _, after) = Split(closing, number);
+        List<string> parts = [.. Paragraphs(before), statement, .. Paragraphs(after)];
         return string.Join("\n\n", parts);
     }
 
-    /// <summary>Whether <paramref name="closing"/> has exactly <paramref name="statement"/>.</summary>
-    public static bool Has(string? closing, string statement) => Parts(closing).Contains(statement, StringComparer.Ordinal);
+    /// <summary>Whether <paramref name="closing"/> has <paramref name="statement"/>, once, and no line of another one beside it.</summary>
+    public static bool Has(string? closing, string number, string statement) =>
+        Split(closing, number).Own.SequenceEqual(statement.Split('\n').Select(l => l.Trim()), StringComparer.Ordinal);
 
-    /// <summary>The paragraphs of a text; a form sends the ends of lines its own way.</summary>
-    private static List<string> Parts(string? text) =>
-        [.. (text ?? string.Empty).ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim('\n')).Where(p => p.Length > 0)];
-
-    private static bool IsStatement(string part, string number)
+    /// <summary>The lines of a text: those of a statement of the site, and what stands before and after the first of them. A form sends the ends of lines its own way.</summary>
+    private static (List<string> Before, List<string> Own, List<string> After) Split(string? text, string number)
     {
-        var first = part.Split('\n', 2)[0].Trim();
-        return BizLanguages.Codes.Any(l => first == Heading(number, l));
+        var headings = BizLanguages.Codes.Select(l => Heading(number, l)).ToHashSet(StringComparer.Ordinal);
+        var patterns = BizLanguages.Codes.SelectMany(l => LineKeys.Select(k => Text.In(l, k, Hole, Hole, Hole, Hole, Hole).Split(Hole))).ToList();
+        var (before, own, after) = (new List<string>(), new List<string>(), new List<string>());
+        foreach (var line in (text ?? string.Empty).ReplaceLineEndings("\n").Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (headings.Contains(trimmed) || patterns.Exists(p => Fits(trimmed, p)))
+            {
+                own.Add(trimmed);
+            }
+            else
+            {
+                (own.Count == 0 ? before : after).Add(line);
+            }
+        }
+
+        return (before, own, after);
     }
+
+    /// <summary>Whether <paramref name="line"/> has all of <paramref name="words"/> in their order, the first at its start and the last at its end. Half of them are a sentence of a person.</summary>
+    private static bool Fits(string line, string[] words)
+    {
+        if (!line.StartsWith(words[0], StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var at = words[0].Length;
+        foreach (var word in words[1..^1])
+        {
+            var found = line.IndexOf(word, at, StringComparison.Ordinal);
+            if (found < 0)
+            {
+                return false;
+            }
+
+            at = found + word.Length;
+        }
+
+        return line.Length - words[^1].Length >= at && line.EndsWith(words[^1], StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<string> Paragraphs(List<string> lines) =>
+        string.Join('\n', lines).Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim('\n')).Where(p => p.Length > 0);
 
     private static string Heading(string number, string language) => Text.In(language, "site.Statement.Title", number);
 

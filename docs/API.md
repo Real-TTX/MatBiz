@@ -827,6 +827,7 @@ in Prozent), `.bill` (dazu `sales.orders.read`, `invoicing.read` und `invoicing.
 - Eine Abschlagsrechnung nimmt nur, was seit der letzten dazukam und beauftragt ist. Mehrmengen und Zusatzleistungen kommen mit der Schlussrechnung (`waitsForFinal`).
 - Mit `basis=Percent` nimmt die Schlussrechnung je Position, was gemessen oder als Stand eingetragen ist, und sonst die ganze Position; diese stehen in `assumed`.
 - `hasFinalInvoice`: Es gibt eine Schlussrechnung, auch als Entwurf. Dann antworten Aufmaß, Stände, Aufträge und die Rücknahme der Abnahme mit `422 site_settled`.
+- `isFinalInvoiceOutdated`: Hinter der Schlussrechnung wurde eine Abschlagsrechnung storniert, und ihre Leistung steht auf keiner Rechnung. Die Schlussrechnung muss storniert und neu gestellt werden.
 - Jede Zeile hebt die `revision` ihres Blatts: Wer es mit einer alten abschließt, löscht oder ändert, bekommt `409`. Zeilen selbst verlangen die `revision` des Blatts nicht.
 - In `formula` lehnt MatBiz einen Punkt vor genau drei Ziffern ab, für englische Benutzer auch ein Komma.
 - Positionen ohne Aufmaß und ohne Stand stehen sonst in `unmeasured` und werden nicht berechnet. Ist weniger gemessen als berechnet, heißt es `422 below_billed` mit dem Namen der Position.

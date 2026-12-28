@@ -123,6 +123,63 @@ public sealed class SiteReviewPageTests(SiteFactory app)
     }
 
     [DatabaseFact]
+    public async Task No_measurement_is_missing_where_the_setting_or_a_first_draft_bills_in_percent()
+    {
+        var (company, admin) = await app.SiteCompanyAsync();
+        var (site, _) = await app.SiteAsync(admin, null);
+        app.GoTo(new DateOnly(2026, 6, 16));
+        Assert.Equal(["measurement.missing"], await KindsAsync());
+
+        // the setting alone, without an invoice
+        await app.ConfigureAsync(company, (SiteModule.BasisKey, nameof(BillingBasis.Percent)));
+        Assert.Empty(await KindsAsync());
+
+        // the setting says measured, the first draft goes by percent
+        await app.ConfigureAsync(company, (SiteModule.BasisKey, nameof(BillingBasis.Measured)));
+        Assert.Equal(["measurement.missing"], await KindsAsync());
+        await app.BillingAsync(admin, b => b.DraftAsync(site.Id, new SiteBillingInput { Basis = BillingBasis.Percent, Percent = 50m, Day = new DateOnly(2026, 6, 10) }));
+        Assert.Empty(await KindsAsync());
+        app.GoTo(Today);
+
+        async Task<List<string>> KindsAsync() => [.. (await TodosAsync(company, admin)).Select(t => t.Kind)];
+    }
+
+    [DatabaseFact]
+    public async Task The_page_of_a_sheet_offers_nothing_the_final_invoice_refuses()
+    {
+        var (_, admin) = await app.SiteCompanyAsync();
+        var (site, order) = await app.SiteAsync(admin, null);
+        await app.MeasureAsync(admin, site, order, Today, "40");
+        var extra = await app.ExtraAsync(admin, site, Today, "Schutt entsorgt", "10", 50m);
+        var open = await app.SheetAsync(admin, site);
+        await app.SheetsAsync(admin, s => s.AddLineAsync(open.Id, new MeasurementLineInput { OrderLineId = order.Lines[0].Id, Formula = "5" }));
+        await app.SheetsAsync(admin, s => s.AddLineAsync(open.Id, new MeasurementLineInput { Description = "Geruest", Formula = "1", Unit = "Std.", UnitPrice = 10m }));
+        await app.AcceptAsync(admin, site, Today);
+        using var client = app.ClientAs(admin);
+        string[] writes = ["data-line-new", "data-extra-new", "data-sheet-finalize", "data-sheet-edit", "data-line-edit"];
+        await OffersAsync(true);
+        var draft = await app.FinalAsync(admin, site);
+        await OffersAsync(false);
+        await app.DeleteDraftAsync(admin, draft.Invoice.DocumentId);
+        await app.DispatchAsync();
+        await OffersAsync(true);
+        await app.IssueFinalAsync(admin, site);
+        await OffersAsync(false);
+        await app.SitesAsync(admin, s => s.SetStatusAsync(site.Id, SiteStatus.Closed));
+        await OffersAsync(false);
+
+        async Task OffersAsync(bool any)
+        {
+            var (unfinished, finished) = (await client.AssertPageAsync($"/site/Measurements/Details?id={open.Id}"), await client.AssertPageAsync($"/site/Measurements/Details?id={extra.Id}"));
+            Assert.All(writes, w => Assert.Equal(any, unfinished.Contains(w, StringComparison.Ordinal)));
+
+            // the price link belongs to finished sheets, and does not come up where the others went
+            Assert.DoesNotContain("data-price-edit", unfinished, StringComparison.Ordinal);
+            Assert.Equal(any, finished.Contains("data-price-edit", StringComparison.Ordinal));
+        }
+    }
+
+    [DatabaseFact]
     public async Task Invoices_that_are_due_are_said_only_to_who_may_read_invoices()
     {
         var (company, admin) = await app.SiteCompanyAsync();

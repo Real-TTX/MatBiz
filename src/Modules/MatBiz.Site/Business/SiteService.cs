@@ -134,6 +134,7 @@ public sealed class SiteService
         var invoices = _scope.SeesInvoices ? await _invoices.ForAsync(Db, ids, all, drafts: true, ct) : [];
         var unbilled = _scope.SeesInvoices ? await _scope.BillableAsync(Db, ids, all, ct) : [];
         var percent = _scope.SeesInvoices ? await RestsAsync([.. sites.Where(s => s.Status == SiteStatus.Running).Select(s => s.Id)], all, ct) : [];
+        var outdated = _scope.SeesInvoices ? await _scope.OutdatedAsync(Db, ids, all, ct) : [];
         var names = await _scope.NamesAsync(sites.Select(s => s.ManagerId).OfType<long>(), ct);
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         return
@@ -152,7 +153,8 @@ public sealed class SiteService
                     Status = s.Status,
                     NextStatuses = SiteRules.NextStatuses(s.Status),
                     NextStep = StepOf(
-                        s, own.Count > 0, draft is not null, unbilled.Contains(s.Id), billed.Exists(i => i is { Counts: true, Row.Kind: SiteInvoiceKind.Final }), percent.TryGetValue(s.Id, out var rest) ? rest : null),
+                        s, own.Count > 0, draft is not null, unbilled.Contains(s.Id), billed.Exists(i => i is { Counts: true, Row.Kind: SiteInvoiceKind.Final }), outdated.Contains(s.Id),
+                        percent.TryGetValue(s.Id, out var rest) ? rest : null),
                     ContactId = s.ContactId,
                     ContactName = s.ContactName,
                     Street = s.Street,
@@ -184,6 +186,7 @@ public sealed class SiteService
                     ProgressPercent = ProgressOf(own, done),
                     DraftInvoiceId = draft?.Document.Id,
                     HasFinalInvoice = _scope.SeesInvoices ? billed.Exists(i => i.Row?.Kind == SiteInvoiceKind.Final && i.Document.Phase is (DocumentPhase.Draft or DocumentPhase.Issued)) : null,
+                    IsFinalInvoiceOutdated = _scope.SeesInvoices ? outdated.Contains(s.Id) : null,
                     CustomFields = full ? CustomFieldJson.Element(s.CustomValues) : null,
                     Created = s.CreateDate,
                     Updated = s.UpdateDate,
@@ -202,10 +205,16 @@ public sealed class SiteService
     }
 
     /// <summary>What comes next. Who may not see invoices does not hear of them.</summary>
+    /// <param name="outdated">Whether the final invoice has to be made again: the site must not be closed as if everything was billed.</param>
     /// <param name="percentRest">Whether something is left to bill of a site that is billed in percent, where nobody has to measure; null for one that is measured.</param>
-    private SiteStep StepOf(BuildingSite site, bool orders, bool draft, bool unbilled, bool final, bool? percentRest)
+    private SiteStep StepOf(BuildingSite site, bool orders, bool draft, bool unbilled, bool final, bool outdated, bool? percentRest)
     {
         var step = SiteRules.NextStep(site.Status, orders, draft, unbilled, final);
+        if (outdated && step == SiteStep.Close)
+        {
+            return SiteStep.None;
+        }
+
         return _scope.SeesInvoices ? step == SiteStep.Measure && percentRest is { } rest ? rest ? SiteStep.BillProgress : SiteStep.None : step
             : SiteRules.NextStep(site.Status, orders, hasDraft: false, hasUnbilled: false, hasFinal: false) is var open && open == SiteStep.BillFinal ? SiteStep.None : open;
     }
@@ -477,7 +486,7 @@ public sealed class SiteService
                     case SiteStatus.Running when site.Status == SiteStatus.Accepted:
                         if (live.Find(i => i.Kind == SiteInvoiceKind.Final) is { } final)
                         {
-                            throw _scope.Settled(final.Status);
+                            throw await _scope.SettledAsync(Db, site, final.Status, ct);
                         }
 
                         site.AcceptanceDate = null;
@@ -562,6 +571,13 @@ public sealed class SiteService
             var orders = await _scope.OrdersAsync(Db, [site.Id], ct);
             var gone = orders.Find(o => o.Row.OrderId == order) ?? throw SiteScope.NotFound();
             var lines = gone.Lines.Select(l => (Guid?)l.Id).ToList();
+
+            // the prices of extra work are net or gross as this order is: a cancelled one that is still listed does not hold them
+            if (!orders.Exists(o => o.Counts && o.Row.OrderId != order) && await Db.MeasurementLine.AnyAsync(l => l.Measurement!.SiteId == site.Id && l.OrderLineId == null && l.UnitPrice != null, ct))
+            {
+                throw new BizException("order_in_use", "site.Error.OrderInUse.Extras");
+            }
+
             var used = await Db.MeasurementLine.AnyAsync(l => l.Measurement!.SiteId == site.Id && (lines.Contains(l.OrderLineId) || (l.OrderLineId == null && orders.Count == 1)), ct)
                 || await Db.LineProgress.AnyAsync(p => p.SiteId == site.Id && lines.Contains(p.OrderLineId), ct)
                 || (await _scope.QuantitiesAsync([gone], ct)).Values.Any(q => q.Taken != 0m || q.Drafted != 0m);

@@ -219,6 +219,9 @@ export default async function site({ page, base, view, check, shot, noOverflow, 
   }
 
   await picture('site-final-draft');
+  await open(await page.getAttribute('main a[href*="/site/Measurements/Details"]', 'href'));
+  check(await page.locator('[data-sheet-facts]').count() === 1 && await page.locator('[data-price-edit], [data-line-new], [data-sheet-edit]').count() === 0, 'nor does the page of a sheet');
+  await picture('site-final-sheet');
   const last = await issue(closingDraft);
   await picture('site-final-document');
   const pdf = await page.request.get(base + (await page.getAttribute('[data-doc-pdf]', 'href')));
@@ -283,7 +286,7 @@ async function percentSite({ page, open, go, pick, day, text, check, picture, co
   await open(`/site/Invoice?id=${site}&kind=Progress&basis=Percent&percent=50&day=${new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)}`);
   check(/150,00/.test(await text('[data-net]')), `half of 300.00 (${await text('[data-net]')})`);
   await go('#billing-form button[type="submit"]');
-  await issue(id());
+  const half = await issue(id());
   await open(`/site/Details?id=${site}`);
   check(await page.locator('[data-site-step="BillProgress"]').count() === 1 && await page.locator('[data-site-done]').count() === 0, 'the next step is the next invoice, not a measurement');
   await picture('site-percent');
@@ -294,6 +297,16 @@ async function percentSite({ page, open, go, pick, day, text, check, picture, co
   check(await page.inputValue('#billing-basis [name="basis"]') === 'Percent' && (await text('[data-assumed]')).includes('Estrich'), 'the final invoice goes on in percent and names what nobody said');
   check(/150,00/.test(await text('[data-net]')), `the other half (${await text('[data-net]')})`);
   await picture('site-percent-final');
+
+  // the first invoice is cancelled behind the final one: the site says what to do instead of asking to be closed
+  await go('#billing-form button[type="submit"]');
+  await issue(id());
+  await open(`${invoices}/Details?id=${half.id}`);
+  await page.fill('#reason-cancel', 'Falsche Anschrift');
+  await confirmed('form[data-action="cancel"] button[data-confirm]');
+  await open(`/site/Details?id=${site}`);
+  check((await text('[data-final-outdated]')).includes('Storniere die Schlussrechnung') && await page.locator('[data-site-step]').count() === 0, 'the site names the final invoice that has to be made again');
+  await picture('site-final-outdated');
 }
 
 /** Closes the site, with the question when there is one. */

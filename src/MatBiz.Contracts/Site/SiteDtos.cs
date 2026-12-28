@@ -91,6 +91,12 @@ public sealed record SiteDto
     /// <summary>Whether it has its final invoice, also as a draft: nothing is measured, ordered or taken back then. Null without the right to read invoices.</summary>
     public bool? HasFinalInvoice { get; init; }
 
+    /// <summary>
+    /// Whether a progress invoice was cancelled behind the final one and its work is on no invoice now: the final invoice has to be cancelled and made again. Null without the right to read
+    /// invoices.
+    /// </summary>
+    public bool? IsFinalInvoiceOutdated { get; init; }
+
     public JsonElement? CustomFields { get; init; }
 
     public DateTime Created { get; init; }

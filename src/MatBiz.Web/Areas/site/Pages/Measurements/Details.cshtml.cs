@@ -2,6 +2,7 @@ using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Site;
+using MatBiz.Domain.Site;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -27,6 +28,9 @@ public sealed class DetailsModel(MeasurementService sheets, SiteService sites, A
     /// <summary>The currency of the prices of extra work.</summary>
     public string Currency { get; private set; } = string.Empty;
 
+    /// <summary>Whether the site still takes something: closed, or with its final invoice, also as a draft, it refuses every change.</summary>
+    public bool IsOpen { get; private set; }
+
     public PageResult<AuditEntryDto> History { get; private set; } = null!;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -36,7 +40,7 @@ public sealed class DetailsModel(MeasurementService sheets, SiteService sites, A
             return NotFound();
         }
 
-        (Sheet, Currency) = (sheet, site.Currency);
+        (Sheet, Currency, IsOpen) = (sheet, site.Currency, SiteRules.IsOpen(site.Status) && site.HasFinalInvoice != true);
         History = await audit.HistoryAsync(new RecordRef(SiteNames.MeasurementRecord, Id), ct: ct);
         return Page();
     }

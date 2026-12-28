@@ -150,7 +150,8 @@ Modul `site` (Contracts 0.78.0, Domain 0.44.0), Seiten unter `/site`, API unter 
   nur Baustelle, Zuordnung, Blätter, Stände und je Rechnung Art, Folge und Beleg-Id. Eine stornierte, gelöschte oder gutgeschriebene Menge ist dadurch von selbst wieder offen.
 - `DraftAsync` macht Entwurf, Zeile in `SiteInvoice` und Vermerke in einer Transaktion (`TogetherAsync`, Sperre auf der Baustelle). Dafür treten `CreateSuccessorAsync` und `UpdateAsync` des Kerns
   der umgebenden Transaktion bei. Ein Abbruch lässt nichts zurück; zwei Leute zugleich bekommen denselben Entwurf. Nach dem Anlegen liest der Dienst die Mengen noch einmal, falls jemand nebenbei abrechnet.
-- Ein zweiter Klick öffnet den vorhandenen Entwurf (`existing`): Seine Positionen bleiben, seine Aufstellung folgt dem heutigen Stand. Was danach gemessen wird, kommt auf die nächste Rechnung. Text, den jemand um die Aufstellung herum schrieb, bleibt.
+- Ein zweiter Klick öffnet den vorhandenen Entwurf (`existing`): Seine Positionen bleiben, seine Aufstellung folgt dem heutigen Stand. Was danach gemessen wird, kommt auf die nächste Rechnung. Text, den jemand um die Aufstellung herum schrieb, bleibt, auch ohne Leerzeile
+  dazwischen: Die Zeilen der Aufstellung erkennt `SiteStatement` an ihren festen Wörtern, in jeder Sprache. Eine zweite, alte Aufstellung verschwindet und sperrt bis dahin das Ausstellen.
   Auf der Seite geht das mit „Aufstellung aktualisieren“ (Reiter Rechnungen, solange ein Entwurf da ist); die Hinweise am Beleg nennen diesen Knopf.
 - `PreviewAsync` macht dasselbe und rollt es zurück: Vorschau und Entwurf können nicht auseinanderlaufen.
 - **Abschlag**: Stand minus berechnet, höchstens die beauftragte Menge. **Schlussrechnung**: der Rest, dazu Mehrmengen und Zusatzleistungen ohne Quelle, nach der Abnahme, höchstens eine.
@@ -184,6 +185,10 @@ Modul `site` (Contracts 0.78.0, Domain 0.44.0), Seiten unter `/site`, API unter 
 - Der Tag des Einbehalts an der Baustelle gilt auch für frühere Rechnungen („Zu erledigen“, Reiter). Auf der ausgestellten Rechnung bleibt der gedruckte.
 - Jede Zeile hebt die Revision ihres Blatts. Abschließen und Löschen von einer alten Seite aus ist ein Konflikt; zwei Leute, die nebeneinander Zeilen schreiben, stören sich nicht.
 - In einem Rechenansatz ist für englische Benutzer auch ein Komma vor genau drei Ziffern nicht eindeutig. Ein unveränderter Ansatz wird nicht neu gelesen.
+- Solange ein Entwurf wartet, folgt der Einbehalt der Baustelle: Ändert er sich dort, stimmt die Aufstellung nicht mehr. Ein Entwurf der Schlussrechnung verlangt wie eine neue den Tag der Fälligkeit.
+- Wird hinter der Schlussrechnung eine Abschlagsrechnung storniert und steht deren Leistung auf keiner Rechnung, warnt die Baustelle und nennt den Weg (Schlussrechnung stornieren und neu stellen);
+  „Baustelle abschließen“ ist dann nicht der nächste Schritt, bleibt aber möglich. Eine Gutschrift über einen Teil löst das nicht aus. Unter „Zu erledigen“ steht es nicht.
+- Preise von Zusatzleistungen gelten netto oder brutto wie der Auftrag, der zählt. Er lässt sich erst abnehmen, wenn ein anderer zählt oder die Preise weg sind.
 - Die Tabelle heißt `BuildingSite`: `Site` ist der Namensraum.
 
 ### Bekannte Grenzen
@@ -206,4 +211,5 @@ Form der Schlussrechnung („Zuwachs“ statt Abzugsblock), Leistungszeitraum ei
 - Ablauf `88-site` in 1360 und 390 px, Bilder neben Projekten, Kunden und Belegen angesehen.
 - Vertragsdateien: nur Ergänzungen.
 - Nach der Prüfung vom 28.12.2026 (24 Befunde): alle behoben, je mit einem Test in `SiteReviewBillingTests`, `SiteReviewPageTests` oder `MeasureExpressionTests`. Mit ausgebauten Korrekturen wurde jeder davon rot.
+- Zweite Durchsicht vom 28.12.2026 (sieben Punkte): behoben, je mit einem Test in denselben Klassen, auf dieselbe Weise geprüft.
 - Der Änderungsstrom des Kerns nennt jeden Beleg mit seiner bloßen Kennung (`kernel.document`), auch wer keine Rechnungen sieht. Das gab es schon vor diesem Paket; das Modul selbst nennt nichts.

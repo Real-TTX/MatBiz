@@ -7,7 +7,7 @@
     Layout = "_BizLayout";
     var m = Model.Sheet;
     var status = SiteView.Status(m);
-    var writes = Model.Has(SiteModule.Measure) && m.Status == MeasurementStatus.Draft;
+    var writes = Model.Has(SiteModule.Measure) && Model.IsOpen && m.Status == MeasurementStatus.Draft;
     var prices = Model.Has(SiteModule.ReadOrders) && m.Lines.Any(l => l.OrderLineId is null);
     ViewData["Title"] = m.Title;
     ViewData["PageSub"] = m.SiteNumber + " \u00b7 " + m.SiteName;
@@ -82,7 +82,7 @@
                                             @if (l.OrderLineId is null)
                                             {
                                                 var price = l.UnitPrice is { } known ? SiteView.Price(known, Model.Currency) : L["site.Price.Missing"].Value;
-                                                if (Model.Has(SiteModule.Write) && !writes)
+                                                if (Model.Has(SiteModule.Write) && Model.IsOpen && !writes)
                                                 {
                                                     <a href="@SiteView.Price(m.Id, l.Id)" title="@L["site.Price.Action"]" data-price-edit>@price</a>
                                                 }

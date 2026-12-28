@@ -40,7 +40,7 @@
                     <input type="hidden" name="Id" value="@s.Id" />
                     <input type="hidden" name="Revision" value="@s.Revision" />
                     <input type="hidden" name="status" value="@next" />
-                    <button type="submit" class="mat-btn @(step is null && on && (settled || s.Status == SiteStatus.Planned) ? "mat-btn--primary" : "mat-btn--secondary")" data-site-status="@next" data-confirm="@(next == SiteStatus.Closed ? L["site.Action.Closed.Confirm"].Value : null)" data-confirm-ok="@(next == SiteStatus.Closed ? L["site.Action.Closed"].Value : null)">@UiHtml.Icon(on ? next == SiteStatus.Running ? "play" : "check" : "undo")<span>@L["site.Action." + key]</span></button>
+                    <button type="submit" class="mat-btn @(step is null && on && ((settled && s.IsFinalInvoiceOutdated != true) || s.Status == SiteStatus.Planned) ? "mat-btn--primary" : "mat-btn--secondary")" data-site-status="@next" data-confirm="@(next == SiteStatus.Closed ? L["site.Action.Closed.Confirm"].Value : null)" data-confirm-ok="@(next == SiteStatus.Closed ? L["site.Action.Closed"].Value : null)">@UiHtml.Icon(on ? next == SiteStatus.Running ? "play" : "check" : "undo")<span>@L["site.Action." + key]</span></button>
                 </form>
             }
         }
@@ -51,6 +51,13 @@
     }
 }
 <partial name="_RecordTabs" model="Model.Tabs" />
+@if (s.IsFinalInvoiceOutdated == true)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-final-outdated>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">@L["site.Error.FinalOutdated"]</div>
+    </div>
+}
 @switch (Model.Tab)
 {
     case SiteView.OrdersTab:

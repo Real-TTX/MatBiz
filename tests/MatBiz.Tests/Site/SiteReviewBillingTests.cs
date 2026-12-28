@@ -13,6 +13,7 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 using MatBiz.Site;
 using MatBiz.Tax.Business;
 using MatBiz.Tests.Support;
@@ -147,6 +148,206 @@ public sealed class SiteReviewBillingTests(SiteFactory app)
             var input = await app.InputAsync(admin, SalesDocuments.Order, order.ContactId!.Value, Line("Innenputz", 100m, 23.80m));
             return await app.ActAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(SalesDocuments.Order, input with { PriceMode = mode })), OrderActions.Confirm);
         }
+    }
+
+    [DatabaseFact]
+    public async Task An_order_whose_price_mode_the_extra_work_goes_by_is_not_taken_off_while_only_a_cancelled_one_is_left()
+    {
+        var (_, admin) = await app.SiteCompanyAsync();
+        var (site, net) = await app.SiteAsync(admin, null);
+        await app.ActAsync(admin, await app.GetAsync(admin, net.Id), OrderActions.Cancel, "Neu verhandelt");
+        var input = await app.InputAsync(admin, SalesDocuments.Order, net.ContactId!.Value, Line("Innenputz", 100m, 23.80m));
+        var gross = await app.ActAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(SalesDocuments.Order, input with { PriceMode = PriceMode.Gross })), OrderActions.Confirm);
+        await AddAsync(gross);
+        var extra = await app.ExtraAsync(admin, site, Today, "Schutt entsorgt", "10", 119m);
+        Assert.Equal(("order_in_use", "site.Error.OrderInUse.Extras"), await RefusedAsync(gross));
+
+        // the cancelled one can go while the other one counts, and this one when another one that counts is there
+        Assert.Equal(1, (await RemoveAsync(net)).OrderCount);
+        var other = await app.ActAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(SalesDocuments.Order, input with { PriceMode = PriceMode.Gross })), OrderActions.Confirm);
+        await AddAsync(other);
+        await RemoveAsync(gross);
+
+        // cancelled first and then taken off is the same way
+        await app.ActAsync(admin, await app.GetAsync(admin, other.Id), OrderActions.Cancel, "Neu verhandelt");
+        await AddAsync(gross);
+        await app.ActAsync(admin, await app.GetAsync(admin, gross.Id), OrderActions.Cancel, "Neu verhandelt");
+        Assert.Equal("order_in_use", (await RefusedAsync(gross)).Item1);
+
+        // without the price nothing holds it
+        await app.SheetsAsync(admin, s => s.SetPriceAsync(extra.Id, extra.Lines[0].Id, null));
+        Assert.Equal(1, (await RemoveAsync(gross)).OrderCount);
+
+        Task<SiteDto> AddAsync(DocumentDto order) => app.SitesAsync(admin, s => s.AddOrderAsync(site.Id, order.Id));
+        Task<SiteDto> RemoveAsync(DocumentDto order) => app.SitesAsync(admin, s => s.RemoveOrderAsync(site.Id, order.Id));
+        async Task<(string, string)> RefusedAsync(DocumentDto order) => await Assert.ThrowsAsync<BizException>(() => RemoveAsync(order)) is var ex ? (ex.Code, ex.TextKey) : default;
+    }
+
+    [DatabaseFact]
+    public async Task The_statement_is_found_by_its_lines_and_text_right_beside_it_stays()
+    {
+        var (_, admin) = await app.SiteCompanyAsync();
+
+        // every line it can have: an invoice before, what is kept back with its day and in total, labour
+        var (site, order) = await app.SiteAsync(admin, i => i with { PrivateCustomer = true, RetentionPercent = 5m, RetentionDueDate = new DateOnly(2031, 6, 15) });
+        await app.MeasureAsync(admin, site, order, Today, "10");
+        await app.IssueProgressAsync(admin, site);
+        await app.MeasureAsync(admin, site, order, Today, "80");
+        var draft = (await app.ProgressAsync(admin, site)).Invoice;
+        var labour = new Dictionary<string, System.Text.Json.JsonElement> { [SiteNames.LabourExtension] = System.Text.Json.JsonSerializer.SerializeToElement(new { percent = "60" }) };
+        var statement = (await app.GetAsync(admin, draft.DocumentId)).ClosingText!;
+        var quantity = 80m;
+        foreach (var language in BizLanguages.Codes)
+        {
+            var title = Text.In(language, "site.Statement.Title", site.Number);
+            await CheckAsync(language, s => "Vielen Dank.\n" + s, "Vielen Dank.", null);
+            await CheckAsync(language, s => s + "\nZahlbar bis 15.01. Vielen Dank!", null, "Zahlbar bis 15.01. Vielen Dank!");
+            await CheckAsync(language, s => "Guten Tag,\nvielen Dank.\r\n" + s.ReplaceLineEndings("\r\n") + "\r\nBis bald.\r\n\r\nIhr Team", "Guten Tag,\nvielen Dank.", "Bis bald.\n\nIhr Team");
+
+            // between its lines, torn apart, and a second one from before
+            await CheckAsync(language, s => s.Replace(title + "\n", title + "\nBitte beachten!\n\n", StringComparison.Ordinal), null, "Bitte beachten!");
+            await CheckAsync(language, s => "Vielen Dank.\n" + s + "\n\n" + s, "Vielen Dank.", null);
+
+            // words that only begin like a line of it are somebody's own
+            await CheckAsync(language, s => s + "\nless 2% discount for early payment\nSicherheitseinbehalt nach Vertrag", null, "less 2% discount for early payment\nSicherheitseinbehalt nach Vertrag");
+        }
+
+        // two of them are one too many, also when both are right
+        await app.EditAsync(admin, draft.DocumentId, i => i with { ClosingText = statement + "\n\n" + statement });
+        Assert.True(await StaleAsync());
+        await RefreshAsync();
+        Assert.Equal(statement, (await app.GetAsync(admin, draft.DocumentId)).ClosingText);
+        await app.IssueAsync(admin, draft);
+
+        async Task CheckAsync(string language, Func<string, string> write, string? above, string? below)
+        {
+            quantity--;
+            await app.EditAsync(admin, draft.DocumentId, i => i with { Language = language, ClosingText = write(statement), Lines = [i.Lines[0] with { Quantity = quantity, Extensions = labour }] });
+            Assert.True(await StaleAsync());
+            await RefreshAsync();
+            var closing = (await app.GetAsync(admin, draft.DocumentId)).ClosingText!;
+            Assert.False(await StaleAsync());
+            var from = above is null ? 0 : above.Length + 2;
+            var to = closing.Length - (below is null ? 0 : below.Length + 2);
+            Assert.Equal((above is null ? string.Empty : above + "\n\n", below is null ? string.Empty : "\n\n" + below), (closing[..from], closing[to..]));
+            statement = closing[from..to];
+            Assert.Equal((8, 1), (statement.Split('\n').Length, statement.Split(Text.In(language, "site.Statement.Payable", string.Empty)).Length - 1));
+            Assert.StartsWith(Text.In(language, "site.Statement.Title", site.Number) + "\n", statement, StringComparison.Ordinal);
+
+            // once more changes nothing
+            await RefreshAsync();
+            Assert.Equal(closing, (await app.GetAsync(admin, draft.DocumentId)).ClosingText);
+        }
+
+        Task<SiteInvoiceDto> RefreshAsync() => app.BillingAsync(admin, b => b.RefreshAsync(site.Id));
+        async Task<bool> StaleAsync() => (await app.GetAsync(admin, draft.DocumentId)).Problems.Any(p => p is { Code: "site_statement_stale", Blocking: true });
+    }
+
+    [DatabaseFact]
+    public async Task What_is_kept_back_follows_the_site_while_a_draft_waits()
+    {
+        var (_, admin) = await app.SiteCompanyAsync();
+        var (site, order) = await app.SiteAsync(admin, null);
+        await app.MeasureAsync(admin, site, order, Today, "40");
+        var draft = (await app.ProgressAsync(admin, site)).Invoice;
+
+        // a day without a retention is nothing the invoice says
+        await KeepAsync(0m, new DateOnly(2031, 6, 15));
+        Assert.DoesNotContain((await app.GetAsync(admin, draft.DocumentId)).Problems, p => p.Code == "site_statement_stale");
+        await KeepAsync(5m, null);
+        Assert.Equal("document_problems", await CodeAsync(() => app.IssueAsync(admin, draft)));
+        await app.BillingAsync(admin, b => b.RefreshAsync(site.Id));
+        var issued = await app.IssueAsync(admin, draft);
+        Assert.Contains("904,40", issued.ClosingText, StringComparison.Ordinal);
+        Assert.Equal(47.60m, (await app.InvoicesAsync(admin, site))[0].Retention);
+
+        // the final one needs the day, also when it is a draft already
+        await KeepAsync(0m, null);
+        await app.MeasureAsync(admin, site, order, Today, "60");
+        await app.AcceptAsync(admin, site, Today);
+        var last = (await app.FinalAsync(admin, site)).Invoice;
+        var before = await app.GetAsync(admin, last.DocumentId);
+        await KeepAsync(5m, null);
+        Assert.Equal("retention_due", await CodeAsync(() => app.BillingAsync(admin, b => b.RefreshAsync(site.Id))));
+        Assert.Equal("document_problems", await CodeAsync(() => app.IssueAsync(admin, last)));
+        var after = await app.GetAsync(admin, last.DocumentId);
+        Assert.Equal((before.Revision, before.ClosingText), (after.Revision, after.ClosingText));
+        await KeepAsync(5m, new DateOnly(2031, 6, 15));
+        await app.BillingAsync(admin, b => b.RefreshAsync(site.Id));
+        await app.IssueAsync(admin, last);
+        var kept = (await app.InvoicesAsync(admin, site))[1];
+        Assert.Equal((71.40m, new DateOnly(2031, 6, 15)), (kept.Retention, kept.RetentionDueDate));
+
+        async Task KeepAsync(decimal percent, DateOnly? day)
+        {
+            var now = await app.NowAsync(admin, site);
+            await app.SitesAsync(admin, s => s.SaveAsync(SiteFactory.InputOf(now) with { RetentionPercent = percent, RetentionDueDate = day }, site.Id));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_progress_invoice_cancelled_behind_the_final_one_keeps_the_site_from_being_closed()
+    {
+        var (company, admin) = await app.SiteCompanyAsync();
+        var fitter = TestActors.Person(company, SiteModule.Read, SiteModule.Measure);
+        using var client = app.ClientAs(admin);
+
+        // measured: 40 of 100 are open again
+        var (site, order) = await app.SiteAsync(admin, null);
+        await app.MeasureAsync(admin, site, order, Today, "40");
+        var first = await app.IssueProgressAsync(admin, site);
+        await app.MeasureAsync(admin, site, order, Today, "60");
+        await app.AcceptAsync(admin, site, Today);
+        var last = await app.IssueFinalAsync(admin, site);
+        Assert.Equal((SiteStep.Close, false), await NowAsync(site));
+        await app.CancelAsync(admin, first.Id);
+        await OutdatedAsync(site);
+        Assert.Equal((SiteStep.None, null), await app.NowAsync(fitter, site) is var seen ? (seen.NextStep, seen.IsFinalInvoiceOutdated) : default);
+        Assert.Equal("site.Error.Settled", (await Assert.ThrowsAsync<BizException>(() => app.SheetAsync(fitter, site))).TextKey);
+
+        // the way out: the final invoice again, with everything
+        await app.CancelAsync(admin, last.Id);
+        await app.DispatchAsync();
+        Assert.Equal((SiteStep.BillFinal, false), await NowAsync(site));
+        Assert.Equal(2000m, (await app.IssueFinalAsync(admin, site)).Totals.Net);
+        Assert.Equal((SiteStep.Close, false), await NowAsync(site));
+        Assert.DoesNotContain("data-final-outdated", await client.AssertPageAsync($"/site/Details?id={site.Id}"), StringComparison.Ordinal);
+
+        // in percent, without a sheet or a state
+        var (percent, _) = await app.SiteAsync(admin, null);
+        var half = await app.BillingAsync(admin, b => b.DraftAsync(percent.Id, new SiteBillingInput { Basis = BillingBasis.Percent, Percent = 50m, Day = new DateOnly(2026, 6, 10) }));
+        var part = await app.IssueAsync(admin, half.Invoice);
+        await app.AcceptAsync(admin, percent, Today);
+        await app.IssueFinalAsync(admin, percent);
+        await app.CancelAsync(admin, part.Id);
+        await OutdatedAsync(percent);
+
+        // what somebody gives back with a credit note is meant so
+        var (credited, own) = await app.SiteAsync(admin, null);
+        await app.MeasureAsync(admin, credited, own, Today, "40");
+        var paid = await app.IssueProgressAsync(admin, credited);
+        await app.MeasureAsync(admin, credited, own, Today, "60");
+        await app.AcceptAsync(admin, credited, Today);
+        await app.IssueFinalAsync(admin, credited);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, paid, 10m));
+        await app.DispatchAsync();
+        Assert.Equal((SiteStep.Close, false), await NowAsync(credited));
+
+        // at once, before the news of it arrives, and after it
+        async Task OutdatedAsync(SiteDto one)
+        {
+            for (var round = 0; round < 2; round++)
+            {
+                Assert.Equal((SiteStep.None, true), await NowAsync(one));
+                Assert.Equal("site.Error.FinalOutdated", (await Assert.ThrowsAsync<BizException>(() => app.SheetAsync(admin, one))).TextKey);
+                var page = await client.AssertPageAsync($"/site/Details?id={one.Id}");
+                Assert.Contains("data-final-outdated", page, StringComparison.Ordinal);
+                Assert.Matches("mat-btn--secondary\" data-site-status=\"Closed\"", page);
+                await app.DispatchAsync();
+            }
+        }
+
+        async Task<(SiteStep, bool?)> NowAsync(SiteDto one) => await app.NowAsync(admin, one) is var now ? (now.NextStep, now.IsFinalInvoiceOutdated) : default;
     }
 
     [DatabaseFact]

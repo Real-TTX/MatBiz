@@ -110,7 +110,7 @@ public sealed class SiteBillingService
     }
 
     /// <summary>Brings the statement of the draft that waits up to date; what somebody wrote and the lines stay.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>draft_gone</c>, and what the document core refuses.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>draft_gone</c>, <c>retention_due</c>, and what the document core refuses.</exception>
     public async Task<SiteInvoiceDto> RefreshAsync(Guid siteId, CancellationToken ct = default)
     {
         var made = await MakeAsync(siteId, new SiteBillingInput(), keep: true, refresh: true, ct);
@@ -170,6 +170,15 @@ public sealed class SiteBillingService
         }
     }
 
+    /// <summary>With the final invoice it is known when the money that is kept back is due.</summary>
+    private static void RequireDueDay(BuildingSite site)
+    {
+        if (site is { RetentionPercent: > 0m, RetentionDueDate: null })
+        {
+            throw new BizException("retention_due", "site.Error.RetentionDue");
+        }
+    }
+
     /// <summary>The draft with everything that belongs to it, in the transaction of the document core. A refusal leaves nothing.</summary>
     private async Task<Made> InsideAsync(SiteDbContext db, Guid siteId, SiteBillingInput input, bool refresh, CancellationToken ct)
     {
@@ -199,10 +208,7 @@ public sealed class SiteBillingService
                 throw new BizException("not_accepted", "site.Error.NotAccepted");
             }
 
-            if (site is { RetentionPercent: > 0m, RetentionDueDate: null })
-            {
-                throw new BizException("retention_due", "site.Error.RetentionDue");
-            }
+            RequireDueDay(site);
         }
 
         var orders = (await _scope.OrdersAsync(db, [site.Id], ct)).Where(o => o.Counts).ToList();
@@ -498,7 +504,7 @@ public sealed class SiteBillingService
     private async Task<DocumentDto> StateAsync(BuildingSite site, SiteInvoice row, DocumentDto document, List<InvoiceOfSite> earlier, CancellationToken ct)
     {
         var statement = await WriteAsync(site, row, document, earlier, ct);
-        return SiteStatement.Has(document.ClosingText, statement)
+        return SiteStatement.Has(document.ClosingText, site.Number, statement)
             ? document
             : await _scope.Documents.UpdateAsync(document.Id, DocumentInputs.From(document) with { ClosingText = SiteStatement.Put(document.ClosingText, site.Number, statement) }, document.Revision, ct);
     }
@@ -509,6 +515,11 @@ public sealed class SiteBillingService
     /// <summary>A draft that is there already: its lines stay as somebody left them, its statement and what is kept back follow the site.</summary>
     private async Task<Made> RefreshAsync(SiteDbContext db, BuildingSite site, SiteInvoice row, CancellationToken ct)
     {
+        if (row.Kind == SiteInvoiceKind.Final)
+        {
+            RequireDueDay(site);
+        }
+
         (row.RetentionPercent, row.RetentionDueDate) = (site.RetentionPercent, site.RetentionDueDate);
         await db.SaveChangesAsync(ct);
         var document = await _scope.Documents.GetAsync(row.DocumentId, ct) ?? throw SiteScope.NotFound();
@@ -568,9 +579,11 @@ public sealed class SiteBillingService
             return new SiteInvoiceProblems(named.Find(n => Names(subject, n)), false, false, 0);
         }
 
+        // what is kept back follows the site as long as it is a draft, so the statement has to say what the site says now
         var site = row.Site!;
+        (row.RetentionPercent, row.RetentionDueDate) = (site.RetentionPercent, site.RetentionDueDate);
         var earlier = (await OfAsync(Db, site, drafts: false, ct)).Where(e => e.Counts && e.Document.Id != document.Id).ToList();
-        var stale = !SiteStatement.Has(document.ClosingText, await WriteAsync(site, row, document, earlier, ct));
+        var stale = !SiteStatement.Has(document.ClosingText, site.Number, await WriteAsync(site, row, document, earlier, ct));
         var labour = site.PrivateCustomer && _scope.LabourNote && LabourLines.Of(document) is null;
         var missing = 0;
         if (row.Kind == SiteInvoiceKind.Final)
