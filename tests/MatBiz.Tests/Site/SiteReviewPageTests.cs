@@ -215,8 +215,8 @@ public sealed class SiteReviewPageTests(SiteFactory app)
         Assert.Equal(account.PersonId, sheet.PersonId);
         Assert.DoesNotContain(none, Persons(await client.AssertPageAsync($"/site/Measurements/Edit?id={sheet.Id}")), StringComparison.Ordinal);
 
-        // a sheet that names nobody may stay so
-        var bare = await app.SheetAsync(admin, site);
+        // a sheet that names nobody may stay so: whoever wrote it is no person of the company
+        var bare = await app.SheetAsync(admin with { PersonId = 999_031 }, site);
         Assert.Null(bare.PersonId);
         Assert.Contains(none, Persons(await client.AssertPageAsync($"/site/Measurements/Edit?id={bare.Id}")), StringComparison.Ordinal);
 
