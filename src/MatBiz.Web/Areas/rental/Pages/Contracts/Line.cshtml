@@ -15,7 +15,7 @@
     ViewData["ActiveHref"] = RentalModule.ContractPages;
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" novalidate id="line-form">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@Model.Line" asp-route-from="@DocumentFormat.Iso(Model.From)" asp-route-to="@DocumentFormat.Iso(Model.To)" novalidate id="line-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     @if (Model.Line is { } known)
@@ -31,7 +31,7 @@
         <div class="mat-card__body mat-form__grid">
             @if (!isOut)
             {
-                <mat-field name="UnitId" kind="picker" label="@L["rental.Field.Unit"]" value="@Model.UnitId" options="Model.Units" picker="@("source-url=" + RentalView.LinePage(c.Id) + "&handler=Units")" required full />
+                <mat-field name="UnitId" kind="picker" label="@L["rental.Field.Unit"]" value="@Model.UnitId" options="Model.Units" picker="@("source-url=" + RentalView.NextLine(c.Id, Model.From ?? c.FromDate, Model.To ?? c.ToDate) + "&handler=Units")" required full />
                 <mat-field name="Quantity" kind="number" label="@L["rental.Field.Quantity"]" value="@Model.Quantity" min="1" max="9999" required full />
                 <mat-field name="FromDate" kind="date" label="@L["rental.Field.From"]" value="@DocumentFormat.Iso(Model.FromDate)" />
             }

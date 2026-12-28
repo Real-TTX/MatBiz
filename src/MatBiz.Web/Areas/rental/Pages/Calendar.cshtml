@@ -61,7 +61,7 @@ else
                             {
                                 <th scope="row" rowspan="@row.Lanes.Count">
                                     <a href="@RentalView.Unit(row.Unit.Id)">@row.Unit.Name</a>
-                                    @if (!row.Unit.IsAvailable)
+                                    @if (RentalView.IsBlocked(row.Unit.IsAvailable, row.Unit.OutOfService, row.Unit.Quantity))
                                     {
                                         <div><span class="mat-pill mat-pill--error" data-blocked>@L["rental.Unit.Blocked"]</span></div>
                                     }
@@ -118,7 +118,7 @@ else
             }
             @if (!any)
             {
-                <p class="mat-schedule__none">@L["rental.Calendar.None"]</p>
+                <p class="mat-schedule__none">@L[Model.HasMore ? "rental.Calendar.None.Here" : "rental.Calendar.None"]</p>
             }
         </div>
     </div>

@@ -68,13 +68,16 @@ public static class RentalView
     private static string State(RentalLineDto line) =>
         Text.T("rental.State." + line.ReturnState) + (line.Quantity == 1 ? string.Empty : " \u00b7 " + Text.T("rental.Of", line.AffectedQuantity, line.Quantity));
 
+    /// <summary>Whether nobody can rent a unit: it is blocked, or all of its pieces are out of service.</summary>
+    public static bool IsBlocked(bool isAvailable, int outOfService, int quantity) => !isAvailable || outOfService >= quantity;
+
     /// <summary>How many pieces of a unit are free, and its pill.</summary>
     public static (string Label, string Css) Free(RentalUnitDto unit)
     {
         ArgumentNullException.ThrowIfNull(unit);
         return unit switch
         {
-            { IsAvailable: false } => (Text.T("rental.Unit.Blocked"), DocumentFormat.Pill(DocumentTone.Danger)),
+            _ when IsBlocked(unit.IsAvailable, unit.OutOfService, unit.Quantity) => (Text.T("rental.Unit.Blocked"), DocumentFormat.Pill(DocumentTone.Danger)),
             { FreeToday: 0 } => (Text.T("rental.Unit.Taken"), DocumentFormat.Pill(DocumentTone.Neutral)),
             { Quantity: 1 } => (Text.T("rental.Unit.Free"), DocumentFormat.Pill(DocumentTone.Success)),
             _ => (Text.T("rental.Unit.Free.Of", unit.FreeToday, unit.Quantity), DocumentFormat.Pill(DocumentTone.Success)),
@@ -93,14 +96,17 @@ public static class RentalView
     /// <summary>The page of a line of a contract; of a new one without <paramref name="line"/>.</summary>
     public static string LinePage(Guid contract, Guid? line = null) => Page("Line", contract) + (line is { } l ? "&line=" + l.ToString("D") : string.Empty);
 
+    /// <summary>The page of a new line that starts with the days that were agreed: the lines before it may have fewer.</summary>
+    public static string NextLine(Guid contract, DateOnly from, DateOnly to) => LinePage(contract) + "&from=" + DocumentFormat.Iso(from) + "&to=" + DocumentFormat.Iso(to);
+
     /// <summary>The page that hands out.</summary>
     public static string HandOut(Guid id) => Page("HandOut", id);
 
     /// <summary>The page that takes back.</summary>
     public static string Return(Guid id) => Page("Return", id);
 
-    /// <summary>The page that bills.</summary>
-    public static string Bill(Guid id) => Page("Bill", id);
+    /// <summary>The page that bills, up to a day somebody chose.</summary>
+    public static string Bill(Guid id, DateOnly? until = null) => Page("Bill", id) + (until is { } day ? "&until=" + DocumentFormat.Iso(day) : string.Empty);
 
     /// <summary>The page that gives a contract up.</summary>
     public static string Cancel(Guid id) => Page("Cancel", id);

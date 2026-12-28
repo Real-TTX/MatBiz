@@ -58,5 +58,5 @@ public sealed class BillModel(RentalContractService contracts, RentalBillingServ
             Flash(Text.T(result.Existing ? "rental.Flash.BilledBefore" : "rental.Flash.Billed"));
             return Redirect(RentalView.Invoice(result.InvoiceId));
         },
-        BackTo(RentalView.Bill(Id)));
+        BackTo(RentalView.Bill(Id, Until)));
 }

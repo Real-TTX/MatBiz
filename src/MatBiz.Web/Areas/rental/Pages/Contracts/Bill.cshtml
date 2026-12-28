@@ -70,6 +70,13 @@
             }
         </div>
     </div>
+    @if (due.Following > 0m)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-bill-following>
+            @UiHtml.Icon("info")
+            <div class="mat-alert__body">@L["rental.Bill.Following", RentalView.Money(due.Following, due.Currency)]</div>
+        </div>
+    }
     <div class="mat-btn-row mat-btn-row--form">
         @if (something)
         {

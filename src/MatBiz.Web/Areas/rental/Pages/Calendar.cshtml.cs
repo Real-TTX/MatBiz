@@ -1,3 +1,4 @@
+using System.Globalization;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Rental;
@@ -18,6 +19,9 @@ public sealed class CalendarModel(RentalUnitService units, IBizHost host) : Rent
     public RentalCalendar Calendar { get; private set; } = null!;
 
     public PagerModel Pager { get; private set; } = null!;
+
+    /// <summary>Whether there are more units than this page shows.</summary>
+    public bool HasMore => Pager.Total > RentalUnitService.CalendarSize;
 
     /// <summary>What stands there while nothing can be rented out.</summary>
     public EmptyStateModel Empty { get; private set; } = null!;
@@ -54,12 +58,12 @@ public sealed class CalendarModel(RentalUnitService units, IBizHost host) : Rent
             var free = await units.AvailabilityAsync(first, last, null, number, ct);
             Calendar = RentalCalendar.Of(free);
             Period = IsMonth ? first.ToString("MMMM yyyy", DocumentFormat.Culture(BizLanguages.Current)) : RentalView.Span(first, last);
-            (Previous, Next) = (Address(IsMonth, IsMonth ? first.AddMonths(-1) : first.AddDays(-7)), Address(IsMonth, last.AddDays(1)));
+            (Previous, Next) = (Address(IsMonth, IsMonth ? first.AddMonths(-1) : first.AddDays(-7), number), Address(IsMonth, last.AddDays(1), number));
 
             // from a month with today in it the week of today is meant
             var kept = Today >= first && Today <= last ? Today : first;
-            (Now, Week, Month) = (Address(IsMonth, null), Address(false, kept), Address(true, kept));
-            Pager = new PagerModel { Page = number, PageSize = RentalUnitService.CalendarSize, Total = free.Total, Url = p => Address(IsMonth, first) + "&page=" + p };
+            (Now, Week, Month) = (Address(IsMonth, null, number), Address(false, kept, number), Address(true, kept, number));
+            Pager = new PagerModel { Page = number, PageSize = RentalUnitService.CalendarSize, Total = free.Total, Url = p => Address(IsMonth, first, p) };
             Empty = Has(RentalModule.Units)
                 ? new EmptyStateModel(RentalModule.UnitIcon, Text.T("rental.Empty.Units.Title"), Text.T("rental.Empty.Units.Text"), false, RentalView.EditUnit(), Text.T("rental.Unit.New"))
                 : new EmptyStateModel(RentalModule.UnitIcon, Text.T("rental.Empty.Units.Title"), Text.T("rental.Empty.Units.Text"), false, null, null);
@@ -67,8 +71,10 @@ public sealed class CalendarModel(RentalUnitService units, IBizHost host) : Rent
         },
         BackTo(RentalModule.CalendarPage));
 
-    private static string Address(bool month, DateOnly? day) =>
-        RentalModule.CalendarPage + "?view=" + (month ? MonthView : "week") + (day is { } d ? "&from=" + DocumentFormat.Iso(d) : string.Empty);
+    /// <summary>Another day, view or page; whoever looks at the second page of the units stays there.</summary>
+    private static string Address(bool month, DateOnly? day, int page) =>
+        RentalModule.CalendarPage + "?view=" + (month ? MonthView : "week") + (day is { } d ? "&from=" + DocumentFormat.Iso(d) : string.Empty)
+        + (page > 1 ? "&page=" + page.ToString(CultureInfo.InvariantCulture) : string.Empty);
 
     /// <summary>The short name of a weekday.</summary>
     public static string DayName(DateOnly day) => day.ToString("ddd", DocumentFormat.Culture(BizLanguages.Current));

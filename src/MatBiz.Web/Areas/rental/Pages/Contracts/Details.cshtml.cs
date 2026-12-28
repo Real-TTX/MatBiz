@@ -52,8 +52,11 @@ public sealed class DetailsModel(RentalContractService contracts, RentalBillingS
     /// <summary>Whether something can be billed now, by the one who acts.</summary>
     public bool CanBill { get; private set; }
 
-    /// <summary>Whether rent, or something kept of the deposit, stands on no invoice.</summary>
+    /// <summary>Whether rent, or something kept of the deposit, stands on no invoice, or was taken out of its invoice.</summary>
     public bool IsUnbilled { get; private set; }
+
+    /// <summary>Whether the one who acts may bill rent, and so open again what somebody took out of an invoice.</summary>
+    public bool MayBill => billing.MayBill;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -63,7 +66,7 @@ public sealed class DetailsModel(RentalContractService contracts, RentalBillingS
         }
 
         Contract = contract;
-        IsUnbilled = contract.Unbilled > 0m || contract.Deposits.Any(d => d is { InvoiceTaxCase: not null, IsBilled: false });
+        IsUnbilled = contract.Unbilled > 0m || contract.HasMissing || contract.Deposits.Any(d => d is { InvoiceTaxCase: not null, IsBilled: false });
         if (billing.MayBill && RentalRules.IsBillable(contract.Status))
         {
             var due = await billing.PreviewAsync(Id, ct: ct);
@@ -79,6 +82,9 @@ public sealed class DetailsModel(RentalContractService contracts, RentalBillingS
 
     public Task<IActionResult> OnPostReserveAsync(CancellationToken ct) =>
         DoAsync(() => contracts.ReserveAsync(Id, Revision, ct), Text.T("rental.Flash.Reserved"), RentalView.Contract(Id));
+
+    public Task<IActionResult> OnPostReopenAsync(CancellationToken ct) =>
+        DoAsync(() => billing.ReopenAsync(Id, Revision, ct), Text.T("rental.Flash.Reopened"), RentalView.Contract(Id));
 
     public Task<IActionResult> OnPostCloseAsync(CancellationToken ct) =>
         DoAsync(() => contracts.CloseAsync(Id, Revision, Waive, ct), Text.T("rental.Flash.Closed"), RentalView.Contract(Id));

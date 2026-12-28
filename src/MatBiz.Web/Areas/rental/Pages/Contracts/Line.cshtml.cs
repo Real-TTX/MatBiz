@@ -25,6 +25,14 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
     [BindProperty(SupportsGet = true)]
     public Guid? Line { get; set; }
 
+    /// <summary>The first day that was agreed, for a new line. The contract spans its lines, so after a shorter one it says less; from line to line the address remembers it.</summary>
+    [BindProperty(SupportsGet = true)]
+    public DateOnly? From { get; set; }
+
+    /// <summary>The last day that was agreed.</summary>
+    [BindProperty(SupportsGet = true)]
+    public DateOnly? To { get; set; }
+
     [BindProperty]
     public long? Revision { get; set; }
 
@@ -71,7 +79,8 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
             }
             else
             {
-                (FromDate, ToDate) = (contract.FromDate, contract.ToDate);
+                Agree(contract);
+                (FromDate, ToDate) = (From, To);
                 if (contract.Status is not (RentalStatus.Draft or RentalStatus.Reserved))
                 {
                     // whatever tab still shows the button
@@ -114,6 +123,11 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
             return await MakeAsync(
                 async () =>
                 {
+                    if (await contracts.FindAsync(Id, ct) is { } before)
+                    {
+                        Agree(before);
+                    }
+
                     var made = (await contracts.AddLineAsync(Id, input, ct)).Lines.FirstOrDefault(l => l.Id == ChosenId);
                     if (made is not null && (made.UnitId != UnitId || made.Quantity != Quantity || (FromDate is { } f && made.FromDate != f) || (ToDate is { } t && made.ToDate != t)))
                     {
@@ -123,7 +137,7 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
                     }
 
                     Flash(Text.T("rental.Flash.LineAdded", made?.UnitName ?? string.Empty));
-                    return Redirect(next ? RentalView.LinePage(Id) : RentalView.Contract(Id));
+                    return Redirect(next && (From, To) is ({ } first, { } last) ? RentalView.NextLine(Id, first, last) : RentalView.Contract(Id));
                 },
                 _ => Task.FromResult<IActionResult?>(null));
         },
@@ -137,7 +151,16 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
         ? Task.FromResult<IActionResult>(NotFound())
         : DoAsync(() => contracts.RemoveLineAsync(Id, known, Revision, ct), Text.T("rental.Flash.LineRemoved"), RentalView.Contract(Id), RentalView.LinePage(Id, known));
 
-    /// <summary>The units the picker offers, each with what is free on the days of the contract.</summary>
+    /// <summary>The days that were agreed; those of the contract when the address names none.</summary>
+    private void Agree(RentalContractDto contract)
+    {
+        if (Line is not null || From is not { } from || To is not { } to || from > to)
+        {
+            (From, To) = (contract.FromDate, contract.ToDate);
+        }
+    }
+
+    /// <summary>The units the picker offers, each with what is free on the days that were agreed.</summary>
     public Task<IActionResult> OnGetUnitsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct) => TryAsync(
         async () =>
         {
@@ -147,15 +170,17 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
             }
 
             var number = Math.Clamp(page ?? 1, 1, 100);
-            var last = contract.FromDate.AddDays(RentalUnitService.MaxDays - 1);
-            var free = await units.AvailabilityAsync(contract.FromDate, contract.ToDate < last ? contract.ToDate : last, q, number, ct);
+            Agree(contract);
+            var (first, end) = (From!.Value, To!.Value);
+            var last = first.DayNumber > DateOnly.MaxValue.DayNumber - RentalUnitService.MaxDays ? end : first.AddDays(RentalUnitService.MaxDays - 1);
+            var free = await units.AvailabilityAsync(first, end < last ? end : last, q, number, ct);
             return new JsonResult(new
             {
                 items = free.Units.Select(u => new
                 {
                     value = u.Id.ToString("D"),
                     name = u.Number + " \u00b7 " + u.Name,
-                    description = !u.IsAvailable ? Text.T("rental.Unit.Blocked") : u.Free == 0 ? Text.T("rental.Unit.Taken") : Text.T("rental.Unit.Free.Of", u.Free, u.Quantity),
+                    description = RentalView.IsBlocked(u.IsAvailable, u.OutOfService, u.Quantity) ? Text.T("rental.Unit.Blocked") : u.Free == 0 ? Text.T("rental.Unit.Taken") : Text.T("rental.Unit.Free.Of", u.Free, u.Quantity),
                 }),
                 more = free.Total > number * RentalUnitService.CalendarSize,
             });
@@ -170,6 +195,7 @@ public sealed class LineModel(RentalContractService contracts, RentalUnitService
         }
 
         Contract = contract;
+        Agree(contract);
         Stored = contract.Lines.FirstOrDefault(l => l.Id == Line);
         if (Line is not null && Stored is null)
         {

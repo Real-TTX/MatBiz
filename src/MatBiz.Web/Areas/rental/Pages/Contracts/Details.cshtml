@@ -11,6 +11,7 @@
     var open = c.Status is not (RentalStatus.Closed or RentalStatus.Cancelled);
     var adds = writes && (c.Status is RentalStatus.Draft or RentalStatus.Reserved);
     var waits = c.Lines.Any(l => l.HandedOutOn is null);
+    var isOut = c.Lines.Any(l => l.HandedOutOn is not null && l.ReturnedOn is null);
     var agreed = c.AgreedDeposit ?? c.SuggestedDeposit;
     ViewData["Title"] = c.Number;
     ViewData["PageSub"] = c.ContactName;
@@ -32,10 +33,13 @@
     }
     @if (writes && c.Status == RentalStatus.Out)
     {
-        <a class="mat-btn mat-btn--primary" href="@RentalView.Return(c.Id)" data-contract-return>@UiHtml.Icon("undo")<span>@L["rental.Action.Return"]</span></a>
+        @if (isOut)
+        {
+            <a class="mat-btn mat-btn--primary" href="@RentalView.Return(c.Id)" data-contract-return>@UiHtml.Icon("undo")<span>@L["rental.Action.Return"]</span></a>
+        }
         @if (waits)
         {
-            <a class="mat-btn mat-btn--secondary" href="@RentalView.HandOut(c.Id)" data-contract-handout>@UiHtml.Icon("export")<span>@L["rental.Action.HandOut"]</span></a>
+            <a class="mat-btn @(isOut ? "mat-btn--secondary" : "mat-btn--primary")" href="@RentalView.HandOut(c.Id)" data-contract-handout>@UiHtml.Icon("export")<span>@L["rental.Action.HandOut"]</span></a>
         }
     }
     @if (Model.CanBill)
@@ -73,6 +77,23 @@
     <div class="mat-alert mat-alert--info" role="status" data-cancel-reason>
         @UiHtml.Icon("info")
         <div class="mat-alert__body">@why</div>
+    </div>
+}
+@if (c.HasMissing)
+{
+    <div class="mat-alert mat-alert--warning mat-mb-4" role="status" data-billing-missing>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@L["rental.Missing"]</p>
+            @if (Model.MayBill)
+            {
+                <form method="post" asp-page-handler="Reopen" asp-route-id="@c.Id">
+                    <input type="hidden" name="Id" value="@c.Id" />
+                    <input type="hidden" name="Revision" value="@c.Revision" />
+                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-billing-reopen data-confirm="@L["rental.Missing.Reopen.Confirm"]" data-confirm-ok="@L["rental.Missing.Reopen"]">@L["rental.Missing.Reopen"]</button>
+                </form>
+            }
+        </div>
     </div>
 }
 <div class="mat-cols">
@@ -193,6 +214,10 @@
                                             {
                                                 <text> </text><span class="mat-pill mat-pill--info" data-deposit-waits>@L["rental.Deposit.Waits"]</span>
                                             }
+                                            @if (d.IsMissing)
+                                            {
+                                                <text> </text><span class="mat-pill mat-pill--warning" data-missing>@L["rental.Missing.Pill"]</span>
+                                            }
                                             @if ((d.Reason ?? d.Method) is { } said)
                                             {
                                                 <div class="mat-small mat-text-muted">@said</div>
@@ -231,7 +256,13 @@
                             @foreach (var b in c.Billings)
                             {
                                 <tr>
-                                    <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">@b.UnitName</td>
+                                    <td class="mat-table__primary" data-label="@L["rental.Column.Unit"]">
+                                        @b.UnitName
+                                        @if (b.IsMissing)
+                                        {
+                                            <text> </text><span class="mat-pill mat-pill--warning" data-missing>@L["rental.Missing.Pill"]</span>
+                                        }
+                                    </td>
                                     <td class="mat-nowrap" data-label="@L["rental.Column.Period"]">@RentalView.Span(b.FromDate, b.ToDate)</td>
                                     <td data-label="@L["rental.Column.Invoice"]"><a class="mat-nowrap" href="@RentalView.Invoice(b.InvoiceId)" data-billing-invoice>@(b.InvoiceNumber ?? L["rental.Invoice.Draft"].Value)</a></td>
                                     <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["rental.Column.Amount"]">@RentalView.Money(b.Amount, c.Currency)</td>
