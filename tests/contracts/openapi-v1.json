@@ -317,6 +317,225 @@
         }
       }
     },
+    "/api/apps/v1/archive/status": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/jobs": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfArchiveJobDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/jobs/{id}/retry": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveJobsByIdRetry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveJobDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveReceipts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfPaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/file": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getArchiveReceiptsByIdFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/pull": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveReceiptsPull",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/status": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putArchiveReceiptsByIdStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperReceiptStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/archive/receipts/{id}/take": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postArchiveReceiptsByIdTake",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/audit": {
       "get": {
         "tags": [
@@ -23650,6 +23869,191 @@
         ],
         "description": "What a booking did to an item."
       },
+      "ArchiveArtifact": {
+        "enum": [
+          "Pdf",
+          "Xml"
+        ],
+        "description": "Which file of a document a job files (C-07)."
+      },
+      "ArchiveJobDto": {
+        "required": [
+          "id",
+          "documentId",
+          "documentType",
+          "documentTypeName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The document.",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "description": "Its type (\u0060invoicing.invoice\u0060)."
+          },
+          "documentTypeName": {
+            "type": "string",
+            "description": "The type in the language of the reader."
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of the document inside MatBiz; null when the reader may not open it."
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ArchiveArtifact"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArchiveJobStatus"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often it was tried.",
+            "format": "int32"
+          },
+          "nextAttempt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is tried next; null when it is not.",
+            "format": "date-time"
+          },
+          "remoteId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The number of the document in MatPaper; null while it is not there.",
+            "format": "int64"
+          },
+          "remoteStatus": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What MatPaper said (\u0060created\u0060, \u0060duplicate\u0060); null for nothing."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong last, in the language of the reader; null for nothing."
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A file of an issued document on its way to MatPaper."
+      },
+      "ArchiveJobStatus": {
+        "enum": [
+          "Pending",
+          "Done",
+          "Failed"
+        ],
+        "description": "Where a job stands."
+      },
+      "ArchiveStatusDto": {
+        "required": [
+          "connected",
+          "files",
+          "pending",
+          "failed",
+          "newReceipts"
+        ],
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "Whether the company is connected."
+          },
+          "files": {
+            "type": "boolean",
+            "description": "Whether an invoice issued now is filed."
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many files wait to be filed.",
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many could not be filed.",
+            "format": "int32"
+          },
+          "newReceipts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many fetched receipts nobody has looked at, or have changed since.",
+            "format": "int32"
+          },
+          "person": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person of MatPaper the key belongs to; null for unknown."
+          },
+          "canWrite": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the key may write; null as long as nobody checked."
+          },
+          "lastPull": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the last fetching did; null for none yet.",
+                "$ref": "#/components/schemas/PullResultDto"
+              }
+            ]
+          }
+        },
+        "description": "How the connection with MatPaper stands for a client (\u0060GET archive/status\u0060); never the key, never the address."
+      },
       "AssetDto": {
         "required": [
           "id",
@@ -25063,6 +25467,11 @@
                 "$ref": "#/components/schemas/TimeGrouping"
               }
             ]
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills the hours although an invoice the project does not know names it already, a copy of a cancelled one for instance. Without it such an invoice is refused as \u0060invoice_exists\u0060.",
+            "default": false
           }
         },
         "description": "Which hours are billed, and how."
@@ -25191,6 +25600,21 @@
             ],
             "description": "The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.",
             "format": "uuid"
+          },
+          "otherInvoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An invoice, or a draft of one, the project does not know although it names it, while hours are billed that stood on an invoice before: they may be on it (a copy of the\r\ncancelled one). Null for none.",
+            "format": "uuid"
+          },
+          "otherInvoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number; null for a draft."
           }
         },
         "description": "What a run would bill now."
@@ -36527,6 +36951,71 @@
         },
         "description": "A row of the overview of the one-stop shop."
       },
+      "PageResultOfArchiveJobDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveJobDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfAssetDto": {
         "required": [
           "items",
@@ -37451,6 +37940,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OpenItemDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfPaperReceiptDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaperReceiptDto"
             },
             "description": "The rows of this page."
           },
@@ -38866,6 +39420,115 @@
           }
         },
         "description": "One page of a list."
+      },
+      "PaperReceiptDto": {
+        "required": [
+          "id",
+          "remoteId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remoteId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its number in MatPaper.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "correspondent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/ReceiptFactsDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperReceiptStatus"
+          },
+          "fileId": {
+            "type": "string",
+            "description": "Its file in MatBiz.",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "takenRecord": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was made of it; null for nothing.",
+                "$ref": "#/components/schemas/RecordRef"
+              }
+            ]
+          },
+          "takenHref": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page of RecordRef? PaperReceiptDto.TakenRecord inside MatBiz; null for none the reader may open."
+          },
+          "received": {
+            "type": "string",
+            "description": "When it was fetched.",
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A receipt fetched from MatPaper."
+      },
+      "PaperReceiptStatus": {
+        "enum": [
+          "New",
+          "Taken",
+          "Done",
+          "Postponed",
+          "Changed",
+          "Gone"
+        ],
+        "description": "Where a receipt fetched from MatPaper stands (C-07)."
+      },
+      "PaperReceiptStatusInput": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "PaperReceiptStatus.New, PaperReceiptStatus.Done or PaperReceiptStatus.Postponed: the others are what happened, no choice.",
+            "$ref": "#/components/schemas/PaperReceiptStatus"
+          }
+        },
+        "description": "The body of \u0060PUT archive/receipts/{id}/status\u0060."
       },
       "PayableDto": {
         "required": [
@@ -42357,6 +43020,75 @@
         },
         "description": "An item of a proposal."
       },
+      "PullResultDto": {
+        "required": [
+          "at",
+          "found",
+          "added",
+          "changed",
+          "gone"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When.",
+            "format": "date-time"
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents are marked in MatPaper, without those MatBiz filed itself.",
+            "format": "int32"
+          },
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many are new.",
+            "format": "int32"
+          },
+          "changed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many were marked as changed.",
+            "format": "int32"
+          },
+          "gone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many are not marked over there any more.",
+            "format": "int32"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Whether the run came to its end. False: the list could not be read, or the run stopped early because MatPaper does not answer or takes too long. Then nothing was marked\r\nas gone, and the next run goes on."
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Whether the file of a document failed for the first time as if MatPaper or its storage were away: the next run by itself comes within the hour."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What went wrong, in the language of the one who fetched: the list, or single documents."
+          }
+        },
+        "description": "What fetching the marked documents did."
+      },
       "PurchaseInvoiceListItem": {
         "required": [
           "id",
@@ -43638,6 +44370,90 @@
           }
         },
         "description": "A goods receipt (W-03). It has no prices: who books it sees what came, not what it costs."
+      },
+      "ReceiptFactsDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number the seller gave the invoice."
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is to be paid; negative for a credit note.",
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correspondent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Whom it is from."
+          },
+          "sellerVatId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sellerIban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isEInvoice": {
+            "type": "boolean",
+            "description": "Whether the values come from an e-invoice."
+          }
+        },
+        "description": "What MatPaper knows of a receipt. It is a help, never the record: amounts and names come from its recognition or from a person there."
       },
       "ReceiptInput": {
         "type": "object",
