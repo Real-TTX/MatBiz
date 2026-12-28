@@ -1,3 +1,5 @@
+using MatBiz.Contacts.Business;
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rental;
 using MatBiz.Domain;
@@ -5,6 +7,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Rental;
 using MatBiz.Rental;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
 namespace MatBiz.Tests.Rental;
@@ -215,6 +218,28 @@ public sealed class RentalBillingTests(RentalFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_customer_that_is_deleted_meanwhile_is_kept_and_another_one_can_pay()
+    {
+        var (_, admin) = await app.RentalCompanyAsync();
+        var contract = await app.OutAsync(admin, 1, RentalCycle.AtEnd, await app.UnitAsync(admin));
+        await app.ReturnAsync(admin, contract);
+
+        // the contract names it, although no invoice does yet
+        Assert.Equal(ContactRemoval.Locked, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(contract.ContactId)));
+        Assert.Equal("contact_locked", await CodeAsync(() => app.BillAsync(admin, contract)));
+        using var client = app.ClientAs(admin);
+        Assert.Contains("name=\"ContactId\"", await client.AssertPageAsync($"/rental/Contracts/Edit?id={contract.Id}"), StringComparison.Ordinal);
+        var next = await app.CustomerAsync(admin, c => c with { Name = "Nachfolger GmbH" });
+        await app.ContractsAsync(admin, c => c.SaveAsync(new RentalContractInput { ContactId = next }, contract.Id));
+        Assert.Equal(next, (await app.GetAsync(admin, (await app.BillAsync(admin, contract)).InvoiceId)).ContactId);
+
+        // one that only stands in a draft is deleted for good
+        var draft = await app.DraftAsync(admin, 0, 1, RentalCycle.AtEnd, await app.UnitAsync(admin));
+        Assert.Equal(ContactRemoval.Deleted, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(draft.ContactId)));
+        Assert.Equal("contact_locked", await CodeAsync(() => app.ContractsAsync(admin, c => c.ReserveAsync(draft.Id))));
+    }
+
+    [DatabaseFact]
     public async Task The_prices_are_net_for_every_company()
     {
         var (_, admin) = await app.RentalCompanyAsync();
@@ -231,7 +256,7 @@ public sealed class RentalBillingTests(RentalFactory app)
     }
 
     [DatabaseFact]
-    public async Task A_locked_customer_gets_no_invoice_and_one_abroad_the_tax_case_of_a_service()
+    public async Task A_customer_abroad_has_the_tax_case_of_a_service()
     {
         var (_, admin) = await app.RentalCompanyAsync();
         var tent = await app.UnitAsync(admin);

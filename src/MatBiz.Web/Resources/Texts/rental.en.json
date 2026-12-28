@@ -248,7 +248,7 @@
   "rental.Error.ContactRequired": "Choose a customer.",
   "rental.Error.ContactNotFound": "This customer does not exist.",
   "rental.Error.ContactFixed": "The customer is fixed once reserved.",
-  "rental.Error.ContactLocked": "This customer is locked.",
+  "rental.Error.ContactLocked": "This customer is gone. Choose another one in the contract.",
   "rental.Error.Cycle": "Choose when to bill.",
   "rental.Error.ContractClosed": "This can no longer be changed.",
   "rental.Error.LinesSeparate": "Change the rental units one by one.",

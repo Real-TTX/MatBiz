@@ -47,7 +47,7 @@ else
                     <th scope="col" class="biz-rentcal__unit">@L["rental.Column.Unit"]</th>
                     @foreach (var day in calendar.Days)
                     {
-                        <th scope="col" class="biz-rentcal__day @(day == today ? "is-today" : null)" data-day="@MatBiz.Web.Documents.DocumentFormat.Iso(day)">@Model.DayName(day)<br />@day.Day</th>
+                        <th scope="col" class="biz-rentcal__day @(day == today ? "is-today" : null)" data-day="@MatBiz.Web.Documents.DocumentFormat.Iso(day)">@MatBiz.Web.Areas.Rental.Pages.CalendarModel.DayName(day)<br />@day.Day</th>
                     }
                 </tr>
             </thead>

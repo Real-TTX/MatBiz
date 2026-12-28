@@ -248,7 +248,7 @@
   "rental.Error.ContactRequired": "Wähle einen Kunden.",
   "rental.Error.ContactNotFound": "Diesen Kunden gibt es nicht.",
   "rental.Error.ContactFixed": "Der Kunde steht mit der Reservierung fest.",
-  "rental.Error.ContactLocked": "Dieser Kunde ist gesperrt.",
+  "rental.Error.ContactLocked": "Diesen Kunden gibt es nicht mehr. Wähl im Vertrag einen anderen.",
   "rental.Error.Cycle": "Wähle, wann abgerechnet wird.",
   "rental.Error.ContractClosed": "Das lässt sich nicht mehr ändern.",
   "rental.Error.LinesSeparate": "Ändere die Mietgeräte einzeln.",

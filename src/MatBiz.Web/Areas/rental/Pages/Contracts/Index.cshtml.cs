@@ -1,4 +1,6 @@
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Rental;
+using MatBiz.Domain.Rental;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Texts;
@@ -41,7 +43,7 @@ public sealed class IndexModel(RentalContractService contracts, SavedViewService
         List<ViewTab> all =
         [
             tabs[0],
-            Fixed("out", null, false, nameof(MatBiz.Domain.Rental.RentalStatus.Out)),
+            Fixed("out", null, false, nameof(RentalStatus.Out)),
             Fixed("late", summary.Late, true, ContractList.Late),
         ];
         if (Has(RentalModule.Bill))

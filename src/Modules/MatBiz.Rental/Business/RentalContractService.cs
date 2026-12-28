@@ -255,7 +255,7 @@ public sealed class RentalContractService
     /// change with the lines (<see cref="ChangeLineAsync"/>).
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>contact_required</c>, <c>contact_not_found</c>, <c>contact_fixed</c>, <c>too_long</c>, <c>price</c>, <c>period</c>,
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>contact_required</c>, <c>contact_not_found</c>, <c>contact_locked</c>, <c>contact_fixed</c>, <c>too_long</c>, <c>price</c>, <c>period</c>,
     /// <c>period_too_long</c>, <c>days_by_line</c>, <c>contract_closed</c>, <c>lines_separate</c>, <c>not_free</c>, <c>unit_blocked</c>, <c>invalid</c>, <c>id_taken</c>, and for the lines of a new
     /// one what <see cref="AddLineAsync"/> refuses.
     /// </exception>
@@ -330,7 +330,13 @@ public sealed class RentalContractService
         }
         else if (input.ContactId is { } other && other != contract.ContactId)
         {
-            throw RentalScope.At(nameof(input.ContactId), "contact_fixed", "rental.Error.ContactFixed");
+            // one that is locked or gone gets no invoice any more: only then somebody else pays
+            if (await _scope.Contacts.FindAsync(contract.ContactId, ct) is { Status: not ContactStatus.Locked })
+            {
+                throw RentalScope.At(nameof(input.ContactId), "contact_fixed", "rental.Error.ContactFixed");
+            }
+
+            await TakeContactAsync(contract, other, isNew: false, ct);
         }
 
         var from = input.FromDate ?? (isNew ? today : contract.FromDate);
@@ -403,9 +409,12 @@ public sealed class RentalContractService
         if (isNew || id != contract.ContactId)
         {
             _scope.Actor.Demand(RentalScope.ReadContacts);
-            if (await _scope.Contacts.FindAsync(id, ct) is null)
+            switch (await _scope.Contacts.FindAsync(id, ct))
             {
-                throw RentalScope.At(nameof(RentalContractInput.ContactId), "contact_not_found", "rental.Error.ContactNotFound");
+                case null:
+                    throw RentalScope.At(nameof(RentalContractInput.ContactId), "contact_not_found", "rental.Error.ContactNotFound");
+                case { Status: ContactStatus.Locked }:
+                    throw RentalScope.At(nameof(RentalContractInput.ContactId), "contact_locked", "rental.Error.ContactLocked");
             }
         }
 
@@ -643,7 +652,7 @@ public sealed class RentalContractService
             throw RentalScope.At(nameof(RentalContractDto.Lines), "no_lines", "rental.Error.NoLines");
         }
 
-        if ((await _scope.Contacts.FindAsync(contract.ContactId, ct))?.Status == ContactStatus.Locked)
+        if (await _scope.Contacts.FindAsync(contract.ContactId, ct) is null or { Status: ContactStatus.Locked })
         {
             throw RentalScope.At(nameof(contract.ContactId), "contact_locked", "rental.Error.ContactLocked");
         }

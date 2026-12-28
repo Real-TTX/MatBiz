@@ -1,7 +1,9 @@
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Rental;
+using MatBiz.Domain.Rental;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
@@ -57,6 +59,15 @@ internal sealed class RentalContacts(RentalDbContext db) : IRecordContacts
 
     public async Task<IReadOnlyDictionary<Guid, RecordContact>> ForAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         await db.RentalContract.AsNoTracking().Where(c => ids.Contains(c.AppId)).ToDictionaryAsync(c => c.AppId, c => new RecordContact(c.ContactId, c.ContactName), ct);
+}
+
+/// <summary>A customer with a contract that was reserved is kept as long as one with an invoice: the rent is still to be billed, and the contract names it.</summary>
+internal sealed class RentalContactUsage(RentalDbContext db) : IContactUsage
+{
+    public async Task<DateOnly?> LastUsedAsync(Guid contactAppId, CancellationToken ct = default) =>
+        await db.RentalContract.AsNoTracking()
+            .Where(c => c.ContactId == contactAppId && c.Status != RentalStatus.Draft && c.Status != RentalStatus.Cancelled)
+            .MaxAsync(c => (DateOnly?)c.ToDate, ct);
 }
 
 /// <summary>The names of what the module adds to other records.</summary>

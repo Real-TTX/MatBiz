@@ -47,6 +47,9 @@ public sealed class EditModel(RentalContractService contracts, IContactReader co
     /// <summary>The customer that is chosen.</summary>
     public IReadOnlyList<Choice> Contacts { get; private set; } = [];
 
+    /// <summary>Whether another customer can be chosen: in a draft, and when the one of the contract is locked or gone.</summary>
+    public bool CanChooseContact { get; private set; }
+
     public IReadOnlyList<Choice> Cycles { get; } = [.. Enum.GetValues<RentalCycle>().Select(c => new Choice(c.ToString(), Text.T("rental.Cycle." + c)))];
 
     public Task<IActionResult> OnGetAsync(Guid? contact, CancellationToken ct) => TryAsync(
@@ -119,6 +122,7 @@ public sealed class EditModel(RentalContractService contracts, IContactReader co
             return NotFound();
         }
 
+        CanChooseContact = Stored is null or { Status: RentalStatus.Draft } || await contacts.FindAsync(Stored.ContactId, ct) is null or { Status: ContactStatus.Locked };
         if (ContactId is { } contact)
         {
             var name = (Has("contacts.read") ? (await contacts.FindAsync(contact, ct))?.Name : null) ?? (Stored?.ContactId == contact ? Stored.ContactName : null);

@@ -3,6 +3,7 @@ using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rental;
 using MatBiz.Domain;
@@ -190,7 +191,7 @@ public sealed class RentalBillingService
             throw new BizConflictException(seen);
         }
 
-        if ((await _scope.Contacts.FindAsync(contract.ContactId, ct))?.Status == ContactStatus.Locked)
+        if (await _scope.Contacts.FindAsync(contract.ContactId, ct) is null or { Status: ContactStatus.Locked })
         {
             throw RentalScope.At(nameof(contract.ContactId), "contact_locked", "rental.Error.ContactLocked");
         }

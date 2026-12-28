@@ -1,4 +1,3 @@
-using MatBiz.Companies.Business;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
@@ -10,6 +9,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Rental;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
@@ -135,7 +135,7 @@ public sealed class RentalFactory : InvoicingFactory
     public Task MasterAsync(BizActor actor, Func<CompanyInput, CompanyInput> change) => AsAsync(actor, async sp =>
     {
         var companies = sp.GetRequiredService<CompanyService>();
-        var current = (await companies.CurrentAsync())!;
+        var current = (await companies.CurrentAsync(CancellationToken.None))!;
         await companies.SaveAsync(current.Id, change(current.ToInput()), current.Revision);
     });
 

@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
@@ -6,9 +7,11 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Rental;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Settings;
 using MatBiz.Rental.Business;
 using MatBiz.Rental.Data;
@@ -150,6 +153,7 @@ public sealed class RentalModule : BizModule
         services.AddScoped(sp => new RentalUnitService(sp.GetRequiredService<RentalScope>()));
         services.AddScoped(sp => new RentalContractService(sp.GetRequiredService<RentalScope>(), sp.GetRequiredService<RentalStock>()));
         services.AddScoped(sp => new RentalBillingService(sp.GetRequiredService<RentalScope>(), sp.GetRequiredService<RentalContractService>()));
+        services.AddScoped<IContactUsage>(sp => new RentalContactUsage(sp.GetRequiredService<RentalDbContext>()));
         services.AddList(ContractList.Id, ContractPages, (sp, ct) => sp.GetRequiredService<RentalContractService>().ListDefinitionAsync(null, ct));
         services.AddList(UnitList.Id, UnitPages, (sp, ct) => sp.GetRequiredService<RentalUnitService>().ListDefinitionAsync());
         services.AddDemoData<RentalDemo>();

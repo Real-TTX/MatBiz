@@ -14,7 +14,6 @@
         : new List<(string, string?)> { (L["rental.Contracts.Title"].Value, RentalModule.ContractPages), (stored.Number, RentalView.Contract(stored.Id)), (L["rental.Action.Edit"].Value, null) };
     ViewData["ActiveHref"] = RentalModule.ContractPages;
     ViewData["Width"] = "narrow";
-    var isDraft = stored is null or { Status: RentalStatus.Draft };
     var movable = stored is null or { Status: RentalStatus.Draft or RentalStatus.Reserved };
 }
 <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="contract-form">
@@ -30,7 +29,7 @@
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
         <div class="mat-card__body mat-form__grid">
-            @if (isDraft)
+            @if (Model.CanChooseContact)
             {
                 <mat-field name="ContactId" kind="picker" label="@L["rental.Field.Contact"]" value="@Model.ContactId" options="Model.Contacts" picker="source-url=/contacts?handler=Pick" required full />
             }
