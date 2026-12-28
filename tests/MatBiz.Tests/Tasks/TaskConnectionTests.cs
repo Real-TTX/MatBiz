@@ -301,7 +301,7 @@ public sealed class TaskConnectionTests(BizFactory app)
         // the same person connects both with the same account: two devices, and the first key goes on working
         await other.ConnectAsync(matDo);
         Assert.Equal(2, matDo.Keys.Count);
-        Assert.Equal(2, matDo.Devices.Distinct().Count());
+        Assert.All(new[] { office, other }, o => Assert.Single(matDo.Devices, d => d.EndsWith(" · " + o.Company.AppId.ToString("N")[^4..], StringComparison.Ordinal)));
         Assert.Null(await office.TasksAsync(t => t.CheckAsync()));
         Assert.True((await other.StatusAsync()).NeedsProject);
 
