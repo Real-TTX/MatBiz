@@ -2,6 +2,7 @@ using System.Net;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Kernel.Demo;
+using MatBiz.Pricelists;
 using MatBiz.Pricelists.Business;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
