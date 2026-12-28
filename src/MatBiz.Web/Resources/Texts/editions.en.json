@@ -23,6 +23,7 @@
   "editions.Section.terms": "Terms",
   "editions.Section.menu": "Order of the menu",
   "editions.Menu.Areas": "Areas",
+  "editions.Menu.First": "First in their area",
   "editions.Menu.Without": "Hidden without {0}",
   "editions.Kind.SwitchOn": "is switched on",
   "editions.Kind.Create": "is created",
@@ -37,6 +38,8 @@
   "editions.Unused.Text": "These core modules stay as they are. You can switch them off on the page \"Modules\".",
   "editions.dienstleistung.Name": "Services",
   "editions.dienstleistung.Text": "Projects, time, subscriptions",
+  "editions.handwerk.Name": "Trades",
+  "editions.handwerk.Text": "Site measurement, building sites, reverse charge",
   "editions.muster.Name": "Sample industry",
   "editions.muster.Text": "Development only: terms, menu, values and fields to try out"
 }

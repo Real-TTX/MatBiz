@@ -269,10 +269,10 @@ public static class EInvoiceWriter
         ["jahr"] = "ANN", ["jahre"] = "ANN", ["year"] = "ANN", ["years"] = "ANN",
         ["pauschal"] = "LS", ["pauschale"] = "LS", ["psch"] = "LS", ["pausch"] = "LS", ["lump sum"] = "LS", ["flat"] = "LS",
         ["kg"] = "KGM", ["g"] = "GRM", ["t"] = "TNE", ["tonne"] = "TNE",
-        ["m"] = "MTR", ["meter"] = "MTR", ["lfm"] = "MTR", ["km"] = "KMT", ["cm"] = "CMT", ["mm"] = "MMT",
+        ["m"] = "MTR", ["meter"] = "MTR", ["lfm"] = "MTR", ["running metre"] = "MTR", ["km"] = "KMT", ["cm"] = "CMT", ["mm"] = "MMT",
         ["m2"] = "MTK", ["m\u00b2"] = "MTK", ["qm"] = "MTK", ["m3"] = "MTQ", ["m\u00b3"] = "MTQ", ["cbm"] = "MTQ",
         ["l"] = "LTR", ["liter"] = "LTR", ["litre"] = "LTR",
-        ["kwh"] = "KWH", ["paar"] = "PR", ["pair"] = "PR", ["set"] = "SET",
+        ["kwh"] = "KWH", ["paar"] = "PR", ["pair"] = "PR", ["set"] = "SET", ["satz"] = "SET",
     };
 
     private static void Seller(InvoiceDescriptor d, EInvoiceParty seller, bool outsideScope)

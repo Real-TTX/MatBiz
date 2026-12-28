@@ -72,6 +72,7 @@ public sealed class MenuService
             .Where(x => !leftOut.Contains(x.Entry.TitleKey))
             .GroupBy(x => x.Module.Module.Area)
             .ToDictionary(g => g.Key, g => g.ToList());
+        var first = (await _areas.FirstAsync(ct)).Select((key, place) => (key, place)).ToDictionary(x => x.key, x => x.place, StringComparer.Ordinal);
         var groups = new List<MenuGroupDto>();
         foreach (var area in await _areas.AreasAsync(ct))
         {
@@ -81,7 +82,7 @@ public sealed class MenuService
             }
 
             var items = entries
-                .OrderBy(x => x.Entry.Order).ThenBy(x => x.Module.Module.Order).ThenBy(x => x.Module.Id, StringComparer.Ordinal).ThenBy(x => x.Index)
+                .OrderBy(x => first.GetValueOrDefault(x.Entry.TitleKey, int.MaxValue)).ThenBy(x => x.Entry.Order).ThenBy(x => x.Module.Module.Order).ThenBy(x => x.Module.Id, StringComparer.Ordinal).ThenBy(x => x.Index)
                 .Select(x => ModuleItem(x.Entry, x.Module.Id, actor, language))
                 .OfType<MenuItemDto>()
                 .ToList();

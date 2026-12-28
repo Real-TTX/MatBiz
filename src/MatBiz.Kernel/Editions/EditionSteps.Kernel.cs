@@ -155,8 +155,8 @@ internal sealed class TermsEditionStep(IBizHost host, EditionCatalog catalog, Ed
 }
 
 /// <summary>
-/// The section <c>menu</c>: the order of the areas and what the menu leaves out while a module is off, both while the industry is the company's
-/// (<see cref="EditionMenuAreas"/>). The preview names the entries of a module that is, and stays, off (key <c>without:&lt;module&gt;</c>).
+/// The section <c>menu</c>: the order of the areas, the entries that stand first in theirs and what the menu leaves out while a module is off, all while the industry is
+/// the company's (<see cref="EditionMenuAreas"/>). The preview names the entries of a module that is, and stays, off (key <c>without:&lt;module&gt;</c>).
 /// </summary>
 internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCatalog catalog, EditionRun run) : IEditionStep
 {
@@ -171,6 +171,18 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
             var same = catalog.Find(run.Current)?.AreaOrder is { } current && current.SequenceEqual(areas);
             var words = string.Join(", ", areas.Select(a => Text.In(host.Actor.Language, "kernel.Area." + a)));
             plan.Add(new EditionChangeDto(Section, same ? EditionChangeKind.Skip : EditionChangeKind.Set, EditionRules.AreaOrder, Text.In(host.Actor.Language, "editions.Menu.Areas"), words));
+        }
+
+        if (section.Get(EditionRules.First) is { ValueKind: JsonValueKind.Array } first)
+        {
+            var entries = first.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToList();
+            var same = catalog.Find(run.Current)?.MenuFirst is { Count: > 0 } current && current.SequenceEqual(entries);
+            plan.Add(new EditionChangeDto(
+                Section,
+                same ? EditionChangeKind.Skip : EditionChangeKind.Set,
+                EditionRules.First,
+                Text.In(host.Actor.Language, "editions.Menu.First"),
+                string.Join(", ", entries.Select(e => Text.In(host.Actor.Language, e)))));
         }
 
         if (section.Get(EditionRules.Without) is { ValueKind: JsonValueKind.Object } without)

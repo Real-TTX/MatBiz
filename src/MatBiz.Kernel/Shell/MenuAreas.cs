@@ -21,6 +21,12 @@ public interface IMenuAreas
     /// company's industry names some. Only the menu: the pages stay, with their rights.
     /// </summary>
     Task<IReadOnlySet<string>> LeftOutAsync(IReadOnlyCollection<string> on, CancellationToken ct) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+
+    /// <summary>
+    /// The entries (their text keys) that stand first in their area, in this order (B-03); every other one follows in the order its module gave it. None unless the
+    /// company's industry names some.
+    /// </summary>
+    Task<IReadOnlyList<string>> FirstAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
 }
 
 /// <summary>The fixed order of the areas: Sales, Goods, Finance, Operations.</summary>

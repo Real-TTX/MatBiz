@@ -28,7 +28,7 @@ public static class EditionRules
     /// <summary>Per language a text key → a term (<c>"contacts.Title": "Gäste"</c>).</summary>
     public const string Terms = "terms";
 
-    /// <summary>The menu: <c>areaOrder</c> and <c>without</c>.</summary>
+    /// <summary>The menu: <c>areaOrder</c>, <c>without</c> and <c>first</c>.</summary>
     public const string Menu = "menu";
 
     /// <summary>The value lists: list → label and values.</summary>
@@ -57,6 +57,9 @@ public static class EditionRules
 
     /// <summary>The key of the entries <see cref="Menu"/> leaves out while a module is off: module → text keys of entries.</summary>
     public const string Without = "without";
+
+    /// <summary>The key of the entries of <see cref="Menu"/> that stand first in their area: a list of text keys of entries.</summary>
+    public const string First = "first";
 
     /// <summary>The longest id of an industry (<c>CompanyEdition.EditionId</c>).</summary>
     public const int IdLength = 40;
@@ -223,7 +226,7 @@ public static class EditionRules
     {
         if (section.ValueKind != JsonValueKind.Object)
         {
-            add("'menu' must be an object with 'areaOrder' and 'without'");
+            add("'menu' must be an object with 'areaOrder', 'without' and 'first'");
             return;
         }
 
@@ -235,9 +238,15 @@ public static class EditionRules
                 continue;
             }
 
+            if (property.Name == First)
+            {
+                CheckFirst(property.Value, known, add);
+                continue;
+            }
+
             if (property.Name != AreaOrder)
             {
-                add($"'menu.{property.Name}' is unknown (known: {AreaOrder}, {Without})");
+                add($"'menu.{property.Name}' is unknown (known: {AreaOrder}, {Without}, {First})");
                 continue;
             }
 
@@ -249,6 +258,23 @@ public static class EditionRules
             if (areas is null || areas.Any(a => a is null) || areas.Count != all.Length || areas.Distinct().Count() != all.Length)
             {
                 add($"'menu.{AreaOrder}' must name each of the four areas once ({string.Join(", ", all.Select(NameOf))})");
+            }
+        }
+    }
+
+    private static void CheckFirst(JsonElement section, EditionKnown known, Action<string> add)
+    {
+        if (section.ValueKind != JsonValueKind.Array)
+        {
+            add($"'menu.{First}' must be a list of text keys of entries of the menu");
+            return;
+        }
+
+        foreach (var entry in section.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String || !BizLanguages.Codes.All(l => known.HasText(entry.GetString()!, l)))
+            {
+                add($"'menu.{First}' names '{entry}', which is no key of the text catalogue");
             }
         }
     }

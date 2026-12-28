@@ -26,6 +26,7 @@ public sealed class EditionFile
         Terms = ReadTerms(Section(EditionRules.Terms));
         AreaOrder = ReadAreaOrder(Section(EditionRules.Menu));
         MenuWithout = ReadWithout(Section(EditionRules.Menu));
+        MenuFirst = ReadFirst(Section(EditionRules.Menu));
     }
 
     /// <summary>Where the file came from (<c>handel.json</c>).</summary>
@@ -72,6 +73,12 @@ public sealed class EditionFile
     /// ("Lieferscheine" without the stock). Only the menu: the pages and the rights stay.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> MenuWithout { get; }
+
+    /// <summary>
+    /// The entries that stand first in their area, in this order (<c>menu.first</c>), by their text keys, of whichever module they are. The others follow in the order
+    /// of their modules.
+    /// </summary>
+    public IReadOnlyList<string> MenuFirst { get; }
 
     /// <summary>The text key of the name of the industry <paramref name="id"/>.</summary>
     public static string NameKeyOf(string id) => "editions." + id + ".Name";
@@ -214,6 +221,11 @@ public sealed class EditionFile
                 IReadOnlyList<string> (g) => [.. g.SelectMany(m => m.Value.EnumerateArray()).Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct(StringComparer.Ordinal)],
                 StringComparer.Ordinal);
     }
+
+    private static IReadOnlyList<string> ReadFirst(JsonElement? section) =>
+        section is { ValueKind: JsonValueKind.Object } menu && menu.Get(EditionRules.First) is { ValueKind: JsonValueKind.Array } first
+            ? [.. first.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct(StringComparer.Ordinal)]
+            : [];
 
     private static IReadOnlyList<ModuleArea>? ReadAreaOrder(JsonElement? section)
     {

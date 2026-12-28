@@ -628,8 +628,10 @@ public sealed class SiteBillingService
         await transaction.CommitAsync(ct);
     }
 
-    /// <summary>Makes up for what nobody told while the module was off. As the system of the company.</summary>
-    internal async Task CatchUpAsync(CancellationToken ct)
+    /// <summary>
+    /// Makes up for what nobody told: while the module was off, or for demo data, whose events only the running app delivers. As the system of the company.
+    /// </summary>
+    public async Task CatchUpAsync(CancellationToken ct)
     {
         foreach (var document in await Db.SiteInvoice.AsNoTracking().Where(i => i.Status != SiteInvoiceStatus.Cancelled).Select(i => i.DocumentId).ToListAsync(ct))
         {

@@ -80,6 +80,18 @@ public sealed class MenuTests
         Assert.Equal(["/shop/Quotes", "/shop"], Hrefs(with, ModuleArea.Sales));
     }
 
+    /// <summary>The seam of the industries (B-03): the entries it names stand first in their area, whatever order their modules gave them; the others and the other areas stay.</summary>
+    [Fact]
+    public async Task The_entries_an_industry_puts_first_stand_first_in_their_area()
+    {
+        var plain = await new MenuKit(on: ["shop", "money", "stock"]).BuildAsync(TestActors.Admin(Company));
+        Assert.Equal(["/shop/Quotes", "/shop"], Hrefs(plain, ModuleArea.Sales));
+
+        var first = await new MenuKit(on: ["shop", "money", "stock"], areas: new OrdersFirst()).BuildAsync(TestActors.Admin(Company));
+        Assert.Equal(["/shop", "/shop/Quotes"], Hrefs(first, ModuleArea.Sales));
+        Assert.Equal(Hrefs(plain, ModuleArea.Goods), Hrefs(first, ModuleArea.Goods));
+    }
+
     [Fact]
     public async Task A_parent_without_a_visible_child_is_left_out()
     {
@@ -302,6 +314,13 @@ public sealed class MenuTests
 
         public Task<IReadOnlySet<string>> LeftOutAsync(IReadOnlyCollection<string> on, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<string>>(on.Contains("stock") ? new HashSet<string>() : new HashSet<string> { "shop.Menu.Quotes" });
+    }
+
+    private sealed class OrdersFirst : IMenuAreas
+    {
+        public Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct) => new FixedMenuAreas().AreasAsync(ct);
+
+        public Task<IReadOnlyList<string>> FirstAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(["not.There", "shop.Menu.Orders"]);
     }
 
     private sealed class Pages(params string[] pages) : IMenuPages

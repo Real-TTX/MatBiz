@@ -23,6 +23,7 @@
   "editions.Section.terms": "Begriffe",
   "editions.Section.menu": "Reihenfolge im Menü",
   "editions.Menu.Areas": "Bereiche",
+  "editions.Menu.First": "Zuerst im Bereich",
   "editions.Menu.Without": "Ausgeblendet ohne {0}",
   "editions.Kind.SwitchOn": "wird eingeschaltet",
   "editions.Kind.Create": "wird angelegt",
@@ -37,6 +38,8 @@
   "editions.Unused.Text": "Diese Kernmodule bleiben, wie sie sind. Ausschalten kannst du sie auf der Seite „Module“.",
   "editions.dienstleistung.Name": "Dienstleistung",
   "editions.dienstleistung.Text": "Projekte, Zeiten, Abos",
+  "editions.handwerk.Name": "Handwerk",
+  "editions.handwerk.Text": "Aufmaß, Baustellen, § 13b",
   "editions.muster.Name": "Musterbranche",
   "editions.muster.Text": "Nur in der Entwicklung: Begriffe, Menü, Werte und Felder zum Ausprobieren"
 }
