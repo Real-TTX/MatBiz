@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01, V-09]
-status: offen
+status: in-arbeit
 ---
 
 # E-12 · Vermietung
@@ -129,3 +129,64 @@ Schema `rental`, Standardspalten aus `BizDbContext`.
 - Kein Ausschluss über `EXCLUDE USING gist`: Das bräuchte die Erweiterung `btree_gist` in jeder Datenbank und rechnet keine Mengen. Die
   Zeilensperre aus Schritt 4 reicht und läuft auch in der Datenbank von MatCloud (X-01).
 - Zeiträume sind Kalendertage ohne Uhrzeit, in der Zeitzone der Firma (`IBizHost`). Stundenweise Miete ist nicht vorgesehen.
+
+## Umsetzung
+
+MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental.mjs`, Beschreibung der API in `docs/API.md`.
+
+### Was es gibt
+
+- **Mietgeräte** mit Stückzahl, Stück außer Betrieb, Tages-, Wochen- und Monatspreis (netto), Kaution, Seriennummer, Zustand und auf Wunsch einem Artikel. Gesperrte sind nirgends frei.
+- **Mietverträge** `Draft` → `Reserved` → `Out` → `Returned` → `Closed`, daneben `Cancelled`. Positionen haben eine eigene Seite mit „Speichern und nächste“, die Tabelle am Vertrag zeigt nur an.
+- **Kalender** für Woche und Monat: Balken je Vertrag, mehrere Zeilen, wenn von einem Gerät mehrere Stück vergeben sind; auf dem Handy eine Liste je Tag.
+- **Übergabe und Rücknahme** auch in Teilen, mit Zustand, Notiz und Sperre je Position. **Kaution** erhalten, erstattet, einbehalten mit Grund.
+- **Abrechnen**: ein Entwurf mit einer Zeile je Position und Abschnitt, Vertragsnummer als Bezug, Mietzeit als Leistungszeitraum.
+- Reiter „Mietverträge“ am Kontakt, Kachel „Heute zurück, heute raus“, Zähler im Menü, Suche, Verlauf, Demo.
+
+### Wie reserviert und abgerechnet wird
+
+- **Frei** ist die Stückzahl weniger der größten Menge, die an einem Tag des Zeitraums gleichzeitig weg ist. Zwei Verträge nacheinander nehmen dasselbe Stück; die Summe aller berührten Positionen aus dem Umfang hätte es
+  zweimal gezählt. Was draußen ist, bleibt belegt, bis es zurück ist, auch über den letzten Tag hinaus.
+- Geprüft wird in der Transaktion, die speichert, unter Sperre: zuerst die Zeile des Vertrags, dann die Mietgeräte nach ihrer Id. Das gilt für Reservieren, Verlängern, Verschieben, neue Positionen und Übergabe.
+- Entwurf und Vermerke sind eine Transaktion (`IDocuments.TogetherAsync`) auf der gesperrten Zeile des Vertrags. Wer als Zweiter kommt, bekommt denselben Entwurf.
+- Ein **Abschnitt** kostet, um wie viel die Miete mit ihm wächst. Alle zusammen kosten deshalb genau, was die ganze Zeit kostet, auch wenn der Vertrag länger oder kürzer wird oder ein Abschnitt in der Mitte wieder frei wird.
+- **Entwurf gelöscht, Rechnung storniert**: Ihre Tage und der einbehaltene Teil der Kaution sind wieder offen, ein abgeschlossener Vertrag steht wieder auf `Returned`. Es zählt, wie der Beleg jetzt steht, nicht die Reihenfolge der
+  Ereignisse; was bei ausgeschaltetem Modul geschah, wird beim Einschalten nachgeholt.
+- **Kopie einer Rechnung**: Sie rechnet nichts ab und gibt nichts frei. Nennt eine andere Rechnung den Vertrag als Bezug, fragt die Seite einmal nach; die API antwortet `invoice_exists`, bis `again` mitkommt.
+- Eine Gutschrift über einen Teil öffnet nichts.
+- **Lager**: Die Übergabe bucht einmal hinaus (`out:<Position>`), die Rücknahme einmal zurück (`in:<Position>`), Fehlendes bleibt draußen. Was ohne Lager hinausging, wird nie nachgebucht; was mit Lager hinausging und ohne zurückkam,
+  kommt beim Einschalten zurück.
+
+### Entscheidungen
+
+- Eine Position behält die Preise, die das Mietgerät hatte, als sie entstand oder ein anderes Gerät bekam. Ein eigener Preis im Vertrag ist nicht vorgesehen; ein Rabatt gehört in den Rechnungsentwurf.
+- **Kommt etwas früher zurück**, zählt die vereinbarte Zeit, außer jemand wählt „Berechnen bis“. **Kommt es später**, zählt jeder Tag. Was schon berechnet ist, nimmt die Rücknahme nicht zurück (`billed_beyond`): erst die Rechnung stornieren.
+- **Wird früher übergeben**, zählt die Miete ab dem vereinbarten Tag; belegt ist das Gerät ab der Übergabe.
+- Tage, die nichts mehr kosten, stehen als „Ohne Berechnung“ auf der Rechnung, sobald etwas anderes berechnet wird. Allein machen sie keine Rechnung.
+- `depositRequired` verlangt die vereinbarte Kaution, sonst die Summe der Vorschläge. Nennt ein Gerät keine, ist die Summe nicht bekannt: Dann muss etwas erhalten oder die Kaution im Vertrag eingetragen sein (0 heißt keine).
+- Storno und Abschluss gehen erst, wenn keine Kaution mehr da ist; Abschluss mit offener Miete nur, wenn jemand ausdrücklich verzichtet.
+- Fehlt etwas bei der Rückgabe, ist es immer gesperrt, Beschädigtes auf Wunsch. Von mehreren Stück gehen nur die betroffenen außer Betrieb.
+- Der Kunde steht ab der Reservierung fest. Wird er gelöscht, sperren ihn die Kontakte nur (`IContactUsage`); dann lässt sich im Vertrag ein anderer wählen, damit die Miete nicht verloren geht.
+- Preise sieht, wer `rental.read` hat: Übergabe und Rücknahme brauchen sie. Rechnungen und ihre Nummern sieht nur, wer Rechnungen lesen darf, den Bestand nur, wer das Lager lesen darf. Der Zähler im Menü sagt „berechnen“ nur dem, der es darf.
+- Ereignisse nennen Ids und Nummern, keine Namen. `rental.contract.billed` braucht `rental.bill`.
+
+### Abweichungen vom Paket
+
+- Features `rental.contracts` und `rental.calendar`: Ein Feature heißt nie wie sein Modul.
+- Dazu gekommen: `Units/Details` (Ziel von Suche und Verknüpfung) und eigene Seiten für Position, Übergabe, Rücknahme, Kaution, Abrechnung und Storno. In der API `lines`, `DELETE deposits/{id}`, `GET due`, `GET summary`.
+- `BilledUntil` wird aus den Vermerken gerechnet und nicht gespeichert. `HandedOutOn` und `ReturnedOn` sind Tage. `Tage × Tagespreis` ist die Obergrenze, der günstigste Weg gilt.
+- Der Abschnitt kostet nicht anteilig nach Tagen, sondern nach dem Zuwachs der Miete: Nur so geht die Summe bei Wochen- und Monatspreisen auf.
+- Eine eigene Datei `rental.css` für den Kalender (wie `pos.css`): MatUi hat keine Tabelle mit Balken über mehrere Tage.
+
+### Grenzen
+
+- Stundenweise Miete, eigene Felder, Preise je Kunde und ein Reiter an der Rechnung gibt es nicht. Eine Position kommt im Ganzen zurück, nicht stückweise.
+- Kaution bucht nichts in Zahlungen oder Bank; sie ist nur am Vertrag vermerkt.
+- Der einbehaltene Betrag ist brutto. Aus netto gerechnet kann die Zeile bei einzelnen Beträgen um einen Cent abweichen.
+
+### Das prüft ein Steuerberater
+
+- Miete als sonstige Leistung zum Regelsatz: ermäßigte Gegenstände (Anlage 2 UStG) und Beförderungsmittel für Privatkunden im Ausland nimmt das Modul nicht aus.
+- Abschnitte während der Mietzeit sind Teilleistungen mit eigenem Zeitraum; ein Satzwechsel in einem Abschnitt gilt nach dessen letztem Tag.
+- Einbehaltene Kaution: Schadenersatz (nicht steuerbar) oder Entgelt. Das Programm schlägt nichts vor, der Mensch wählt den Steuerfall oder nimmt sie nicht auf die Rechnung. Einen Fall „Schadenersatz im Inland“ kennt der Belegkern nicht.
+- Wie die Kaution gebucht wird (Verbindlichkeit), gehört in die Buchhaltung.
