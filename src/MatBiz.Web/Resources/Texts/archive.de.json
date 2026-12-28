@@ -101,7 +101,7 @@
   "archive.Event.Filed": "Ein Beleg wurde in MatPaper abgelegt.",
   "archive.Event.ReceiptReceived": "Ein Beleg wurde aus MatPaper geholt.",
   "archive.Right.Connections": "Verbindungen der Firma verwalten",
-  "archive.Right.Connections.Hint": "MatPaper verbinden, prüfen und trennen",
+  "archive.Right.Connections.Hint": "MatPaper und MatDo verbinden, prüfen und trennen",
   "archive.Right.Read": "Belege aus MatPaper sehen",
   "archive.Right.Read.Hint": "Auch, was MatBiz dort abgelegt hat",
   "archive.Right.Manage": "Belege aus MatPaper bearbeiten",

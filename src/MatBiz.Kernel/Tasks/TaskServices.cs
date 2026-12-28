@@ -27,7 +27,7 @@ namespace MatBiz.Kernel.Tasks;
 internal static class TaskServices
 {
     /// <summary>
-    /// The settings, the right, the handlers of the four events of a point and of the modules going on and off in the kernel's manifest, the HTTP client (no redirect: the key
+    /// The settings (the right comes with MatPaper, C-07: it is one for both), the handlers of the four events of a point and of the modules going on and off in the kernel's manifest, the HTTP client (no redirect: the key
     /// would go along; no cookies; nothing in a log), the services, the entry "MatDo" of the settings and the worker.
     /// </summary>
     public static void AddTasks(IServiceCollection services)
@@ -38,7 +38,6 @@ internal static class TaskServices
         }
 
         services.AddConnectionCheck(TaskBoardService.ConnectionId, perCompany: true);
-        services.AddKernelRight(KernelRights.ConnectionsManage, "tasks.Right.Connections", RightLevel.Manager, "tasks.Right.Connections.Hint");
         services.DescribeKernel(kernel => kernel
             .On<TaskOnTodo>(TodoEvents.Created)
             .On<TaskOnTodo>(TodoEvents.Changed)

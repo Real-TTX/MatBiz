@@ -101,7 +101,7 @@
   "archive.Event.Filed": "A document was filed in MatPaper.",
   "archive.Event.ReceiptReceived": "A receipt was fetched from MatPaper.",
   "archive.Right.Connections": "Manage the company’s connections",
-  "archive.Right.Connections.Hint": "Connect, check and disconnect MatPaper",
+  "archive.Right.Connections.Hint": "Connect, check and disconnect MatPaper and MatDo",
   "archive.Right.Read": "See receipts from MatPaper",
   "archive.Right.Read.Hint": "Also what MatBiz has filed there",
   "archive.Right.Manage": "Work on receipts from MatPaper",

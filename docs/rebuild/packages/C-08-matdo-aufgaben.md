@@ -204,8 +204,7 @@ Verliert die Person das Recht oder bekommt jemand anderes den Punkt, wird die Au
 trennt MatDo dort zuerst. In MatDo Abgehaktes erledigt in MatBiz nichts (nicht im Umfang). Wird der Schlüssel aus MatDo geholt und das Speichern scheitert, ist er verloren: noch einmal verbinden.
 Schreibt jemand in MatDo genau in dem Augenblick in den Text, in dem MatBiz den Verweis tauscht, geht dieses Wort verloren: MatDo kennt für den Text keinen Vergleich mit dem alten Stand.
 
-**Beim Zusammenführen mit C-07.** Beide Pakete melden das Recht `kernel.connections.manage` an (Konstante in `KernelRights`, `AddKernelRight` in `ArchiveServices` und `TaskServices`): Eine
-Anmeldung und eine Konstante fallen weg. `FormCompanyGuard.WithCompany` bekommt beide Seiten; `ConnectionCardTests` und Ablauf 48 zählen dann acht Karten (`matpaper`, `matdo` vor `matai`).
-Die drei gemeinsamen Dateien `ConnectionChecks`, `ConnectionServices` und `StateSettings` sind hier Zeichen für Zeichen dieselben wie dort.
+**Gemeinsam mit C-07.** Das Recht `kernel.connections.manage` gilt für MatPaper und MatDo; angemeldet ist es einmal, in `ArchiveServices`. `FormCompanyGuard.WithCompany` nennt beide Seiten,
+die Seite „Verbindungen" hat acht Karten (`matpaper`, `matdo` vor `matai`). `ConnectionChecks`, `ConnectionServices` und `StateSettings` hat C-07 für beide erweitert.
 
 **Wunsch für CLAUDE.md.** „Eine Datensatzart über eine Person der Firma meldet sich mit `personal: true` an: Ihr Titel verlässt MatBiz nicht."

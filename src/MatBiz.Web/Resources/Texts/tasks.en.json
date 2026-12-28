@@ -54,8 +54,6 @@
   "tasks.Paused": "MatDo had too many requests. It goes on at {0}.",
   "tasks.Neutral": "{0}: open in MatBiz",
   "tasks.Neutral.Unknown": "Open in MatBiz",
-  "tasks.Right.Connections": "Manage the connections of the company",
-  "tasks.Right.Connections.Hint": "Connect, check and disconnect MatDo",
   "tasks.Error.Address": "Enter the address of your MatDo, for example https://do.example.com.",
   "tasks.Error.NotYours": "Whoever connected MatDo chooses the project: {0}.",
   "tasks.Error.Project": "MatDo does not have this project any more. Choose another one.",

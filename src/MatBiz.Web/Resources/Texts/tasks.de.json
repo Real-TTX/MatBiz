@@ -54,8 +54,6 @@
   "tasks.Paused": "MatDo hatte zu viele Anfragen. Weiter geht es um {0}.",
   "tasks.Neutral": "{0}: in MatBiz ansehen",
   "tasks.Neutral.Unknown": "In MatBiz ansehen",
-  "tasks.Right.Connections": "Verbindungen der Firma verwalten",
-  "tasks.Right.Connections.Hint": "MatDo verbinden, prüfen und trennen",
   "tasks.Error.Address": "Gib die Adresse deines MatDo an, zum Beispiel https://do.example.com.",
   "tasks.Error.NotYours": "Das Projekt wählt, wer MatDo verbunden hat: {0}.",
   "tasks.Error.Project": "Dieses Projekt gibt es in MatDo nicht mehr. Wähle ein anderes.",
