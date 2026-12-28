@@ -1,0 +1,200 @@
+{
+  "id": "handwerk",
+  "version": 1,
+  "icon": "ruler",
+  "order": 3,
+  "sample": "elektro-brandt",
+  "modules": {
+    "on": ["contacts", "items", "sales", "invoicing", "payments", "tax", "stock", "purchasing", "reports", "site", "projects"],
+    "recommended": ["staff", "service", "bank", "assistant"]
+  },
+  "terms": {
+    "de": {
+      "kernel.Area.Operations": "Baustellen",
+      "items.Menu.Items": "Artikel & Leistungen",
+      "items.Title": "Artikel & Leistungen",
+      "items.List.Title": "Artikel & Leistungen",
+      "search.Group.items.item": "Artikel & Leistungen",
+      "search.Group.projects.project": "Bauvorhaben intern",
+      "projects.Menu.Times": "Zeiten",
+      "projects.MyTimes.Title": "Zeiten",
+      "projects.Module.Name": "Bauvorhaben & Zeiten",
+      "projects.Module.Description": "Bauvorhaben mit Budget, Stunden und Rechnungen daraus.",
+      "projects.Right.Read": "Bauvorhaben mit ihren Stunden sehen",
+      "projects.Right.Write": "Bauvorhaben und die Stunden aller pflegen",
+      "projects.Menu.Projects": "Bauvorhaben intern",
+      "projects.New": "Neues Bauvorhaben",
+      "projects.Range": "Bauvorhaben intern",
+      "projects.Setting.HourlyRate.Hint": "Gilt für Bauvorhaben ohne eigenen Stundensatz.",
+      "projects.Event.Created": "Ein Bauvorhaben wurde angelegt.",
+      "projects.Event.Updated": "Ein Bauvorhaben wurde geändert.",
+      "projects.Event.Completed": "Ein Bauvorhaben wurde abgeschlossen.",
+      "projects.Event.Billed": "Stunden eines Bauvorhabens wurden abgerechnet.",
+      "projects.Event.TimeBooked": "Stunden wurden auf ein Bauvorhaben gebucht.",
+      "projects.Event.BudgetReached": "Das Budget eines Bauvorhabens ist fast oder ganz verbraucht.",
+      "projects.Fields.Project": "Bauvorhaben intern",
+      "projects.Record.Project": "Bauvorhaben",
+      "projects.Title": "Bauvorhaben intern",
+      "projects.Empty.Title": "Noch kein Bauvorhaben",
+      "projects.Empty.Text": "Lege ein Bauvorhaben an und buche Stunden darauf.",
+      "projects.Contact.Empty": "Für diesen Kontakt gibt es noch kein Bauvorhaben.",
+      "projects.MyTimes.NoProject": "Gerade nimmt kein Bauvorhaben Stunden an.",
+      "projects.Filter.Project": "Bauvorhaben",
+      "projects.Sort.Project": "Bauvorhaben",
+      "projects.Column.Name": "Bauvorhaben",
+      "projects.Column.Project": "Bauvorhaben",
+      "projects.Column.ProjectName": "Name des Bauvorhabens",
+      "projects.Tab.Contact": "Bauvorhaben intern",
+      "projects.Tile.Projects": "{0} laufende Bauvorhaben",
+      "projects.Tile.Projects.One": "1 laufendes Bauvorhaben",
+      "projects.Section.Project": "Bauvorhaben",
+      "projects.Field.Manager": "Leitung",
+      "projects.Bill.DraftThere": "Für dieses Bauvorhaben gibt es schon einen Entwurf.",
+      "projects.Delete.Confirm": "Dieses Bauvorhaben löschen?",
+      "projects.Flash.Deleted": "Das Bauvorhaben ist gelöscht.",
+      "projects.Error.NotFound": "Dieses Bauvorhaben gibt es nicht.",
+      "projects.Error.NameRequired": "Gib dem Bauvorhaben einen Namen.",
+      "projects.Error.HasHours": "Auf dem Bauvorhaben sind Stunden gebucht. Schließe es stattdessen ab.",
+      "projects.Error.TooManyMilestones": "Ein Bauvorhaben hat höchstens {0} Meilensteine.",
+      "projects.Error.ProjectRequired": "Wähle ein Bauvorhaben.",
+      "projects.Error.InvoiceExists": "Die Rechnung {0} nennt dieses Bauvorhaben schon. Stehen diese Stunden darauf, buche sie als nicht abrechenbar.",
+      "projects.Error.InvoiceExists.Draft": "Ein Rechnungsentwurf nennt dieses Bauvorhaben schon. Stehen diese Stunden darauf, lösche ihn.",
+      "projects.Error.NoCustomer": "Trage beim Bauvorhaben zuerst einen Kunden ein.",
+      "projects.Error.NoRate": "Trage beim Bauvorhaben zuerst einen Stundensatz ein.",
+      "staff.MyTime.Projects": "Zeiten auf Bauvorhaben erfasst du unter „Zeiten“.",
+      "staff.MyTime.ProjectsLink": "Zu den Bauvorhaben"
+    },
+    "en": {
+      "kernel.Area.Operations": "Sites",
+      "items.Menu.Items": "Items & services",
+      "items.Title": "Items & services",
+      "items.List.Title": "Items & services",
+      "search.Group.items.item": "Items & services",
+      "search.Group.projects.project": "Internal projects",
+      "projects.Menu.Times": "Time",
+      "projects.MyTimes.Title": "Time",
+      "projects.Module.Name": "Internal projects & time",
+      "projects.Module.Description": "Internal projects with a budget, hours and the invoices made of them.",
+      "projects.Right.Read": "See internal projects with their hours",
+      "projects.Right.Write": "Manage internal projects and everybody's hours",
+      "projects.Menu.Projects": "Internal projects",
+      "projects.New": "New internal project",
+      "projects.Range": "Internal projects",
+      "projects.Setting.HourlyRate.Hint": "Applies to internal projects without a rate of their own.",
+      "projects.Event.Created": "An internal project was created.",
+      "projects.Event.Updated": "An internal project was changed.",
+      "projects.Event.Completed": "An internal project was completed.",
+      "projects.Event.Billed": "Hours of an internal project were billed.",
+      "projects.Event.TimeBooked": "Hours were booked on an internal project.",
+      "projects.Event.BudgetReached": "The budget of an internal project is nearly or completely used.",
+      "projects.Fields.Project": "Internal projects",
+      "projects.Record.Project": "Internal project",
+      "projects.Title": "Internal projects",
+      "projects.Empty.Title": "No internal project yet",
+      "projects.Empty.Text": "Create an internal project and book hours on it.",
+      "projects.Contact.Empty": "There is no internal project for this contact yet.",
+      "projects.MyTimes.NoProject": "No internal project takes hours right now.",
+      "projects.Filter.Project": "Internal project",
+      "projects.Sort.Project": "Internal project",
+      "projects.Column.Name": "Internal project",
+      "projects.Column.Project": "Internal project",
+      "projects.Column.ProjectName": "Name of the internal project",
+      "projects.Tab.Contact": "Internal projects",
+      "projects.Tile.Projects": "{0} running internal projects",
+      "projects.Tile.Projects.One": "1 running internal project",
+      "projects.Section.Project": "Internal project",
+      "projects.Field.Manager": "Lead",
+      "projects.Bill.DraftThere": "There is already a draft for this internal project.",
+      "projects.Delete.Confirm": "Delete this internal project?",
+      "projects.Flash.Deleted": "The internal project is deleted.",
+      "projects.Error.NotFound": "This internal project does not exist.",
+      "projects.Error.NameRequired": "Give the internal project a name.",
+      "projects.Error.HasHours": "Hours are booked on this internal project. Complete it instead.",
+      "projects.Error.TooManyMilestones": "An internal project has at most {0} milestones.",
+      "projects.Error.ProjectRequired": "Choose an internal project.",
+      "projects.Error.InvoiceExists": "Invoice {0} already names this internal project. If these hours are on it, book them as not billable.",
+      "projects.Error.InvoiceExists.Draft": "An invoice draft already names this internal project. If these hours are on it, delete it.",
+      "projects.Error.NoCustomer": "Enter a customer for the internal project first.",
+      "projects.Error.NoRate": "Enter an hourly rate for the internal project first.",
+      "staff.MyTime.Projects": "Time on internal projects is entered under \"Time\".",
+      "staff.MyTime.ProjectsLink": "Go to the internal projects"
+    }
+  },
+  "menu": {
+    "areaOrder": ["sales", "operations", "goods", "finance"],
+    "first": ["site.Menu.Sites", "site.Menu.Measurements", "projects.Menu.Times"]
+  },
+  "lookups": {
+    "items.unit": {
+      "values": [
+        { "key": "m3", "label": { "de": "m³", "en": "m³" } },
+        { "key": "lfm", "label": { "de": "lfm", "en": "Running metre" } },
+        { "key": "satz", "label": { "de": "Satz", "en": "Set" } },
+        { "key": "to", "label": { "de": "t", "en": "t" } }
+      ]
+    },
+    "contacts.group": {
+      "values": [
+        { "key": "privat", "label": { "de": "Privatkunde", "en": "Private customer" } },
+        { "key": "gewerbe", "label": { "de": "Gewerbe", "en": "Business" } },
+        { "key": "bauunternehmen", "label": { "de": "Bauunternehmen", "en": "Building contractor" } },
+        { "key": "hausverwaltung", "label": { "de": "Hausverwaltung", "en": "Property management" } },
+        { "key": "oeffentlich", "label": { "de": "Öffentliche Hand", "en": "Public sector" } },
+        { "key": "subunternehmer", "label": { "de": "Subunternehmer", "en": "Subcontractor" } }
+      ]
+    },
+    "contacts.source": {
+      "values": [
+        { "key": "ausschreibung", "label": { "de": "Ausschreibung", "en": "Tender" } },
+        { "key": "architekt", "label": { "de": "Architekt", "en": "Architect" } },
+        { "key": "notdienst", "label": { "de": "Notdienst", "en": "Emergency call" } }
+      ]
+    },
+    "custom.gewerk": {
+      "label": { "de": "Gewerk", "en": "Trade" },
+      "values": [
+        { "key": "elektro", "label": { "de": "Elektro", "en": "Electrical" } },
+        { "key": "sanitaer", "label": { "de": "Sanitär", "en": "Plumbing" } },
+        { "key": "heizung", "label": { "de": "Heizung", "en": "Heating" } },
+        { "key": "trockenbau", "label": { "de": "Trockenbau", "en": "Drywall" } },
+        { "key": "maler", "label": { "de": "Maler", "en": "Painting" } },
+        { "key": "tischler", "label": { "de": "Tischler", "en": "Joinery" } },
+        { "key": "dach", "label": { "de": "Dach", "en": "Roofing" } }
+      ]
+    }
+  },
+  "fields": [
+    { "record": "site.site", "key": "gewerk", "type": "Select", "lookup": "custom.gewerk", "label": { "de": "Gewerk", "en": "Trade" }, "section": { "de": "Baustelle", "en": "Site" } },
+    { "record": "site.site", "key": "bauleiter", "type": "Text", "label": { "de": "Bauleitung vor Ort", "en": "Site manager" }, "section": { "de": "Baustelle", "en": "Site" } },
+    { "record": "site.site", "key": "zugang", "type": "LongText", "label": { "de": "Zugang, Schlüssel, Ansprechpartner", "en": "Access and contact on site" }, "section": { "de": "Baustelle", "en": "Site" } },
+    { "record": "contacts.contact", "key": "freistellung-bis", "type": "Date", "label": { "de": "Freistellungsbescheinigung § 48b gültig bis", "en": "Exemption certificate valid until" }, "section": { "de": "Bau", "en": "Construction" } },
+    { "record": "contacts.contact", "key": "steuernummer-bau", "type": "Text", "label": { "de": "Steuernummer auf der Bescheinigung", "en": "Tax number on the certificate" }, "section": { "de": "Bau", "en": "Construction" } }
+  ],
+  "settings": {
+    "items.priceMode": "Net",
+    "items.defaultRateClass": "standard",
+    "site.defaultBasis": "Measured",
+    "site.labourNote": true,
+    "site.retentionPercent": 0,
+    "stock.issueOn": "delivery"
+  },
+  "numbers": {
+    "site.site": "BV-{YYYY}-{NNN}",
+    "sales.quote": "AN-{YYYY}-{NNNN}",
+    "sales.order": "AU-{YYYY}-{NNNN}",
+    "invoicing.invoice": "RE-{YYYY}-{NNNN}",
+    "invoicing.creditNote": "GS-{YYYY}-{NNNN}",
+    "items.goods": "A-{NNNNN}",
+    "items.service": "L-{NNNNN}",
+    "contacts.contact": "K-{NNNNN}"
+  },
+  "home": [
+    "reports.revenue",
+    "invoicing.receivables",
+    "site.running",
+    "projects.hours",
+    "kernel.todos",
+    "reports.revenueByMonth",
+    "sales.openQuotes"
+  ]
+}

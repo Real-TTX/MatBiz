@@ -62,6 +62,7 @@ public static class MatBizWeb
 
         // B-02: the sample company of an industry needs the services of every module; only with --demo
         services.AddDemoData<Demo.DienstleistungDemo>();
+        services.AddDemoData<Demo.HandwerkDemo>();
 
         return services;
     }
