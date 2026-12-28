@@ -145,6 +145,10 @@ public sealed class RentalContractService
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         var today = await _scope.TodayAsync(ct);
         var invoices = _scope.Actor.Has(RentalModule.ReadInvoices);
+
+        // only while something can be done about it, and never for a whole list: every invoice is looked at
+        var look = !full ? [] : contracts.Where(c => RentalRules.IsBillable(c.Status)).Select(c => c.Id).ToList();
+        var missing = await _scope.MissingAsync(look.SelectMany(c => billed[c]), look.SelectMany(c => deposits[c]), ct);
         return
         [
             .. contracts.Select(c =>
@@ -172,6 +176,7 @@ public sealed class RentalContractService
                     AgreedDeposit = c.AgreedDeposit,
                     SuggestedDeposit = RentalScope.Suggested(own),
                     HeldDeposit = Held(deposits[c.Id]),
+                    HasMissing = invoiced.Exists(b => missing.Contains(b.InvoiceLineId)) || deposits[c.Id].Any(d => d.InvoiceLineId is { } on && missing.Contains(on)),
                     CancelReason = full ? c.CancelReason : null,
                     Notes = full ? c.Notes : null,
                     Lines = full ? [.. own.Select(l => LineDto(l, invoiced, today))] : [],
@@ -186,6 +191,7 @@ public sealed class RentalContractService
                         Reason = d.Reason,
                         InvoiceTaxCase = d.InvoiceTaxCase,
                         IsBilled = d.InvoiceId is not null,
+                        IsMissing = d.InvoiceLineId is { } on && missing.Contains(on),
                         InvoiceId = invoices ? d.InvoiceId : null,
                     })],
                     Billings = !full || !invoices ? [] : [.. invoiced.Select(b => new RentalBillingDto
@@ -197,6 +203,7 @@ public sealed class RentalContractService
                         Amount = b.Amount,
                         InvoiceId = b.InvoiceId,
                         InvoiceNumber = b.InvoiceNumber,
+                        IsMissing = missing.Contains(b.InvoiceLineId),
                     })],
                     Created = c.CreateDate,
                     Updated = c.UpdateDate,
@@ -300,9 +307,16 @@ public sealed class RentalContractService
                 contract.Number = await _scope.Numbers.NextAsync(Db, RentalModule.ContractRange, await _scope.TodayAsync(ct), ct);
                 Db.Add(contract);
                 await Db.SaveChangesAsync(ct);
+
+                // all units at once and in their order, whatever the order of the lines: two that need the same never wait for each other
+                var named = (input.Lines ?? []).Select(l => l.UnitId).OfType<Guid>().Distinct().ToList();
+                await RentalScope.HoldUnitsAsync(Db, await Db.RentalUnit.Where(u => named.Contains(u.AppId)).Select(u => u.Id).ToListAsync(ct), ct);
+
+                // a line without days has those that were asked for, not what the lines before it made of the contract
+                var (from, to) = (contract.FromDate, contract.ToDate);
                 foreach (var line in input.Lines ?? [])
                 {
-                    await AddAsync(contract, lines, line, ct);
+                    await AddAsync(contract, lines, line with { FromDate = line.FromDate ?? from, ToDate = line.ToDate ?? to }, ct);
                 }
             }
 
@@ -355,26 +369,61 @@ public sealed class RentalContractService
         (contract.BillingCycle, contract.AgreedDeposit, contract.Notes) = (input.Cycle ?? contract.BillingCycle, deposit, notes);
     }
 
-    /// <summary>Other days for a contract: the lines that start on its first day or end on its last one go along, and have to be free when it holds units.</summary>
+    /// <summary>
+    /// Other days for a contract. When it only starts on another day and is as long as before, every line goes along by as many days. Otherwise those that start on its first day or end on
+    /// its last one do, and one that would lie outside is named: it is changed first. While units are held, the days that are new have to be free.
+    /// </summary>
     private async Task MoveAsync(RentalContract contract, List<RentalLine> lines, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
     {
+        var days = from.DayNumber - contract.FromDate.DayNumber;
+        var shifted = days != 0 && to.DayNumber - contract.ToDate.DayNumber == days;
+        var added = new List<(RentalLine Line, RentalPeriod Period)>();
         foreach (var line in lines)
         {
-            var moved = new RentalPeriod(line.FromDate == contract.FromDate ? from : line.FromDate, line.ToDate == contract.ToDate ? to : line.ToDate);
+            var before = line.Period;
+            var moved = shifted
+                ? new RentalPeriod(before.From.AddDays(days), before.To.AddDays(days))
+                : new RentalPeriod(before.From == contract.FromDate ? from : before.From, before.To == contract.ToDate ? to : before.To);
             if (moved.To < moved.From)
             {
                 throw RentalScope.At(nameof(RentalContractInput.FromDate), "period", "rental.Error.LinePeriod", line.Unit!.Name);
             }
 
+            if (moved.From < from || moved.To > to)
+            {
+                throw RentalScope.At(moved.From < from ? nameof(RentalContractInput.FromDate) : nameof(RentalContractInput.ToDate), "period", "rental.Error.LineOutside", line.Unit!.Name);
+            }
+
             CheckPeriod(moved, nameof(RentalContractInput.ToDate));
             (line.FromDate, line.ToDate) = (moved.From, moved.To);
+            added.AddRange(Added(before, moved).Select(p => (line, p)));
         }
 
         (contract.FromDate, contract.ToDate) = (from, to);
         Fit(contract, lines);
         if (contract.Status == RentalStatus.Reserved)
         {
-            await _scope.DemandFreeAsync(Db, contract, lines, [.. lines.Select(l => (l, l.Period))], nameof(RentalContractInput.ToDate), blockedToo: false, today, ct);
+            await _scope.DemandFreeAsync(Db, contract, lines, added, nameof(RentalContractInput.ToDate), blockedToo: false, today, ct);
+        }
+    }
+
+    /// <summary>The days of <paramref name="after"/> that are not in <paramref name="before"/>: only they are taken from what is free, the others are held already.</summary>
+    private static IEnumerable<RentalPeriod> Added(RentalPeriod before, RentalPeriod after)
+    {
+        if (!before.Touches(after))
+        {
+            yield return after;
+            yield break;
+        }
+
+        if (after.From < before.From)
+        {
+            yield return after with { To = before.From.AddDays(-1) };
+        }
+
+        if (after.To > before.To)
+        {
+            yield return after with { From = before.To.AddDays(1) };
         }
     }
 
@@ -549,7 +598,7 @@ public sealed class RentalContractService
             throw RentalScope.At(nameof(input.Quantity), "quantity", "rental.Error.MoreThanThere", unit.Quantity);
         }
 
-        var changed = line.Id == 0 || unit.Id != line.UnitId || input.Quantity > line.Quantity || period != line.Period;
+        IReadOnlyList<RentalPeriod> added = line.Id == 0 || unit.Id != line.UnitId || input.Quantity > line.Quantity ? [period] : [.. Added(line.Period, period)];
         if (unit.Id != line.UnitId || line.Id == 0)
         {
             // the prices of now; they stay with the line, whatever the unit costs later
@@ -558,9 +607,9 @@ public sealed class RentalContractService
         }
 
         (line.Quantity, line.FromDate, line.ToDate) = (input.Quantity, period.From, period.To);
-        if (changed && RentalRules.Holds(contract.Status))
+        if (RentalRules.Holds(contract.Status))
         {
-            await _scope.DemandFreeAsync(Db, contract, lines, [(line, period)], nameof(input.Quantity), blockedToo: true, await _scope.TodayAsync(ct), ct);
+            await _scope.DemandFreeAsync(Db, contract, lines, [.. added.Select(p => (line, p))], nameof(input.Quantity), blockedToo: true, await _scope.TodayAsync(ct), ct);
         }
     }
 
@@ -706,8 +755,13 @@ public sealed class RentalContractService
             throw RentalScope.At(nameof(RentalContractDto.Lines), "period_over", "rental.Error.PeriodOver", over.Unit!.Name);
         }
 
-        // from today on: one that leaves earlier than agreed takes the days before too
-        await _scope.DemandFreeAsync(Db, contract, lines, [.. wanted.Select(l => (l, new RentalPeriod(today, l.ToDate)))], nameof(RentalContractDto.Lines), blockedToo: true, today, ct);
+        // all units first and in their order: what follows asks for some of them again
+        await RentalScope.HoldUnitsAsync(Db, wanted.Select(l => l.UnitId), ct);
+
+        // one that leaves earlier than agreed takes days nobody gave it yet; on its own days it needs a piece that is there
+        var early = wanted.Where(l => l.FromDate > today).Select(l => (l, new RentalPeriod(today, l.FromDate.AddDays(-1)))).ToList();
+        await _scope.DemandFreeAsync(Db, contract, lines, early, nameof(RentalContractDto.Lines), blockedToo: true, today, wanted, reservedToo: true, ct);
+        await _scope.DemandFreeAsync(Db, contract, lines, [.. wanted.Select(l => (l, l.Period with { From = Later(today, l.FromDate) }))], nameof(RentalContractDto.Lines), blockedToo: true, today, wanted, reservedToo: false, ct);
         foreach (var line in wanted)
         {
             line.HandedOutOn = today;
@@ -861,14 +915,17 @@ public sealed class RentalContractService
 
         Db.ExpectRevision(contract, revision);
         Follow(contract, RentalStatus.Cancelled);
-        DemandNothingHeld(await DepositsAsync(contract, ct));
+
+        // nothing was handed out, so nothing is kept: it goes back
+        DemandNothingHeld(await DepositsAsync(contract, ct), "rental.Error.DepositOpen.Refund");
         contract.CancelReason = RentalScope.Clean(reason, RentalContract.ReasonLength, "Reason");
         contract.Status = RentalStatus.Cancelled;
         return true;
     }, ct);
 
     /// <summary>
-    /// Closes a contract whose units are back. It is refused while a deposit is held, and while rent stands on no invoice unless <paramref name="waiveRent"/> says that it is given up.
+    /// Closes a contract whose units are back. It is refused while a deposit is held, and while rent stands on no invoice, or was taken out of the one it was billed with, unless
+    /// <paramref name="waiveRent"/> says that it is given up.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>status_not_allowed</c>, <c>deposit_open</c>, <c>unbilled</c>.</exception>
     public Task<RentalContractDto> CloseAsync(Guid id, long? revision = null, bool waiveRent = false, CancellationToken ct = default) => WithAsync(id, async (contract, lines) =>
@@ -881,11 +938,12 @@ public sealed class RentalContractService
         Db.ExpectRevision(contract, revision);
         Follow(contract, RentalStatus.Closed);
         var deposits = await DepositsAsync(contract, ct);
-        DemandNothingHeld(deposits);
+        DemandNothingHeld(deposits, "rental.Error.DepositOpen");
         if (!waiveRent)
         {
             var billed = await Db.RentalBilling.AsNoTracking().Where(b => b.ContractId == contract.Id).ToListAsync(ct);
-            if (RentalScope.Unbilled(lines, contract.BillingCycle, billed) > 0m || deposits.Exists(d => d is { InvoiceTaxCase: not null, InvoiceId: null }))
+            if (RentalScope.Unbilled(lines, contract.BillingCycle, billed) > 0m || deposits.Exists(d => d is { InvoiceTaxCase: not null, InvoiceId: null })
+                || (await _scope.MissingAsync(billed, deposits, ct)).Count > 0)
             {
                 throw new BizException("unbilled", "rental.Error.Unbilled");
             }
@@ -1034,11 +1092,11 @@ public sealed class RentalContractService
         string.IsNullOrWhiteSpace(key) ? null
         : (await RetainedTaxCasesAsync(ct)).Contains(key, StringComparer.Ordinal) ? key : throw RentalScope.At(nameof(DepositInput.InvoiceTaxCase), "tax_case", "rental.Error.TaxCase");
 
-    private static void DemandNothingHeld(List<RentalDeposit> deposits)
+    private static void DemandNothingHeld(List<RentalDeposit> deposits, string textKey)
     {
         if (Held(deposits) != 0m)
         {
-            throw new BizException("deposit_open", "rental.Error.DepositOpen");
+            throw new BizException("deposit_open", textKey);
         }
     }
 

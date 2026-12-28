@@ -4,6 +4,7 @@ using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Rental;
 using MatBiz.Contracts.Stock;
+using MatBiz.Domain.Documents;
 using MatBiz.Domain.Rental;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
@@ -199,9 +200,18 @@ internal sealed class RentalScope(IServiceProvider services, RentalDbContext db,
     /// <param name="today">Today in the company.</param>
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>unit_blocked</c>, <c>not_free</c>.</exception>
+    public Task DemandFreeAsync(
+        RentalDbContext context, RentalContract contract, IReadOnlyList<RentalLine> lines, IReadOnlyList<(RentalLine Line, RentalPeriod Period)> wanted, string field, bool blockedToo, DateOnly today,
+        CancellationToken ct) => DemandFreeAsync(context, contract, lines, wanted, field, blockedToo, today, [], reservedToo: true, ct);
+
+    /// <summary>
+    /// The same for a hand-out: the lines of <paramref name="leaving"/> take their pieces from today on. Without <paramref name="reservedToo"/> only what is really out counts, for days a line
+    /// holds already: a piece that stands there goes to whoever comes first, also when another one is late or broken and not everybody who reserved can get one.
+    /// </summary>
+    /// <exception cref="BizException"><c>unit_blocked</c>, <c>not_free</c>.</exception>
     public async Task DemandFreeAsync(
         RentalDbContext context, RentalContract contract, IReadOnlyList<RentalLine> lines, IReadOnlyList<(RentalLine Line, RentalPeriod Period)> wanted, string field, bool blockedToo, DateOnly today,
-        CancellationToken ct)
+        IReadOnlyCollection<RentalLine> leaving, bool reservedToo, CancellationToken ct)
     {
         if (wanted.Count == 0)
         {
@@ -210,7 +220,7 @@ internal sealed class RentalScope(IServiceProvider services, RentalDbContext db,
 
         var units = await HoldUnitsAsync(context, wanted.Select(w => w.Line.UnitId), ct);
         var all = new RentalPeriod(wanted.Min(w => w.Period.From), wanted.Max(w => w.Period.To));
-        var others = (await UsesAsync(context, [.. units.Keys], all, today, contract.Id, ct)).ToLookup(u => u.UnitId, u => new RentalUse(u.Period, u.Quantity));
+        var others = (await UsesAsync(context, [.. units.Keys], all, today, contract.Id, ct)).Where(u => reservedToo || u.IsOut).ToLookup(u => u.UnitId, u => new RentalUse(u.Period, u.Quantity));
         foreach (var (line, period) in wanted)
         {
             var unit = units[line.UnitId];
@@ -219,7 +229,8 @@ internal sealed class RentalScope(IServiceProvider services, RentalDbContext db,
                 throw At(field, "unit_blocked", "rental.Error.UnitBlocked", unit.Name);
             }
 
-            var own = lines.Where(l => l != line && l.UnitId == line.UnitId && l.ReturnedOn is null).Select(l => new RentalUse(RentalRules.Taken(l.Period, l.HandedOutOn, today), l.Quantity));
+            var own = lines.Where(l => l != line && l.UnitId == line.UnitId && l.ReturnedOn is null && (reservedToo || l.HandedOutOn is not null || leaving.Contains(l)))
+                .Select(l => new RentalUse(leaving.Contains(l) ? new RentalPeriod(today, l.ToDate) : RentalRules.Taken(l.Period, l.HandedOutOn, today), l.Quantity));
             var free = RentalRules.Free(Math.Max(0, unit.Quantity - unit.OutOfService), others[line.UnitId].Concat(own), period);
             if (free < line.Quantity)
             {
@@ -231,6 +242,38 @@ internal sealed class RentalScope(IServiceProvider services, RentalDbContext db,
     }
 
     // ------------------------------------------------------------------------------------------------------------- money
+
+    /// <summary>
+    /// The lines of invoices that are gone although their draft or invoice still stands: somebody took them out. One whose whole invoice is gone is not among them, that is news of its own.
+    /// Read as the system of the company: whoever closes a contract hears that something is missing also without the right to read invoices.
+    /// </summary>
+    public async Task<HashSet<Guid>> MissingAsync(IEnumerable<(Guid Invoice, Guid Line)> billed, CancellationToken ct)
+    {
+        var missing = new HashSet<Guid>();
+        var invoices = billed.ToLookup(b => b.Invoice, b => b.Line);
+        if (invoices.Count == 0 || Actor.CompanyId is not { } company)
+        {
+            return missing;
+        }
+
+        using var system = host.RunAs(BizActor.System(company));
+        foreach (var lines in invoices)
+        {
+            if (await Documents.GetAsync(lines.Key, ct) is { Phase: DocumentPhase.Draft or DocumentPhase.Issued } invoice)
+            {
+                missing.UnionWith(lines.Except(invoice.Lines.Select(l => l.Id)));
+            }
+        }
+
+        return missing;
+    }
+
+    /// <summary>What a contract billed, as <see cref="MissingAsync(IEnumerable{ValueTuple{Guid, Guid}}, CancellationToken)"/> asks for it. Days that cost nothing are missed by nobody.</summary>
+    public Task<HashSet<Guid>> MissingAsync(IEnumerable<RentalBilling> billings, IEnumerable<RentalDeposit> deposits, CancellationToken ct) => MissingAsync(
+        [
+            .. billings.Where(b => b.Amount > 0m).Select(b => (b.InvoiceId, b.InvoiceLineId)),
+            .. deposits.Where(d => d.InvoiceId is not null && d.InvoiceLineId is not null).Select(d => (d.InvoiceId!.Value, d.InvoiceLineId!.Value)),
+        ], ct);
 
     /// <summary>What the units of a contract suggest as a deposit; null when one of them says nothing.</summary>
     public static decimal? Suggested(IReadOnlyCollection<RentalLine> lines) => lines.Any(l => l.Deposit is null) ? null : lines.Sum(l => l.Deposit!.Value * l.Quantity);

@@ -141,7 +141,7 @@ public static class UnitList
         Filters =
         [
             new FilterSpec<RentalUnit>(StateFilter, "rental.Filter.State", [.. new[] { Available, Blocked }.Select(s => new FilterOptionDto(s, "rental.Filter.State." + s))],
-                (all, value) => all.Where(u => u.IsAvailable == (value == Available))),
+                (all, value) => value == Available ? all.Where(u => u.IsAvailable && u.OutOfService < u.Quantity) : all.Where(u => !u.IsAvailable || u.OutOfService >= u.Quantity)),
         ],
         Sorts =
         [

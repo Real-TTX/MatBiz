@@ -223,6 +223,11 @@ public sealed record RentalContractDto
     /// <summary>What of the deposit is held now.</summary>
     public decimal HeldDeposit { get; init; }
 
+    /// <summary>
+    /// Whether something that is billed was taken out of its invoice or draft: it counts as billed until somebody opens it again (<c>POST reopen</c>). False in a list and once the contract is closed.
+    /// </summary>
+    public bool HasMissing { get; init; }
+
     /// <summary>Why it was given up.</summary>
     public string? CancelReason { get; init; }
 
@@ -254,10 +259,13 @@ public sealed record RentalContractInput
     /// <summary>The customer, a contact of the module contacts. Once units are held it stays.</summary>
     public Guid? ContactId { get; init; }
 
-    /// <summary>The first day; null for today, or as it was. Lines that start on the first day of the contract move with it.</summary>
+    /// <summary>
+    /// The first day; null for today, or as it was. When the contract starts on another day and stays as long as it was, all of its lines move by as many days. When its length changes,
+    /// lines that start on its first day move with it, and one that would lie outside is refused (<c>period</c>).
+    /// </summary>
     public DateOnly? FromDate { get; init; }
 
-    /// <summary>The last day; null for <see cref="FromDate"/>, or as it was. Lines that end on the last day of the contract move with it: so a contract is made longer.</summary>
+    /// <summary>The last day; null for <see cref="FromDate"/>, or as it was. When the length changes, lines that end on the last day of the contract move with it: so a contract is made longer.</summary>
     public DateOnly? ToDate { get; init; }
 
     /// <summary>When the rent is billed; null takes the setting <c>rental.defaultBillingCycle</c>, or leaves it as it was.</summary>
@@ -421,6 +429,9 @@ public sealed record DepositDto
 
     /// <summary>The invoice (or draft) it stands on; null for none, and for who may not read invoices.</summary>
     public Guid? InvoiceId { get; init; }
+
+    /// <summary>Whether somebody took it out of that invoice.</summary>
+    public bool IsMissing { get; init; }
 }
 
 /// <summary>Money of a deposit that came, went back or is kept.</summary>
@@ -470,6 +481,9 @@ public sealed record RentalBillingDto
 
     /// <summary>The number of the invoice; null while it is a draft.</summary>
     public string? InvoiceNumber { get; init; }
+
+    /// <summary>Whether somebody took them out of that invoice.</summary>
+    public bool IsMissing { get; init; }
 }
 
 /// <summary>What of a contract can be billed.</summary>
@@ -487,8 +501,11 @@ public sealed record RentalDueDto
     /// <summary>The rent of <see cref="Sections"/> without tax.</summary>
     public decimal Amount { get; init; }
 
-    /// <summary>What was kept of the deposit and goes along, with its tax inside.</summary>
+    /// <summary>What was kept of the deposit and goes along, with its tax inside; it waits for the last invoice when some follow (<see cref="Following"/>).</summary>
     public decimal Retained { get; init; }
+
+    /// <summary>The rent without tax that is due as well and needs an invoice of its own after this one, because another tax rate applies to its days; 0 for none.</summary>
+    public decimal Following { get; init; }
 
     public required string Currency { get; init; }
 

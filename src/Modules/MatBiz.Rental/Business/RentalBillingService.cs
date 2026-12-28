@@ -86,22 +86,63 @@ public sealed class RentalBillingService
 
         var day = until ?? RentalScope.DueUntil(contract, await _scope.TodayAsync(ct));
         var open = RentalRules.IsBillable(contract.Status) ? Open(contract, lines, [.. billed.Where(b => !gone.Contains(b.InvoiceId))], day) : [];
+        var (now, later) = await SplitAsync(contract, open, ct);
         return new RentalDueDto
         {
             ContractId = contract.AppId,
             Number = contract.Number,
             ContactName = contract.ContactName,
             Until = day,
-            Amount = open.Sum(o => o.Amount),
-            Retained = kept.Where(k => k.InvoiceId is not { } on || gone.Contains(on)).Sum(k => k.Amount),
+            Amount = now.Sum(o => o.Amount),
+            Retained = GoesAlong(later) ? kept.Where(k => k.InvoiceId is not { } on || gone.Contains(on)).Sum(k => k.Amount) : 0m,
+            Following = later.Sum(o => o.Amount),
             Currency = (await _scope.CompanyAsync(ct)).Currency,
-            Sections = [.. open.Select(o => new RentalSectionDto(o.Line.AppId, o.Line.Unit!.Name, o.Line.Quantity, o.Section.Period.From, o.Section.Period.To, o.Amount))],
+            Sections = [.. now.Select(o => new RentalSectionDto(o.Line.AppId, o.Line.Unit!.Name, o.Line.Quantity, o.Section.Period.From, o.Section.Period.To, o.Amount))],
         };
     }
 
     /// <summary>The sections of what was handed out that are over on <paramref name="until"/> and on no invoice.</summary>
     private static List<OpenSection> Open(RentalContract contract, IEnumerable<RentalLine> lines, IReadOnlyCollection<RentalBilling> billed, DateOnly until) =>
         [.. lines.Where(l => l.HandedOutOn is not null).SelectMany(l => RentalScope.Open(l, contract.BillingCycle, billed, until).Select(s => new OpenSection(l, s)))];
+
+    /// <summary>
+    /// What of <paramref name="open"/> goes on one invoice, and what has to wait for the next one. An invoice has one day of supply, and with it one tax rate; every section is a supply of its
+    /// own with the rate of its last day. So the oldest sections go together as long as their rate is the same. Days that cost nothing go along with the ones that do, and never make
+    /// an invoice alone. Page and draft ask here, so both say the same sum.
+    /// </summary>
+    private async Task<(List<OpenSection> Now, List<OpenSection> Later)> SplitAsync(RentalContract contract, List<OpenSection> open, CancellationToken ct)
+    {
+        var days = open.Select(o => o.Section.Period.To).Distinct().Order().ToList();
+        if (days.Count < 2 || open.Where(o => o.Amount > 0m).Min(o => (DateOnly?)o.Section.Period.To) is not { } first)
+        {
+            return (open, []);
+        }
+
+        var profile = await _scope.Services.GetRequiredService<ITaxProfiles>().ForCompanyAsync(ct);
+        if (!profile.Rates.Any(r => r.RateClass == TaxRateClasses.Standard && r.ValidFrom > days[0] && r.ValidFrom <= days[^1]))
+        {
+            // the usual case: nothing changes between the first and the last day, whatever the tax case is
+            return (open, []);
+        }
+
+        // a customer that is gone gets no invoice; what would be due is said with the rates at home
+        var head = await _scope.Contacts.FindAsync(contract.ContactId, ct) is null or { Status: ContactStatus.Locked } ? null : (await HeadAsync(contract, profile, ct)).Input;
+        var percent = PercentOn(first);
+        if (days.Where(d => d > first && PercentOn(d) != percent).Select(d => (DateOnly?)d).FirstOrDefault() is not { } next)
+        {
+            return (open, []);
+        }
+
+        var later = open.Where(o => o.Section.Period.To >= next).ToList();
+        return ([.. open.Except(later)], later);
+
+        decimal? PercentOn(DateOnly day) => head is null
+            ? profile.Rate(TaxRateClasses.Standard, day)?.Percent
+            : TaxEngine.Decide(profile, head.TaxCase, TaxRateClasses.Standard, day, head.Contact?.Country).Value?.Percent;
+    }
+
+    /// <summary>Whether what is kept of the deposit goes along: on the last invoice, when some follow.</summary>
+    private static bool GoesAlong(IEnumerable<OpenSection> later) => later.All(o => o.Amount == 0m);
 
     /// <summary>
     /// The invoice (or draft) that names a contract as its reference although nothing of the contract stands on it: a copy of one that was cancelled, for instance. Null for none, and for
@@ -141,7 +182,7 @@ public sealed class RentalBillingService
 
     /// <summary>
     /// Makes the draft of an invoice with every section that is over on <paramref name="until"/> and on no invoice, and with what was kept of the deposit when somebody chose that. When
-    /// nothing is due and a draft of the contract is there, that one is the answer.
+    /// nothing is due and a draft of the contract is there, that one is the answer. When the tax rate changes between the sections, those with the next one wait for the next call.
     /// </summary>
     /// <param name="contractId">The contract.</param>
     /// <param name="until">The last day a section may end on; null for today, and for everything once all is back.</param>
@@ -202,15 +243,21 @@ public sealed class RentalBillingService
                 : new BizException("invoice_exists", "rental.Error.InvoiceExists.Draft");
         }
 
-        var invoice = await _scope.Documents.CreateAsync(InvoicingDocuments.Invoice, await InvoiceAsync(contract, open, goesAlong, ct), ct);
-        foreach (var (line, section) in open)
+        (open, var later) = await SplitAsync(contract, open, ct);
+        if (!GoesAlong(later))
         {
-            db.Add(new RentalBilling
-            {
-                AppId = Guid.CreateVersion7(), Contract = contract, Line = line, FromDate = section.Period.From, ToDate = section.Period.To, Amount = line.Quantity * section.Amount, InvoiceId = invoice.Id,
-            });
+            goesAlong.Clear();
         }
 
+        // every line has an id we know: whoever takes one out of the draft is told on the contract
+        var rows = open.Select(o => new RentalBilling
+        {
+            AppId = Guid.CreateVersion7(), Contract = contract, Line = o.Line, FromDate = o.Section.Period.From, ToDate = o.Section.Period.To, Amount = o.Amount, InvoiceLineId = Guid.CreateVersion7(),
+        }).ToList();
+        goesAlong.ForEach(k => k.InvoiceLineId = Guid.CreateVersion7());
+        var invoice = await _scope.Documents.CreateAsync(InvoicingDocuments.Invoice, await InvoiceAsync(contract, open, [.. rows.Select(r => r.InvoiceLineId)], goesAlong, ct), ct);
+        rows.ForEach(r => r.InvoiceId = invoice.Id);
+        db.AddRange(rows);
         goesAlong.ForEach(k => k.InvoiceId = invoice.Id);
         db.Publish(RentalEvents.Billed, 1, new RentalBilledEvent
         {
@@ -228,14 +275,12 @@ public sealed class RentalBillingService
     }
 
     /// <summary>
-    /// The invoice: the customer as it is now, net prices, the days that are billed as its supply, the contract as its reference, a line for every section. Its tax case is the one the
-    /// customer has; without one it is proposed for a service. What is kept of the deposit has the case a person chose.
+    /// The customer as it is now, and the tax case of its invoice: the one the customer has; without one it is proposed for a service.
     /// </summary>
-    private async Task<DocumentInput> InvoiceAsync(RentalContract contract, List<OpenSection> open, List<RentalDeposit> kept, CancellationToken ct)
+    private async Task<(DocumentInput Input, string? Language)> HeadAsync(RentalContract contract, TaxProfile profile, CancellationToken ct)
     {
         const string type = InvoicingDocuments.Invoice;
         var taxes = _scope.Services.GetRequiredService<ITaxProfiles>();
-        var profile = await taxes.ForCompanyAsync(ct);
         var input = await _scope.Editor.ApplyContactAsync(type, await _scope.Editor.NewAsync(type, _scope.Services.GetRequiredService<IInvoiceDefaults>().Invoice, ct), contract.ContactId, ct: ct);
         var snapshot = await _scope.Contacts.SnapshotAsync(contract.ContactId, ct: ct);
         if (snapshot?.TaxCase is not { Length: > 0 } own || own != input.TaxCase)
@@ -243,7 +288,19 @@ public sealed class RentalBillingService
             input = input with { TaxCase = TaxEngine.Suggest(profile, await taxes.SituationAsync(TaxDirection.Output, input.Contact, SupplyKind.Service, ct)) };
         }
 
-        var language = BizLanguages.Normalize(snapshot?.Language ?? (await _scope.CompanyAsync(ct)).Language);
+        return (input, snapshot?.Language);
+    }
+
+    /// <summary>
+    /// The invoice: the customer with its tax case, net prices, the days that are billed as its supply, the contract as its reference, a line for every section with its id of
+    /// <paramref name="ids"/>. What is kept of the deposit has the case a person chose.
+    /// </summary>
+    private async Task<DocumentInput> InvoiceAsync(RentalContract contract, List<OpenSection> open, List<Guid> ids, List<RentalDeposit> kept, CancellationToken ct)
+    {
+        var taxes = _scope.Services.GetRequiredService<ITaxProfiles>();
+        var profile = await taxes.ForCompanyAsync(ct);
+        var (input, spoken) = await HeadAsync(contract, profile, ct);
+        var language = BizLanguages.Normalize(spoken ?? (await _scope.CompanyAsync(ct)).Language);
         var from = open.Min(o => (DateOnly?)o.Section.Period.From) ?? kept.Min(k => k.Date);
         var to = open.Max(o => (DateOnly?)o.Section.Period.To) ?? kept.Max(k => k.Date);
         input = input with
@@ -256,10 +313,11 @@ public sealed class RentalBillingService
         };
 
         var lines = new List<DocumentLineInput>();
-        foreach (var (line, section) in open)
+        foreach (var ((line, section), id) in open.Zip(ids))
         {
             lines.Add(new DocumentLineInput
             {
+                Id = id,
                 Name = line.Unit!.Name,
                 Description = Span(section.Period, language) + (section.Amount == 0m ? "\n" + Text.In(language, "rental.Invoice.Included") : string.Empty),
                 Unit = Text.In(language, "rental.Invoice.Unit"),
@@ -270,18 +328,26 @@ public sealed class RentalBillingService
         }
 
         // the money that is kept has its tax inside, as somebody chose it: the invoice comes to exactly that amount
-        var rates = await taxes.PriceRatesAsync(SupplyDay.Of(input.DocumentDate ?? await _scope.TodayAsync(ct), input.SupplyDate, input.SupplyDateTo), ct);
+        var day = SupplyDay.Of(input.DocumentDate ?? await _scope.TodayAsync(ct), input.SupplyDate, input.SupplyDateTo);
+        var rates = await taxes.PriceRatesAsync(day, ct);
         foreach (var entry in kept)
         {
             var chosen = profile.Offered(TaxDirection.Output).FirstOrDefault(c => c.Key == entry.InvoiceTaxCase) ?? throw new BizException("tax_case", "rental.Error.TaxCase");
+            var net = chosen.RateRule switch
+            {
+                TaxRateRule.None => entry.Amount,
+
+                // the rate of the country the customer lives in, as the document takes it
+                TaxRateRule.Destination => TaxEngine.Decide(profile, chosen.Key, TaxRateClasses.Standard, day, input.Contact?.Country).Value is { } there ? TaxMath.NetOfGross(entry.Amount, there.Percent) : null,
+                _ => rates.Convert(entry.Amount, PriceMode.Gross, PriceMode.Net, TaxRateClasses.Standard),
+            };
             lines.Add(new DocumentLineInput
             {
+                Id = entry.InvoiceLineId,
                 Name = Text.In(language, "rental.Invoice.Retained"),
                 Description = entry.Reason,
                 Quantity = 1m,
-                UnitPrice = chosen.RateRule == TaxRateRule.None
-                    ? entry.Amount
-                    : rates.Convert(entry.Amount, PriceMode.Gross, PriceMode.Net, TaxRateClasses.Standard) ?? throw new BizException("no_rate", "rental.Error.NoRate"),
+                UnitPrice = net ?? throw new BizException("no_rate", "rental.Error.NoRate"),
                 TaxCase = chosen.Key,
                 RateClass = TaxRateClasses.Standard,
             });
@@ -296,6 +362,41 @@ public sealed class RentalBillingService
         return period.Days == 1
             ? Text.In(language, "rental.Invoice.Day", period.From.ToString("d", culture))
             : Text.In(language, "rental.Invoice.Period", period.From.ToString("d", culture), period.To.ToString("d", culture), period.Days.ToString(culture));
+    }
+
+    /// <summary>
+    /// Opens again what somebody took out of its invoice or draft (<see cref="RentalContractDto.HasMissing"/>), so it can be billed once more. Never by itself: whoever wrote one line instead
+    /// of several has billed everything, and only that person knows. Nothing missing changes nothing.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>contract_closed</c>.</exception>
+    public async Task<RentalContractDto> ReopenAsync(Guid contractId, long? revision = null, CancellationToken ct = default)
+    {
+        Demand();
+        Db.ChangeTracker.Clear();
+        await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
+        {
+            var contract = await RentalScope.HoldAsync(Db, contractId, ct);
+            var billed = await Db.RentalBilling.Where(b => b.ContractId == contract.Id).ToListAsync(ct);
+            var kept = await Db.RentalDeposit.Where(d => d.ContractId == contract.Id && d.InvoiceId != null).ToListAsync(ct);
+            kept.ForEach(k => k.Contract = contract);
+            var missing = await _scope.MissingAsync(billed, kept, ct);
+            if (missing.Count > 0)
+            {
+                Db.ExpectRevision(contract, revision);
+                if (!RentalRules.IsBillable(contract.Status))
+                {
+                    throw new BizException("contract_closed", "rental.Error.ContractClosed");
+                }
+
+                billed.Where(b => missing.Contains(b.InvoiceLineId)).ToList().ForEach(b => b.UpdateState = UpdateState.Deleted);
+                kept.Where(k => missing.Contains(k.InvoiceLineId!.Value)).ToList().ForEach(k => (k.InvoiceId, k.InvoiceLineId) = (null, null));
+                await _scope.SaveAsync(Db, contract, ct);
+            }
+
+            await transaction.CommitAsync(ct);
+        }
+
+        return await _contracts.FindAsync(contractId, ct) ?? throw RentalScope.NotFound();
     }
 
     // ------------------------------------------------------------------------------------------------------------- what became of the invoice
@@ -352,7 +453,7 @@ public sealed class RentalBillingService
                 default:
                     // deleted as a draft, or taken back completely
                     rows.ForEach(r => r.UpdateState = UpdateState.Deleted);
-                    entries.ForEach(e => e.InvoiceId = null);
+                    entries.ForEach(e => (e.InvoiceId, e.InvoiceLineId) = (null, null));
                     freed = true;
                     contract.Status = contract.Status == RentalStatus.Closed ? RentalStatus.Returned : contract.Status;
                     break;

@@ -200,6 +200,10 @@ internal sealed class RentalDeposit : CompanyEntity, IAuditChild
     [NoAudit]
     public Guid? InvoiceId { get; set; }
 
+    /// <summary>Its line there.</summary>
+    [NoAudit]
+    public Guid? InvoiceLineId { get; set; }
+
     public RecordRef AuditRoot => new(RentalNames.ContractRecord, Contract?.AppId ?? Guid.Empty);
 }
 
@@ -225,6 +229,9 @@ internal sealed class RentalBilling : CompanyEntity, INotAudited, INotInChangeLo
     public decimal Amount { get; set; }
 
     public Guid InvoiceId { get; set; }
+
+    /// <summary>Its line there: when somebody takes it out, the contract says so.</summary>
+    public Guid InvoiceLineId { get; set; }
 
     /// <summary>The number of the invoice once it is issued.</summary>
     public string? InvoiceNumber { get; set; }

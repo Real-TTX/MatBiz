@@ -22,7 +22,7 @@ public sealed class RentalApi : IModuleApi
     /// <summary>
     /// Maps <c>GET</c>/<c>POST units</c>, <c>GET</c>/<c>PUT</c>/<c>DELETE units/{id}</c>, <c>GET availability?from=&amp;to=</c>, <c>GET</c>/<c>POST contracts</c>,
     /// <c>GET</c>/<c>PUT</c>/<c>DELETE contracts/{id}</c>, <c>POST contracts/{id}/lines</c>, <c>PUT</c>/<c>DELETE contracts/{id}/lines/{lineId}</c>, <c>POST contracts/{id}/</c> with
-    /// <c>reserve</c>, <c>hand-out</c>, <c>return</c>, <c>cancel</c>, <c>close</c>, <c>deposits</c> and <c>bill</c>, <c>DELETE contracts/{id}/deposits/{depositId}</c>, <c>GET due</c> and
+    /// <c>reserve</c>, <c>hand-out</c>, <c>return</c>, <c>cancel</c>, <c>close</c>, <c>deposits</c>, <c>bill</c> and <c>reopen</c>, <c>DELETE contracts/{id}/deposits/{depositId}</c>, <c>GET due</c> and
     /// <c>GET summary</c>.
     /// </summary>
     public void Map(RouteGroupBuilder module)
@@ -135,6 +135,10 @@ public sealed class RentalApi : IModuleApi
         group.MapPost("/bill", (Guid id, [FromBody] RentalBillInput? input, RentalBillingService billing, RentalContractService contracts, CancellationToken ct) => ApiRevision.ChangeAsync(
                 async () => Results.Ok(await billing.BillAsync(id, input?.Until, input?.Revision, input?.Again ?? false, ct)), () => contracts.FindAsync(id, ct)))
             .RequireRight(RentalModule.Bill).Produces<RentalBillResultDto>();
+
+        group.MapPost("/reopen", (Guid id, [FromBody] RentalRevisionInput? input, RentalBillingService billing, RentalContractService contracts, CancellationToken ct) =>
+                Change(id, contracts, () => billing.ReopenAsync(id, input?.Revision, ct), ct))
+            .RequireRight(RentalModule.Bill).Produces<RentalContractDto>();
     }
 
     /// <summary>One change of a contract; an old revision is answered with the contract as it is now.</summary>

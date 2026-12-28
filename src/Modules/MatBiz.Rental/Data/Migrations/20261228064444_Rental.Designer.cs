@@ -117,6 +117,9 @@ namespace MatBiz.Rental.Data.Migrations
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("InvoiceLineId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("InvoiceNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -300,6 +303,9 @@ namespace MatBiz.Rental.Data.Migrations
                         .HasColumnType("date");
 
                     b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("InvoiceLineId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("InvoiceTaxCase")
