@@ -836,6 +836,37 @@ in Prozent), `.bill` (dazu `sales.orders.read`, `invoicing.read` und `invoicing.
 - Der Einbehalt ändert weder Betrag noch Steuer der Rechnung: Er steht in der Aufstellung und unter „Zu erledigen“.
 - Eine alte `revision` antwortet `409 conflict` mit dem jetzigen Stand in `current`.
 
+### `rental` (Vermietung, E-12)
+
+Unter `/api/apps/v1/rental` (Modul `rental`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `rental.read`, `.write` (Verträge, Übergabe, Rücknahme, Kaution), `.units`
+(Mietgeräte und Preise), `.bill` (dazu `invoicing.read` und `invoicing.write`). Alle Preise sind netto, alle Tage ganze Tage der Zeitzone der Firma, der erste und der letzte zählen mit.
+
+| Weg | Was |
+|---|---|
+| `GET units` | Liste (K-12): `state` (`available`, `blocked`), `q`, `sort` |
+| `POST units`, `GET/PUT/DELETE units/{id}` | anlegen (darf die `id` wählen), lesen, ändern, löschen (nur wenn es nie in einem Vertrag stand: `unit_used`) |
+| `GET availability?from=&to=` | je Mietgerät, wie viele Stück an jedem Tag des Zeitraums frei sind (`free`), und wer es wann hat (`uses`); höchstens 366 Tage, `q`, `page` |
+| `GET contracts` | Liste (K-12): `status` (`late`, `due` oder ein Status), `contact`, `unit`, `q`, `sort` |
+| `POST contracts`, `GET/PUT/DELETE contracts/{id}` | anlegen (darf die `id` wählen, auf Wunsch gleich mit `lines`), lesen, ändern, löschen (nur Entwürfe: `not_draft`) |
+| `POST contracts/{id}/lines`, `PUT/DELETE contracts/{id}/lines/{lineId}` | eine Position anlegen (darf die `id` wählen: zweimal gesendet ist sie einmal da), ändern, entfernen |
+| `POST contracts/{id}/reserve` | den Entwurf reservieren; sind nicht genug Stück frei: `422 not_free` |
+| `POST contracts/{id}/hand-out` | `lineIds` (leer: alle, die noch hier sind) |
+| `POST contracts/{id}/return` | `date`, `chargeUntil`, `lines` (`lineId`, `state` = `Ok`, `Damaged`, `Missing`, `affectedQuantity`, `note`, `block`); ohne `lines` alle, die draußen sind, in Ordnung |
+| `POST contracts/{id}/cancel` | `reason`; nur solange nichts übergeben ist |
+| `POST contracts/{id}/close` | `waiveRent`; ist noch Miete offen: `422 unbilled`, mit `waiveRent: true` geht es trotzdem |
+| `POST contracts/{id}/deposits`, `DELETE contracts/{id}/deposits/{depositId}` | `kind` (`Received`, `Refunded`, `Retained`), `amount`, `date`, `method`, `reason`, `invoiceTaxCase`; eine Buchung zurücknehmen |
+| `POST contracts/{id}/bill` | `until`, `revision`, `again`; die fälligen Abschnitte in einen Rechnungsentwurf |
+| `GET due` | je Vertrag, was bis `until` (leer: heute) zu berechnen ist |
+| `GET summary` | wie viele heute zurückkommen, überfällig sind, heute hinausgehen und auf ihre Rechnung warten (`due` ist `0` für den, der nicht abrechnen darf) |
+
+- Jeder Schritt nimmt `revision`. Eine alte antwortet `409 conflict` mit dem jetzigen Stand in `current`. Ist der Schritt schon getan, kommt der Vertrag unverändert zurück.
+- Eine Position behält die Preise, die das Mietgerät hatte, als sie entstand. Berechnet wird der günstigste Weg aus Monaten, Wochen und Tagen.
+- `suggestedDeposit` ist `null`, wenn ein Mietgerät keine Kaution nennt: Die Summe ist dann nicht bekannt, nicht 0.
+- `bill` noch einmal gerufen gibt denselben Entwurf mit `existing: true`. Ist nichts fällig: `422 nothing_to_bill`. Nennt eine andere Rechnung den Vertrag als Bezug: `422 invoice_exists`, mit `again: true` geht es trotzdem.
+- Wird der Entwurf gelöscht oder die Rechnung storniert, sind ihre Tage wieder offen; ein abgeschlossener Vertrag steht dann wieder auf `Returned`. Eine Kopie der Rechnung ändert daran nichts.
+- Kommt etwas früher zurück, zählt die vereinbarte Zeit, außer `chargeUntil` nennt einen früheren Tag. Kommt es später, zählt jeder Tag. Vor einem schon berechneten Tag endet keine Position: `422 billed_beyond`.
+- `billings` und `invoiceId` stehen nur für den in der Antwort, der Rechnungen lesen darf.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
