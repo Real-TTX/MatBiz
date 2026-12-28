@@ -17,6 +17,7 @@
     <Project Path="src/Modules/MatBiz.Items/MatBiz.Items.csproj" />
     <Project Path="src/Modules/MatBiz.Payments/MatBiz.Payments.csproj" />
     <Project Path="src/Modules/MatBiz.Projects/MatBiz.Projects.csproj" />
+    <Project Path="src/Modules/MatBiz.Pricelists/MatBiz.Pricelists.csproj" />
     <Project Path="src/Modules/MatBiz.Production/MatBiz.Production.csproj" />
     <Project Path="src/Modules/MatBiz.Pos/MatBiz.Pos.csproj" />
     <Project Path="src/Modules/MatBiz.Purchasing/MatBiz.Purchasing.csproj" />
