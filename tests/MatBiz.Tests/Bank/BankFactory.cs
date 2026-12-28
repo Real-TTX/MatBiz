@@ -72,8 +72,8 @@ public sealed class BankFactory : InvoicingFactory
     /// <summary>Reads one movement into the account and hands it out as it stands after that.</summary>
     public async Task<BankTransactionDto> MoveAsync(BizActor actor, Guid account, decimal amount, string purpose, string name = "Irgendwer", string? iban = null, DateOnly? day = null)
     {
-        // no "R": "RE4711" would be the number of an invoice
-        var tag = "T" + Guid.NewGuid().ToString("N")[..12];
+        // consonants only: digits can look like the number of another document ("T2028652938aa"), then nothing is booked by itself
+        var tag = "T" + string.Concat(Guid.NewGuid().ToString("N")[..12].Select(c => "bcdfghjklmpqstvw"[Convert.ToInt32(c.ToString(), 16)]));
         await ImportsAsync(actor, i => i.ImportAsync(account, Csv((day ?? Today, name, iban, purpose + " " + tag, amount)), "umsatz.csv"));
         return Assert.Single(await MovementsAsync(actor), t => t.Purpose!.EndsWith(tag, StringComparison.Ordinal));
     }
