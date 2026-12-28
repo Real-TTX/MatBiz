@@ -60,6 +60,8 @@
   "audit.Record.projects.billingRun": "Abrechnung",
   "audit.Record.service.serviceOrderItem": "Buchung",
   "audit.Record.site.siteOrder": "Auftrag",
+  "audit.Record.accounting.postingRule": "Steuerkonto",
+  "audit.Record.accounting.books": "Einrichtung der Buchhaltung",
   "audit.Record.site.measurementLine": "Zeile",
   "audit.Record.site.lineProgress": "Leistungsstand",
   "audit.Record.rental.rentalLine": "Mietgerät",

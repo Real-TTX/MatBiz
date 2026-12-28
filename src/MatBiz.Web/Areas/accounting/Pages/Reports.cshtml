@@ -19,10 +19,10 @@
     }
 }
 <partial name="_AccountingTabs" model='new AccountingTabs("Reports", Model.Books.Unposted)' />
-<nav class="mat-segmented" aria-label="@L["accounting.Tabs.Reports"]">
+<nav class="mat-seg" aria-label="@L["accounting.Tabs.Reports"]">
     @foreach (var r in MatBiz.Web.Areas.Accounting.Pages.ReportsModel.Names)
     {
-        <a class="mat-segmented__item" href="@AccountingView.Report(r.ToLowerInvariant(), Model.From, Model.To)" aria-current="@(r == report ? "page" : null)" data-report="@r">@L["accounting.Reports.Short." + r]</a>
+        <a class="mat-seg__btn@(r == report ? " is-active" : string.Empty)" href="@AccountingView.Report(r.ToLowerInvariant(), Model.From, Model.To)" aria-current="@(r == report ? "page" : null)" data-report="@r">@L["accounting.Reports.Short." + r]</a>
     }
 </nav>
 <form class="mat-form" method="get" action="@AccountingModule.ReportsPage" id="report-form">

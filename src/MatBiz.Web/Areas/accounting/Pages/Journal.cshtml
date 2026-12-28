@@ -32,11 +32,11 @@
 {
     <section class="mat-card" id="accounting-drafts">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["accounting.Drafts.Title"]</h2></div>
-        <ul class="mat-items">
+        <ul class="mat-itemlist">
             @foreach (var d in Model.Drafts)
             {
                 <li class="mat-item">
-                    <a class="mat-item__body" href="@AccountingView.Draft(d.Id)"><span class="mat-item__title">@d.Text</span><span class="mat-item__text">@AccountingView.Day(d.EntryDate)</span></a>
+                    <a class="mat-item__main" href="@AccountingView.Draft(d.Id)" data-draft><span class="mat-item__body"><span class="mat-item__title">@d.Text</span><span class="mat-item__text">@AccountingView.Day(d.EntryDate)</span></span></a>
                 </li>
             }
         </ul>

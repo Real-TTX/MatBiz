@@ -23,6 +23,8 @@
   "search.Group.service.order": "Service orders",
   "search.Group.service.asset": "Installations",
   "search.Group.site.site": "Construction sites",
+  "search.Group.accounting.entry": "Journal entries",
+  "search.Group.accounting.account": "Accounts",
   "search.Group.site.measurement": "Measurements",
   "search.Group.rental.contract": "Rental contracts",
   "search.Group.rental.unit": "Rental units",

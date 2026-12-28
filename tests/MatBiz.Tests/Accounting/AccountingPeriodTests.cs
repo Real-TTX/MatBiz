@@ -1,0 +1,117 @@
+using MatBiz.Contracts.Accounting;
+using MatBiz.Domain.Accounting;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Tests.Purchasing;
+using MatBiz.Tests.Support;
+using static MatBiz.Tests.Accounting.AccountingFactory;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
+
+namespace MatBiz.Tests.Accounting;
+
+/// <summary>Closing months of the books (E-11) after their documents were locked (S-03): in order, once, for good.</summary>
+[Collection(AccountingCollection.Name)]
+public sealed class AccountingPeriodTests(AccountingFactory app)
+{
+    [DatabaseFact]
+    public async Task A_closed_month_takes_no_entry_by_hand_and_an_automatic_one_goes_to_the_first_open_day()
+    {
+        var admin = await app.BooksAsync(from: new DateOnly(2026, 4, 1));
+        await app.VendorsAsync(admin);
+        await app.SellAsync(admin, 100m, new DateOnly(2026, 4, 10));
+        await app.DispatchAsync();
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(800m, new DateOnly(2026, 4, 3))));
+        await app.LockAsync(admin, 5);
+        await CloseAsync(admin, 4);
+        await CloseAsync(admin, 5);
+        Assert.Equal(InMay(31), (await app.BooksOfAsync(admin)).ClosedUntil);
+
+        Assert.Equal("books_closed", await CodeAsync(() => app.JournalAsync(admin, j => j.PostAsync(Rent(1m, InMay(31))))));
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(1m, new DateOnly(2026, 6, 1))));
+
+        // a supplier invoice of May that comes now: its entry is in June and says so, its tax stays in May
+        var late = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5) });
+        await app.DispatchAsync();
+        var entry = Assert.Single(await app.OfAsync(admin, late.Id));
+        Assert.Equal(new DateOnly(2026, 6, 1), entry.EntryDate);
+        Assert.Contains("06.05.2026", entry.Text, StringComparison.Ordinal);
+
+        // what is undone later is undone on an open day
+        var april = (await app.EntriesAsync(admin)).Single(e => e.Text == "Miete" && e.Total == 800m);
+        Assert.Equal(Today, (await app.JournalAsync(admin, j => j.ReverseAsync(april.Id))).EntryDate);
+    }
+
+    [DatabaseFact]
+    public async Task Months_are_closed_one_after_the_other_once_their_documents_are_locked()
+    {
+        var admin = await app.BooksAsync(from: new DateOnly(2026, 4, 1));
+        await app.SellAsync(admin, 100m, new DateOnly(2026, 4, 10));
+        await app.DispatchAsync();
+        Assert.Equal("period_not_locked", await CodeAsync(() => CloseAsync(admin, 4)));
+        await app.LockAsync(admin, 5);
+        Assert.Equal("period_order", await CodeAsync(() => CloseAsync(admin, 5)));
+        Assert.Equal("period_running", await CodeAsync(() => CloseAsync(admin, 6)));
+        Assert.Equal("not_found", await CodeAsync(() => CloseAsync(admin, 3)));
+        Assert.Equal(
+            [(4, BooksPeriodState.Ready), (5, BooksPeriodState.Waiting), (6, BooksPeriodState.Running)],
+            (await app.PeriodsAsync(admin, p => p.ListAsync(2026))).Where(p => p.Month is >= 4 and <= 6).Select(p => (p.Month, p.State)));
+
+        // two people at once close it once
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => CodeAsync(() => CloseAsync(admin, 4))));
+        Assert.Equal(1, await app.CountAsync(admin, "accounting.\"Period\""));
+        Assert.Single(await app.EnvelopesAsync(admin, "accounting", AccountingEvents.PeriodClosed));
+        Assert.Equal(BooksPeriodState.Closed, (await app.PeriodsAsync(admin, p => p.ListAsync(2026))).Single(p => p.Month == 4).State);
+    }
+
+    [DatabaseFact]
+    public async Task A_month_with_something_that_is_not_booked_stays_open()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", null);
+        await app.SellAsync(admin, 100m, InMay(10));
+
+        // the event is still on its way: closing looks for itself
+        await app.LockAsync(admin, 5);
+        Assert.Equal("unposted_open", await CodeAsync(() => CloseAsync(admin, 5)));
+        var item = Assert.Single(await app.OpenAsync(admin));
+        Assert.Equal(BooksPeriodState.Unposted, (await app.PeriodsAsync(admin, p => p.ListAsync(2026))).Single(p => p.Month == 5).State);
+        await app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput("Test", item.Revision)));
+        Assert.Equal(BooksPeriodState.Closed, (await CloseAsync(admin, 5)).State);
+    }
+
+    [DatabaseFact]
+    public async Task An_entry_and_the_closing_of_its_month_at_the_same_time_never_leave_an_entry_in_a_closed_month_after_it()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        var tries = Enumerable.Range(1, 8).Select(n => CodeAsync(() => app.JournalAsync(admin, j => j.PostAsync(Rent(n, InMay(20)))))).ToList();
+        var close = CodeAsync(() => CloseAsync(admin, 5));
+        var codes = await Task.WhenAll(tries);
+        Assert.Null(await close);
+        Assert.All(codes, c => Assert.True(c is null or "books_closed", c));
+        var entries = await app.EntriesAsync(admin);
+        Assert.Equal(1 + codes.Count(c => c is null), entries.Count);
+
+        // what the event of the closing says is what the month has
+        Assert.Equal(entries.Count, (await app.PeriodsAsync(admin, p => p.ListAsync(2026))).Single(p => p.Month == 5).Entries);
+        Assert.Equal("books_closed", await CodeAsync(() => app.JournalAsync(admin, j => j.PostAsync(Rent(9m, InMay(20))))));
+    }
+
+    [DatabaseFact]
+    public async Task A_month_whose_documents_are_locked_still_takes_entries_by_hand_until_its_books_are_closed()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(800m, InMay(31), "Abschreibung", "4830", "0800")));
+        await CloseAsync(admin, 5);
+        Assert.Equal("books_closed", await CodeAsync(() => app.JournalAsync(admin, j => j.PostAsync(Rent(800m, InMay(31))))));
+
+        // nor does the start of the books move before a closed month
+        Assert.Equal("books_closed", await CodeAsync(() => app.SetUpAsync(admin, from: NewYear)));
+    }
+
+    private Task<PeriodDto> CloseAsync(BizActor actor, int month) => app.PeriodsAsync(actor, p => p.CloseAsync(2026, month));
+}

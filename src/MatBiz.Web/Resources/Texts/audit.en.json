@@ -60,6 +60,8 @@
   "audit.Record.projects.billingRun": "Billing run",
   "audit.Record.service.serviceOrderItem": "Booking",
   "audit.Record.site.siteOrder": "Order",
+  "audit.Record.accounting.postingRule": "Tax account",
+  "audit.Record.accounting.books": "Setup of the books",
   "audit.Record.site.measurementLine": "Line",
   "audit.Record.site.lineProgress": "Progress",
   "audit.Record.rental.rentalLine": "Rental unit",
