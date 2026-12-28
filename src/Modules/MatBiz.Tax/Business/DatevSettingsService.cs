@@ -471,7 +471,7 @@ public sealed class DatevSettingsService
     }
 
     /// <summary>The settings held until the transaction ends: everything about the accounts changes one after another, and an export waits.</summary>
-    private async Task<DatevSetting> HoldAsync(CancellationToken ct)
+    internal async Task<DatevSetting> HoldAsync(CancellationToken ct)
     {
         await _scope.Db.LockAllAsync<DatevExport>(ct);
         var row = await _scope.Db.DatevSetting.FirstOrDefaultAsync(ct);

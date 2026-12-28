@@ -106,6 +106,9 @@ public static class KernelServices
         // E-10: nobody signs the receipts of a till until a module brings a device (X-05)
         services.AddContractFallback<Contracts.Pos.IReceiptSigner, NullReceiptSigner>();
 
+        // E-11: what the tills took in, for the bookkeeping
+        services.AddContractFallback<Contracts.Pos.IShiftReader, NullShiftReader>();
+
         // C-06: no suggestions while the module assistant is off; the connection with a language model (the way to it comes with the host)
         services.AddContractFallback<Contracts.Assistant.ITextSuggester, NullTextSuggester>();
         Ai.AiServices.AddAi(services);

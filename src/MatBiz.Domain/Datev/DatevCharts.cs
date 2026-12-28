@@ -1,3 +1,4 @@
+using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Tax;
 
 namespace MatBiz.Domain.Datev;
@@ -8,6 +9,21 @@ namespace MatBiz.Domain.Datev;
 /// <param name="Automatic">DATEV works the tax out from the account itself.</param>
 /// <param name="Source">Where the number was read.</param>
 public sealed record DatevChartAccount(DatevSlot Slot, string Account, bool Automatic, string Source)
+{
+    /// <summary>No tax adviser has confirmed it yet (package S-04).</summary>
+    public bool ToCheck { get; init; } = true;
+
+    /// <summary>What the account is called in the catalogue: <c>accounting.Account.&lt;name&gt;</c> (E-11).</summary>
+    public string Name { get; init; } = string.Empty;
+}
+
+/// <summary>An account of a template that only the journal needs (E-11): DATEV works the taxes out itself, and equity, wages and the like come from no record.</summary>
+/// <param name="Name">What it is called in the catalogue: <c>accounting.Account.&lt;name&gt;</c>.</param>
+/// <param name="Account">Its number with four digits.</param>
+/// <param name="Type">What it is.</param>
+/// <param name="Tax">The tax it takes; null for none.</param>
+/// <param name="Source">Where the number was read.</param>
+public sealed record LedgerChartAccount(string Name, string Account, LedgerAccountType Type, LedgerTax? Tax, string Source)
 {
     /// <summary>No tax adviser has confirmed it yet (package S-04).</summary>
     public bool ToCheck { get; init; } = true;
@@ -46,6 +62,17 @@ public static class DatevCharts
     {
         DatevChart.Skr03 => Skr03,
         DatevChart.Skr04 => Skr04,
+        _ => [],
+    };
+
+    /// <summary>
+    /// The accounts of <paramref name="chart"/> only the journal needs: the taxes per case and rate (a case without a rate takes every rate without an account of its own), equity, wages, bank charges.
+    /// None for <see cref="DatevChart.None"/>.
+    /// </summary>
+    public static IReadOnlyList<LedgerChartAccount> LedgerOf(DatevChart chart) => chart switch
+    {
+        DatevChart.Skr03 => Ledger03,
+        DatevChart.Skr04 => Ledger04,
         _ => [],
     };
 
@@ -89,11 +116,52 @@ public static class DatevCharts
         },
         []);
 
+    /// <summary>Read on 28 December 2026.</summary>
+    private static IReadOnlyList<LedgerChartAccount> Ledger03 { get; } = BuildLedger(
+        List03,
+        new Dictionary<string, string>
+        {
+            ["vat19"] = "1776", ["vat7"] = "1771", ["vatEu19"] = "1774", ["vatEu"] = "1772", ["vatReverse19"] = "1787", ["vatReverse"] = "1785", ["vatOss"] = "1767",
+            ["input19"] = "1576", ["input7"] = "1571", ["inputEu19"] = "1574", ["inputEu"] = "1572", ["inputReverse19"] = "1577", ["inputReverse"] = "1578",
+            ["vatPaid"] = "1780", ["capital"] = "0800", ["profit"] = "0860", ["drawings"] = "1800", ["deposits"] = "1890", ["opening"] = "9000",
+            ["wages"] = "4100", ["depreciation"] = "4830", ["bankFees"] = "4970",
+        });
+
+    /// <summary>Read on 28 December 2026.</summary>
+    private static IReadOnlyList<LedgerChartAccount> Ledger04 { get; } = BuildLedger(
+        List04,
+        new Dictionary<string, string>
+        {
+            ["vat19"] = "3806", ["vat7"] = "3801", ["vatEu19"] = "3804", ["vatEu"] = "3802", ["vatReverse19"] = "3837", ["vatReverse"] = "3835", ["vatOss"] = "3817",
+            ["input19"] = "1406", ["input7"] = "1401", ["inputEu19"] = "1404", ["inputEu"] = "1402", ["inputReverse19"] = "1407", ["inputReverse"] = "1408",
+            ["vatPaid"] = "3820", ["capital"] = "2900", ["profit"] = "2970", ["drawings"] = "2100", ["deposits"] = "2180", ["opening"] = "9000",
+            ["wages"] = "6000", ["depreciation"] = "6220", ["bankFees"] = "6855",
+        });
+
+    private static IReadOnlyList<LedgerChartAccount> BuildLedger(string list, Dictionary<string, string> numbers)
+    {
+        LedgerChartAccount Of(string name, LedgerAccountType type, LedgerTax? tax = null) => new(name, numbers[name], type, tax, list);
+        LedgerChartAccount Owed(string name, string taxCase, decimal? percent = null) => Of(name, LedgerAccountType.Liability, new LedgerTax(LedgerTaxRole.SaleTax, taxCase, percent));
+        LedgerChartAccount TakenOff(string name, string taxCase, decimal? percent = null) => Of(name, LedgerAccountType.Asset, new LedgerTax(LedgerTaxRole.PurchaseTax, taxCase, percent));
+        return
+        [
+            Owed("vat19", TaxCaseKeys.Taxable, 19m), Owed("vat7", TaxCaseKeys.Taxable, 7m), Owed("vatOss", TaxCaseKeys.Oss),
+            Owed("vatEu19", TaxCaseKeys.InputIntraEu, 19m), Owed("vatEu", TaxCaseKeys.InputIntraEu),
+            Owed("vatReverse19", TaxCaseKeys.InputReverseCharge, 19m), Owed("vatReverse", TaxCaseKeys.InputReverseCharge),
+            TakenOff("input19", TaxCaseKeys.Input, 19m), TakenOff("input7", TaxCaseKeys.Input, 7m),
+            TakenOff("inputEu19", TaxCaseKeys.InputIntraEu, 19m), TakenOff("inputEu", TaxCaseKeys.InputIntraEu),
+            TakenOff("inputReverse19", TaxCaseKeys.InputReverseCharge, 19m), TakenOff("inputReverse", TaxCaseKeys.InputReverseCharge),
+            Of("vatPaid", LedgerAccountType.Liability), Of("capital", LedgerAccountType.Equity), Of("profit", LedgerAccountType.Equity),
+            Of("drawings", LedgerAccountType.Equity), Of("deposits", LedgerAccountType.Equity), Of("opening", LedgerAccountType.Equity),
+            Of("wages", LedgerAccountType.Expense), Of("depreciation", LedgerAccountType.Expense), Of("bankFees", LedgerAccountType.Expense),
+        ];
+    }
+
     private static IReadOnlyList<DatevChartAccount> Build(string list, Dictionary<string, string> numbers, string[] ofGeneration2)
     {
         var accounts = new List<DatevChartAccount>();
         void Add(string name, DatevSlot slot, bool automatic = false) => accounts.Add(new DatevChartAccount(
-            slot, numbers[name], automatic, ofGeneration2.Contains(name, StringComparer.Ordinal) ? Generation2 : name is "small" or "grantedSmall" ? SmallBusiness2026 : list));
+            slot, numbers[name], automatic, ofGeneration2.Contains(name, StringComparer.Ordinal) ? Generation2 : name is "small" or "grantedSmall" ? SmallBusiness2026 : list) { Name = name });
 
         Add("taxable19", new DatevSlot(DatevPurpose.Revenue, TaxCaseKeys.Taxable, 19m), true);
         Add("taxable7", new DatevSlot(DatevPurpose.Revenue, TaxCaseKeys.Taxable, 7m), true);
@@ -136,8 +204,8 @@ public static class DatevCharts
         Add("bank", new DatevSlot(DatevPurpose.Money, PaymentMethod: "transfer"));
         Add("bank", new DatevSlot(DatevPurpose.Money, PaymentMethod: "direct-debit"));
 
-        accounts.Add(new DatevChartAccount(new DatevSlot(DatevPurpose.DebtorCollective), "10000", false, Generation2));
-        accounts.Add(new DatevChartAccount(new DatevSlot(DatevPurpose.CreditorCollective), "70000", false, Ranges));
+        accounts.Add(new DatevChartAccount(new DatevSlot(DatevPurpose.DebtorCollective), "10000", false, Generation2) { Name = "debtors" });
+        accounts.Add(new DatevChartAccount(new DatevSlot(DatevPurpose.CreditorCollective), "70000", false, Ranges) { Name = "creditors" });
         return accounts;
     }
 }

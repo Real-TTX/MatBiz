@@ -295,6 +295,7 @@
   "purchasing.Event.InvoiceCancelled": "Eine Eingangsrechnung wurde storniert.",
   "purchasing.Event.InvoicePaid": "Eine Eingangsrechnung ist bezahlt.",
   "purchasing.Event.PaymentReversed": "Eine Zahlung an einen Lieferanten wurde aufgehoben.",
+  "purchasing.Event.PaymentRecorded": "Eine Zahlung an einen Lieferanten wurde gebucht.",
   "purchasing.Setting.Group.Invoices": "Eingangsrechnungen",
   "purchasing.Setting.Group.InvoiceMesh": "InvoiceMesh",
   "purchasing.Setting.PriceTolerance": "Erlaubte Preisabweichung in Prozent",

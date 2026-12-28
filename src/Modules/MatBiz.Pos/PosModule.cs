@@ -148,6 +148,7 @@ public sealed class PosModule : BizModule
         .Event<PosShiftEvent>(PosEvents.ShiftClosed, 1, "pos.Event.ShiftClosed", PosRights.Read)
         .DocumentType<PosReceiptHandler>(Receipt)
         .PrintCustomizer<PosReceiptPrint>()
+        .Provides<IShiftReader, ShiftReader>()
         .Job<PosStockJob>(PosStockJob.Every)
         .RecordType(PosNames.Receipt, "pos.Receipt", SalesIcon, SalePage + "?id={id}", PosRights.Read)
         .RecordSource<SaleSource>()

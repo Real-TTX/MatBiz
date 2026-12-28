@@ -35,6 +35,53 @@ internal sealed class DatevAccounts(TaxScope scope, DatevSettingsService setting
         return book.Plan.Plain(role == DatevRole.Debtor ? DatevPurpose.DebtorCollective : DatevPurpose.CreditorCollective);
     }
 
+    public async Task<DatevAccountSet?> SetAsync(CancellationToken ct = default)
+    {
+        // whoever asks for all of it books with it: what changed since the last call counts
+        _book = null;
+        var book = await BookAsync(ct);
+        return new DatevAccountSet(book.Setting.Chart, book.Setting.AccountLength, book.Setting.FiscalYearStartMonth, book.Plan, book.InputTax, await settings.NamerAsync(ct));
+    }
+
+    public async Task<bool> TakeTemplateAsync(DatevChart chart, CancellationToken ct = default)
+    {
+        _book = null;
+        var book = await BookAsync(ct);
+        if (book.Setting.Chart == DatevChart.None && !book.Accounts.Any() && chart != DatevChart.None)
+        {
+            await settings.ApplyTemplateAsync(chart, book.Rows.Sum(r => r.Revision), ct);
+            _book = null;
+            return true;
+        }
+
+        return book.Setting.Chart == chart;
+    }
+
+    public async Task<string?> AssignPartyAsync(Guid? contactAppId, DatevRole role, CancellationToken ct = default)
+    {
+        if (await PartyAsync(contactAppId, role, ct) is var known && (known is not null || contactAppId is null || (await BookAsync(ct)).Setting.PartyMode != DatevPartyMode.Individual))
+        {
+            return known;
+        }
+
+        // held as an export holds it: two of them never give the same number, and the settings are those of now
+        await using var transaction = await scope.Db.Database.BeginTransactionAsync(ct);
+        await settings.HoldAsync(ct);
+        _book = null;
+        var parties = new PartyBook(scope, await BookAsync(ct), keep: true);
+        await parties.LoadAsync(ct);
+        var account = parties.Of(contactAppId, role, null);
+        if (parties.IsFull || account.Length == 0)
+        {
+            scope.Db.ChangeTracker.Clear();
+            return null;
+        }
+
+        await scope.Db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return account;
+    }
+
     private async Task<DatevBook> BookAsync(CancellationToken ct)
     {
         var company = scope.RequireCompany();

@@ -17,4 +17,10 @@ public sealed class NullDatevAccounts : IDatevAccounts
     public Task<string?> MoneyAsync(string? paymentMethod, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
     public Task<string?> PartyAsync(Guid? contactAppId, DatevRole role, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    public Task<DatevAccountSet?> SetAsync(CancellationToken ct = default) => Task.FromResult<DatevAccountSet?>(null);
+
+    public Task<bool> TakeTemplateAsync(DatevChart chart, CancellationToken ct = default) => Task.FromResult(false);
+
+    public Task<string?> AssignPartyAsync(Guid? contactAppId, DatevRole role, CancellationToken ct = default) => Task.FromResult<string?>(null);
 }

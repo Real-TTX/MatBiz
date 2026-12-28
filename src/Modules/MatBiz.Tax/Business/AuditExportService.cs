@@ -113,7 +113,7 @@ public sealed class AuditExportService
     /// What an auditor needs beside the rights of a viewer. Not the audit log of the company (<see cref="KernelRights.AuditRead"/>): it shows every kind of record, staff with their times too. The history of a document,
     /// a contact and an item stands on its page and needs only the right to read it; the export has <c>history.csv</c>.
     /// </summary>
-    private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read];
+    private static readonly string[] AlsoForAuditors = [TaxModule.Audit, Contracts.Bank.BankRights.Read, Contracts.Accounting.AccountingRights.Read];
 
     /// <summary>
     /// The modules whose books an auditor reads. A list of what is in, never of what is out: a module that comes later may say who worked when (projects, service orders) or keep files of any
@@ -130,7 +130,7 @@ public sealed class AuditExportService
         _scope.Actor.Has(KernelRights.RolesManage) && (await _scope.Services.GetRequiredService<RoleService>().ListAsync(ct)).All(r => r.Key != AuditorRole);
 
     /// <summary>
-    /// Makes the role for an auditor: it reads what viewers read in the modules of the books, and the movements of the bank, and exports for the audit. It changes nothing, and everything else stays closed. The one that is there is the answer to a second call.
+    /// Makes the role for an auditor: it reads what viewers read in the modules of the books, the movements of the bank and the journal, and exports for the audit. It changes nothing, and everything else stays closed. The one that is there is the answer to a second call.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>: who may not manage roles.</exception>
     public async Task<RoleDto> MakeRoleAsync(CancellationToken ct = default)

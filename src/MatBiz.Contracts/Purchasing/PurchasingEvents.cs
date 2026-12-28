@@ -48,6 +48,50 @@ public static class PurchasingEvents
     /// and publishes two.
     /// </summary>
     public const string PaymentReversed = "purchasing.payment.reversed";
+
+    /// <summary>
+    /// Something was booked at a supplier invoice or credit note (<see cref="SupplierPaymentBookedEvent"/>): a payment, money that came back, or an offset, which is two bookings and publishes two. What
+    /// takes one back is <see cref="PaymentReversed"/>.
+    /// </summary>
+    public const string PaymentRecorded = "purchasing.payment.recorded";
+}
+
+/// <summary>What <see cref="PurchasingEvents.PaymentRecorded"/> says: the booking.</summary>
+public sealed record SupplierPaymentBookedEvent
+{
+    public required Guid Id { get; init; }
+
+    public SupplierPaymentKind Kind { get; init; }
+
+    /// <summary>The invoice or the credit note.</summary>
+    public required Guid InvoiceId { get; init; }
+
+    /// <summary><see cref="PurchasingDocuments.Invoice"/> or <see cref="PurchasingDocuments.CreditNote"/>.</summary>
+    public required string TypeId { get; init; }
+
+    /// <summary>Our number of it.</summary>
+    public string? InvoiceNumber { get; init; }
+
+    /// <summary>The number of the supplier.</summary>
+    public string? ExternalNumber { get; init; }
+
+    public Guid? SupplierId { get; init; }
+
+    public string? SupplierName { get; init; }
+
+    /// <summary>The day it is booked on.</summary>
+    public DateOnly Date { get; init; }
+
+    /// <summary>The money: below zero when it came back from the supplier.</summary>
+    public decimal Amount { get; init; }
+
+    /// <summary>The cash discount that was taken.</summary>
+    public decimal CashDiscount { get; init; }
+
+    /// <summary>What was offset with another document.</summary>
+    public decimal Offset { get; init; }
+
+    public required string Currency { get; init; }
 }
 
 /// <summary>What <see cref="PurchasingEvents.PaymentReversed"/> says: the booking that takes another one back, with the other signs.</summary>

@@ -451,6 +451,14 @@ public sealed class PayablesService
                 await db.SaveChangesAsync(token);
                 foreach (var one in books)
                 {
+                    foreach (var payment in one.Added.Where(p => p.Reverses is null && p.Kind != SupplierPaymentKind.Cancellation))
+                    {
+                        one.Follow.Publish(PurchasingEvents.PaymentRecorded, ToEvent(payment));
+                    }
+                }
+
+                foreach (var one in books)
+                {
                     await MoveAsync(one, db, token);
                 }
             },
@@ -635,6 +643,23 @@ public sealed class PayablesService
     /// <summary>The bookings of a period, whatever the one who acts may read.</summary>
     internal async Task<IReadOnlyList<SupplierPaymentDto>> PaymentsOfAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         await ToDtosAsync(await Payments().Where(p => p.PaymentDate >= from && p.PaymentDate <= to).OrderBy(p => p.Id).ToListAsync(ct), ct);
+
+    private static SupplierPaymentBookedEvent ToEvent(InvoicePayment payment) => new()
+    {
+        Id = payment.AppId,
+        Kind = payment.Kind,
+        InvoiceId = payment.SupplierInvoice.DocumentAppId,
+        TypeId = payment.SupplierInvoice.TypeId,
+        InvoiceNumber = payment.SupplierInvoice.Number,
+        ExternalNumber = payment.SupplierInvoice.ExternalNumber,
+        SupplierId = payment.SupplierInvoice.SupplierId,
+        SupplierName = payment.SupplierInvoice.SupplierName,
+        Date = payment.PaymentDate,
+        Amount = payment.Amount,
+        CashDiscount = payment.CashDiscount,
+        Offset = payment.Offset,
+        Currency = payment.Currency,
+    };
 
     private static SupplierPaymentEvent ToEvent(InvoicePayment reversal, Guid reverses) => new()
     {
