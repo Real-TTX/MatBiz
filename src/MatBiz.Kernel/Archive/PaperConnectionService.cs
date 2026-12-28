@@ -124,6 +124,7 @@ public sealed class PaperConnectionService
             throw new BizException("invalid", error.TextKey, [.. error.Args]) { Field = field };
         }
 
+        var isOtherType = (rows.GetValueOrDefault(PaperSettings.Type)?.Value ?? PaperSettings.DefaultOf(PaperSettings.Type)) != values[PaperSettings.Type];
         var changed = false;
         foreach (var (name, value) in values.Where(v => v.Key != PaperSettings.Key))
         {
@@ -137,9 +138,9 @@ public sealed class PaperConnectionService
         }
 
         await StoreAsync(companyId, rows, changed, anew, ct);
-        if (anew)
+        if (anew || isOtherType)
         {
-            await WakeAsync(ct);
+            await WakeAsync(onlyRefused: !anew, ct);
         }
     }
 
@@ -353,13 +354,18 @@ public sealed class PaperConnectionService
         await _audit.WriteAsync(SettingsService.ChangedAction, summary: $"{KernelManifest.ModuleId} ({SettingsService.LevelName(SettingScope.Company)}): {string.Join(", ", PaperSettings.Entered.Select(d => d.Key))}", ct: ct);
     }
 
-    /// <summary>With a new address or key what waits or gave up for the old one is tried at once. A file on its way keeps its lease, so nobody sends it twice.</summary>
-    private async Task WakeAsync(CancellationToken ct)
+    /// <summary>
+    /// With a new address or key what waits or gave up for the old one is tried at once, also what the old key was not allowed to do; with another document type
+    /// (<paramref name="onlyRefused"/>) only the latter, for a type MatPaper does not have is refused the same way. A file on its way keeps its lease, so nobody sends it twice.
+    /// </summary>
+    private async Task WakeAsync(bool onlyRefused, CancellationToken ct)
     {
         var now = _host.Clock.GetUtcNow().UtcDateTime;
-        var passing = Enum.GetValues<PaperProblem>().Where(p => new PaperException(p).MayPass).Select(KeyOf).ToList();
+        var cured = onlyRefused
+            ? [KeyOf(PaperProblem.NotAllowed)]
+            : Enum.GetValues<PaperProblem>().Where(p => p == PaperProblem.NotAllowed || new PaperException(p).MayPass).Select(KeyOf).ToList();
         await _db.Set<ArchiveJob>()
-            .Where(j => j.Status == ArchiveJobStatus.Pending || (j.Status == ArchiveJobStatus.Failed && passing.Contains(j.Error!)))
+            .Where(j => (!onlyRefused && j.Status == ArchiveJobStatus.Pending) || (j.Status == ArchiveJobStatus.Failed && cured.Contains(j.Error!)))
             .ExecuteUpdateAsync(
                 set => set.SetProperty(j => j.Status, ArchiveJobStatus.Pending).SetProperty(j => j.Attempts, 0).SetProperty(j => j.NextAttempt, now)
                     .SetProperty(j => j.UpdateDate, now).SetProperty(j => j.Revision, j => j.Revision + 1),

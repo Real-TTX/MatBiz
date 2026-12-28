@@ -80,9 +80,14 @@ public sealed class ReceiptsModel(IBizHost host, PaperReceiptService receipts, P
     public Task<IActionResult> OnPostPullAsync(CancellationToken ct) => ActAsync(async () =>
     {
         var result = await receipts.PullAsync(ct);
-        if (result.Complete)
+        if (result.Added > 0)
         {
-            Flash(result.Added == 0 ? Text.T("archive.Pull.None") : result.Added == 1 ? Text.T("archive.Pull.One") : Text.T("archive.Pull.Some", result.Added));
+            Flash(result.Added == 1 ? Text.T("archive.Pull.One") : Text.T("archive.Pull.Some", result.Added));
+        }
+        else if (result is { Complete: true, Problems.Count: 0 })
+        {
+            // with a problem the page says which, and "nothing new" would be wrong
+            Flash(Text.T("archive.Pull.None"));
         }
 
         return null;
@@ -95,8 +100,17 @@ public sealed class ReceiptsModel(IBizHost host, PaperReceiptService receipts, P
         return null;
     });
 
-    /// <summary>"Als Eingangsrechnung erfassen": to the draft.</summary>
-    public Task<IActionResult> OnPostTakeAsync(Guid receipt, CancellationToken ct) => ActAsync(async () => (await receipts.TakeAsync(receipt, ct)).TakenHref);
+    /// <summary>"Als Eingangsrechnung erfassen": to the draft; whoever may not open it stays here and hears that it worked.</summary>
+    public Task<IActionResult> OnPostTakeAsync(Guid receipt, CancellationToken ct) => ActAsync(async () =>
+    {
+        var taken = await receipts.TakeAsync(receipt, ct);
+        if (taken.TakenHref is null)
+        {
+            Flash(Text.T("archive.Receipt.Captured"));
+        }
+
+        return taken.TakenHref;
+    });
 
     /// <summary>The look of a state.</summary>
     public static string Pill(PaperReceiptStatus status) => status switch

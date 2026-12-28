@@ -57,7 +57,8 @@ internal static class ArchiveServices
             .Event<ArchiveFiledEvent>(ArchiveEvents.Filed, ArchiveEvents.Version, "archive.Event.Filed", KernelRights.ArchiveRead)
             .Event<ArchiveReceiptEvent>(ArchiveEvents.ReceiptReceived, ArchiveEvents.Version, "archive.Event.ReceiptReceived", KernelRights.ArchiveRead)
             .On<ArchiveOnIssued>(InvoicingEvents.InvoiceIssued)
-            .On<ArchiveOnIssued>(InvoicingEvents.CreditNoteIssued));
+            .On<ArchiveOnIssued>(InvoicingEvents.CreditNoteIssued)
+            .On<ReceiptOnDeleted>(DocumentEvents.Deleted));
 
         services.AddHttpClient(PaperClient.HttpClientName, client =>
             {
@@ -87,9 +88,10 @@ internal static class ArchiveServices
         services.TryAddScoped(sp => new PaperReceiptService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<PaperConnectionService>(), sp.GetRequiredService<IPaperArchive>(),
             sp.GetRequiredService<FileService>(), sp.GetRequiredService<Files.FileOptions>(), sp.GetRequiredService<IReceiptTaker>(), sp.GetRequiredService<IRecordLinks>(),
-            sp.GetRequiredService<PaperPulls>(), sp.GetRequiredService<ILogger<PaperReceiptService>>()));
+            sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<PaperPulls>(), sp.GetRequiredService<ILogger<PaperReceiptService>>()));
         services.TryAddScoped<ArchiveStatusReader>();
         services.TryAddScoped(sp => new ArchiveOnIssued(sp.GetRequiredService<ArchiveService>()));
+        services.TryAddScoped(sp => new ReceiptOnDeleted(sp.GetRequiredService<PaperReceiptService>()));
 
         services.AddSingleton(new ListSource(ArchiveService.ListId, ArchiveService.ListPage, (sp, ct) => DescribeAsync(sp, s => s.GetRequiredService<ArchiveService>().ListDefinition(), ct)));
         services.AddSingleton(new ListSource(PaperReceiptService.ListId, PaperReceiptService.ListPage, (sp, ct) => DescribeAsync(sp, s => s.GetRequiredService<PaperReceiptService>().ListDefinition(), ct)));
@@ -113,6 +115,16 @@ internal sealed class ArchiveOnIssued(ArchiveService archive) : IEventHandler
     {
         ArgumentNullException.ThrowIfNull(envelope);
         return archive.OnIssuedAsync(envelope.DataAs<InvoiceEvent>().AppId, ct);
+    }
+}
+
+/// <summary>A draft was deleted: the receipt it was made of waits for a decision again.</summary>
+internal sealed class ReceiptOnDeleted(PaperReceiptService receipts) : IEventHandler
+{
+    public Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        return receipts.OnDeletedAsync(envelope.DataAs<DocumentDeletedEvent>().AppId, ct);
     }
 }
 

@@ -26,15 +26,15 @@
                 {
                     <a href="@taken">@L["archive.Receipt.Draft"]</a>
                 }
+                @if (Model.CanManage && Model.CanTake && (IsOpen(item) || (item.Status == PaperReceiptStatus.Gone && item.TakenRecord is null)))
+                {
+                    <form method="post" asp-page-handler="Take">
+                        <input type="hidden" name="receipt" value="@item.Id" />
+                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Take"]</button>
+                    </form>
+                }
                 @if (Model.CanManage && item.Status != PaperReceiptStatus.Gone)
                 {
-                    @if (Model.CanTake && item.TakenRecord is null && IsOpen(item))
-                    {
-                        <form method="post" asp-page-handler="Take">
-                            <input type="hidden" name="receipt" value="@item.Id" />
-                            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Take"]</button>
-                        </form>
-                    }
                     <form method="post" asp-page-handler="Status" class="mat-d-flex mat-flex-wrap mat-gap-2">
                         <input type="hidden" name="receipt" value="@item.Id" />
                         <input type="hidden" name="revision" value="@item.Revision" />
@@ -46,7 +46,7 @@
                                 <button type="submit" name="status" value="Postponed" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Postpone"]</button>
                             }
                         }
-                        else if (item.Status == PaperReceiptStatus.Done)
+                        else
                         {
                             <button type="submit" name="status" value="New" class="mat-btn mat-btn--secondary mat-btn--sm">@L["archive.Receipt.Reopen"]</button>
                         }
@@ -89,7 +89,7 @@
     }
     <partial name="_MatPager" model="list.Pager" />
 </div>
-@if (Model.Last is { } run)
+@if (Model.Last is { Complete: true } run)
 {
     <p class="mat-hint" id="receipts-last">@L["archive.Pull.Last", UiDates.Stamp(run.At.UtcDateTime)]</p>
 }

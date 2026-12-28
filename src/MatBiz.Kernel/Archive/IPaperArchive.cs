@@ -37,6 +37,9 @@ public enum PaperProblem
 
     /// <summary>The list changed while it was read.</summary>
     Moved = 10,
+
+    /// <summary>MatPaper says the document is an XRechnung with its XML, and has no XML to give (404 with the field <c>xml</c>): the file is lost there or its storage is away.</summary>
+    XmlMissing = 11,
 }
 
 /// <summary>A question to MatPaper that got no usable answer. <see cref="Exception.Message"/> has no words of the other side; they are in <see cref="Words"/>, cleaned.</summary>
@@ -114,6 +117,9 @@ public sealed record PaperDocument(long Id, string Title, DateTime Modified)
 
     /// <summary>Whether the XML of an XRechnung lies beside the file: it is the invoice.</summary>
     public bool HasXml { get; init; }
+
+    /// <summary>Whether MatPaper knows nothing of it yet and is about to read it: a file it found itself that somebody confirmed a moment ago.</summary>
+    public bool IsUnread { get; init; }
 
     public ReceiptFactsDto Facts { get; init; } = new();
 }

@@ -19,7 +19,7 @@ public enum PaperReceiptStatus
     /// <summary>Somebody put it off.</summary>
     Postponed = 3,
 
-    /// <summary>What it says changed in MatPaper after somebody had dealt with it.</summary>
+    /// <summary>What it says changed in MatPaper after somebody had dealt with it, or another document has its number there now.</summary>
     Changed = 4,
 
     /// <summary>It is not marked for MatBiz in MatPaper any more; its file stays here.</summary>
@@ -103,7 +103,10 @@ public sealed record PaperReceiptStatusInput(PaperReceiptStatus Status);
 /// <param name="Gone">How many are not marked over there any more.</param>
 public sealed record PullResultDto(DateTimeOffset At, int Found, int Added, int Changed, int Gone)
 {
-    /// <summary>Whether the list was read; false changed nothing.</summary>
+    /// <summary>
+    /// Whether the run came to its end. False: the list could not be read, or the run stopped early because MatPaper does not answer or takes too long. Then nothing was marked
+    /// as gone, and the next run goes on.
+    /// </summary>
     public bool Complete { get; init; } = true;
 
     /// <summary>What went wrong, in the language of the one who fetched: the list, or single documents.</summary>

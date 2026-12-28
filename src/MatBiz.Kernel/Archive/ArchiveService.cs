@@ -240,7 +240,10 @@ public sealed class ArchiveService
 
     // ------------------------------------------------------------------------------------------------------------- sending
 
-    /// <summary>Sends up to <paramref name="most"/> due files of the company, the oldest first; returns how many it tried. Nothing while the company does not file.</summary>
+    /// <summary>
+    /// Sends up to <paramref name="most"/> due files of the company, the oldest first, until MatPaper is no use (<see cref="PaperPatience"/>); returns how many it tried.
+    /// Nothing while the company does not file. What was not tried is not taken either and loses no attempt; what failed goes behind the others.
+    /// </summary>
     internal async Task<int> RunDueAsync(int most, CancellationToken ct = default)
     {
         if (await _connection.BindingAsync(ct) is not { IsFiling: true })
@@ -253,15 +256,21 @@ public sealed class ArchiveService
             .Where(j => j.Status == ArchiveJobStatus.Pending && j.NextAttempt <= now && (j.LeaseUntil == null || j.LeaseUntil <= now))
             .OrderBy(j => j.NextAttempt).ThenBy(j => j.Id).Select(j => j.Id).Take(most).ToListAsync(ct);
         var tried = 0;
+        var patience = new PaperPatience(_host.Clock);
         foreach (var id in due)
         {
+            if (patience.IsOver)
+            {
+                break;
+            }
+
             if (await ClaimAsync(id, ct) is not { } job)
             {
                 continue;
             }
 
             tried++;
-            await DeliverAsync(job, ct);
+            await DeliverAsync(job, patience, ct);
             _db.ChangeTracker.Clear();
         }
 
@@ -282,7 +291,7 @@ public sealed class ArchiveService
         return taken == 1 ? await _db.Set<ArchiveJob>().FirstAsync(j => j.Id == id, ct) : null;
     }
 
-    private async Task DeliverAsync(ArchiveJob job, CancellationToken ct)
+    private async Task DeliverAsync(ArchiveJob job, PaperPatience patience, CancellationToken ct)
     {
         try
         {
@@ -302,8 +311,7 @@ public sealed class ArchiveService
                 return;
             }
 
-            (job.Server, job.ContentHash) = (binding.Target.Address, hash);
-            await SaveAsync(job, ct);
+            await NoteAsync(job, binding.Target.Address, hash, ct);
             var answer = await _paper.UploadAsync(binding.Target, new PaperUpload(file.FileName, file.ContentType, file.Content, await TitleAsync(document, ct))
             {
                 Correspondent = document.ContactName,
@@ -312,19 +320,22 @@ public sealed class ArchiveService
                 StorageLocation = binding.StorageLocation,
                 Common = binding.Common,
             }, ct);
+            patience.Answered();
             await SettleAsync(job, answer, ct);
         }
         catch (PaperException ex) when (ex.MayPass)
         {
+            patience.Failed(ex.Problem);
             await PostponeAsync(job, PaperConnectionService.KeyOf(ex.Problem), ex.Words, ct);
         }
         catch (PaperException ex)
         {
+            patience.Failed(ex.Problem);
             await GiveUpAsync(job, PaperConnectionService.KeyOf(ex.Problem), ex.Words, ct);
         }
         catch (BizConflictException)
         {
-            // the job was changed meanwhile ("Erneut versuchen"): the next attempt finds the file over there
+            // the row is gone, or it changed twice in a moment: its time runs out, and the next attempt finds the file over there
             _logger.LogInformation("The job {Job} changed while its file was on its way.", job.AppId);
         }
         catch (BizException ex) when (ex.Code == "module_off")
@@ -340,7 +351,13 @@ public sealed class ArchiveService
         {
             // one file must not hold up the others
             _logger.LogError(ex, "Filing the document {Document} failed.", job.DocumentId);
-            await PostponeAsync(job, "archive.Problem.Unexpected", null, ct);
+
+            // the row in memory may say "filed" although that was never stored, with its event beside it: only what is stored counts
+            _db.ChangeTracker.Clear();
+            if (await _db.Set<ArchiveJob>().FirstOrDefaultAsync(j => j.Id == job.Id, ct) is { Status: ArchiveJobStatus.Pending } stored)
+            {
+                await PostponeAsync(stored, "archive.Problem.Unexpected", null, ct);
+            }
         }
     }
 
@@ -380,10 +397,25 @@ public sealed class ArchiveService
     /// <summary>Nothing was asked, so nothing was tried: the job waits until its module or the connection is back.</summary>
     private Task RestAsync(ArchiveJob job, string? error, CancellationToken ct)
     {
-        (job.NextAttempt, job.LeaseUntil, job.Attempts, job.Error, job.ErrorDetail) = (Now + Rest, null, job.Attempts - 1, error, null);
+        (job.NextAttempt, job.LeaseUntil, job.Attempts, job.Error, job.ErrorDetail) = (Now + Rest, null, Math.Max(0, job.Attempts - 1), error, null);
         return SaveAsync(job, ct);
     }
 
+    /// <summary>
+    /// Notes where the file goes and its hash before it is sent, in one command that touches nothing else, and reads the row anew: a wake-up since the job was taken
+    /// ("Erneut versuchen", a new connection) has given it its attempts back.
+    /// </summary>
+    private async Task NoteAsync(ArchiveJob job, string server, string hash, CancellationToken ct)
+    {
+        await _db.Set<ArchiveJob>().Where(j => j.Id == job.Id).ExecuteUpdateAsync(
+            set => set.SetProperty(j => j.Server, server).SetProperty(j => j.ContentHash, hash).SetProperty(j => j.Revision, j => j.Revision + 1), ct);
+        await _db.Entry(job).ReloadAsync(ct);
+    }
+
+    /// <summary>
+    /// Stores what came out. When somebody woke the job while its file was on its way ("Erneut versuchen", a new connection), a file that was filed counts all the same, else
+    /// it would be sent once more for nothing; a failure says nothing any more: the job is only given back, to be tried at once.
+    /// </summary>
     private async Task SaveAsync(ArchiveJob job, CancellationToken ct)
     {
         try
@@ -392,8 +424,17 @@ public sealed class ArchiveService
         }
         catch (BizConflictException)
         {
-            // somebody pressed "Erneut versuchen" while the file was on its way: what came out counts all the same, else it would be sent once more for nothing
             var entry = _db.Entry(job);
+            if (job.Status != ArchiveJobStatus.Done)
+            {
+                var lease = entry.Property(j => j.LeaseUntil).OriginalValue;
+                var now = Now;
+                entry.State = EntityState.Detached;
+                await _db.Set<ArchiveJob>().Where(j => j.Id == job.Id && j.LeaseUntil == lease).ExecuteUpdateAsync(
+                    set => set.SetProperty(j => j.LeaseUntil, (DateTime?)null).SetProperty(j => j.UpdateDate, now).SetProperty(j => j.Revision, j => j.Revision + 1), ct);
+                return;
+            }
+
             var stored = await entry.GetDatabaseValuesAsync(ct);
             if (stored is null)
             {

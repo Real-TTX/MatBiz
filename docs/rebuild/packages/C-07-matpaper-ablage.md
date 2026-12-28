@@ -146,17 +146,27 @@ Schema `kernel`, beide Entitäten `internal`, Spalten nach ARCHITECTURE 5.1.
 **Verbindung.** Je Firma, Recht `kernel.connections.manage`; die Karte zeigt die Firma, in der der Administrator gerade arbeitet, und dieselbe Seite steht für alle mit dem Recht
 unter den Einstellungen der Firma. Adresse und Schlüssel werden aus einem Lesevorgang genommen, ein Schlüssel trifft also nie eine andere Adresse. Eine andere Adresse verlangt den
 Schlüssel neu; einer Umleitung folgt der Client nicht. „Prüfen" merkt sich Person, Schlüsselname, Schreibrecht, Dokumentarten und Speicherorte; eine neue Adresse oder ein neuer
-Schlüssel vergisst das und versucht wartende und an der Verbindung gescheiterte Aufträge gleich. `AddConnectionCheck(id, perCompany: true)` hält das Ergebnis einer Prüfung je Firma.
+Schlüssel vergisst das und versucht wartende und an der Verbindung gescheiterte Aufträge gleich, auch was der alte Schlüssel nicht durfte; eine andere Dokumentart nur Letzteres. `AddConnectionCheck(id, perCompany: true)` hält das Ergebnis einer Prüfung je Firma.
 `FormCompanyGuard.WithCompany` nimmt die Seiten von MatPaper von der Regel aus, dass Verbindungen zu keiner Firma gehören.
 
 **Einmal ablegen.** Ein Auftrag je Beleg und Datei (eindeutig in der Datenbank). Ein Arbeiter nimmt ihn in einem Befehl für zehn Minuten an sich (`LeaseUntil`), ein Upload dauert
 höchstens drei. Ging die Antwort verloren oder starb der Prozess, schickt der nächste Versuch dieselben Bytes; MatPaper erkennt sie am Hash und nennt die Nummer (`duplicate`).
 Modul aus, Verbindung getrennt, Ablegen aus: Der Auftrag wartet, ohne dass ein Versuch zählt. Was vorübergehen kann, wird zehnmal mit wachsender Pause versucht; was MatPaper mit
-eigenen Worten ablehnt, endet gleich mit diesen Worten. Vor dem Senden wird der Hash der abgelegten Datei nachgerechnet.
+eigenen Worten ablehnt, endet gleich mit diesen Worten. Vor dem Senden wird der Hash der abgelegten Datei nachgerechnet. Weckt jemand einen Auftrag, während seine Datei
+unterwegs ist, zählt ein Erfolg, ein Fehler nicht mehr.
+
+**Eine MatPaper, die hängt.** Firmen laufen nebeneinander (höchstens vier). Je Firma und Durchgang gibt es fünf Minuten für die Dateien, geprüft zwischen zwei Dateien
+(`PaperPatience`). Schluss ist sofort bei abgelehntem Schlüssel, Zertifikat und zu vielen Anfragen, sonst nach drei Fehlern hintereinander. Der nächste Durchgang macht weiter:
+Beim Ablegen rückt nach hinten, was scheiterte, beim Holen kommen die Dokumente des letzten Fehlschlags zuletzt (nur im Speicher). Ein Lauf, der früher aufhört, markiert nichts
+als „nicht mehr da" und wird automatisch nach höchstens einer Stunde wiederholt. Für eine ausgeschaltete Firma geht hinaus, was wartet; geholt wird nichts.
 
 **Belege holen.** Erst die ganze Liste, dann die Dateien; passt die Liste nicht zusammen, wird sie noch einmal gelesen, danach ändert der Lauf nichts. Was MatBiz selbst abgelegt hat,
-trägt dasselbe Schlagwort und kommt nie als Beleg zurück (Nummer oder Hash). Von einer XRechnung kommt das XML, denn die Datei in MatPaper ist nur ein Bild davon. „Geändert" wird
-ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert haben; nur ein neuer Titel wird still übernommen. „Nicht mehr da" merkt sich den Zustand davor.
+trägt dasselbe Schlagwort und kommt nie als Beleg zurück: Nummer (wenn der Hash passt oder einer fehlt) oder Hash, auch von anderen Firmen dieser MatBiz an derselben Adresse
+(`OwnAsync` liest dafür nur Nummern und Hashes). Von einer XRechnung kommt das XML, denn die Datei in MatPaper ist nur ein Bild davon; fehlt es dort, sagt der Lauf das und
+versucht es weiter, das Bild kommt nie an seiner Stelle. Was MatPaper noch nicht gelesen hat (kein Hash, `queued` oder `running`), nimmt erst ein späterer Lauf. „Geändert" wird
+ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert haben; nur ein neuer Titel wird still übernommen. Ein anderer Hash unter derselben Nummer ist ein anderes Dokument (MatPaper
+tauscht keine Datei aus): immer „Geändert", und der Verweis auf die Eingangsrechnung fällt weg. „Nicht mehr da" merkt sich den Zustand davor.
+Erfasstes lässt sich wieder öffnen und noch einmal erfassen; wird der Entwurf gelöscht, wartet der Beleg wieder (`ReceiptOnDeleted`).
 
 **Abweichungen vom Text oben.**
 
@@ -170,6 +180,13 @@ ein Beleg nur, wenn schon entschieden war und sich Datei oder Fakten geändert h
 
 **Geprüft.** 27 Tests unter `tests/MatBiz.Tests/Archive`, Architektur, Verträge und die berührten Seiten grün, Seitenablauf `86-matpaper` in beiden Breiten. Gegenprobe: ohne Belegung
 eines Auftrags, ohne Nachrechnen des Hashes, mit Umleitung, ohne Blick auf die Verbindung während des Laufs und ohne den Hash der eigenen Dateien fällt jeweils der zugehörige Test.
+
+**Nach der Durchsicht (28.12.2026).** 19 Befunde behoben, dazu `PaperTroubleTests` und neue Tests in `PaperReceiptTests`. Der Test-MatPaper kann jetzt auch, was die echte
+kann: Dokumente ohne Hash, verlorenes XML, Nummern, die noch einmal vergeben werden, und ihre eigenen Sätze.
+
+**Bleibt so.** Stellt Firma A der Firma B eine Rechnung aus und teilen sich beide eine MatPaper, liegt dort nur die Kopie von A. Lädt B dieselbe Datei hoch, nennt MatPaper sie
+`duplicate`; als Beleg kommt sie bei B nicht an. B erfasst sie dann unter den Eingangsrechnungen von Hand. Mit einer MatPaper je Firma kommt sie an. Erkannt werden fremde Kopien
+nur, wenn beide Firmen dieselbe Adresse eingetragen haben.
 
 **Offen.** MatPaper legt jeden Upload in den Eingang der Person des Schlüssels; das lässt sich nur dort ändern (`docs/proposals/capability-documents-archive.md`). An einer echten
 MatPaper ist nichts geprüft. Der Eintrag im Verlauf wird nach dem Abschluss des Auftrags geschrieben (`IAuditLog` hat eine eigene Verbindung): Stirbt der Prozess genau dazwischen, fehlt er.

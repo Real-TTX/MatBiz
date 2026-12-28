@@ -20,7 +20,10 @@ using Npgsql;
 
 namespace MatBiz.Kernel.Archive;
 
-/// <summary>Which companies fetch right now, for the process: a second click does not do the work twice.</summary>
+/// <summary>
+/// Which companies fetch right now, for the process: a second click does not do the work twice. And which documents failed in their last run: they come last in the next one,
+/// so that files that always fail never keep the newer ones out.
+/// </summary>
 internal sealed class PaperPulls
 {
     private readonly ConcurrentDictionary<long, byte> _running = new();
@@ -28,6 +31,12 @@ internal sealed class PaperPulls
     public bool Begin(long companyId) => _running.TryAdd(companyId, 0);
 
     public void End(long companyId) => _running.TryRemove(companyId, out _);
+
+    private readonly ConcurrentDictionary<long, IReadOnlySet<long>> _failed = new();
+
+    public IReadOnlySet<long> Failed(long companyId) => _failed.GetValueOrDefault(companyId) ?? new HashSet<long>();
+
+    public void Remember(long companyId, IReadOnlySet<long> failed) => _failed[companyId] = failed;
 }
 
 /// <summary>
@@ -35,7 +44,10 @@ internal sealed class PaperPulls
 /// (<see cref="PaperReceipt"/>), where a person decides. Nothing is ever deleted, and a list that could not be read whole changes nothing. What comes from there is
 /// untrusted: the file goes through <see cref="IFiles"/> like every upload and is read by nobody but the module that takes it (<see cref="IReceiptTaker"/>).
 /// </summary>
-/// <remarks>What MatBiz filed itself carries the same tag as a rule and never comes back as a receipt: it is known by its number over there and by its hash.</remarks>
+/// <remarks>
+/// What MatBiz filed itself, for whichever of its companies, carries the same tag as a rule and never comes back as a receipt: it is known by its number over there and by its
+/// hash. A number alone proves nothing: a MatPaper that was restored or set up anew gives its numbers out again.
+/// </remarks>
 public sealed class PaperReceiptService
 {
     /// <summary>The id of the list.</summary>
@@ -58,12 +70,13 @@ public sealed class PaperReceiptService
     private readonly Files.FileOptions _options;
     private readonly IReceiptTaker _taker;
     private readonly IRecordLinks _links;
+    private readonly IDocumentTypes _types;
     private readonly PaperPulls _pulls;
     private readonly ILogger<PaperReceiptService> _logger;
 
     internal PaperReceiptService(
         IBizHost host, KernelDbContext db, PaperConnectionService connection, IPaperArchive paper, FileService files, Files.FileOptions options, IReceiptTaker taker, IRecordLinks links,
-        PaperPulls pulls, ILogger<PaperReceiptService> logger)
+        IDocumentTypes types, PaperPulls pulls, ILogger<PaperReceiptService> logger)
     {
         _host = host;
         _db = db;
@@ -73,6 +86,7 @@ public sealed class PaperReceiptService
         _options = options;
         _taker = taker;
         _links = links;
+        _types = types;
         _pulls = pulls;
         _logger = logger;
     }
@@ -131,18 +145,27 @@ public sealed class PaperReceiptService
         return ToDto(row);
     }
 
-    /// <summary>"Als Eingangsrechnung erfassen": the module that can makes a draft of the file. The same file again gives the draft it has.</summary>
+    /// <summary>"Als Eingangsrechnung erfassen": the module that can makes a draft of the file. The same file again gives the draft it has, or a new one when that is gone.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <see cref="ArchiveErrors.NoTaker"/>, and what the module says of the file.</exception>
+    /// <exception cref="BizConflictException">Another file came under the receipt meanwhile.</exception>
     public async Task<PaperReceiptDto> TakeAsync(Guid id, CancellationToken ct = default)
     {
         _host.Actor.Demand(KernelRights.ArchiveManage);
-        var row = await FindAsync(id, ct);
+        var seen = await _db.Set<PaperReceipt>().AsNoTracking().FirstOrDefaultAsync(r => r.AppId == id, ct) ?? throw NotFound();
         if (!_taker.CanTake)
         {
             throw new BizException(ArchiveErrors.NoTaker, "archive.Error.NoTaker");
         }
 
-        var taken = await _taker.TakeAsync(row.FileId, FactsOf(row), ct);
+        var taken = await _taker.TakeAsync(seen.FileId, FactsOf(seen), ct);
+
+        // read only now: the module works in the same context and clears it when its save is refused (the same file came in at this moment), and reading a file takes time
+        var row = await FindAsync(id, ct);
+        if (row.FileId != seen.FileId)
+        {
+            throw new BizConflictException(row.Revision);
+        }
+
         (row.TakenType, row.TakenId) = (taken.Record.Type, taken.Record.Id);
         if (row.Status == PaperReceiptStatus.Gone)
         {
@@ -155,6 +178,19 @@ public sealed class PaperReceiptService
 
         await _db.SaveChangesAsync(ct);
         return ToDto(row);
+    }
+
+    /// <summary>The document <paramref name="documentId"/> is gone: no receipt leads to it any more, and one that was captured with it waits for a decision again.</summary>
+    internal async Task OnDeletedAsync(Guid documentId, CancellationToken ct)
+    {
+        foreach (var row in await _db.Set<PaperReceipt>().Where(r => r.TakenId == documentId).ToListAsync(ct))
+        {
+            (row.TakenType, row.TakenId) = (null, null);
+            row.Status = row.Status == PaperReceiptStatus.Taken ? PaperReceiptStatus.New : row.Status;
+            row.StatusBefore = row.StatusBefore == PaperReceiptStatus.Taken ? PaperReceiptStatus.New : row.StatusBefore;
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>How many wait for a decision; 0 while the company is not connected.</summary>
@@ -176,7 +212,7 @@ public sealed class PaperReceiptService
     }
 
     /// <summary>Fetches the marked documents now.</summary>
-    /// <returns>What it did; not <see cref="PullResultDto.Complete"/> when the list could not be read, then nothing changed.</returns>
+    /// <returns>What it did; not <see cref="PullResultDto.Complete"/> when the list could not be read, then nothing changed, or when it stopped early, then nothing is marked as gone.</returns>
     /// <exception cref="BizException"><c>forbidden</c>, <see cref="ArchiveErrors.NotConnected"/>, <c>archive_no_tag</c>, <c>busy</c>: it is running already.</exception>
     public async Task<PullResultDto> PullAsync(CancellationToken ct = default)
     {
@@ -206,11 +242,14 @@ public sealed class PaperReceiptService
         }
     }
 
-    /// <summary>Fetches when the time the company chose has passed since the last run, whatever came out of it. True when it ran.</summary>
+    /// <summary>
+    /// Fetches when the time the company chose has passed since the last run; after a run that did not come to its end an hour is enough, so that a short outage does not cost
+    /// a week. True when it ran.
+    /// </summary>
     internal async Task<bool> PullIfDueAsync(CancellationToken ct = default)
     {
         if (await _connection.BindingAsync(ct) is not { PullHours: > 0, PullTag: not null } binding
-            || (await LastAsync(ct) is { } last && last.At.AddHours(binding.PullHours) > _host.Clock.GetUtcNow()))
+            || (await LastAsync(ct) is { } last && last.At.AddHours(last.Complete ? binding.PullHours : Math.Min(binding.PullHours, 1)) > _host.Clock.GetUtcNow()))
         {
             return false;
         }
@@ -258,13 +297,29 @@ public sealed class PaperReceiptService
             return result with { Complete = false, Problems = [sentence] };
         }
 
+        var companyId = _host.Actor.CompanyId!.Value;
         var known = await _db.Set<PaperReceipt>().AsNoTracking().Where(r => r.Server == target.Address).ToDictionaryAsync(r => r.RemoteId, ct);
-        var own = await OwnAsync(target, [.. documents.Where(d => !known.ContainsKey(d.Id))], ct);
+        var own = await OwnAsync(target, [.. documents.Where(d => known.GetValueOrDefault(d.Id) is not { } receipt || IsAnother(receipt, d))], ct);
         documents = [.. documents.Where(d => !own.Contains(d.Id))];
         var problems = new List<string>();
         var (added, changed, gone) = (0, 0, 0);
-        foreach (var document in documents)
+        var failedBefore = _pulls.Failed(companyId);
+        var failed = new HashSet<long>();
+        var patience = new PaperPatience(_host.Clock);
+
+        // one MatPaper has not read yet has neither hash nor facts: the next run takes it, and it is marked all the same
+        foreach (var document in documents.Where(d => !d.IsUnread).OrderBy(d => failedBefore.Contains(d.Id)))
         {
+            if (patience.IsOver)
+            {
+                failed.UnionWith(failedBefore);
+                _pulls.Remember(companyId, failed);
+                return result with
+                {
+                    Found = documents.Count, Added = added, Changed = changed, Complete = false, Problems = [.. Shortened(problems), Text.In(_host.Actor.Language, "archive.Pull.Stopped")],
+                };
+            }
+
             if (!await _connection.HoldsAsync(target, ct))
             {
                 // the connection ended or changed meanwhile: the rest is none of its business any more, and nothing says what is gone
@@ -273,7 +328,7 @@ public sealed class PaperReceiptService
 
             try
             {
-                switch (await TakeInAsync(target, document, known.GetValueOrDefault(document.Id), ct))
+                switch (await TakeInAsync(target, document, known.GetValueOrDefault(document.Id), patience, ct))
                 {
                     case Step.Added: added++; break;
                     case Step.Changed: changed++; break;
@@ -282,6 +337,8 @@ public sealed class PaperReceiptService
             }
             catch (PaperException ex)
             {
+                patience.Failed(ex.Problem);
+                failed.Add(document.Id);
                 problems.Add(Problem(document, PaperSentences.Of(_host.Actor.Language, PaperConnectionService.KeyOf(ex.Problem), ex.Words)!));
             }
             catch (BizConflictException)
@@ -298,20 +355,18 @@ public sealed class PaperReceiptService
             _db.ChangeTracker.Clear();
         }
 
+        _pulls.Remember(companyId, failed);
         var marked = documents.Select(d => d.Id).ToHashSet();
         foreach (var receipt in known.Values.Where(r => !marked.Contains(r.RemoteId) && r.Status != PaperReceiptStatus.Gone))
         {
             gone += await MarkGoneAsync(receipt.Id, ct) ? 1 : 0;
         }
 
-        if (problems.Count > MaxProblems)
-        {
-            var more = problems.Count - MaxProblems;
-            problems = [.. problems.Take(MaxProblems), Text.In(_host.Actor.Language, "archive.Pull.More", more)];
-        }
-
-        return result with { Found = documents.Count, Added = added, Changed = changed, Gone = gone, Problems = problems };
+        return result with { Found = documents.Count, Added = added, Changed = changed, Gone = gone, Problems = Shortened(problems) };
     }
+
+    private List<string> Shortened(List<string> problems) =>
+        problems.Count <= MaxProblems ? problems : [.. problems.Take(MaxProblems), Text.In(_host.Actor.Language, "archive.Pull.More", problems.Count - MaxProblems)];
 
     private enum Step
     {
@@ -320,38 +375,54 @@ public sealed class PaperReceiptService
         Changed,
     }
 
-    /// <summary>Which of the documents are ours: filed by a job (their number, or the hash noted before the file was sent), or the stored file of a document of the company.</summary>
+    /// <summary>
+    /// Which of the documents are ours: filed by a job of any company of this MatBiz (its number, or the hash noted before the file was sent), or the stored file of a document
+    /// of this company. The files of other companies do not count: an invoice one of them issued to this company is a receipt here.
+    /// </summary>
     private async Task<HashSet<long>> OwnAsync(PaperTarget target, List<PaperDocument> documents, CancellationToken ct)
     {
         var own = new HashSet<long>();
         foreach (var part in documents.Chunk(500))
         {
-            var ids = part.Select(d => (long?)d.Id).ToList();
-            var hashes = part.Select(d => d.ContentHash).OfType<string>().Distinct().ToList();
-            var filed = await _db.Set<ArchiveJob>().AsNoTracking().Where(j => j.Server == target.Address && ids.Contains(j.RemoteId)).Select(j => j.RemoteId!.Value).ToListAsync(ct);
+            var ids = part.Select(d => d.Id).ToArray();
+            var hashes = part.Select(d => d.ContentHash).OfType<string>().Distinct().ToArray();
+
+            // companies may share a MatPaper and its tag: one look across them, only at what went to this MatPaper, and only its numbers and hashes come back
+#pragma warning disable EF1003 // the schema is the host's fixed layout (BizDataOptions), never input; the values go as parameters
+            var filed = await _db.Database
+                .SqlQueryRaw<Filed>("SELECT \"RemoteId\", \"ContentHash\" FROM \"" + _db.DatabaseSchema + "\".\"ArchiveJob\" WHERE \"Server\" = {0} AND (\"RemoteId\" = ANY({1}) OR \"ContentHash\" = ANY({2}))", target.Address, ids, hashes)
+                .ToListAsync(ct);
+#pragma warning restore EF1003
             var stored = await _db.Set<DocumentArtifact>().AsNoTracking()
                 .Where(a => a.Kind != DocumentArtifactKind.PrintModel && hashes.Contains(a.Sha256)).Select(a => a.Sha256).ToListAsync(ct);
-            own.UnionWith(filed);
-            own.UnionWith(part.Where(d => d.ContentHash is { } hash && stored.Contains(hash)).Select(d => d.Id));
+            own.UnionWith(part.Where(d => filed.Any(f => f.RemoteId == d.Id && (f.ContentHash is null || d.ContentHash is null))).Select(d => d.Id));
+            own.UnionWith(part.Where(d => d.ContentHash is { } hash && (stored.Contains(hash) || filed.Any(f => f.ContentHash == hash))).Select(d => d.Id));
         }
 
         return own;
     }
 
-    private async Task<Step> TakeInAsync(PaperTarget target, PaperDocument document, PaperReceipt? known, CancellationToken ct)
+    /// <summary>What <see cref="OwnAsync"/> reads of the jobs of all companies, and nothing else of them.</summary>
+    private sealed record Filed(long? RemoteId, string? ContentHash);
+
+    /// <summary>Whether another document has the number of the receipt now: MatPaper never replaces the file of a document, so two hashes are two documents.</summary>
+    private static bool IsAnother(PaperReceipt receipt, PaperDocument document) => receipt.ContentHash is { } before && document.ContentHash is { } now && before != now;
+
+    private async Task<Step> TakeInAsync(PaperTarget target, PaperDocument document, PaperReceipt? known, PaperPatience patience, CancellationToken ct)
     {
         if (known is null)
         {
             if (await MovedAsync(target, document, ct) is not { } moved)
             {
-                return await AddAsync(target, document, ct) ? Step.Added : Step.None;
+                return await AddAsync(target, document, patience, ct) ? Step.Added : Step.None;
             }
 
             known = moved;
         }
 
         var isBack = known.Status == PaperReceiptStatus.Gone;
-        if (!isBack && known.Server == target.Address && known.RemoteModified == document.Modified)
+        var isAnother = IsAnother(known, document);
+        if (!isBack && !isAnother && known.Server == target.Address && known.RemoteModified == document.Modified)
         {
             return Step.None;
         }
@@ -361,13 +432,19 @@ public sealed class PaperReceiptService
         var facts = JsonSerializer.Serialize(document.Facts, BizJson.Options);
         var isOther = document.Facts != FactsOf(row) || document.ContentHash != row.ContentHash;
         var status = isBack ? row.StatusBefore ?? PaperReceiptStatus.New : row.Status;
-        var isChanged = isOther && status is not (PaperReceiptStatus.New or PaperReceiptStatus.Changed);
+        var isChanged = isAnother || (isOther && status is not (PaperReceiptStatus.New or PaperReceiptStatus.Changed));
         StoredFile? file = null;
         if (document.ContentHash != row.ContentHash)
         {
-            file = await FetchAsync(target, document, ct);
+            file = await FetchAsync(target, document, patience, ct);
             _db.Add(file);
             (row.FileId, row.FileName, row.ContentHash) = (file.AppId, file.FileName, document.ContentHash);
+        }
+
+        if (isAnother)
+        {
+            // what was made of the document before has nothing to do with this one
+            (row.TakenType, row.TakenId) = (null, null);
         }
 
         (row.Server, row.RemoteModified, row.Title, row.Correspondent, row.DocumentDate, row.Gross, row.Facts) =
@@ -391,9 +468,9 @@ public sealed class PaperReceiptService
         ? Task.FromResult<PaperReceipt?>(null)
         : _db.Set<PaperReceipt>().AsNoTracking().OrderByDescending(r => r.Id).FirstOrDefaultAsync(r => r.Server != target.Address && r.RemoteId == document.Id && r.ContentHash == hash, ct);
 
-    private async Task<bool> AddAsync(PaperTarget target, PaperDocument document, CancellationToken ct)
+    private async Task<bool> AddAsync(PaperTarget target, PaperDocument document, PaperPatience patience, CancellationToken ct)
     {
-        var file = await FetchAsync(target, document, ct);
+        var file = await FetchAsync(target, document, patience, ct);
         var row = new PaperReceipt
         {
             AppId = Guid.CreateVersion7(),
@@ -432,10 +509,14 @@ public sealed class PaperReceiptService
         }
     }
 
-    /// <summary>The file as MatBiz keeps it: the XML of an XRechnung (it is the invoice, the file over there only a picture of it), else the file.</summary>
-    private async Task<StoredFile> FetchAsync(PaperTarget target, PaperDocument document, CancellationToken ct)
+    /// <summary>
+    /// The file as MatBiz keeps it: the XML of an XRechnung (it is the invoice, the file over there only a picture of it), else the file. When MatPaper cannot give the XML the
+    /// picture never stands in for it (<see cref="PaperProblem.XmlMissing"/>): it may be there again a moment later, and nobody would fetch it then.
+    /// </summary>
+    private async Task<StoredFile> FetchAsync(PaperTarget target, PaperDocument document, PaperPatience patience, CancellationToken ct)
     {
         var file = await _paper.FileAsync(target, document.Id, document.HasXml, _options.MaxBytes, ct);
+        patience.Answered();
         var name = file.FileName.Length > 0 ? file.FileName : document.FileName ?? string.Empty;
         if (document.HasXml && !name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
         {
@@ -495,7 +576,7 @@ public sealed class PaperReceiptService
             FileId = row.FileId,
             FileName = row.FileName,
             TakenRecord = record,
-            TakenHref = record is null ? null : _links.HrefOf(record),
+            TakenHref = record is not null && _types.Find(record.Type)?.Definition is { } kind && _host.Actor.Has(kind.ReadPermission) ? _links.HrefOf(record) : null,
             Received = row.CreateDate,
             Revision = row.Revision,
         };

@@ -82,7 +82,7 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
 
     public async Task<IReadOnlyList<PaperDocument>> DocumentsAsync(PaperTarget target, string tag, string? type, CancellationToken ct = default)
     {
-        // sorted by the day they were added: a new document comes at the end and moves no page
+        // oldest first: a new document comes near the end and moves few pages; a list that moved is read again
         var query = $"documents?tagMatch=all&review=reviewed&sort=oldest&pageSize={PageSize}&tag={Uri.EscapeDataString(tag)}"
             + (string.IsNullOrWhiteSpace(type) ? string.Empty : "&type=" + Uri.EscapeDataString(type));
         for (var round = 1; ; round++)
@@ -141,7 +141,7 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
         for (var page = 1; page <= MaxPages; page++)
         {
             var (items, count) = await JsonAsync(target, HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"{query}&page={page}"), null, ListTime,
-                root => (root.GetProperty("items").EnumerateArray().Select(i => Document(i, target)).ToList(), root.GetProperty("total").GetInt32()), ct);
+                root => Page(root, target), ct);
             if (total is { } before && before != count)
             {
                 return null;
@@ -160,6 +160,16 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
         }
 
         return found.Count == total ? [.. found.Values.OrderBy(d => d.Id)] : null;
+    }
+
+    /// <summary>One page. More documents than were asked for, or more than there can be, come from no MatPaper: they are refused before anything of them is kept.</summary>
+    private static (List<PaperDocument> Items, int Total) Page(JsonElement root, PaperTarget target)
+    {
+        var items = root.GetProperty("items");
+        var total = root.GetProperty("total").GetInt32();
+        return items.GetArrayLength() <= PageSize && total is >= 0 and <= MaxPages * PageSize
+            ? ([.. items.EnumerateArray().Select(i => Document(i, target))], total)
+            : throw new JsonException();
     }
 
     private static PaperUploadResult Uploaded(JsonElement root, PaperTarget target)
@@ -206,11 +216,15 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
             };
         }
 
+        var hash = Text(item, "contentHash", 64, target)?.ToLowerInvariant();
         return new PaperDocument(id, Text(item, "title", PaperReceipt.TitleLength, target) ?? fileName ?? id.ToString(CultureInfo.InvariantCulture), Moment(item.GetProperty("modified")))
         {
             FileName = fileName,
-            ContentHash = Text(item, "contentHash", 64, target)?.ToLowerInvariant(),
+            ContentHash = hash,
             HasXml = hasXml,
+
+            // only without a hash: a known document that is read once more is as good as before; and nobody knows whether a "deferred" one is ever read
+            IsUnread = hash is null && Text(item, "processing", 20, target) is "queued" or "running",
             Facts = facts,
         };
     }
@@ -297,6 +311,12 @@ internal sealed class PaperClient(IHttpClientFactory clients, ILogger<PaperClien
             _ => PaperProblem.NoPaper,
         };
         var (field, words) = await WordsAsync(answer, target, ct);
+        if (problem == PaperProblem.NotThere && field == "xml")
+        {
+            // the document is there: a sentence of ours says what is missing, better than theirs
+            return Problem(PaperProblem.XmlMissing, "404");
+        }
+
         if (words is null && problem is PaperProblem.NotAllowed or PaperProblem.Invalid)
         {
             // a refusal MatPaper does not explain comes from something else on the way (a proxy): it may pass
