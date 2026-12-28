@@ -357,7 +357,7 @@ public sealed class PaperTroubleTests(InvoicingFactory app)
         await app.ConnectPaperAsync(admin, paper);
         var broken = new HashSet<long> { paper.Put("Kaputt 1").Id, paper.Put("Kaputt 2").Id, paper.Put("Kaputt 3").Id };
         paper.Answer = http => broken.Any(id => http.Request.Path.Value!.EndsWith($"/{id}/file", StringComparison.Ordinal)) ? Results.StatusCode(502) : null;
-        Assert.False((await app.PullAsync(admin)).Complete);
+        Assert.Equal(3, (await app.PullAsync(admin)).Problems.Count);
 
         long[] once = [paper.Put("Einmal 1").Id, paper.Put("Einmal 2").Id, paper.Put("Einmal 3").Id];
         broken.UnionWith(once);

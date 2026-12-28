@@ -41634,6 +41634,10 @@
             "type": "boolean",
             "description": "Whether the run came to its end. False: the list could not be read, or the run stopped early because MatPaper does not answer or takes too long. Then nothing was marked\r\nas gone, and the next run goes on."
           },
+          "again": {
+            "type": "boolean",
+            "description": "Whether the file of a document failed for the first time as if MatPaper or its storage were away: the next run by itself comes within the hour."
+          },
           "problems": {
             "type": "array",
             "items": {
