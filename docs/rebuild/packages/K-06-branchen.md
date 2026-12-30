@@ -39,7 +39,7 @@ einzeln schaltet. Die Inhalte der einzelnen Branchen kommen mit B-01 bis B-04.
    |---|---|---|
    | `modules` | `on` (werden eingeschaltet), `recommended` (auf der Seite als empfohlen markiert) | dieses Paket über K-05 |
    | `terms` | je Sprache Textschlüssel → Begriff (`"contacts.Title": "Gäste"`) | dieses Paket |
-   | `menu` | `areaOrder` (Reihenfolge der vier Bereiche); seit B-02 auch `without` (Modul → Einträge, die das Menü weglässt, solange es aus ist) | dieses Paket über `IMenuAreas` |
+   | `menu` | `areaOrder` (Reihenfolge der vier Bereiche); seit B-02 auch `without` (Modul → Einträge, die das Menü weglässt, solange es aus ist), seit B-03 `first` (Einträge, die in ihrem Bereich zuerst stehen) | dieses Paket über `IMenuAreas` |
    | `lookups` | Liste, Werte mit Schlüssel und Bezeichnung je Sprache | dieses Paket über K-10 |
    | `fields` | Datensatzart, Schlüssel, Bezeichnung je Sprache, Art, Werteliste | dieses Paket über K-10 |
    | `settings` | `<modul>.<schlüssel>` → Wert | dieses Paket über K-09 |
