@@ -347,6 +347,7 @@
   "doc.Editor.NoScript": "Customer and item are chosen with JavaScript on.",
   "doc.Line.Agreed": "from the predecessor",
   "doc.Editor.CopyUnlinked": "This copy is not linked to {0}: it bills nothing there.",
+  "doc.Editor.CopyUnlinked.Unnamed": "This copy is not linked to the documents the original was made from: it bills nothing there.",
   "doc.Editor.KeyTaken": "Not stored: somebody changed this document since, saving makes a new one.",
   "doc.Editor.KeyTaken.Open": "Open the stored document",
   "doc.Line.Conflict": "Somebody changed the document meanwhile; saving takes what you typed here.",

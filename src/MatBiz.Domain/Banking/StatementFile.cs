@@ -129,11 +129,14 @@ public sealed record StatementFile(
                 continue;
             }
 
+            var counterparty = Clean(line.CounterpartyIban, IbanLength);
+            var isOwn = counterparty is not null && own.Contains(Iban.Normalize(counterparty));
             good.Add(line with
             {
                 Currency = line.Currency.Length == 3 && line.Currency.All(char.IsAsciiLetterUpper) ? line.Currency : "EUR",
                 CounterpartyName = Clean(line.CounterpartyName, NameLength),
-                CounterpartyIban = Clean(line.CounterpartyIban, IbanLength) is { } iban && !own.Contains(Iban.Normalize(iban)) ? iban : null,
+                CounterpartyIban = isOwn ? null : counterparty,
+                OwnIban = isOwn ? counterparty : null,
                 Purpose = Clean(line.Purpose, PurposeLength),
                 Reference = StatementDedup.Reference(Clean(line.Reference, PurposeLength)),
                 EndToEndId = StatementDedup.Reference(Clean(line.EndToEndId, EndToEndLength)),

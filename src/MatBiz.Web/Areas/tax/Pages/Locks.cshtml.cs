@@ -1,3 +1,4 @@
+using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Tax.Reporting;
@@ -32,7 +33,7 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
     [BindProperty(SupportsGet = true)]
     public string? Digest { get; set; }
 
-    /// <summary>The same for the months with a missing or changed file (<c>2026-02,2026-04</c>).</summary>
+    /// <summary>The months with a missing or changed file the parts before found, with their number of documents (<c>2026-02:1,2026-04:3</c>): they are named again and not read again.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Files { get; set; }
 
@@ -74,7 +75,7 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
     public static string? NextOf(LockVerificationDto? verification) => verification is not { NextYear: { } year, NextMonth: { } month } found ? null
         : TaxView.LocksPage + "?verify=true&from=" + Key(year, month)
             + (found is { Passed: false, Year: { } y, Month: { } m } ? "&digest=" + Key(y, m) : null)
-            + (found.FilesMonths.Count > 0 ? "&files=" + string.Join(",", found.FilesMonths.Select(f => Key(f.Year, f.Month))) : null) + "#tax-lock-verify";
+            + (found.FilesMonths.Count > 0 ? "&files=" + string.Join(",", found.FilesMonths.Select(f => string.Create(CultureInfo.InvariantCulture, $"{Key(f.Year, f.Month)}:{f.Count}"))) : null) + "#tax-lock-verify";
 
     /// <summary>Whether the next month can be closed now.</summary>
     public bool CanLock => Has(TaxModule.Lock) && Next is { IsOver: true, IsOutdated: false, Check.Passed: true };
@@ -122,6 +123,10 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
 
     private static PeriodLockInput? InputOf(string? month) => TaxPeriod.TryParse(month?.Trim(), out var period) && period.Kind == TaxPeriodKind.Month ? new PeriodLockInput(period.Year, period.Number) : null;
 
+    private static LockFilesDto? FilesOf(string part) => part.Split(':') is [var month, var count] && InputOf(month) is { } input && int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+        ? new LockFilesDto(input.Year, input.Month, number)
+        : null;
+
     private async Task<IActionResult> ShowAsync(CancellationToken ct)
     {
         Next = Checks ? await locks.NextAsync(ct) : null;
@@ -133,7 +138,7 @@ public sealed class LocksModel(PeriodLockService locks, IntegrityService integri
             Year = Years.Contains(Year ?? 0) ? Year : Years[0];
             Locks = Year == Years[0] ? newest : await locks.ListAsync(Year!.Value, ct);
             VerifyFrom = InputOf(From);
-            Verification = Verify && Checks ? await locks.VerifyAsync(VerifyFrom, [.. (Files ?? string.Empty).Split(',').Append(Digest).Select(InputOf).OfType<PeriodLockInput>()], ct) : null;
+            Verification = Verify && Checks ? await locks.VerifyAsync(VerifyFrom, InputOf(Digest), [.. (Files ?? string.Empty).Split(',').Select(FilesOf).OfType<LockFilesDto>()], ct) : null;
         }
 
         return Page();

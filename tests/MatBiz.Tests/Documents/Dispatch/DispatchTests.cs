@@ -174,6 +174,18 @@ public sealed class DispatchTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_preview_of_a_template_names_its_own_paper_in_its_language()
+    {
+        using var client = app.ClientAs(TestActors.Admin(await app.CompanyAsync()));
+        foreach (var (language, title) in new[] { ("de", "Gutschrift"), ("en", "Credit note") })
+        {
+            var page = WebUtility.HtmlDecode(await client.AssertPageAsync($"/Settings/Mail/Templates/Edit?key={InvoicingDocuments.CreditNote}&language={language}"));
+            Assert.Contains(title + " RE-2026-0431", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("Rechnung RE-2026-0431", page, StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
     public async Task Two_people_who_send_at_once_send_one_mail()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());

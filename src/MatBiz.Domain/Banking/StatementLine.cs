@@ -35,6 +35,12 @@ public sealed record StatementLine(
     public decimal? BatchTotal { get; init; }
 
     /// <summary>
+    /// The account of the file itself, as it stood beside the counterparty and was taken out of <see cref="CounterpartyIban"/>; null when it did not stand there. Bookings read before
+    /// the account was known have it in their key.
+    /// </summary>
+    public string? OwnIban { get; init; }
+
+    /// <summary>
     /// What identifies a booking when the source gives no id of its own: date, amount, counterparty and purpose. Two equal bookings on one day are told apart
     /// by their place among the equal ones (<see cref="StatementDedup"/>).
     /// </summary>

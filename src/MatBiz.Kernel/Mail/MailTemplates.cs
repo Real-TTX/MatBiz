@@ -41,6 +41,9 @@ public interface IMailTemplates
 /// <summary><see cref="IMailTemplates"/> over <c>kernel.MailTemplate</c>.</summary>
 internal sealed class MailTemplateService(IBizHost host, KernelDbContext db, IMailTemplateSource source) : IMailTemplates
 {
+    /// <summary>The placeholder for the title of the paper: its example is the name of the template, in the language of the text.</summary>
+    public const string TitlePlaceholder = "Title";
+
     public async Task<IReadOnlyList<MailTemplateDto>> ListAsync(CancellationToken ct = default)
     {
         Require();
@@ -49,7 +52,7 @@ internal sealed class MailTemplateService(IBizHost host, KernelDbContext db, IMa
             .GroupBy(t => t.Key, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(t => t.Language).Order(StringComparer.Ordinal)], StringComparer.Ordinal);
         return [.. Definitions()
-            .Select(d => new MailTemplateDto(d.Key, d.Module, Text.In(language, d.NameKey), d.Placeholders, customized.GetValueOrDefault(d.Key) ?? []))
+            .Select(d => new MailTemplateDto(d.Key, d.Module, Text.In(language, d.NameKey), Placeholders(d, language), customized.GetValueOrDefault(d.Key) ?? []))
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
@@ -137,8 +140,11 @@ internal sealed class MailTemplateService(IBizHost host, KernelDbContext db, IMa
         var body = row?.Body ?? Text.In(language, definition.DefaultBodyKey);
         var names = definition.Placeholders.Select(p => p.Name).ToList();
         var unknown = MailText.Unknown(subject + "\n" + body, names);
-        return new MailTemplateTextDto(definition.Key, language, Text.In(host.Actor.Language, definition.NameKey), subject, body, row is not null, row?.Revision ?? 0, definition.Placeholders, unknown);
+        return new MailTemplateTextDto(definition.Key, language, Text.In(host.Actor.Language, definition.NameKey), subject, body, row is not null, row?.Revision ?? 0, Placeholders(definition, language), unknown);
     }
+
+    private static IReadOnlyList<MailPlaceholderDto> Placeholders(MailTemplateDefinition definition, string language) =>
+        [.. definition.Placeholders.Select(p => p.Name == TitlePlaceholder ? p with { Example = Text.In(language, definition.NameKey) } : p)];
 
     private IEnumerable<MailTemplateDefinition> Definitions() =>
         source.Templates.GroupBy(d => d.Key, StringComparer.Ordinal).Select(g => g.Last());

@@ -303,9 +303,30 @@ public sealed class PeriodReviewTests(TaxFactory app)
         Assert.Contains("data-files-month=\"2026-05\"", page, StringComparison.Ordinal);
 
         // portions hand on all of them
-        Assert.Contains("&files=2026-03,2026-05#", Web.Areas.Tax.Pages.LocksModel.NextOf(found with { NextYear = 2026, NextMonth = 6 })!, StringComparison.Ordinal);
-        page = await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&files=2026-03,2026-05");
+        Assert.Contains("&files=2026-03:1,2026-05:1#", Web.Areas.Tax.Pages.LocksModel.NextOf(found with { NextYear = 2026, NextMonth = 6 })!, StringComparison.Ordinal);
+        page = await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&files=2026-03:1,2026-05:1");
         Assert.Contains("data-files-month=\"2026-03\"", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task What_the_portions_before_found_in_the_files_is_not_read_again()
+    {
+        var (_, admin, contact) = await StartAsync();
+        await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 3, 4), 100m);
+        foreach (var month in new[] { 3, 4, 5 })
+        {
+            await app.LockAsync(admin, new PeriodLockInput(2026, month));
+        }
+
+        // no file is missing: a month that were read again would lose its number. One never closed, one that is read now and one without a number say nothing
+        LockFilesDto[] before = [new(2026, 4, 2), new(2026, 3, 7), new(2026, 2, 1), new(2026, 5, 9)];
+        var found = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), null, before));
+        Assert.Equal((true, false, 3, 7), (found.Passed, found.FilesPassed, found.FilesMonth, found.FilesCount));
+        Assert.Equal([new LockFilesDto(2026, 3, 7), new LockFilesDto(2026, 4, 2)], found.FilesMonths);
+        using var client = app.ClientAs(admin);
+        var page = await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&files=2026-03:7,2026-04,2026-02:1,x:1,2026-05:9,2026-04:-1");
+        Assert.Contains("data-files-missing=\"7\" data-files-month=\"2026-03\"", page, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, "data-files-month="));
     }
 
     [DatabaseFact]
@@ -318,11 +339,11 @@ public sealed class PeriodReviewTests(TaxFactory app)
             await app.LockAsync(admin, new PeriodLockInput(2026, month));
         }
 
-        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, [], TimeSpan.Zero, default));
+        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, null, [], TimeSpan.Zero, default));
         Assert.Equal((true, 3, 2026, 4), (first.Passed, first.Months, first.NextYear, first.NextMonth));
-        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), [], TimeSpan.Zero, default));
+        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), null, [], TimeSpan.Zero, default));
         Assert.Equal((true, 2026, 5), (second.Passed, second.NextYear, second.NextMonth));
-        var last = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), [], TimeSpan.Zero, default));
+        var last = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 5), null, [], TimeSpan.Zero, default));
         Assert.Equal((true, (int?)null), (last.Passed, last.NextMonth));
         using var client = app.ClientAs(admin);
         var rest = WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05"));
@@ -357,16 +378,16 @@ public sealed class PeriodReviewTests(TaxFactory app)
                 await d.Where(x => x.AppId == march.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.GrossTotal, 1m));
             }
         });
-        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, [], TimeSpan.Zero, default));
+        var first = await app.LocksAsync(admin, l => l.VerifyAsync(null, null, [], TimeSpan.Zero, default));
         Assert.Equal((!file, file, 4), (first.FilesPassed, first.Passed, first.NextMonth));
-        Assert.Equal("/tax/Locks?verify=true&from=2026-04&" + (file ? "files" : "digest") + "=2026-03#tax-lock-verify", Web.Areas.Tax.Pages.LocksModel.NextOf(first));
+        Assert.Equal("/tax/Locks?verify=true&from=2026-04&" + (file ? "files=2026-03:1" : "digest=2026-03") + "#tax-lock-verify", Web.Areas.Tax.Pages.LocksModel.NextOf(first));
 
         // the part in the middle hands it on, the last one shows it
         var found = new PeriodLockInput(2026, 3);
-        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), [found], TimeSpan.Zero, default));
+        var second = await app.LocksAsync(admin, l => l.VerifyAsync(new PeriodLockInput(2026, 4), file ? null : found, first.FilesMonths, TimeSpan.Zero, default));
         Assert.Equal((!file, file, 5, 3), (second.FilesPassed, second.Passed, second.NextMonth, file ? second.FilesMonth : second.Month));
         using var client = app.ClientAs(admin);
-        var last = WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&" + (file ? "files" : "digest") + "=2026-03"));
+        var last = WebUtility.HtmlDecode(await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&" + (file ? "files=2026-03:1" : "digest=2026-03")));
         Assert.Contains(file ? "M\u00e4rz 2026: Bei 1 Beleg fehlt eine Datei" : "M\u00e4rz 2026 passt nicht mehr zum Festschreiben", last, StringComparison.Ordinal);
         Assert.DoesNotContain(file ? "data-files-ok" : "data-digest-ok", last, StringComparison.Ordinal);
     }

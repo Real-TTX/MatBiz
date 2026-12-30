@@ -72,6 +72,34 @@ public sealed class NulTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task JSON_in_another_charset_answers_415()
+    {
+        var client = app.ClientAs(TestActors.Admin((await app.CreateCompanyAsync("Nul")).Id));
+        foreach (var (charset, encoding, status) in new[]
+        {
+            ("utf-16", Encoding.Unicode, HttpStatusCode.UnsupportedMediaType),
+            ("\"UTF-16\"", Encoding.Unicode, HttpStatusCode.UnsupportedMediaType),
+            ("iso-8859-1", Encoding.Latin1, HttpStatusCode.UnsupportedMediaType),
+            ("\"UTF-8\"", Encoding.UTF8, HttpStatusCode.Created),
+            ("us-ascii", Encoding.ASCII, HttpStatusCode.Created),
+        })
+        {
+            var name = status == HttpStatusCode.Created ? "a" : "a\\u0000b";
+            using var content = new ByteArrayContent(encoding.GetBytes($$"""{ "kind": "Company", "name": "{{name}}" }"""));
+            Assert.True(content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=" + charset));
+            using var answer = await client.PostAsync(new Uri(ClientKit.Api + "contacts", UriKind.Relative), content);
+            if (status == HttpStatusCode.Created)
+            {
+                Assert.True(answer.StatusCode == status, $"{charset}: {(int)answer.StatusCode}");
+            }
+            else
+            {
+                await answer.ProblemAsync(status, "http_415");
+            }
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_form_with_NUL_answers_400()
     {
         await app.EnsureAdministratorAsync();

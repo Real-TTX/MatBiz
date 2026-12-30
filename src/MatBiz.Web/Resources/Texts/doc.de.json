@@ -347,6 +347,7 @@
   "doc.Editor.NoScript": "Kunde und Artikel wählst du mit eingeschaltetem JavaScript.",
   "doc.Line.Agreed": "aus dem Vorgänger",
   "doc.Editor.CopyUnlinked": "Diese Kopie ist nicht mit {0} verknüpft: Sie rechnet dort nichts ab.",
+  "doc.Editor.CopyUnlinked.Unnamed": "Diese Kopie ist nicht mit den Belegen verknüpft, aus denen das Original entstand: Sie rechnet dort nichts ab.",
   "doc.Editor.KeyTaken": "Nicht gespeichert: Diesen Beleg hat inzwischen jemand geändert, Speichern legt einen neuen an.",
   "doc.Editor.KeyTaken.Open": "Gespeicherten Beleg öffnen",
   "doc.Line.Conflict": "Jemand hat den Beleg inzwischen geändert; Speichern übernimmt, was du hier eingegeben hast.",

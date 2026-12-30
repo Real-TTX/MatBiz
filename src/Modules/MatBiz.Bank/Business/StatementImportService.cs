@@ -120,13 +120,12 @@ public sealed class StatementImportService
             }
 
             var keys = StatementDedup.Keys(file.Lines);
-            var known = await KnownAsync(account, keys, ct);
-            var twins = await TwinsAsync(account, file.Lines, keys, ct);
+            var (known, twins) = await StoredAsync(account, file.Lines, keys, ct);
             (import.BankAccount, import.Total) = (account, file.Lines.Count);
             Db.Add(import);
             for (var i = 0; i < keys.Count; i++)
             {
-                if (known.Contains(keys[i]))
+                if (known.Contains(i))
                 {
                     continue;
                 }
@@ -237,9 +236,8 @@ public sealed class StatementImportService
         var file = Read(account, content, mapping);
         var refusal = await RefusalAsync(account, file, ct);
         var keys = StatementDedup.Keys(file.Lines);
-        var known = await KnownAsync(account, keys, ct);
-        var twins = await TwinsAsync(account, file.Lines, keys, ct);
-        var fresh = file.Lines.Where((_, i) => !known.Contains(keys[i])).ToList();
+        var (known, twins) = await StoredAsync(account, file.Lines, keys, ct);
+        var fresh = file.Lines.Where((_, i) => !known.Contains(i)).ToList();
         var problems = file.Problems.Select(p => BankText.Problem(p, language)).ToList();
         if (refusal is not null && !problems.Exists(p => p.Code == refusal.Code))
         {
@@ -252,7 +250,7 @@ public sealed class StatementImportService
             Format = Format(file.Format),
             Headers = file.Table?.Headers.Select(h => h.Length > 100 ? h[..100] : h).ToList() ?? [],
             Mapping = file.Mapping is null ? null : ToDto(file.Mapping),
-            Lines = [.. file.Lines.Take(PreviewLines).Select((l, i) => new StatementLineDto(l.BookingDate, l.ValueDate, l.Amount, l.Currency, l.CounterpartyName, l.CounterpartyIban, l.Purpose, known.Contains(keys[i])))],
+            Lines = [.. file.Lines.Take(PreviewLines).Select((l, i) => new StatementLineDto(l.BookingDate, l.ValueDate, l.Amount, l.Currency, l.CounterpartyName, l.CounterpartyIban, l.Purpose, known.Contains(i)))],
             Total = file.Lines.Count,
             Added = fresh.Count,
             Duplicates = file.Lines.Count - fresh.Count,
@@ -306,6 +304,31 @@ public sealed class StatementImportService
             : null;
     }
 
+    /// <summary>
+    /// Which bookings of a file the account has, by their place, and what others may be there already. The own IBAN beside the counterparty is taken out, but a booking read while the account was not
+    /// known yet was stored with it: then the key with the IBAN left in counts too. Every stored movement stands for one booking of the file, so of two that differ in nothing else none is lost.
+    /// </summary>
+    private async Task<(HashSet<int> Known, Twins Twins)> StoredAsync(BankAccount account, IReadOnlyList<StatementLine> lines, IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        var before = lines.Any(l => l.OwnIban is not null) ? StatementDedup.Keys([.. lines.Select(l => l with { CounterpartyIban = l.OwnIban ?? l.CounterpartyIban })]) : keys;
+        var all = ReferenceEquals(before, keys) ? keys : [.. keys.Union(before, StringComparer.Ordinal)];
+        var stored = await KnownAsync(account, all, ct);
+        var (known, taken) = (new HashSet<int>(), new HashSet<string>(StringComparer.Ordinal));
+        Take(before, i => lines[i].OwnIban is not null);
+        Take(keys, _ => true);
+        Take(before, _ => true);
+        return (known, await TwinsAsync(account, lines, taken, ct));
+
+        void Take(IReadOnlyList<string> of, Func<int, bool> which)
+        {
+            foreach (var i in Enumerable.Range(0, of.Count).Where(i => !known.Contains(i) && which(i) && stored.Remove(of[i])))
+            {
+                known.Add(i);
+                taken.Add(of[i]);
+            }
+        }
+    }
+
     private async Task<HashSet<string>> KnownAsync(BankAccount account, IReadOnlyList<string> keys, CancellationToken ct) =>
         keys.Count == 0 ? [] : (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && keys.Contains(t.ImportKey)).Select(t => t.ImportKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
@@ -313,16 +336,16 @@ public sealed class StatementImportService
     /// The movements of other files that this one does not have. The same bank writes the same booking differently from export to export (another format,
     /// other columns, a cut purpose), so a new booking of such a day and amount may be one of them. A movement this file has too is no such sign: then it is a second payment.
     /// </summary>
-    private async Task<Twins> TwinsAsync(BankAccount account, IReadOnlyList<StatementLine> lines, IReadOnlyList<string> keys, CancellationToken ct)
+    private async Task<Twins> TwinsAsync(BankAccount account, IReadOnlyList<StatementLine> lines, HashSet<string> taken, CancellationToken ct)
     {
         if (lines.Count == 0)
         {
             return new Twins([], []);
         }
 
-        var (from, to, read) = (lines.Min(l => l.BookingDate), lines.Max(l => l.BookingDate), keys.ToHashSet(StringComparer.Ordinal));
+        var (from, to) = (lines.Min(l => l.BookingDate), lines.Max(l => l.BookingDate));
         var others = (await Db.BankTransaction.AsNoTracking().Where(t => t.BankAccountId == account.Id && t.BookingDate >= from && t.BookingDate <= to)
-            .Select(t => new { t.BookingDate, t.Amount, t.BatchTotal, t.ImportKey }).ToListAsync(ct)).Where(t => !read.Contains(t.ImportKey)).ToList();
+            .Select(t => new { t.BookingDate, t.Amount, t.BatchTotal, t.ImportKey }).ToListAsync(ct)).Where(t => !taken.Contains(t.ImportKey)).ToList();
         return new Twins(
             others.GroupBy(t => (t.BookingDate, t.Amount)).ToDictionary(g => g.Key, g => g.Count()),
             others.Where(t => t.BatchTotal is not null).Select(t => (t.BookingDate, t.BatchTotal!.Value)).ToHashSet());

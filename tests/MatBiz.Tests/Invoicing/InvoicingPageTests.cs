@@ -60,6 +60,12 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         Assert.Contains("data-doc-copy-note", page, StringComparison.Ordinal);
         Assert.Contains($"ist nicht mit Auftrag {order.Number} verkn\u00fcpft", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
 
+        // whoever may not read the order hears it without its number
+        using var clerk = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, InvoicingModule.Read, InvoicingModule.Write, "contacts.read"));
+        page = WebUtility.HtmlDecode(await clerk.AssertPageAsync(List + "/Edit?copyOf=" + invoice.Id));
+        Assert.Contains("ist nicht mit den Belegen verkn\u00fcpft, aus denen das Original entstand", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(order.Number!, page, StringComparison.Ordinal);
+
         // one that was typed has nothing to say
         var typed = await app.InvoiceAsync(admin);
         Assert.DoesNotContain("data-doc-copy-note", await client.AssertPageAsync(List + "/Edit?copyOf=" + typed.Id), StringComparison.Ordinal);

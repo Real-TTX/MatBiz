@@ -1011,7 +1011,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
     /// <summary>
     /// A copy takes nothing from the documents its original was made from: after a cancelled invoice the order is open again and would be billed a second time beside the copy.
-    /// Names those the person may read; null for an original that stands alone.
+    /// Names those the person may read and says it without names when there is none; null for an original that stands alone.
     /// </summary>
     private async Task<string?> CopyNoteAsync(DocumentTypeDto type, IReadOnlyList<DocumentTypeDto> types, CancellationToken ct)
     {
@@ -1023,7 +1023,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         const int most = 3;
         var before = (await Documents.ChainAsync(copyOf, ct)).Predecessors.Where(p => type.Predecessors.Contains(p.TypeId))
             .Select(p => (types.FirstOrDefault(t => t.Id == p.TypeId)?.Name + " " + p.Number).Trim()).ToList();
-        return before.Count == 0 ? null : T("doc.Editor.CopyUnlinked", string.Join(", ", before.Take(most)) + (before.Count > most ? " \u2026" : string.Empty));
+        return before.Count == 0 ? T("doc.Editor.CopyUnlinked.Unnamed") : T("doc.Editor.CopyUnlinked", string.Join(", ", before.Take(most)) + (before.Count > most ? " \u2026" : string.Empty));
     }
 
     // ------------------------------------------------------------------------------------------------------------- contact

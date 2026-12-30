@@ -86,6 +86,43 @@ public sealed class BankImportTests(BankFactory app)
     }
 
     [DatabaseFact]
+    public async Task What_was_read_before_the_IBAN_was_known_is_known_after_it()
+    {
+        var (admin, _) = await app.BankAsync();
+        var account = await app.AccountsAsync(admin, a => a.SaveAsync(new StatementAccountInput { Name = "Tagesgeld" }));
+
+        // two bookings that differ in nothing but the own IBAN beside one of them
+        var fee = (Today, "Bank", (string?)null, "Entgelt", -2.50m);
+        var interest = (Today, "Bank", (string?)CustomerIban, "Entgelt", -2.50m);
+        await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Csv(fee, interest), "juni.csv"));
+
+        // the bank writes the account above the table now: it is no counterparty any more, and the bookings are the same
+        byte[] Named(params (DateOnly, string, string?, string, decimal)[] lines) => [.. Encoding.UTF8.GetBytes($"Konto;{CustomerIban}\r\n\r\n"), .. Csv(lines)];
+        var preview = await app.ImportsAsync(admin, i => i.PreviewAsync(account.Id, Named(interest, fee), "juni.csv"));
+        Assert.Equal((CustomerIban, 0, 2, 0), (preview.Iban, preview.Added, preview.Duplicates, preview.Similar));
+        Assert.All(preview.Lines, l => Assert.True(l is { IsDuplicate: true, CounterpartyIban: null }));
+        var again = await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Named(interest, fee), "juni.csv"));
+        Assert.Equal((0, 2), (again.Added, again.Duplicates));
+        Assert.Equal(CustomerIban, (await app.AccountsAsync(admin, a => a.FindAsync(account.Id)))!.Iban);
+
+        // a third one is a new booking, and the same file after it brings nothing
+        Assert.Equal((1, 2), (await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Named(interest, fee, interest), "juli.csv"))) is var more ? (more.Added, more.Duplicates) : default);
+        Assert.Equal(0, (await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Named(interest, fee, interest), "juli.csv"))).Added);
+        Assert.Equal(3, await app.CountAsync(admin, "bank.\"BankTransaction\""));
+    }
+
+    [DatabaseFact]
+    public async Task A_booking_beside_an_equal_one_with_the_own_IBAN_is_not_lost()
+    {
+        var (admin, account) = await app.BankAsync();
+        var fee = (Today, "Bank", (string?)null, "Entgelt", -2.50m);
+        await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Csv(fee), "eins.csv"));
+        var both = await app.ImportsAsync(admin, i => i.ImportAsync(account.Id, Csv((Today, "Bank", OwnIban, "Entgelt", -2.50m), fee), "zwei.csv"));
+        Assert.Equal((1, 1), (both.Added, both.Duplicates));
+        Assert.Equal(2, await app.CountAsync(admin, "bank.\"BankTransaction\""));
+    }
+
+    [DatabaseFact]
     public async Task The_columns_a_person_chose_are_known_the_next_time()
     {
         var (admin, account) = await app.BankAsync();

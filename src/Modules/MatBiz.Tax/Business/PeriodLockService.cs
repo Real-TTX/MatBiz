@@ -159,52 +159,64 @@ public sealed class PeriodLockService
     /// <param name="from">The month to go on with (<see cref="LockVerificationDto.NextMonth"/> of the answer before); null for the first one.</param>
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from = null, CancellationToken ct = default) => VerifyAsync(from, [], Patience, ct);
+    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from = null, CancellationToken ct = default) => VerifyAsync(from, null, [], Patience, ct);
 
-    /// <summary>The same for one who goes on: what the calls before found is worked out once more and stays the first finding, so the last answer does not sound as if there had been none.</summary>
+    /// <summary>
+    /// The same for one who goes on: what the calls before found stays in the answer, so the last one does not sound as if there had been nothing. The month that no longer fits is worked out once more;
+    /// the months with files are taken as they were found, for reading all of them again would make every call longer than the one before.
+    /// </summary>
     /// <param name="from">The month to go on with.</param>
-    /// <param name="found">The months the answers before named.</param>
+    /// <param name="digest">The month an answer before named as the first that no longer fits; null for none.</param>
+    /// <param name="files">The months with a missing or changed file the answers before named. Only closed ones before <paramref name="from"/> count.</param>
     /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, IReadOnlyCollection<PeriodLockInput> found, CancellationToken ct = default) => VerifyAsync(from, found, Patience, ct);
+    public Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, PeriodLockInput? digest, IReadOnlyCollection<LockFilesDto> files, CancellationToken ct = default) =>
+        VerifyAsync(from, digest, files, Patience, ct);
 
-    internal async Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, IReadOnlyCollection<PeriodLockInput> found, TimeSpan patience, CancellationToken ct)
+    internal async Task<LockVerificationDto> VerifyAsync(PeriodLockInput? from, PeriodLockInput? digest, IReadOnlyCollection<LockFilesDto> files, TimeSpan patience, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(found);
+        ArgumentNullException.ThrowIfNull(files);
         _integrity.DemandCheck();
         var rows = await _scope.Db.PeriodLock.AsNoTracking().OrderBy(l => l.Year).ThenBy(l => l.Month).ToListAsync(ct);
         var company = (await _scope.CompanyAsync(ct)).Id;
         var result = new LockVerificationDto { Passed = true, Months = rows.Count };
-        var files = new List<LockFilesDto>();
         var clock = Stopwatch.StartNew();
         var start = from is null ? 0 : Math.Max(0, rows.FindIndex(r => (r.Year, r.Month) == (from.Year, from.Month)));
-        foreach (var i in Enumerable.Range(0, start).Where(i => found.Contains(new PeriodLockInput(rows[i].Year, rows[i].Month))).Concat(Enumerable.Range(start, rows.Count - start)))
+        var missing = new SortedDictionary<(int Year, int Month), int>();
+        foreach (var known in files.Where(f => f.Count > 0 && rows.Take(start).Any(r => (r.Year, r.Month) == (f.Year, f.Month))))
+        {
+            missing[(known.Year, known.Month)] = known.Count;
+        }
+
+        foreach (var i in Enumerable.Range(0, start).Where(i => digest is not null && (rows[i].Year, rows[i].Month) == (digest.Year, digest.Month)).Concat(Enumerable.Range(start, rows.Count - start)))
         {
             // a month before the first one of this call was held against its own digest by the call before
             var (row, previous) = (rows[i], i == 0 ? string.Empty : rows[i - 1].Digest);
             var month = new DateOnly(row.Year, row.Month, 1);
-            using var digest = new PeriodDigest(company, row.Year, row.Month, previous);
+            using var worked = new PeriodDigest(company, row.Year, row.Month, previous);
             var pass = new PeriodPass(_scope);
-            await pass.DigestAsync(month, month.AddMonths(1).AddDays(-1), row.Currency, digest, ct);
-            if (result.Passed && (digest.Finish(row.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency) != row.Digest || row.PreviousDigest != previous
+            await pass.DigestAsync(month, month.AddMonths(1).AddDays(-1), row.Currency, worked, ct);
+            if (result.Passed && (worked.Finish(row.Currency, pass.Net, pass.Tax, pass.Gross, pass.OtherCurrency) != row.Digest || row.PreviousDigest != previous
                 || row.Documents != pass.Documents || row.Net != pass.Net || row.Tax != pass.Tax || row.Gross != pass.Gross))
             {
                 result = result with { Passed = false, Year = row.Year, Month = row.Month, Documents = row.Documents, Found = pass.Documents };
             }
 
+            missing.Remove((row.Year, row.Month));
             if (pass.MissingFiles > 0)
             {
-                files.Add(new LockFilesDto(row.Year, row.Month, pass.MissingFiles));
-                result = result with { FilesPassed = false, FilesYear = files[0].Year, FilesMonth = files[0].Month, FilesCount = files[0].Count, FilesMonths = files };
+                missing[(row.Year, row.Month)] = pass.MissingFiles;
             }
 
             if (i >= start && clock.Elapsed >= patience && i + 1 < rows.Count)
             {
-                return result with { NextYear = rows[i + 1].Year, NextMonth = rows[i + 1].Month };
+                result = result with { NextYear = rows[i + 1].Year, NextMonth = rows[i + 1].Month };
+                break;
             }
         }
 
-        return result;
+        var found = missing.Select(m => new LockFilesDto(m.Key.Year, m.Key.Month, m.Value)).ToList();
+        return found.Count == 0 ? result : result with { FilesPassed = false, FilesYear = found[0].Year, FilesMonth = found[0].Month, FilesCount = found[0].Count, FilesMonths = found };
     }
 
     /// <summary>The first day of the month that is closed next; null while nothing was issued.</summary>

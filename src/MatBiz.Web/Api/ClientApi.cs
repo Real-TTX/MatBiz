@@ -9,6 +9,7 @@ using MatBiz.Web.Hosting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 
 namespace MatBiz.Web.Api;
 
@@ -161,6 +162,13 @@ internal sealed class ClientApiEdge(RequestDelegate next, ClientApiLimits limits
             return;
         }
 
+        // JSON is UTF-8; in another charset NulBody would not see the escape of a NUL, for it is decoded behind it
+        if (http.Request.HasJsonContentType() && !TakesUtf8(http.Request))
+        {
+            await RequestProblemAsync(http, StatusCodes.Status415UnsupportedMediaType);
+            return;
+        }
+
         // JSON with the character NUL is refused while it is read, before the database gets a text it cannot store (NulGuard has the query and the forms)
         NulBody? body = null;
         if (http.Request.HasJsonContentType())
@@ -230,15 +238,35 @@ internal sealed class ClientApiEdge(RequestDelegate next, ClientApiLimits limits
         if (code == ApiCodes.NotFound && status is not StatusCodes.Status404NotFound)
         {
             // 405, 415 …: the status stays, the form is the group's
-            http.Response.ContentType = "application/problem+json";
-            await Results.Problem(
-                statusCode: status,
-                title: "http_" + status,
-                detail: Text.In(http.RequestServices.GetRequiredService<IBizHost>().Actor.Language, "api.Error.Request"),
-                extensions: new Dictionary<string, object?> { ["code"] = "http_" + status }).ExecuteAsync(http);
+            await RequestProblemAsync(http, status);
             return;
         }
 
         await ApiProblems.WriteAsync(http, code, key, code == ApiCodes.TooLarge ? [limit / (1024 * 1024)] : []);
+    }
+
+    // a request that does not fit its path, by its status alone (405, 415)
+    private static Task RequestProblemAsync(HttpContext http, int status)
+    {
+        http.Response.ContentType = "application/problem+json";
+        return Results.Problem(
+            statusCode: status,
+            title: "http_" + status,
+            detail: Text.In(http.RequestServices.GetRequiredService<IBizHost>().Actor.Language, "api.Error.Request"),
+            extensions: new Dictionary<string, object?> { ["code"] = "http_" + status }).ExecuteAsync(http);
+    }
+
+    // no charset is UTF-8, and ASCII is a part of it; the name goes, for the framework fails at one in quotes (charset="utf-8")
+    private static bool TakesUtf8(HttpRequest request)
+    {
+        if (request.GetTypedHeaders().ContentType is not { Charset.Length: > 0 } type)
+        {
+            return true;
+        }
+
+        var charset = HeaderUtilities.RemoveQuotes(type.Charset);
+        type.Charset = default;
+        request.ContentType = type.ToString();
+        return charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase) || charset.Equals("us-ascii", StringComparison.OrdinalIgnoreCase);
     }
 }

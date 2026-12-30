@@ -191,6 +191,8 @@ Eine falsche Buchung ist schlimmer als eine fehlende. Diese Fälle sind deshalb 
   Windows-1252 wird als UTF-8 abgelegt, eine MT940 als `.txt`.
 - Dieselbe Datei zweimal, auch im selben Moment: ein eindeutiger Index je Konto über `ImportKey`, dazu eine Sperre je Konto. Der Schlüssel enthält Referenz **und** Tag, Betrag, Name und Zweck, damit zwei
   Zahlungen unter einer Sammelreferenz ihre Schlüssel behalten; Platzhalter wie `NOTPROVIDED` sind keine Referenz.
+- Die eigene IBAN neben dem Auftraggeber zählt nicht zum Schlüssel. Wurde ein Umsatz gelesen, bevor die IBAN des Kontos bekannt war, gilt auch der Schlüssel mit ihr; jeder gespeicherte Umsatz steht dabei
+  für genau einen der Datei.
 - **Wessen Umsätze:** Dateien mit mehreren Konten geben nur die des gewählten her (`StatementAccounts`: IBAN, BLZ und Konto, bloße Nummer; CSV über die Spalte des eigenen Kontos). Passt keines, kommt
   `several_accounts` oder `wrong_account`; auch dann, wenn das gewählte Konto noch keine IBAN hat und die Datei einem anderen Konto der Firma gehört.
 - **Nichts fällt still weg:** Eine Zeile mit Inhalt, deren Tag oder Betrag nicht zu lesen ist, wird mit ihrer Zeile in der Datei genannt. Der 30. Februar mancher Banken ist der letzte Tag des Monats, ein

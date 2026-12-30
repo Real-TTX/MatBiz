@@ -71,6 +71,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 | 409 | `id_taken` | Die gewählte `id` gehört schon einem Datensatz, den es nicht mehr gibt oder der nicht zu sehen ist: eine neue wählen. |
 | 409 | `idempotency_in_progress` | Die erste Anfrage mit diesem `Idempotency-Key` läuft noch. |
 | 413 | `too_large` | Der Körper ist zu groß. |
+| 415 | `http_415` | Der Körper ist kein JSON, oder JSON in einem anderen Zeichensatz als UTF-8 (`charset=utf-16`). |
 | 422 | `invalid` (oder ein genauerer Code wie `required`, `too_long`) | Eine Regel sagt nein; `field` nennt das Feld. |
 | 422 | `idempotency_mismatch` | Derselbe `Idempotency-Key` kam mit einem anderen Körper. |
 | 422 | `invite_failed` | Die Einladung eines Kontos ging nicht in die Warteschlange (K-24); `detail` sagt warum, `account` nennt das Konto, das bleibt. |
