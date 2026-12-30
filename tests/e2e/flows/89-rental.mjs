@@ -187,7 +187,10 @@ export default async function rental({ page, base, view, check, shot, noOverflow
   await open(`${contracts}/Details?id=${today}`);
   check(await page.locator('[data-billing-missing]').count() === 1 && await page.locator('[data-missing]').count() === 1, 'the contract says what is no longer on its invoice');
   await picture('rental-contract-missing');
-  await go('[data-contract-close]');
+  await page.click('[data-contract-close]');
+  await page.waitForSelector('dialog[open] button[value="ok"]');
+  check(await page.locator('dialog[open]').count() === 1, 'closing asks first, because something is on no invoice');
+  await go('dialog[open] button[value="ok"]');
   check(await page.locator('[data-status="Closed"]').count() === 1, 'the contract is closed');
 
   // the unit, the contact, the views and the forms with something in them
