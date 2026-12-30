@@ -180,7 +180,7 @@ export default async function rental({ page, base, view, check, shot, noOverflow
   await open(`${contracts}/Details?id=${today}`);
   await go('[data-billing-invoice]');
   await open(`/invoicing/Invoices/Edit?id=${id()}`);
-  await page.goto(new URL(await page.locator('a[href*="/Invoices/Line?"][href*="line="]').first().getAttribute('href'), page.url()).href, { waitUntil: 'networkidle' });
+  await go('button[formaction*="handler=OpenLine"] >> visible=true');
   await page.click('[data-line-delete]');
   await page.waitForSelector('dialog[open] button[value="ok"]');
   await go('dialog[open] button[value="ok"]');
