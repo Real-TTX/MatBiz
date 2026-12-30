@@ -148,14 +148,22 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
   Ein Preis einer Liste gilt nur im Verkauf. Der Name der Liste steht an der Position nur für Leute mit `pricelists.read`, sonst „Vereinbarter Preis“.
 - **Rabatt der Liste** geht auf den eigenen Preis des Artikels, also nur bei Listen in der Währung der Firma (`discount_currency`).
 - **Eine Liste mit Preisen** behält Währung und Preisart (`list_has_prices`): Ihre Preise wurden dafür getippt. Die Kopie bringt Preise und Rabatt mit, nicht die Zuordnungen.
-- **Auslastung:** offene Posten samt Gutschriften, dazu Rechnungen, von denen `payments` noch nichts weiß, und von Aufträgen, was keine Rechnung hat. Ein Entwurf einer Rechnung zieht nichts ab,
-  ein stornierter Auftrag zählt nicht, von einem abgeschlossenen nur das Gelieferte ohne Rechnung. Gelesen wird als System, damit die Prüfung für jeden dasselbe sagt; Beträge und Sperrgrund
+- **Auslastung:** offene Posten samt Gutschriften, dazu Rechnungen, von denen `payments` noch nichts weiß, und von Aufträgen, was keine Rechnung hat. Gerechnet wird je Auftragsposition:
+  bestellt (bei einem abgeschlossenen Auftrag: geliefert) weniger berechnet, gleich ob die Rechnung aus dem Auftrag oder aus dem Lieferschein kam. Ein Entwurf einer Rechnung zieht nichts ab,
+  ein stornierter Auftrag zählt nicht. Was eine Gutschrift zurücknimmt, ist erledigt und kommt nicht als Auftrag wieder; erst eine stornierte Rechnung gibt ihre Stücke zurück. Gelesen wird als System, damit die Prüfung für jeden dasselbe sagt; Beträge und Sperrgrund
   sieht nur, wer `pricelists.credit` hat.
 - **Unbekannt ist nicht 0:** Ohne `payments` sind die offenen Posten `null`, ohne `sales` die Aufträge; andere Währungen stehen für sich. Seite, API und Auftrag sagen es (`credit_unknown`).
   Als Sperre wirkt es nur, wenn der Auftrag selbst in einer anderen Währung als das Limit ist.
 - **Bestätigen** prüft noch einmal in der Transaktion des Belegs unter der Sperre der Kreditkonten, immer als letzte Sperre: Von zwei gleichzeitigen Aufträgen sieht der zweite den ersten.
   Ein bestätigter Auftrag lässt sich nicht mehr ändern, er kann also nicht nachträglich über das Limit wachsen.
-- **Trotzdem bestätigt:** Die Ausnahme steht im Verlauf des Auftrags (`CreditException`, mit Person), das Ereignis `pricelists.credit.exceeded` kommt je Auftrag einmal, auch im Modus `warn`.
+- **Liefersperre am Lieferschein:** Wird ein Kunde nach dem Bestätigen gesperrt, sagt es auch der Lieferschein und hält nach `creditLimitMode` an, mit demselben Recht zum Übergehen. Nur die
+  Sperre zählt dort, nicht das Limit: Das war beim Bestätigen dran.
+- **Trotzdem bestätigt oder geliefert:** Die Ausnahme steht im Verlauf des Belegs (`CreditException`, mit Person), das Ereignis `pricelists.credit.exceeded` kommt je Beleg einmal, auch im Modus
+  `warn`; beim Lieferschein nennt es ihn und seinen Auftrag. `used` ist `null`, wenn nur die Sperre zählte.
+- **Betriebsprüfung:** Der Export (S-03) lässt aus dem Verlauf der Belege Felder weg, die nicht jeder Leser sehen darf (`AuditRight` mit einem Recht über „Betrachter“). Die Zeile selbst bleibt.
+- **Wieder eingeschaltet** räumt das Modul auf, was zu inzwischen gelöschten Kontakten und Artikeln gehört. Ein Lagerplatz an einem stillgelegten Lagerort ist wie nicht vorhanden, bis der Ort
+  wieder in Gebrauch ist.
+- **Zurückgenommene Ware** (Menge unter 0) bekommt den Preis, den dieselbe Menge im Verkauf hätte.
 - **`off`** prüft das Limit nicht; eine Liefersperre bleibt dann ein Hinweis.
 - **Lagerplätze** gibt es nur, wo es einen Lagerort gibt. Fehlt er noch, sagen die Seiten das und führen zu den Lagerorten.
 - „Ohne Limit“ fragt die Seite nur, wenn die Einstellungen ein Limit für alle nennen.
@@ -172,7 +180,10 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 
 ### Grenzen
 
-- Geprüft wird nur der Auftrag. Eine Rechnung oder ein Lieferschein ohne Auftrag hält nichts an; die Rechnung zählt danach zu den offenen Posten.
-- Aufträge, die MatBiz selbst anlegt und bestätigt (System), hält auch `block` nicht an; sie stehen als Ausnahme im Verlauf.
+- Das Limit prüft nur der Auftrag. Eine Rechnung ohne Auftrag hält nichts an, auch nicht bei gesperrten Kunden; sie zählt danach zu den offenen Posten.
+- Aufträge und Lieferscheine, die MatBiz selbst bestätigt (System), hält auch `block` nicht an; sie stehen als Ausnahme im Verlauf.
+- Stücke, die nach einer Gutschrift neu berechnet werden sollen, fehlen in der Auslastung, bis die neue Rechnung ausgestellt ist: Niemand sagt, ob eine Gutschrift eine Rückgabe oder eine Korrektur ist.
+- Mit `doc.priceRule` = `lowest` vergleicht der Belegeditor in einem Beleg in fremder Währung den Artikelpreis ohne Umrechnung mit dem Listenpreis. Das betrifft nur Belege über die API und liegt im
+  Kern (`DocumentEditor`), den dieses Paket dort nicht ändert.
 - Serviceaufträge (E-09) rechnen ihren Preis direkt mit dem Artikel und kennen keine Preisquelle: Eine Kundenliste gilt dort nicht.
 - Kein Bestand je Lagerplatz, und der Platz steht nicht auf dem Lieferschein (eigene Pakete).
