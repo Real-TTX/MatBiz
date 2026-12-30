@@ -238,10 +238,7 @@ public sealed class AccountingVatTests(AccountingFactory app)
     {
         var admin = await app.SwitchedOnAsync("CH");
         await app.SetUpAsync(admin, DatevChart.None);
-        foreach (var (place, account) in new[] { ("Revenue~taxable~8.1~~", "3000"), ("Rounding~~~~", "6900") })
-        {
-            await app.DatevAsync(admin, place, account);
-        }
+        await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAccountsAsync([new DatevAccountInput("Revenue~taxable~8.1~~", "3000", Automatic: true), new DatevAccountInput("Rounding~~~~", "6900")]));
 
         await app.AccountsAsync(admin, a => a.SaveAsync(new LedgerAccountInput { Number = "2200", Name = "MWST", Type = LedgerAccountType.Liability }));
         var rule = (await app.RulesAsync(admin, r => r.ListAsync())).First(r => r.Role == LedgerTaxRole.SaleTax && r.TaxCase == TaxCaseKeys.Taxable && r.Percent == 8.1m);
