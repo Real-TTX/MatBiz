@@ -111,7 +111,7 @@ internal sealed class CreditExposure(PricelistsScope scope)
     }
 
     /// <summary>
-    /// What no invoice has of each order line: of a running order from everything ordered, of a completed one from what was delivered. An invoice counts with all its pieces
+    /// What no invoice has of each order line: of a running order from everything ordered, of a completed one from what was delivered, at most what was ordered. An invoice counts with all its pieces
     /// as long as it stands, whether it was made from the order or from a delivery note: what a credit note took back is settled there and does not come back to the order,
     /// but the pieces of a cancelled invoice do. A draft of an invoice takes nothing off, for it may never be issued.
     /// </summary>
@@ -124,9 +124,12 @@ internal sealed class CreditExposure(PricelistsScope scope)
         var delivered = Sum(notes, n => n.SourceLineId);
         var billed = Sum(await scope.Documents.TakingsAsync([.. lines, .. orderLine.Keys], InvoicingDocuments.Invoice, ct), i => orderLine.GetValueOrDefault(i.SourceLineId, i.SourceLineId));
         return running.Select(l => (l.DocumentId, l.LineId, Left(l.Quantity, billed.GetValueOrDefault(l.LineId))))
-            .Concat(completed.Select(l => (l.DocumentId, l.LineId, Left(delivered.GetValueOrDefault(l.LineId), billed.GetValueOrDefault(l.LineId)))));
+            .Concat(completed.Select(l => (l.DocumentId, l.LineId, Left(Ordered(delivered.GetValueOrDefault(l.LineId), l.Quantity), billed.GetValueOrDefault(l.LineId)))));
 
         static Dictionary<Guid, decimal> Sum(IEnumerable<DocumentTaking> takings, Func<DocumentTaking, Guid> line) => takings.GroupBy(line).ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+
+        // what was delivered beyond the order can never be billed from it (W-02), so it is not owed either
+        static decimal Ordered(decimal delivered, decimal ordered) => ordered >= 0m ? Math.Min(delivered, ordered) : Math.Max(delivered, ordered);
 
         // more billed than there is leaves nothing; a deduction has a quantity below 0
         static decimal Left(decimal all, decimal billed) => all >= 0m ? Math.Max(0m, all - billed) : Math.Min(0m, all - billed);

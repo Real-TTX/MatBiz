@@ -12,6 +12,7 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Pricelists.Business;
 using MatBiz.Tests.Payments;
+using MatBiz.Tests.Sales;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
@@ -204,8 +205,14 @@ public sealed class CreditTests(PaymentsFactory app)
 
             // a cancelled delivery note was never delivered
             "note 5 = 0 1190; note 2 = 0 1190; unnote = 0 1190; complete = 0 595",
+
+            // more delivered than ordered: billed is at most the order, so the two pieces above it are never owed
+            "note 12 = 0 1190; bill 10 = 1190 0; complete = 1190 0; pay 1190 = 0 0",
+            "note 12 = 0 1190; bill 4 = 476 714; complete = 476 714",
+            "note 7 = 0 1190; note 5 = 0 1190; complete = 0 1190",
         ];
         var admin = await app.WholesaleAsync();
+        await app.AllowOverAsync(admin.CompanyId!.Value);
         var (expected, wrong) = (new Dictionary<Guid, (decimal, decimal)>(), new List<string>());
         foreach (var steps in orders)
         {

@@ -182,7 +182,7 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 
 - Das Limit prüft nur der Auftrag. Eine Rechnung ohne Auftrag hält nichts an, auch nicht bei gesperrten Kunden; sie zählt danach zu den offenen Posten.
 - Aufträge und Lieferscheine, die MatBiz selbst bestätigt (System), hält auch `block` nicht an; sie stehen als Ausnahme im Verlauf.
-- Stücke, die nach einer Gutschrift neu berechnet werden sollen, fehlen in der Auslastung, bis die neue Rechnung ausgestellt ist: Niemand sagt, ob eine Gutschrift eine Rückgabe oder eine Korrektur ist.
+- Stücke, die nach einer Gutschrift neu berechnet werden sollen, fehlen in der Auslastung, bis die neue Rechnung ausgestellt ist; war der Auftrag noch nicht ganz berechnet, fehlen danach ebenso viele nie berechnete Stücke, bis auch der Rest berechnet ist: Niemand sagt, ob eine Gutschrift eine Rückgabe oder eine Korrektur ist.
 - Mit `doc.priceRule` = `lowest` vergleicht der Belegeditor in einem Beleg in fremder Währung den Artikelpreis ohne Umrechnung mit dem Listenpreis. Das betrifft nur Belege über die API und liegt im
   Kern (`DocumentEditor`), den dieses Paket dort nicht ändert.
 - Serviceaufträge (E-09) rechnen ihren Preis direkt mit dem Artikel und kennen keine Preisquelle: Eine Kundenliste gilt dort nicht.
