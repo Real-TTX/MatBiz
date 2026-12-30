@@ -152,7 +152,6 @@ public sealed class AccountingVatTests(AccountingFactory app)
     private async Task FillAsync(BizActor admin)
     {
         await app.VendorsAsync(admin);
-        await app.DatevAsync(admin, "Expense~input-intra-eu~19~-~", "3425");
         var contact = await app.CustomerAsync(admin);
         await app.SellAsync(admin, new DateOnly(2026, 3, 3), contact, null, Line("Schraube", 1m, 0.17m), Line("Mutter", 1m, 0.17m), Line("Scheibe", 1m, 0.17m));
         await app.SellAsync(admin, 100m, new DateOnly(2026, 4, 8), contact);

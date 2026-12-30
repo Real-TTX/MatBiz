@@ -11,6 +11,7 @@ using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Pos;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Datev;
@@ -23,6 +24,7 @@ using MatBiz.Purchasing.Business;
 using MatBiz.Tax.Business;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Payments;
+using MatBiz.Tests.Pos;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +38,15 @@ namespace MatBiz.Tests.Accounting;
 /// </summary>
 public sealed class AccountingFactory : InvoicingFactory
 {
+    public AccountingFactory()
+        : base(services =>
+        {
+            services.AddSingleton<SignerProbe>();
+            services.AddScoped<IReceiptSigner>(sp => new ShamSigner(sp.GetRequiredService<SignerProbe>(), sp.GetRequiredService<IBizHost>()));
+        })
+    {
+    }
+
     /// <summary>The API of the module.</summary>
     public const string AccountingApi = "/api/apps/v1/accounting/";
 
@@ -79,6 +90,9 @@ public sealed class AccountingFactory : InvoicingFactory
     public Task SwitchAsync(BizActor admin, string module, bool on) => AsAsync(admin, sp => on
         ? sp.GetRequiredService<ModuleSwitchService>().EnableAsync(module, withRequirements: true)
         : (Task)sp.GetRequiredService<ModuleSwitchService>().DisableAsync(module));
+
+    /// <summary>Gives the tills of a company a device that signs: without one their receipts are practice.</summary>
+    public void Sign(BizActor admin) => Services.GetRequiredService<SignerProbe>().On[admin.CompanyId!.Value] = true;
 
     /// <summary>Says which account DATEV and the journal take for a place.</summary>
     public Task DatevAsync(BizActor admin, string key, string? account) => AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAccountsAsync([new DatevAccountInput(key, account)]));

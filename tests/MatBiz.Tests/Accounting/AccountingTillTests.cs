@@ -26,6 +26,7 @@ public sealed class AccountingTillTests(AccountingFactory app)
         var admin = await app.BooksAsync();
         await app.SwitchAsync(admin, ModuleIds.Pos, true);
         await app.DatevAsync(admin, "Money~~~~card", "1360");
+        app.Sign(admin);
         var till = Assert.Single(await app.AsAsync(admin, sp => sp.GetRequiredService<RegisterService>().ListAsync()));
         var cable = await ItemAsync(admin, "Kabel", 11.90m, "standard");
         var book = await ItemAsync(admin, "Heft", 10.70m, "reduced");
