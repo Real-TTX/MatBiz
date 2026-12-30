@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [V-03]
-status: offen
+status: blockiert
 ---
 
 # S-04 · Steuertabellen fachlich prüfen
@@ -79,9 +79,21 @@ Tabellen in Paketdateien, die noch `offen` sind.
 
 ## Hinweise
 
+- **Stand 30.12.2026:** Das Paket wartet auf die Steuerberatung. Der Inhaber legt ihr die Liste vor; kein Agent schreibt an sie.
 - **Entscheidung des Inhabers:** Wer prüft, organisiert der Inhaber (G22). Der Plan rechnet mit einer Steuerberatung und mit der
   Prüfung vor M3. Ohne Antwort bleibt das Paket `blockiert`; die Pakete der Phase S laufen weiter mit den markierten Werten.
 - Der Agent erfindet keine Werte und schlägt keine vor. Er schreibt nur auf, was heute dasteht und woher es kommt.
 - Gilt ein Wert ab einem Stichtag anders (Vordruck eines neuen Jahres), ist das eine neue Zeile mit Gültigkeit, kein Überschreiben:
   Belege eines Jahres werden immer mit den Werten dieses Jahres gemeldet.
 - Die Liste unter „Vorher lesen" ist der Stand beim Schreiben dieses Pakets. Maßgeblich ist der Stand des Grep beim Bau.
+
+## Umsetzung
+
+Schritte 1 und 2 sind erledigt, 3 und 4 folgen mit den Antworten.
+
+- **Prüfliste:** `docs/rebuild/research/10-steuertabellen-geprueft.md`, 267 Zeilen in 16 Gruppen, davor zehn Punkte „Zuerst klären“, am Ende 13 Widersprüche. „Ergebnis“ und „Anmerkung der Beratung“ sind leer.
+- **Zum Weitergeben:** `docs/rebuild/research/10-steuertabellen-pruefliste.html`, derselbe Inhalt ohne Dateinamen, zum Drucken (A4 quer, 33 Seiten). Aus der Prüfliste erzeugt: Wer eine Zeile ändert, ändert beide Dateien.
+- **Werte aus dem Code** von `next` (Stand 42e9f5d0), dazu die nicht zusammengeführten Zweige `wp/E-11-buchhaltung` und `wp/B-03-handwerk`. B-01 und B-04 sind nicht gebaut; ihre Zeilen stehen nach der Paketdatei.
+- **Mehr als der Umfang nennt:** Buchhaltung, Einkauf, Vermietung, Mahnwesen und als eigene Gruppen Österreich und Schweiz (X-04).
+- **Gegen den Code geprüft:** alle Konten beider Vorlagen und der Buchhaltung, 18 Bezeichnungen der Kennzahlen, die zitierten Texte und eine Stichprobe der Regeln.
+- Am Code ist nichts geändert, kein Wert bewertet.
