@@ -42,7 +42,7 @@ public sealed class RentalPagesTests(RentalFactory app)
         var details = $"/rental/Contracts/Details?id={id}";
         var line = new Dictionary<string, string> { ["Id"] = id.ToString(), ["UnitId"] = unit.ToString(), ["Quantity"] = "1" };
         await RefusedAsync(opened, new(line) { ["Quantity"] = "3" });
-        Assert.Equal(opened, await PostAsync(opened, new(line) { ["next"] = "true" }));
+        Assert.Equal(opened + "&from=2026-06-15&to=2026-06-17", await PostAsync(opened, new(line) { ["next"] = "true" }));
         Assert.Equal(details, await PostAsync(opened, new(line) { ["next"] = "false" }));
         Assert.Contains("299,40", await client.AssertPageAsync(details), StringComparison.Ordinal);
         var second = (await NowAsync()).Lines[1];

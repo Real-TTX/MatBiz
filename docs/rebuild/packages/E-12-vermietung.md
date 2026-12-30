@@ -141,20 +141,28 @@ MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental
 - **Kalender** für Woche und Monat: Balken je Vertrag, mehrere Zeilen, wenn von einem Gerät mehrere Stück vergeben sind; auf dem Handy eine Liste je Tag.
 - **Übergabe und Rücknahme** auch in Teilen, mit Zustand, Notiz und Sperre je Position. **Kaution** erhalten, erstattet, einbehalten mit Grund.
 - **Abrechnen**: ein Entwurf mit einer Zeile je Position und Abschnitt, Vertragsnummer als Bezug, Mietzeit als Leistungszeitraum.
-- Reiter „Mietverträge“ am Kontakt, Kachel „Heute zurück, heute raus“, Zähler im Menü, Suche, Verlauf, Demo.
+- Reiter „Mietverträge“ am Kontakt, Kachel „Heute zurück, heute raus“, Suche, Verlauf, Demo. Wie viele überfällig oder abzurechnen sind, steht an den Ansichten der Vertragsliste; einen Zähler im Menü verlangt der Umfang nicht.
 
 ### Wie reserviert und abgerechnet wird
 
 - **Frei** ist die Stückzahl weniger der größten Menge, die an einem Tag des Zeitraums gleichzeitig weg ist. Zwei Verträge nacheinander nehmen dasselbe Stück; die Summe aller berührten Positionen aus dem Umfang hätte es
   zweimal gezählt. Was draußen ist, bleibt belegt, bis es zurück ist, auch über den letzten Tag hinaus.
 - Geprüft wird in der Transaktion, die speichert, unter Sperre: zuerst die Zeile des Vertrags, dann die Mietgeräte nach ihrer Id. Das gilt für Reservieren, Verlängern, Verschieben, neue Positionen und Übergabe.
+  Ein neuer Vertrag mit mehreren Positionen sperrt alle seine Mietgeräte auf einmal, gleich in welcher Reihenfolge sie kommen. Geprüft werden nur Tage, die dazukommen.
+- **Übergabe**: Für die reservierten Tage zählt nur, was wirklich draußen oder außer Betrieb ist. Ist ein Stück verspätet, bekommt das vorhandene, wer zuerst kommt. Geht etwas früher hinaus, müssen die Tage davor ganz frei sein.
+- **Verschieben**: Bleibt der Vertrag gleich lang, ziehen alle Positionen um gleich viele Tage mit. Wird er länger oder kürzer, folgen die an seinem Anfang und Ende; läge eine andere damit außerhalb, wird sie genannt und abgelehnt.
 - Entwurf und Vermerke sind eine Transaktion (`IDocuments.TogetherAsync`) auf der gesperrten Zeile des Vertrags. Wer als Zweiter kommt, bekommt denselben Entwurf.
 - Ein **Abschnitt** kostet, um wie viel die Miete mit ihm wächst. Alle zusammen kosten deshalb genau, was die ganze Zeit kostet, auch wenn der Vertrag länger oder kürzer wird oder ein Abschnitt in der Mitte wieder frei wird.
 - **Entwurf gelöscht, Rechnung storniert**: Ihre Tage und der einbehaltene Teil der Kaution sind wieder offen, ein abgeschlossener Vertrag steht wieder auf `Returned`. Es zählt, wie der Beleg jetzt steht, nicht die Reihenfolge der
   Ereignisse; was bei ausgeschaltetem Modul geschah, wird beim Einschalten nachgeholt.
 - **Kopie einer Rechnung**: Sie rechnet nichts ab und gibt nichts frei. Nennt eine andere Rechnung den Vertrag als Bezug, fragt die Seite einmal nach; die API antwortet `invoice_exists`, bis `again` mitkommt.
 - Eine Gutschrift über einen Teil öffnet nichts.
-- **Lager**: Die Übergabe bucht einmal hinaus (`out:<Position>`), die Rücknahme einmal zurück (`in:<Position>`), Fehlendes bleibt draußen. Was ohne Lager hinausging, wird nie nachgebucht; was mit Lager hinausging und ohne zurückkam,
+- **Neuer Steuersatz**: Eine Rechnung hat einen Leistungstag und damit einen Satz. Ändert er sich zwischen zwei Abschnitten, kommen erst die mit dem alten Satz auf einen Entwurf, die anderen auf den nächsten; die Seite nennt den Betrag, der
+  folgt. Seite und Entwurf fragen dieselbe Stelle (`SplitAsync`). Die einbehaltene Kaution geht auf die letzte Rechnung.
+- **Aus der Rechnung genommen**: Entfernt jemand eine Zeile aus dem Entwurf, zählt sie weiter als berechnet. Der Vertrag sagt es, und Abschließen fragt nach. „Wieder öffnen“ (`POST reopen`) gibt genau diese Zeilen frei, nie von allein: Wer
+  mehrere Zeilen durch eine ersetzt hat, bekäme die Tage sonst ein zweites Mal.
+- **Lager**: Die Übergabe bucht einmal hinaus (`out:<Position>`), die Rücknahme nimmt genau diese Buchung zurück (`ReverseAsync`), damit
+  auch die richtige Seriennummer zurückkommt. Fehlt ein Teil, geht er danach noch einmal hinaus (`missing:<Position>`), und jemand nennt seine Nummer. Ein gelöschter Artikel wird übergangen und hält keine andere Position auf. Was ohne Lager hinausging, wird nie nachgebucht; was mit Lager hinausging und ohne zurückkam,
   kommt beim Einschalten zurück.
 
 ### Entscheidungen
@@ -166,10 +174,13 @@ MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental
 - `depositRequired` verlangt die vereinbarte Kaution, sonst die Summe der Vorschläge. Nennt ein Gerät keine, ist die Summe nicht bekannt: Dann muss etwas erhalten oder die Kaution im Vertrag eingetragen sein (0 heißt keine).
 - Storno und Abschluss gehen erst, wenn keine Kaution mehr da ist; Abschluss mit offener Miete nur, wenn jemand ausdrücklich verzichtet.
 - Fehlt etwas bei der Rückgabe, ist es immer gesperrt, Beschädigtes auf Wunsch. Von mehreren Stück gehen nur die betroffenen außer Betrieb.
-- Der Kunde steht ab der Reservierung fest. Wird er gelöscht, sperren ihn die Kontakte nur (`IContactUsage`); dann lässt sich im Vertrag ein anderer wählen, damit die Miete nicht verloren geht.
-- Preise sieht, wer `rental.read` hat: Übergabe und Rücknahme brauchen sie. Rechnungen und ihre Nummern sieht nur, wer Rechnungen lesen darf, den Bestand nur, wer das Lager lesen darf. Der Zähler im Menü sagt „berechnen“ nur dem, der es darf.
+- Der Kunde steht ab der Reservierung fest. Wird er gelöscht, sperren ihn die Kontakte nur (`IContactUsage`); dann lässt sich im Vertrag ein anderer wählen, damit die Miete nicht verloren geht. Ein stornierter Vertrag hält ihn nur, wenn Kaution
+  geflossen ist.
+- Preise sieht, wer `rental.read` hat: Übergabe und Rücknahme brauchen sie. Rechnungen und ihre Nummern sieht nur, wer Rechnungen lesen darf, den Bestand nur, wer das Lager lesen darf. Die Ansicht „Abzurechnen“ zählt nur für den, der es darf.
 - Jede Änderung an Position, Kaution oder Abrechnung hebt die `Revision` des Vertrags, steht im Verlauf aber nur einmal (`RentalScope.SaveAsync`).
 - Ereignisse nennen Ids und Nummern, keine Namen. `rental.contract.billed` braucht `rental.bill`.
+- Ein Vertrag reicht von der ersten bis zur letzten Position. Beim Erfassen merkt sich die Seite die vereinbarten Tage für die nächste Position; wer später eine hinzufügt, bekommt die Tage des Vertrags vorgeschlagen.
+- Ein Gerät, dessen Stück alle außer Betrieb sind, gilt überall als gesperrt, auch im Filter der Liste.
 
 ### Abweichungen vom Paket
 
@@ -184,10 +195,12 @@ MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental
 - Stundenweise Miete, eigene Felder, Preise je Kunde und ein Reiter an der Rechnung gibt es nicht. Eine Position kommt im Ganzen zurück, nicht stückweise.
 - Kaution bucht nichts in Zahlungen oder Bank; sie ist nur am Vertrag vermerkt.
 - Der einbehaltene Betrag ist brutto. Aus netto gerechnet kann die Zeile bei einzelnen Beträgen um einen Cent abweichen.
+- Der Hinweis auf eine entfernte Zeile sieht nur, ob sie noch da ist: Eine geänderte Menge oder ein geänderter Preis fällt nicht auf. Am abgeschlossenen Vertrag steht er nicht mehr.
+- Liegen mehrere einbehaltene Beträge vor und nach einem Satzwechsel und wird keine Miete mehr berechnet, gilt für alle der Satz des letzten Tages; der Betrag stimmt trotzdem.
 
 ### Das prüft ein Steuerberater
 
 - Miete als sonstige Leistung zum Regelsatz: ermäßigte Gegenstände (Anlage 2 UStG) und Beförderungsmittel für Privatkunden im Ausland nimmt das Modul nicht aus.
-- Abschnitte während der Mietzeit sind Teilleistungen mit eigenem Zeitraum; ein Satzwechsel in einem Abschnitt gilt nach dessen letztem Tag.
+- Abschnitte während der Mietzeit sind Teilleistungen mit eigenem Zeitraum; ein Satzwechsel in einem Abschnitt gilt nach dessen letztem Tag, und Abschnitte mit verschiedenen Sätzen bekommen eigene Rechnungen.
 - Einbehaltene Kaution: Schadenersatz (nicht steuerbar) oder Entgelt. Das Programm schlägt nichts vor, der Mensch wählt den Steuerfall oder nimmt sie nicht auf die Rechnung. Einen Fall „Schadenersatz im Inland“ kennt der Belegkern nicht.
 - Wie die Kaution gebucht wird (Verbindlichkeit), gehört in die Buchhaltung.

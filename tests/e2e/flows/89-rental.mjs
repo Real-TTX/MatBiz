@@ -175,6 +175,18 @@ export default async function rental({ page, base, view, check, shot, noOverflow
   await open(`${contracts}/Details?id=${today}`);
   check(await page.locator('[data-billing-invoice]').count() === 1 && await page.locator('[data-contract-bill]').count() === 0, 'the contract leads to its invoice and is billed once');
   await picture('rental-contract-billed');
+
+  // somebody takes the rent out of the draft: the contract says so and opens it again only on purpose
+  await open(`${contracts}/Details?id=${today}`);
+  await go('[data-billing-invoice]');
+  await open(`/invoicing/Invoices/Edit?id=${id()}`);
+  await page.goto(new URL(await page.locator('a[href*="/Invoices/Line?"][href*="line="]').first().getAttribute('href'), page.url()).href, { waitUntil: 'networkidle' });
+  await page.click('[data-line-delete]');
+  await page.waitForSelector('dialog[open] button[value="ok"]');
+  await go('dialog[open] button[value="ok"]');
+  await open(`${contracts}/Details?id=${today}`);
+  check(await page.locator('[data-billing-missing]').count() === 1 && await page.locator('[data-missing]').count() === 1, 'the contract says what is no longer on its invoice');
+  await picture('rental-contract-missing');
   await go('[data-contract-close]');
   check(await page.locator('[data-status="Closed"]').count() === 1, 'the contract is closed');
 

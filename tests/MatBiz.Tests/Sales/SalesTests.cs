@@ -248,7 +248,7 @@ public sealed class SalesTests(SalesFactory app)
             order = confirmed ? await app.ActAsync(admin, order, OrderActions.Confirm) : order;
             await app.ActAsync(admin, order, OrderActions.Cancel, "Doppelt erfasst");
             var contact = order.ContactId!.Value;
-            Assert.Equal(confirmed ? order.DocumentDate : (DateOnly?)null, await app.AsAsync(admin, sp => sp.GetServices<IContactUsage>().Single().LastUsedAsync(contact)));
+            Assert.Equal(confirmed ? order.DocumentDate : (DateOnly?)null, await app.AsAsync(admin, sp => sp.GetServices<IContactUsage>().OfType<DocumentContactUsage>().Single().LastUsedAsync(contact)));
             Assert.Equal(confirmed ? ContactRemoval.Locked : ContactRemoval.Deleted, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(contact)));
         }
     }
