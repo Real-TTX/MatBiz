@@ -87,6 +87,7 @@ public sealed class BinService
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockAllAsync<Bin>(ct);
         var bin = input.Id is { } known ? await db.Bin.FirstOrDefaultAsync(b => b.AppId == known, ct) : null;
+        var locations = await _scope.Stock.LocationsAsync(ct);
         if (bin is null)
         {
             if (input.Revision is > 0)
@@ -94,13 +95,18 @@ public sealed class BinService
                 throw PricelistError.BinNotFound();
             }
 
-            if ((await _scope.Stock.LocationsAsync(ct)).All(l => l.Id != input.LocationId))
+            if (locations.All(l => l.Id != input.LocationId))
             {
                 throw PricelistError.Of("unknown_location", "pricelists.Error.LocationUnknown", nameof(BinInput.LocationId));
             }
 
             bin = new Bin { AppId = input.Id is { } chosen && chosen != Guid.Empty ? chosen : Guid.CreateVersion7(), LocationId = input.LocationId };
             db.Bin.Add(bin);
+        }
+        else if (locations.All(l => l.Id != bin.LocationId))
+        {
+            // its location is out of use: nobody sees the bin until it comes back
+            throw PricelistError.BinNotFound();
         }
         else
         {

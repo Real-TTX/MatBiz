@@ -157,6 +157,19 @@ public sealed class PricelistsModule : BizModule
         .ImportTarget<PriceListLineImport>()
         .ExportSource<PriceListLineExport>();
 
+    /// <summary>
+    /// Takes along what belongs to contacts and items deleted while the module was off, for nobody told it (K-07 delivers no event later). It works as the system of the
+    /// company, because whoever switches modules need not read contacts and items.
+    /// </summary>
+    public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        using (context.Services.GetRequiredService<IBizHost>().RunAs(BizActor.System(context.CompanyId)))
+        {
+            await context.Services.GetRequiredService<GoneRecords>().SweepAsync(ct);
+        }
+    }
+
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped(sp => new PricelistsScope(sp));
@@ -166,6 +179,7 @@ public sealed class PricelistsModule : BizModule
         services.AddScoped(sp => new PriceQuoteService(sp.GetRequiredService<PricelistsScope>(), sp.GetRequiredService<IKernelSettings>()));
         services.AddScoped(sp => new CreditService(sp.GetRequiredService<PricelistsScope>(), sp.GetRequiredService<CreditExposure>()));
         services.AddScoped(sp => new BinService(sp.GetRequiredService<PricelistsScope>()));
+        services.AddScoped<GoneRecords>();
 
         // who may not read them is not offered the lists
         services.AddSingleton(new ListSource(PriceLists.Id, Pages, (sp, _) => Offered(sp, PricelistRights.Read, PriceLists.Spec.Describe)));

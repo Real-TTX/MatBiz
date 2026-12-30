@@ -1,13 +1,17 @@
+using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Pricelists;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items.Business;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Pricelists.Business;
+using MatBiz.Pricelists.Data;
 using MatBiz.Stock.Business;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
@@ -105,6 +109,59 @@ public sealed class BinTests(PaymentsFactory app)
             Assert.Contains("data-no-location", html, StringComparison.Ordinal);
             Assert.DoesNotContain("name=\"Code\"", html, StringComparison.Ordinal);
         }
+    }
+
+    [DatabaseFact]
+    public async Task A_bin_of_a_location_out_of_use_is_not_found_and_not_changed()
+    {
+        var admin = await app.WholesaleAsync(stock: true);
+        var item = await app.ArticleAsync(admin, "Kabel", 1m);
+        var input = new LocationInput { Code = "AUSSEN", Name = "Aussenlager" };
+        var outside = await app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(input));
+        var bin = await BinAsync(admin, outside.Id, "A-1");
+        await SwitchAsync(false);
+        Assert.Equal("not_found", await CodeAsync(() => app.BinsAsync(admin, s => s.SaveAsync(new BinInput { Id = bin.Id, LocationId = outside.Id, Code = "A-2", Revision = bin.Revision }))));
+        Assert.Equal("unknown_location", await CodeAsync(() => app.BinsAsync(admin, s => s.AssignAsync(item, outside.Id, bin.Id))));
+        Assert.Equal("unknown_location", await CodeAsync(() => BinAsync(admin, outside.Id, "A-3")));
+
+        // in use again: as it was, and the revision the client knows still counts
+        await SwitchAsync(true);
+        Assert.Equal(("A-1", bin.Revision), (await app.BinsAsync(admin, s => s.FindAsync(bin.Id)))! is var back ? (back.Code, back.Revision) : default);
+        Assert.Equal("A-2", (await app.BinsAsync(admin, s => s.SaveAsync(new BinInput { Id = bin.Id, LocationId = outside.Id, Code = "A-2", Revision = bin.Revision }))).Code);
+
+        Task SwitchAsync(bool on) => app.AsAsync(admin, sp => sp.GetRequiredService<LocationService>().SaveAsync(input with { Id = outside.Id, IsActive = on }));
+    }
+
+    [DatabaseFact]
+    public async Task What_was_deleted_while_the_module_was_off_is_gone_when_it_comes_back()
+    {
+        var admin = await app.WholesaleAsync(stock: true);
+        var (contact, stays) = (await app.CustomerAsync(admin), await app.CustomerAsync(admin));
+        var (item, kept) = (await app.ArticleAsync(admin, "Kabel", 1m), await app.ArticleAsync(admin, "Stecker", 1m));
+        var main = (await app.BinsAsync(admin, b => b.LocationsAsync()))[0];
+        var (bin, other) = (await BinAsync(admin, main.Id, "A-1"), await BinAsync(admin, main.Id, "A-2"));
+        await app.BinsAsync(admin, s => s.AssignAsync(item, main.Id, bin.Id));
+        await app.BinsAsync(admin, s => s.AssignAsync(kept, main.Id, other.Id));
+        var list = await app.PriceListAsync(admin, "W", prices: [(item, 1m), (kept, 2m)]);
+        await app.ForContactAsync(admin, list.Id, contact);
+        await app.ForContactAsync(admin, list.Id, stays);
+        await app.LimitAsync(admin, contact, 100m, "Zahlt nicht");
+        await app.LimitAsync(admin, stays, 100m);
+        await app.DispatchAsync();
+        await app.WhileOffAsync(admin.CompanyId!.Value, ModuleIds.Pricelists, async () =>
+        {
+            await app.AsAsync(admin, async sp =>
+            {
+                await sp.GetRequiredService<ContactService>().DeleteAsync(contact);
+                await sp.GetRequiredService<ItemService>().DeleteAsync(item);
+            });
+            await app.DispatchAsync();
+        });
+        var left = (await app.ListsAsync(admin, l => l.FindAsync(list.Id)))!;
+        Assert.Equal((1, 1), (left.Lines, left.Assignments));
+        Assert.Equal((0, 1), ((await app.BinsAsync(admin, s => s.FindAsync(bin.Id)))!.Items, (await app.BinsAsync(admin, s => s.FindAsync(other.Id)))!.Items));
+        await app.BinsAsync(admin, s => s.RemoveAsync(bin.Id));
+        Assert.Equal([stays], await app.AsAsync(admin, sp => sp.GetRequiredService<PricelistsDbContext>().CreditAccount.Select(a => a.ContactId).ToListAsync()));
     }
 
     private Task<BinDto> BinAsync(BizActor admin, Guid location, string code) => app.BinsAsync(admin, s => s.SaveAsync(new BinInput { LocationId = location, Code = code }));

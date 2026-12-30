@@ -25,7 +25,11 @@
 @if (Model.CanWrite && list.Result.Total > 0)
 {
     @section TopActions {
-        <a class="mat-btn mat-btn--secondary" href="/transfer/import?type=@PricelistNames.LinesTransfer" data-pricelists-import>@UiHtml.Icon("upload")<span>@L["pricelists.Action.Import"]</span></a>
+        if (Model.CanImport)
+        {
+            <a class="mat-btn mat-btn--secondary" href="/transfer/import?type=@PricelistNames.LinesTransfer" data-pricelists-import>@UiHtml.Icon("upload")<span>@L["pricelists.Action.Import"]</span></a>
+        }
+
         <a class="mat-btn mat-btn--primary" href="@PricelistsModule.Pages/Edit" data-pricelist-new>@UiHtml.Icon("plus")<span>@L["pricelists.New.List"]</span></a>
     }
 }

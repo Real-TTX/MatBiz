@@ -11,6 +11,7 @@ using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
+using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Pricelists.Business;
 
@@ -171,7 +172,7 @@ internal sealed class OverLimitTile(PricelistsScope scope, CreditService credits
 }
 
 /// <summary>A contact or an item that is gone takes its prices, its credit and its bins along.</summary>
-internal sealed class GoneHandler(PriceListService lists, CreditService credits, BinService bins) : IEventHandler
+internal sealed class GoneHandler(GoneRecords records) : IEventHandler
 {
     /// <summary>What the deletions of both modules say.</summary>
     private sealed record Gone(Guid AppId);
@@ -186,13 +187,58 @@ internal sealed class GoneHandler(PriceListService lists, CreditService credits,
 
         if (envelope.Type == PricelistsModule.ItemDeleted)
         {
-            await lists.ForgetAsync(null, gone.AppId, ct);
-            await bins.ForgetAsync(gone.AppId, ct);
+            await records.ItemAsync(gone.AppId, ct);
         }
         else
         {
-            await lists.ForgetAsync(gone.AppId, null, ct);
-            await credits.ForgetAsync(gone.AppId, ct);
+            await records.ContactAsync(gone.AppId, ct);
+        }
+    }
+}
+
+/// <summary>Removes what belongs to a contact or an item that is gone.</summary>
+internal sealed class GoneRecords(PricelistsScope scope, PriceListService lists, CreditService credits, BinService bins)
+{
+    private const int Portion = 500;
+
+    public async Task ItemAsync(Guid item, CancellationToken ct)
+    {
+        await lists.ForgetAsync(null, item, ct);
+        await bins.ForgetAsync(item, ct);
+    }
+
+    public async Task ContactAsync(Guid contact, CancellationToken ct)
+    {
+        await lists.ForgetAsync(contact, null, ct);
+        await credits.ForgetAsync(contact, ct);
+    }
+
+    /// <summary>Looks for everything whose contact or item is gone. A module that does not answer says nothing about what is gone, so then nothing is removed.</summary>
+    public async Task SweepAsync(CancellationToken ct)
+    {
+        var db = scope.Db;
+        if (scope.Items is { Available: true } items)
+        {
+            var known = await db.PriceListLine.Select(l => l.ItemId).Union(db.ItemBin.Select(i => i.ItemId)).ToListAsync(ct);
+            foreach (var portion in known.Chunk(Portion))
+            {
+                foreach (var gone in portion.Except((await items.FindManyAsync(portion, ct)).Select(i => i.AppId)))
+                {
+                    await ItemAsync(gone, ct);
+                }
+            }
+        }
+
+        if (scope.Contacts is { Available: true } contacts)
+        {
+            var known = await db.PriceListAssignment.Where(a => a.ContactId != null).Select(a => a.ContactId!.Value).Union(db.CreditAccount.Select(a => a.ContactId)).ToListAsync(ct);
+            foreach (var portion in known.Chunk(Portion))
+            {
+                foreach (var gone in portion.Except((await contacts.FindManyAsync(portion, ct)).Select(c => c.AppId)))
+                {
+                    await ContactAsync(gone, ct);
+                }
+            }
         }
     }
 }

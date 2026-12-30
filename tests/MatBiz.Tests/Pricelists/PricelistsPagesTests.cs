@@ -152,6 +152,39 @@ public sealed class PricelistsPagesTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_import_is_offered_only_to_whoever_may_import()
+    {
+        var admin = await app.WholesaleAsync();
+        await app.PriceListAsync(admin, "A");
+        foreach (var may in new[] { false, true })
+        {
+            string[] rights = ["contacts.read", "items.read", PricelistRights.Read, PricelistRights.Write, .. may ? new[] { Contracts.Rights.KernelRights.TransferImport } : []];
+            using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, rights));
+            var html = await client.GetStringAsync(new Uri("/pricelists", UriKind.Relative));
+            Assert.Contains("data-pricelist-new", html, StringComparison.Ordinal);
+            Assert.Equal(may, html.Contains("data-pricelists-import", StringComparison.Ordinal));
+            using var target = await client.GetAsync(new Uri("/transfer/import?type=pricelists.lines", UriKind.Relative));
+            Assert.Equal(may ? HttpStatusCode.OK : HttpStatusCode.Forbidden, target.StatusCode);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_history_of_a_contact_names_its_credit_in_words()
+    {
+        var admin = await app.WholesaleAsync();
+        var contact = await app.CustomerAsync(admin);
+        await app.LimitAsync(admin, contact, 4711m);
+        foreach (var (language, name) in new[] { ("de", "Kreditlimit"), ("en", "Credit limit") })
+        {
+            using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, "contacts.read") with { Language = language });
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/contacts/Details?tab=history&id=" + contact, UriKind.Relative)));
+            Assert.Contains(" \u00b7 " + name, html, StringComparison.Ordinal);
+            Assert.DoesNotContain("contacts.Timeline", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("4.711", html, StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
     public async Task The_limit_is_saved_on_its_page_and_an_old_page_is_told()
     {
         var admin = await app.WholesaleAsync();

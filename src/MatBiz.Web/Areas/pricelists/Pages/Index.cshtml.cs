@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Pricelists;
+using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Pricelists;
@@ -16,6 +17,9 @@ public sealed class IndexModel(PriceListService lists, SavedViewService views, I
     public ListPage<PriceListDto> List { get; private set; } = null!;
 
     public bool CanWrite => lists.CanWrite;
+
+    /// <summary>Whether the page of the import opens for the actor.</summary>
+    public bool CanImport => CanWrite && Has(KernelRights.TransferImport);
 
     public string PageLanguage => Language;
 

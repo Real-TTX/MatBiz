@@ -150,7 +150,8 @@ public sealed class DetailsModel(
         foreach (var change in changes.Where(c => c.Record?.Type != "contacts.contactNote"))
         {
             var child = change.Record is { } r && change.Root is { } root && r != root;
-            var title = AuditView.ActionText(change.Action) + (child ? " \u00b7 " + Text.T("contacts.Timeline." + change.Record!.Type) : string.Empty);
+            var what = child ? TextCatalog.Find("contacts.Timeline." + change.Record!.Type, BizLanguages.Current) ?? TextCatalog.Find("audit.Record." + change.Record.Type, BizLanguages.Current) : null;
+            var title = AuditView.ActionText(change.Action) + (what is null ? string.Empty : " \u00b7 " + what);
             entries.Add(new TimelineEntry(
                 change.OccurredUtc.UtcDateTime,
                 "activity",
