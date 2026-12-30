@@ -55095,7 +55095,7 @@
               "number",
               "string"
             ],
-            "description": "What the tax is on; null when the books cannot say it.",
+            "description": "What the tax is on; null when the books cannot say it (a tax that was booked by hand).",
             "format": "double"
           },
           "tax": {

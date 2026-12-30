@@ -49,9 +49,12 @@ public sealed class AccountingVatTests(AccountingFactory app)
         Assert.Equal((0.51m, 0.10m, 19m), (line.Base, line.Tax, line.Percent));
 
         // a tax by hand does not say what it is on: no net amount rather than one that does not fit
+        await app.JournalAsync(admin, j => j.PostAsync(new PostingInput { EntryDate = new DateOnly(2026, 3, 8), Text = "Ware", Lines = [new PostingLineInput("3400", 200m), new PostingLineInput("1576", 38m), new PostingLineInput("1200", 0m, 238m)] }));
+        cents = await app.ReportsAsync(admin, r => r.VatAsync(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)));
+        Assert.Equal([(0.51m, 0.10m), (200m, 38m)], cents.Lines.Select(l => (l.Base, l.Tax)));
         await app.JournalAsync(admin, j => j.PostAsync(new PostingInput { EntryDate = new DateOnly(2026, 3, 9), Text = "Miete", Lines = [new PostingLineInput("4210", 100m), new PostingLineInput("1576", 19m), new PostingLineInput("1200", 0m, 119m)] }));
         cents = await app.ReportsAsync(admin, r => r.VatAsync(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)));
-        Assert.Equal([(0.51m, 0.10m), (null, 19m)], cents.Lines.Select(l => (l.Base, l.Tax)));
+        Assert.Equal([(0.51m, 0.10m), (null, 57m)], cents.Lines.Select(l => (l.Base, l.Tax)));
 
         // the tax accounts have what the report says, and debit is credit over everything
         var balances = await app.ReportsAsync(admin, r => r.BalancesAsync(NewYear, new DateOnly(2026, 12, 31)));
@@ -110,9 +113,11 @@ public sealed class AccountingVatTests(AccountingFactory app)
 
         // the way of the numbers changes later: what an invoice opened is still settled where it stands
         var second = await app.SellAsync(admin, 100m, contact: contact);
+        var third = await app.SellAsync(admin, 50m, contact: contact);
         await app.DispatchAsync();
         await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1, PartyMode = DatevPartyMode.Collective }));
         await app.PayAsync(admin, second.Id, 119m);
+        await app.CancelAsync(admin, third.Id);
         await app.DispatchAsync();
         Assert.Equal((0m, 0m), (await app.BalanceOfAsync(admin, number), await app.BalanceOfAsync(admin, "10000")));
     }
