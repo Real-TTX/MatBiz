@@ -31,6 +31,10 @@ public sealed class PriceListRulesTests
     [InlineData("C1:1=70< G1:1=85", 1, "85", "a list that ended yesterday")]
     [InlineData("C1:1=70> G1:1=85", 1, "85", "a list that begins tomorrow")]
     [InlineData("C1:1=70=", 1, "70", "both days of the period count")]
+    [InlineData("C1:1=90+10=80+100=70", -1, "90", "goods taken back: the price of one piece")]
+    [InlineData("C1:1=90+10=80+100=70", -9.999, "90", "goods taken back: just below a quantity")]
+    [InlineData("C1:1=90+10=80+100=70", -10, "80", "goods taken back: exactly a quantity")]
+    [InlineData("C1:1=80 G1:-10%", -2, "80", "goods taken back: a discount behind it does not take its place")]
     [InlineData("C1:1=0", 1, "0", "for nothing is a price")]
     [InlineData("C1:1=120", 1, "120", "a higher price than the item's")]
     public void The_list_that_gives_the_price(string lists, double quantity, string? price, string why)

@@ -3,6 +3,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Pos;
 using MatBiz.Contracts.Pricelists;
@@ -136,6 +137,21 @@ public sealed class PricelistsTests(PaymentsFactory app)
         Assert.Equal((95.20m, 95.20m), (await app.PriceOfAsync(admin, contact, item), await app.PriceOfAsync(admin, contact, item, change: InGross)));
 
         static DocumentInput InGross(DocumentInput input) => input with { PriceMode = PriceMode.Gross };
+    }
+
+    [DatabaseFact]
+    public async Task Goods_taken_back_have_the_price_they_were_sold_at()
+    {
+        var admin = await app.WholesaleAsync();
+        var (contact, item, plain) = (await app.CustomerAsync(admin), await app.ArticleAsync(admin, "Boxen", 100m), await app.ArticleAsync(admin, "Staender", 50m));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ItemPriceService>().AddAsync(plain, new ItemPriceInput(10m, 40m)));
+        var list = await app.PriceListAsync(admin, "R", l => l with { DiscountPercent = 10m }, (item, 80m));
+        await app.PriceAsync(admin, list.Id, item, 70m, 10m);
+        await app.ForContactAsync(admin, list.Id, contact);
+        foreach (var (what, quantity, price) in new[] { (item, 2m, 80m), (item, 10m, 70m), (plain, 1m, 45m), (plain, 10m, 36m) })
+        {
+            Assert.Equal((what, quantity, price, price), (what, quantity, await app.PriceOfAsync(admin, contact, what, quantity), await app.PriceOfAsync(admin, contact, what, -quantity)));
+        }
     }
 
     [DatabaseFact]

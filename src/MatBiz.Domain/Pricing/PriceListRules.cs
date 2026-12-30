@@ -54,16 +54,17 @@ public static class PriceListRules
     /// <summary>The price of the customer's lists; null when none of them has one.</summary>
     /// <param name="lists">The lists of the customer and of its group, with their prices of the item.</param>
     /// <param name="itemPrice">The item's own price for the quantity in the mode <paramref name="mode"/>; null when it has none, or when a discount does not count here.</param>
-    /// <param name="quantity">The quantity.</param>
+    /// <param name="quantity">The quantity; one below 0 (goods taken back) has the price of the same quantity sold.</param>
     /// <param name="day">The day of the document.</param>
     /// <param name="mode">Whether the price is asked for net or gross.</param>
     /// <param name="percent">The tax rate between net and gross; null when there is none: a list in the other mode then gives no price.</param>
     public static PriceListPrice? Resolve(IEnumerable<AssignedPriceList> lists, decimal? itemPrice, decimal quantity, DateOnly day, PriceMode mode, decimal? percent)
     {
         ArgumentNullException.ThrowIfNull(lists);
+        var reached = Math.Abs(quantity);
         foreach (var list in lists.Where(l => l.Applies(day)).OrderByDescending(l => l.IsForContact).ThenBy(l => l.Rank).ThenBy(l => l.Code, StringComparer.Ordinal))
         {
-            if (list.Steps.Where(s => s.MinQuantity <= quantity).MaxBy(s => s.MinQuantity) is { } step)
+            if (list.Steps.Where(s => s.MinQuantity <= reached).MaxBy(s => s.MinQuantity) is { } step)
             {
                 if (list.PriceMode == mode)
                 {

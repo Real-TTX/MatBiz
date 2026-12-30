@@ -41,6 +41,11 @@ public sealed class PricelistsImportTests(PaymentsFactory app)
         var (a, b) = (await app.ArticleAsync(admin, "Kabel; lang", 10m, "K-1"), await app.ArticleAsync(admin, "Buerste", 20m, "B-1"));
         var list = await app.PriceListAsync(admin, "EX", prices: [(a, 1234.5m), (b, 0.125m)]);
         await app.PriceAsync(admin, list.Id, a, 1.0005m, 1000.5m);
+
+        // three places after the dot look like a separator of thousands
+        await app.PriceAsync(admin, list.Id, a, 1200m, 1.125m);
+        await app.PriceAsync(admin, list.Id, b, 0.1m, 12.505m);
+        await app.PriceAsync(admin, list.Id, b, 0.11m, 2.5m);
         await app.PriceListAsync(admin, "OTHER", prices: (a, 77.77m));
         var before = await PricesAsync(admin, list.Id);
 
@@ -58,7 +63,7 @@ public sealed class PricelistsImportTests(PaymentsFactory app)
             }
         });
         var run = await ImportAsync(admin, file, dryRun: false);
-        Assert.True((run.Rows, run.Imported) == (3, 3), string.Join(" | ", run.Errors.Select(e => $"{e.Line} {e.Field} {e.Message}")));
+        Assert.True((run.Rows, run.Imported) == (6, 6), string.Join(" | ", run.Errors.Select(e => $"{e.Line} {e.Field} {e.Message}")));
         Assert.Equal(before.Select(Values), (await PricesAsync(admin, list.Id)).Select(Values));
 
         static (Guid, decimal, decimal) Values(PriceListLineDto line) => (line.ItemId, line.MinQuantity, line.Price);

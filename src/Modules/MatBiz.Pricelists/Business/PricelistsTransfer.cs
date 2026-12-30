@@ -104,11 +104,11 @@ internal sealed class PriceListLineExport(PriceListService lists) : IExportSourc
         {
             yield return
             [
-                line.PriceListCode, line.ItemNumber, line.ItemName, Number(line.MinQuantity, "0.###"), Number(line.Price, line.Price == decimal.Round(line.Price, 2) ? "0.00" : "0.0000"), line.Currency,
+                line.PriceListCode, line.ItemNumber, line.ItemName, Number(line.MinQuantity, "0.##"), Number(line.Price, "0.00"), line.Currency,
             ];
         }
     }
 
-    // two places, or all four: with three the import would read a separator of thousands
-    private static string Number(decimal number, string format) => number.ToString(format, CultureInfo.InvariantCulture);
+    // up to two places as asked, or all four: with three the import would read a separator of thousands
+    private static string Number(decimal number, string format) => number.ToString(number == decimal.Round(number, 2) ? format : "0.0000", CultureInfo.InvariantCulture);
 }

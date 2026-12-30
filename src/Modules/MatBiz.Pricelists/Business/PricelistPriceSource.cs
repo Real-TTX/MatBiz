@@ -61,11 +61,11 @@ internal sealed class PricelistPriceSource(PricelistsScope scope) : IPriceSource
             return null;
         }
 
-        // the item's own price for quantity, group and day: a list takes its discount off this one, in the currency of the company only. The rate class says how a list in the other mode is turned.
+        // the item's own price for quantity (of goods taken back that of the same quantity sold), group and day: a list takes its discount off this one, in the currency of the company only. The rate class says how a list in the other mode is turned.
         ItemLine? own;
         try
         {
-            own = await scope.Items.LineAsync(new ItemLineRequest(item, request.Quantity, group, day, request.PriceMode) { SupplyDay = request.SupplyDay }, ct);
+            own = await scope.Items.LineAsync(new ItemLineRequest(item, Math.Abs(request.Quantity), group, day, request.PriceMode) { SupplyDay = request.SupplyDay }, ct);
         }
         catch (BizException ex) when (ex.Code == "tax_rate_missing")
         {
