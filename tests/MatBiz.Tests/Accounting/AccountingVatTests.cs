@@ -238,7 +238,7 @@ public sealed class AccountingVatTests(AccountingFactory app)
     {
         var admin = await app.SwitchedOnAsync("CH");
         await app.SetUpAsync(admin, DatevChart.None);
-        foreach (var (place, account) in new[] { ("Revenue~taxable~~~", "3000"), ("Rounding~~~~", "6900") })
+        foreach (var (place, account) in new[] { ("Revenue~taxable~8.1~~", "3000"), ("Rounding~~~~", "6900") })
         {
             await app.DatevAsync(admin, place, account);
         }

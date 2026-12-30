@@ -38115,7 +38115,8 @@
           "TillVoucher",
           "ChartDiffers",
           "AccountClosed",
-          "Reversed"
+          "Reversed",
+          "AutoPostOff"
         ],
         "description": "Why a record, or a part of it, is not booked. Stored and sent as text; an older record keeps its reason, so none is ever renamed."
       },
@@ -59861,6 +59862,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "isOss": {
+            "type": "boolean",
+            "description": "Whether it belongs into the return of the one-stop shop (OSS) and so is in no sum but decimal VatReportDto.OssTax."
           }
         },
         "description": "A tax case and rate in the VAT of a time."
@@ -59888,7 +59893,7 @@
               "number",
               "string"
             ],
-            "description": "The tax that is owed.",
+            "description": "The tax that is owed at home.",
             "format": "double"
           },
           "inputTax": {
@@ -59919,8 +59924,17 @@
               "integer",
               "string"
             ],
-            "description": "How much of the time is not booked.",
+            "description": "How much whose tax counts in the time is not booked.",
             "format": "int32"
+          },
+          "ossTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax of other EU countries, which goes through the one-stop shop: a return of its own.",
+            "format": "double"
           }
         },
         "description": "The VAT of a time as the journal has it, by the day the tax counts. It is no return: that comes from the documents (S-01)."
