@@ -297,12 +297,16 @@ public sealed class CreditTests(PaymentsFactory app)
         Assert.Contains("creditException", await TrailAsync(admin, note.Id), StringComparison.Ordinal);
         Assert.Equal([(order.Id, true)], await ExceededAsync(admin));
 
+        // what MatBiz issues by itself is not stopped but noted
+        await IssueAsync(TestActors.System(admin.CompanyId), await NoteAsync(1m));
+        Assert.Equal([(order.Id, true), (order.Id, true)], await ExceededAsync(admin));
+
         // only a hint: everybody delivers, and it is noted for each delivery note
         await app.LimitModeAsync(admin, CreditLimitModes.Warn);
         var hint = await NoteAsync(2m);
         Assert.Equal([(CreditProblems.DeliveryBlocked, false)], CreditProblemsOf(await app.GetAsync(keeper, hint.Id)));
         hint = await IssueAsync(keeper, hint);
-        Assert.Equal([(order.Id, true), (order.Id, false)], await ExceededAsync(admin));
+        Assert.Equal([(order.Id, true), (order.Id, true), (order.Id, false)], await ExceededAsync(admin));
         var last = (await EventsAsync(admin))[^1];
         Assert.Equal((order.Number, hint.Id, hint.Number, (decimal?)null, true), (last.OrderNumber, last.DeliveryId, last.DeliveryNumber, last.Used, last.IsBlocked));
 
