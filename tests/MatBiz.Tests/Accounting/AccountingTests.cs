@@ -351,7 +351,8 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.DispatchAsync();
         await app.JournalAsync(admin, j => j.PostAsync(Rent(800m, InMay(3), "Miete Mai")));
         async Task<List<string>> AskAsync(ListRequest request) => [.. (await app.JournalAsync(admin, j => j.ListAsync(request))).Items.Select(e => e.Number)];
-        Assert.Equal(["000002", "000001"], await AskAsync(new ListRequest()));
+        Assert.Equal(["000001", "000002"], await AskAsync(new ListRequest())); // the newest day first, whenever it was booked
+        Assert.Equal(["000002", "000001"], await AskAsync(new ListRequest { Sort = "number", Descending = true }));
         Assert.Equal(["000002"], await AskAsync(new ListRequest { Search = "miete" }));
         Assert.Equal(["000001"], await AskAsync(new ListRequest { Search = invoice.Number }));
         Assert.Equal(["000002"], await AskAsync(new ListRequest { Filters = new Dictionary<string, string> { ["source"] = "Manual" } }));
