@@ -372,8 +372,11 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
         using var client = app.ClientAs(admin);
         Assert.Equal("tracking_number", await AssignAsync(many, "{\"batches\":[null]}"));
         Assert.Equal("tracking_too_many", await AssignAsync(many, "{\"batches\":[{\"number\":\"A\",\"quantity\":79228162514264337593543950335},{\"number\":\"B\",\"quantity\":79228162514264337593543950335}]}"));
-        Assert.Equal("tracking_number", await AssignAsync(many, "{\"batches\":[{\"number\":\"A\\u0000\",\"quantity\":3}]}"));
-        Assert.Equal("tracking_number", await AssignAsync(one, "{\"serials\":[\"A\\u0000\"]}"));
+        // NUL is refused at the edge of the API, before the module sees it (NulBody)
+        Assert.Equal("invalid_value", await AssignAsync(many, "{\"batches\":[{\"number\":\"A\\u0000\",\"quantity\":3}]}", HttpStatusCode.BadRequest));
+        Assert.Equal("tracking_number", await AssignAsync(many, "{\"batches\":[{\"number\":\"A\\u0001\",\"quantity\":3}]}"));
+        Assert.Equal("invalid_value", await AssignAsync(one, "{\"serials\":[\"A\\u0000\"]}", HttpStatusCode.BadRequest));
+        Assert.Equal("tracking_number", await AssignAsync(one, "{\"serials\":[\"A\\u0001\"]}"));
         Assert.Single(await app.OpenAsync(admin, serial));
         Assert.Single(await app.OpenAsync(admin, batch));
         Assert.Empty(await app.AsAsync(admin, sp => sp.GetRequiredService<SerialService>().FindAsync("A\0")));
@@ -383,11 +386,11 @@ public sealed class TrackingEdgeTests(TrackingFactory app)
         var saved = await app.NumberedAsync(admin, draft, Batches(("A", decimal.MaxValue, null), ("B", decimal.MaxValue, null)), Serials("C\0"));
         Assert.Contains("tracking_incomplete", (await RefusedAsync(() => app.BookReceiptAsync(admin, saved))).Select(p => p.Code));
 
-        async Task<string?> AssignAsync(Guid movement, string json)
+        async Task<string?> AssignAsync(Guid movement, string json, HttpStatusCode refusal = HttpStatusCode.UnprocessableEntity)
         {
             using var body = new StringContent(json, Encoding.UTF8, "application/json");
             using var answer = await client.PostAsync(new Uri(Api + $"movements/{movement}/assign", UriKind.Relative), body);
-            Assert.Equal((HttpStatusCode)422, answer.StatusCode);
+            Assert.Equal(refusal, answer.StatusCode);
             return (await DocumentsKit.ProblemAsync(answer)).GetProperty("code").GetString();
         }
     }
