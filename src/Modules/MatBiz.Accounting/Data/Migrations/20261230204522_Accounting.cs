@@ -310,6 +310,7 @@ namespace MatBiz.Accounting.Data.Migrations
                     EventId = table.Column<Guid>(type: "uuid", nullable: true),
                     EventType = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     Date = table.Column<DateOnly>(type: "date", nullable: false),
+                    TaxDay = table.Column<DateOnly>(type: "date", nullable: false),
                     ReferenceType = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     ReferenceId = table.Column<Guid>(type: "uuid", nullable: true),
                     ReferenceLabel = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),

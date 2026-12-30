@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Accounting.Data.Migrations
 {
     [DbContext(typeof(AccountingDbContext))]
-    [Migration("20261230132908_Accounting")]
+    [Migration("20261230204522_Accounting")]
     partial class Accounting
     {
         /// <inheritdoc />
@@ -678,6 +678,9 @@ namespace MatBiz.Accounting.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("TaxDay")
+                        .HasColumnType("date");
 
                     b.Property<string>("Text")
                         .IsRequired()
