@@ -15,7 +15,7 @@
             BizTable.Column<UnpostedDto>("text", @<text><a href="@AccountingView.Unposted(item.Id)" data-unposted="@item.Code">@item.Text</a>@if (item.State != UnpostedState.Open) { <text> </text><span class="@AccountingView.State(item.State).Css">@AccountingView.State(item.State).Label</span> }</text>),
             BizTable.Column<UnpostedDto>("reason", @<text>@item.Reason</text>),
             BizTable.Column<UnpostedDto>("date", @<span class="mat-nowrap">@AccountingView.Day(item.Date)</span>),
-            BizTable.Column<UnpostedDto>("amount", @<span class="mat-nowrap">@AccountingView.Money(item.Amount, item.Currency)</span>),
+            BizTable.Column<UnpostedDto>("amount", @<span class="mat-nowrap">@(item.Amount == 0m ? "\u2013" : AccountingView.Money(item.Amount, item.Currency))</span>),
         ],
         u => [new RowAction("eye", L["accounting.Action.Show"].Value, AccountingView.Unposted(u.Id))]);
 }

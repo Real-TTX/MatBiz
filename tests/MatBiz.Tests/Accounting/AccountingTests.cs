@@ -9,6 +9,8 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Events;
+using Microsoft.Extensions.DependencyInjection;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
@@ -352,6 +354,7 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.JournalAsync(admin, j => j.PostAsync(Rent(800m, InMay(3), "Miete Mai")));
         async Task<List<string>> AskAsync(ListRequest request) => [.. (await app.JournalAsync(admin, j => j.ListAsync(request))).Items.Select(e => e.Number)];
         Assert.Equal(["000001", "000002"], await AskAsync(new ListRequest())); // the newest day first, whenever it was booked
+        Assert.All(app.Services.GetRequiredService<IEventTopology>().Events.Where(e => e.Type.StartsWith("accounting.", StringComparison.Ordinal)), e => Assert.Equal(AccountingRights.Read, e.Right));
         Assert.Equal(["000002", "000001"], await AskAsync(new ListRequest { Sort = "number", Descending = true }));
         Assert.Equal(["000002"], await AskAsync(new ListRequest { Search = "miete" }));
         Assert.Equal(["000001"], await AskAsync(new ListRequest { Search = invoice.Number }));

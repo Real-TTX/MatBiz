@@ -173,6 +173,13 @@ public static class Ledger
     /// <summary>The line that undoes <paramref name="line"/>: the sides swapped.</summary>
     public static LedgerSides Reverse(LedgerSides line) => new(line.Credit, line.Debit);
 
+    /// <summary>The order of accounts: the ledger first, then the longer numbers of customers and suppliers.</summary>
+    public static int CompareAccounts(string? one, string? other)
+    {
+        var length = (one?.Length ?? 0).CompareTo(other?.Length ?? 0);
+        return length != 0 ? length : string.CompareOrdinal(one, other);
+    }
+
     /// <summary>
     /// The day an entry is booked on. A month whose books are closed takes nothing any more: what comes late goes to the first day after it.
     /// </summary>

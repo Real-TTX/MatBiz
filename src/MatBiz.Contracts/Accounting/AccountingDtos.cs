@@ -531,7 +531,7 @@ public sealed record VatLineDto
 
     public string Label { get; init; } = string.Empty;
 
-    /// <summary>What the tax is on; null when the books cannot say it.</summary>
+    /// <summary>What the tax is on; null when the books cannot say it (a tax that was booked by hand).</summary>
     public decimal? Base { get; init; }
 
     public decimal Tax { get; init; }

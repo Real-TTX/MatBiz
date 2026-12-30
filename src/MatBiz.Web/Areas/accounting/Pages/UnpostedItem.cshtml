@@ -49,7 +49,7 @@
             <dt>@L["accounting.Column.Date"]</dt>
             <dd class="mat-nowrap">@AccountingView.Day(u.Date)</dd>
             <dt>@L["accounting.Column.Amount"]</dt>
-            <dd class="mat-nowrap">@AccountingView.Money(u.Amount, u.Currency)</dd>
+            <dd class="mat-nowrap">@(u.Amount == 0m ? "\u2013" : AccountingView.Money(u.Amount, u.Currency))</dd>
             @if (AccountingView.Reference(u.ReferenceType, u.ReferenceId) is { } href)
             {
                 <dt>@L["accounting.Column.Reference"]</dt>

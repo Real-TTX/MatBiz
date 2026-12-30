@@ -56,7 +56,7 @@ public sealed class LedgerReportService
             }
         }
 
-        rows.Sort((a, b) => string.CompareOrdinal(a.Number, b.Number));
+        rows.Sort((a, b) => Ledger.CompareAccounts(a.Number, b.Number));
         if (earlier != 0m)
         {
             rows.Add(new AccountBalanceDto { Name = _scope.T("accounting.Reports.EarlierYears"), Type = LedgerAccountType.Equity, Opening = earlier, Closing = earlier });
@@ -118,6 +118,12 @@ public sealed class LedgerReportService
         Check(from, to);
         var sums = await _scope.Db.JournalLine.AsNoTracking().Where(l => l.TaxRole != null && l.Entry.TaxDay >= from && l.Entry.TaxDay <= to).GroupBy(l => new { l.TaxRole, l.TaxCase, l.TaxPercent })
             .Select(g => new { g.Key.TaxRole, g.Key.TaxCase, g.Key.TaxPercent, Amount = g.Sum(l => l.Debit - l.Credit) }).ToListAsync(ct);
+
+        // whoever books a tax by hand does not say what it is on: a net amount of the documents alone beside it would be wrong
+        var unknown = await _scope.Db.JournalLine.AsNoTracking()
+            .Where(l => (l.TaxRole == LedgerTaxRole.SaleTax || l.TaxRole == LedgerTaxRole.PurchaseTax) && l.Entry.TaxDay >= from && l.Entry.TaxDay <= to
+                && !l.Entry.Lines.Any(b => (b.TaxRole == LedgerTaxRole.SaleBase || b.TaxRole == LedgerTaxRole.PurchaseBase) && b.TaxCase == l.TaxCase && b.TaxPercent == l.TaxPercent))
+            .Select(l => new { l.TaxCase, l.TaxPercent }).Distinct().ToListAsync(ct);
         var profile = await _scope.ProfileAsync(ct);
         decimal? Of(LedgerTaxRole role, string taxCase, decimal? percent) => sums.Find(s => s.TaxRole == role && s.TaxCase == taxCase && s.TaxPercent == percent)?.Amount;
         List<VatLineDto> lines = [];
@@ -128,7 +134,7 @@ public sealed class LedgerReportService
             var (owed, taken) = (-Of(LedgerTaxRole.SaleTax, taxCase, percent), Of(LedgerTaxRole.PurchaseTax, taxCase, percent));
             VatLineDto Line(LedgerTaxRole role, decimal? on, decimal tax) => new()
             {
-                Role = role, TaxCase = taxCase, Percent = percent, Label = AccountingScope.CaseLabel(taxCase, percent, profile, _scope.Language), Base = on, Tax = tax,
+                Role = role, TaxCase = taxCase, Percent = percent, Label = AccountingScope.CaseLabel(taxCase, percent, profile, _scope.Language), Base = unknown.Exists(u => u.TaxCase == taxCase && u.TaxPercent == percent) ? null : on, Tax = tax,
             };
             if (owed is not null || sold is not null)
             {
@@ -164,7 +170,7 @@ public sealed class LedgerReportService
         List<ResultLineDto> lines =
         [
             .. sums.Select(s => new ResultLineDto(s.Key.AppId, s.Key.Number, s.Key.Name, s.Key.Type, Ledger.Balance(s.Key.Type, s.Debit, s.Credit))).Where(l => l.Amount != 0m)
-                .OrderBy(l => l.Type).ThenBy(l => l.Number, StringComparer.Ordinal),
+                .OrderBy(l => l.Type).ThenBy(l => l.Number, Comparer<string>.Create(Ledger.CompareAccounts)),
         ];
         var (revenue, expense) = (lines.Where(l => l.Type == LedgerAccountType.Revenue).Sum(l => l.Amount), lines.Where(l => l.Type == LedgerAccountType.Expense).Sum(l => l.Amount));
         return new ResultDto(from, to, lines, revenue, expense, revenue - expense);

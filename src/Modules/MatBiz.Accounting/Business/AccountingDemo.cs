@@ -8,11 +8,14 @@ using MatBiz.Kernel.Modules;
 namespace MatBiz.Accounting.Business;
 
 /// <summary>
-/// The books of "Klangwerk" for its fiscal year: what the other parts of the demo sold, bought and paid is booked by itself; the opening balance, wages, rent, insurance and the bank's charges by hand, and
+/// The books of "Klangwerk" for its fiscal year: what the other parts of the demo sold, bought and paid is booked by itself; the opening balance, the sales of the shop and its goods, wages, rent, insurance and the bank's charges by hand, and
 /// the VAT of each month is paid in the next one.
 /// </summary>
 internal sealed class AccountingDemo(ModuleSwitchService modules, BooksService books, JournalService journal, LedgerReportService reports) : IDemoData
 {
+    /// <summary>What the shop took in each month, net.</summary>
+    private static readonly decimal[] Shop = [21_400m, 18_900m, 20_300m, 17_800m, 16_900m, 15_200m, 14_700m, 16_100m, 19_500m, 22_600m, 27_900m, 34_800m];
+
     /// <summary>After everything that sells, buys and pays (295).</summary>
     public int Order => 600;
 
@@ -53,7 +56,16 @@ internal sealed class AccountingDemo(ModuleSwitchService modules, BooksService b
                     vat > 0m ? [Debit("vatPaid", vat), Credit("bank", vat)] : [Debit("bank", -vat), Credit("vatPaid", -vat)]);
             }
 
-            await BookAsync(month.AddDays(26), "L\u00f6hne und Geh\u00e4lter " + name, Debit("wages", 7_850m), Credit("bank", 7_850m));
+            await BookAsync(month.AddDays(26), "L\u00f6hne und Geh\u00e4lter " + name, Debit("wages", 6_400m), Credit("bank", 6_400m));
+
+            // the shop had a till of its own until the month before this one
+            if (month.AddMonths(1) <= today)
+            {
+                var (sales, goods) = (Shop[month.Month - 1], Shop[month.Month - 1] * 0.45m);
+                await BookAsync(month.AddDays(19), "Wareneingang Laden " + name, Debit("goods19", goods), Debit("input19", goods * 0.19m), Credit("bank", goods * 1.19m));
+                await BookAsync(month.AddMonths(1).AddDays(-1), "Einnahmen Laden " + name, Debit("bank", sales * 1.19m), Credit("taxable19", sales), Credit("vat19", sales * 0.19m));
+            }
+
             await BookAsync(month.AddMonths(1).AddDays(-1), "Kontof\u00fchrung " + name, Debit("bankFees", 14.90m), Credit("bank", 14.90m));
         }
     }

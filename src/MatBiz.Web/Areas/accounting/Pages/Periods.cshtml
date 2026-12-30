@@ -46,7 +46,7 @@
                         }
                     </td>
                     <td class="mat-num mat-table__keep-label" data-label="@L["accounting.Column.Entries"]">@p.Entries</td>
-                    <td class="mat-table__actions" data-label="">
+                    <td class="mat-num" data-label="">
                         @if (p.State == BooksPeriodState.Ready && closes)
                         {
                             <form method="post" asp-page-handler="Close" asp-route-year="@p.Year">

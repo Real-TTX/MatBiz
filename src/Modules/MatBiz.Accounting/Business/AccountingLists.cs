@@ -92,6 +92,11 @@ public static class AccountList
     /// <summary>The filter by whether it is in use (<c>state</c>).</summary>
     public const string StateFilter = "state";
 
+    /// <summary>The accounts of the ledger first, then the longer numbers of customers and suppliers.</summary>
+    private static readonly SortSpec<Account> ByNumber = new(
+        "number", "accounting.Sort.Account",
+        (all, descending) => descending ? all.OrderByDescending(a => a.Number.Length).ThenByDescending(a => a.Number) : all.OrderBy(a => a.Number.Length).ThenBy(a => a.Number));
+
     /// <summary>What a request does.</summary>
     internal static ListSpec<Account> Spec { get; } = new()
     {
@@ -113,7 +118,7 @@ public static class AccountList
                 StateFilter, "accounting.Filter.State", [new FilterOptionDto("active", "accounting.Filter.State.active"), new FilterOptionDto("inactive", "accounting.Filter.State.inactive")],
                 (all, value) => all.Where(a => a.IsActive == (value == "active"))),
         ],
-        Sorts = [SortSpec<Account>.By("number", "accounting.Sort.Account", a => a.Number), SortSpec<Account>.By("name", "accounting.Sort.Name", a => a.Name)],
+        Sorts = [ByNumber, SortSpec<Account>.By("name", "accounting.Sort.Name", a => a.Name)],
         DefaultSort = "number",
         Columns =
         [

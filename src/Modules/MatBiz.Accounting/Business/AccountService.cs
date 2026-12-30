@@ -60,7 +60,7 @@ public sealed class AccountService
             all = AccountList.Spec.Search!(all, text.Trim());
         }
 
-        return await ToDtosAsync(await all.OrderBy(a => a.Number).Take(max).ToListAsync(ct), ct);
+        return await ToDtosAsync(await all.OrderBy(a => a.Number.Length).ThenBy(a => a.Number).Take(max).ToListAsync(ct), ct);
     }
 
     /// <summary>The tax cases an account can stand for, with their names.</summary>

@@ -88,6 +88,14 @@ public sealed class LedgerTests
         Assert.Equal(new DateOnly(2026, 2, 14), Ledger.OpenDay(new DateOnly(2026, 2, 14), null));
     }
 
+    [Fact]
+    public void Accounts_of_customers_and_suppliers_come_after_the_ledger()
+    {
+        string[] numbers = ["70000", "10000", "8400", "1000", "1200"];
+        Array.Sort(numbers, Ledger.CompareAccounts);
+        Assert.Equal(["1000", "1200", "8400", "10000", "70000"], numbers);
+    }
+
     [Theory]
     [InlineData("SaleTax~taxable~19", LedgerTaxRole.SaleTax, "taxable", 19)]
     [InlineData("PurchaseTax~input-intra-eu~", LedgerTaxRole.PurchaseTax, "input-intra-eu", null)]

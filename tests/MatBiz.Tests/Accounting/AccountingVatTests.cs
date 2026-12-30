@@ -48,9 +48,15 @@ public sealed class AccountingVatTests(AccountingFactory app)
         var line = Assert.Single(cents.Lines);
         Assert.Equal((0.51m, 0.10m, 19m), (line.Base, line.Tax, line.Percent));
 
+        // a tax by hand does not say what it is on: no net amount rather than one that does not fit
+        await app.JournalAsync(admin, j => j.PostAsync(new PostingInput { EntryDate = new DateOnly(2026, 3, 9), Text = "Laden", Lines = [new PostingLineInput("1200", 119m), new PostingLineInput("8400", 0m, 100m), new PostingLineInput("1776", 0m, 19m)] }));
+        line = Assert.Single((await app.ReportsAsync(admin, r => r.VatAsync(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)))).Lines);
+        Assert.Equal((null, 19.10m), (line.Base, line.Tax));
+
         // the tax accounts have what the report says, and debit is credit over everything
         var balances = await app.ReportsAsync(admin, r => r.BalancesAsync(NewYear, new DateOnly(2026, 12, 31)));
         Assert.Equal(balances.Debit, balances.Credit);
+        Assert.Equal(["10000", "70000"], balances.Accounts.TakeLast(2).Select(a => a.Number));
         Assert.Equal(0m, balances.Accounts.Sum(a => a.Closing));
         var year = await app.ReportsAsync(admin, r => r.VatAsync(NewYear, new DateOnly(2026, 12, 31)));
         var rules = (await app.RulesAsync(admin, r => r.ListAsync())).Where(r => r.Account is not null).Select(r => r.Account!).ToHashSet(StringComparer.Ordinal);
