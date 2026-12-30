@@ -238,7 +238,7 @@ public sealed class AccountingVatTests(AccountingFactory app)
     {
         var admin = await app.SwitchedOnAsync("CH");
         await app.SetUpAsync(admin, DatevChart.None);
-        await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAccountsAsync([new DatevAccountInput("Revenue~taxable~8.1~~", "3000", Automatic: true), new DatevAccountInput("Rounding~~~~", "6900")]));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAccountsAsync([new DatevAccountInput("Revenue~taxable~8.1~~", "3000", Automatic: true), new DatevAccountInput("DebtorCollective~~~~", "11000"), new DatevAccountInput("Rounding~~~~", "6900")]));
 
         await app.AccountsAsync(admin, a => a.SaveAsync(new LedgerAccountInput { Number = "2200", Name = "MWST", Type = LedgerAccountType.Liability }));
         var rule = (await app.RulesAsync(admin, r => r.ListAsync())).First(r => r.Role == LedgerTaxRole.SaleTax && r.TaxCase == TaxCaseKeys.Taxable && r.Percent == 8.1m);
@@ -249,7 +249,7 @@ public sealed class AccountingVatTests(AccountingFactory app)
         await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
         await app.DispatchAsync();
         Assert.Empty((await app.OpenAsync(admin)).Select(o => o.Code + " " + o.Key + " " + o.Reason));
-        Assert.Equal(66.65m, await app.BalanceOfAsync(admin, "10000"));
+        Assert.Equal(66.65m, await app.BalanceOfAsync(admin, "11000"));
 
         // the second one takes back the rest, and its event is lost
         await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 2m));
@@ -257,12 +257,12 @@ public sealed class AccountingVatTests(AccountingFactory app)
         await app.DispatchAsync();
         await app.SweepAsync(admin);
         Assert.Empty(await app.OpenAsync(admin));
-        Assert.Equal((0m, 0m, 0m), (await app.BalanceOfAsync(admin, "10000"), await app.BalanceOfAsync(admin, "3000"), await app.BalanceOfAsync(admin, "2200")));
+        Assert.Equal((0m, 0m, 0m), (await app.BalanceOfAsync(admin, "11000"), await app.BalanceOfAsync(admin, "3000"), await app.BalanceOfAsync(admin, "2200")));
         var entries = await app.EntriesAsync(admin);
         Assert.Equal(4, entries.Count);
         var rest = entries.Single(e => e.Total == 0.05m);
         Assert.Equal((invoice.Id, Today), (rest.ReferenceId, rest.EntryDate));
-        Assert.Equal([("10000", 0.05m), ("6900", -0.05m)], Lines(rest));
+        Assert.Equal([("11000", 0.05m), ("6900", -0.05m)], Lines(rest));
 
         // an invoice taken back at once leaves nothing
         var other = await app.SellAsync(admin, InMay(28), contact, d => d with { PriceMode = PriceMode.Gross, EInvoiceFormat = Contracts.Documents.EInvoiceFormat.None }, Line("Beratung", 3m, 33.34m));
