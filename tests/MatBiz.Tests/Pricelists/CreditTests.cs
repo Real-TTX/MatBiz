@@ -206,7 +206,7 @@ public sealed class CreditTests(PaymentsFactory app)
             "note 5 = 0 1190; note 2 = 0 1190; unnote = 0 1190; complete = 0 595",
         ];
         var admin = await app.WholesaleAsync();
-        var expected = new Dictionary<Guid, (decimal, decimal)>();
+        var (expected, wrong) = (new Dictionary<Guid, (decimal, decimal)>(), new List<string>());
         foreach (var steps in orders)
         {
             var contact = await app.CustomerAsync(admin);
@@ -236,12 +236,19 @@ public sealed class CreditTests(PaymentsFactory app)
 
                 // before the payments heard of it and after
                 expected[contact] = (Number(words[^2]), Number(words[^1]));
-                var at = steps + " / " + step + ": ";
-                Assert.Equal((at, expected[contact]), (at, await OpenAsync(contact)));
-                await app.DispatchAsync();
-                Assert.Equal((at, expected[contact]), (at, await OpenAsync(contact)));
+                for (var heard = 0; heard < 2; heard++)
+                {
+                    if (await OpenAsync(contact) is var open && open != expected[contact])
+                    {
+                        wrong.Add($"{steps} / {step}: {open}");
+                    }
+
+                    await app.DispatchAsync();
+                }
             }
         }
+
+        Assert.Empty(wrong);
 
         // the list reads all customers at once and says the same of each
         var list = (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { PageSize = 100 }))).Items;
