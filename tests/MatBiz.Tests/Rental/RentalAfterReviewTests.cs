@@ -82,9 +82,7 @@ public sealed class RentalAfterReviewTests(RentalFactory app)
         var (bench, tent) = (await app.UnitAsync(admin, u => u with { DayPrice = 0m, WeekPrice = null, MonthPrice = null }), await app.UnitAsync(admin));
         var mixed = await ReservedAsync(await app.CustomerAsync(admin), (bench, 0, 2), (tent, 0, 19));
         app.GoTo(Today);
-        await app.HandOutAsync(admin, mixed);
-        app.GoTo(Today.AddDays(20));
-        await app.ReturnAsync(admin, mixed, new ReturnInput { ChargeUntil = Today.AddDays(19) });
+        await OutAndBackAsync(mixed);
         Assert.Equal(0m, (await app.BillingAsync(admin, b => b.PreviewAsync(mixed.Id))).Following);
         Assert.Equal(2, (await app.GetAsync(admin, (await app.BillAsync(admin, mixed)).InvoiceId)).Lines.Count);
 
@@ -92,9 +90,7 @@ public sealed class RentalAfterReviewTests(RentalFactory app)
         app.GoTo(Today);
         var customer = await app.CustomerAsync(admin, c => c with { Name = "Hotel Alpenblick GmbH", Street = "Herrengasse 3", PostalCode = "8010", City = "Graz", Country = "AT", VatId = "ATU87654321" });
         var abroad = await ReservedAsync(customer, (await app.UnitAsync(admin), 0, 2), (await app.UnitAsync(admin), 0, 19));
-        await app.HandOutAsync(admin, abroad);
-        app.GoTo(Today.AddDays(20));
-        await app.ReturnAsync(admin, abroad, new ReturnInput { ChargeUntil = Today.AddDays(19) });
+        await OutAndBackAsync(abroad);
         var due = await app.BillingAsync(admin, b => b.PreviewAsync(abroad.Id));
         Assert.Equal((0m, due.Amount), (due.Following, (await app.GetAsync(admin, (await app.BillAsync(admin, abroad)).InvoiceId)).Totals.Gross));
 
@@ -105,6 +101,16 @@ public sealed class RentalAfterReviewTests(RentalFactory app)
                 ContactId = contact, FromDate = Today, ToDate = Today.AddDays(19), Lines = [.. lines.Select(l => new RentalLineInput { UnitId = l.Unit.Id, FromDate = Today.AddDays(l.From), ToDate = Today.AddDays(l.To) })],
             }));
             return await app.ContractsAsync(admin, c => c.ReserveAsync(draft.Id));
+        }
+
+        // the first line comes back in June, the second one in July: their sections end under different rates
+        async Task OutAndBackAsync(RentalContractDto contract)
+        {
+            await app.HandOutAsync(admin, contract);
+            app.GoTo(Today.AddDays(3));
+            await app.ReturnAsync(admin, contract, new ReturnInput { ChargeUntil = Today.AddDays(2), Lines = [new ReturnLineInput(contract.Lines[0].Id)] });
+            app.GoTo(Today.AddDays(20));
+            await app.ReturnAsync(admin, contract, new ReturnInput { ChargeUntil = Today.AddDays(19) });
         }
     }
 
