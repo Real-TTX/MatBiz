@@ -59,9 +59,9 @@ public sealed partial class EditionHandwerkTests(BizFactory app)
     /// <summary>The menu of a new company: the areas in the order of the industry, by the text keys of their entries. "Projekte" (E-05) stays, last in its area.</summary>
     private static readonly (ModuleArea Area, string Title, string[] Entries)[] TradeMenu =
     [
-        (ModuleArea.Sales, "Verkauf", ["contacts.Menu.Customers", "sales.Menu.Quotes", "sales.Menu.Orders", "sales.Menu.Deliveries", "invoicing.Menu.Invoices", "contacts.Menu.Suppliers"]),
+        (ModuleArea.Sales, "Verkauf", ["contacts.Menu.Customers", "sales.Menu.Quotes", "sales.Menu.Orders", "sales.Menu.Deliveries", "invoicing.Menu.Invoices"]),
         (ModuleArea.Operations, "Baustellen", ["site.Menu.Sites", "site.Menu.Measurements", "projects.Menu.Times", "projects.Menu.Projects"]),
-        (ModuleArea.Goods, "Ware", ["items.Menu.Items", "stock.Menu.Stock", "purchasing.Menu.Orders", "purchasing.Menu.Receive", "purchasing.Menu.Invoices", "purchasing.Menu.Payables"]),
+        (ModuleArea.Goods, "Ware", ["items.Menu.Items", "stock.Menu.Stock", "contacts.Menu.Suppliers", "purchasing.Menu.Orders", "purchasing.Menu.Receive", "purchasing.Menu.Invoices", "purchasing.Menu.Payables"]),
         (ModuleArea.Finance, "Finanzen", ["payments.Menu.OpenItems", "payments.Menu.Payments", "payments.Menu.Dunning", "tax.Module.Name", "reports.Module.Name"]),
     ];
 
