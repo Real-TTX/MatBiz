@@ -100,7 +100,7 @@ public sealed class UnpostedService
             await _booker.BookAsync([.. (await _sources.OfAsync(month.Min(r => r.Date), month.Max(r => r.Date), ct)).Where(s => keys.Contains(s.Key))], again: false, null, null, ct);
         }
 
-        return await LeftAsync([.. rows.Select(r => r.Id)], ct);
+        return await LeftAsync([.. rows.Select(r => r.Id)], ct) with { Left = await Open().CountAsync(ct) };
     }
 
     private async Task<RetryResultDto> LeftAsync(IReadOnlyCollection<long> ids, CancellationToken ct)

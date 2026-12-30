@@ -37,7 +37,7 @@ public sealed class AccountingTests(AccountingFactory app)
         var rent = Rent(800m);
         await RefusedAsync(rent with { Lines = [rent.Lines[0], rent.Lines[1] with { Credit = 700m }] }, "not_balanced");
         await RefusedAsync(rent with { Lines = [rent.Lines[0] with { Account = "9999" }, rent.Lines[1]] }, "account_unknown");
-        await RefusedAsync(rent with { Text = "  " }, "text_required");
+        await RefusedAsync(rent with { Text = "  " }, "required");
         await RefusedAsync(rent with { Lines = [rent.Lines[0]] }, "too_few_lines");
         await RefusedAsync(rent with { Lines = [new PostingLineInput("4210", 800m, 800m), rent.Lines[1]] }, "both_sides");
         await RefusedAsync(rent with { Lines = [new PostingLineInput("4210", -800m), new PostingLineInput("1200", 0m, -800m)] }, "negative");
@@ -144,11 +144,11 @@ public sealed class AccountingTests(AccountingFactory app)
         var entries = await app.EntriesAsync(admin);
         Assert.Equal(4, entries.Count);
         var invoice = entries.Single(e => e.ReferenceId == paid.Id && e.Text.StartsWith("Rechnung", StringComparison.Ordinal));
-        Assert.Equal([("1400", 1297m), ("1771", -7m), ("1776", -190m), ("8300", -100m), ("8400", -1000m)], Lines(invoice));
+        Assert.Equal([("10000", 1297m), ("1771", -7m), ("1776", -190m), ("8300", -100m), ("8400", -1000m)], Lines(invoice));
         Assert.Equal((EntrySource.Automatic, paid.Number, InvoicingDocuments.Invoice), (invoice.Source, invoice.ReferenceLabel, invoice.ReferenceType));
-        Assert.Equal([("1200", 1297m), ("1400", -1297m)], Lines(entries.Single(e => e.ReferenceId == paid.Id && e.Id != invoice.Id)));
+        Assert.Equal([("10000", -1297m), ("1200", 1297m)], Lines(entries.Single(e => e.ReferenceId == paid.Id && e.Id != invoice.Id)));
         var credit = Assert.Single(await app.CreditNotesAsync(admin, cancelled.Id));
-        Assert.Equal([("1400", -1297m), ("1771", 7m), ("1776", 190m), ("8300", 100m), ("8400", 1000m)], Lines(Assert.Single(await app.OfAsync(admin, credit.Id))));
+        Assert.Equal([("10000", -1297m), ("1771", 7m), ("1776", 190m), ("8300", 100m), ("8400", 1000m)], Lines(Assert.Single(await app.OfAsync(admin, credit.Id))));
 
         // every event once more, in the wrong order and from two workers at once: nothing is booked twice
         var events = (await app.EnvelopesAsync(admin, "payments", PaymentsEvents.PaymentRecorded)).Concat(await app.EnvelopesAsync(admin, "kernel", InvoicingEvents.InvoiceIssued, InvoicingEvents.CreditNoteIssued))
@@ -162,7 +162,7 @@ public sealed class AccountingTests(AccountingFactory app)
         var result = await app.ReportsAsync(admin, r => r.ResultAsync(NewYear, Today));
         Assert.Equal((1100m, 0m, 1100m), (result.Revenue, result.Expense, result.Result));
         Assert.Equal(197m, (await app.ReportsAsync(admin, r => r.VatAsync(NewYear, Today))).Payable);
-        Assert.Equal(0m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
         Assert.Equal(1297m, await app.BalanceOfAsync(admin, "1200"));
         Assert.Equal(PaymentKind.Receipt, payment.Kind);
     }
@@ -180,18 +180,18 @@ public sealed class AccountingTests(AccountingFactory app)
         Assert.StartsWith("Rechnung", entries[0].Text, StringComparison.Ordinal);
         await app.DispatchAsync();
         Assert.Equal(2, (await app.EntriesAsync(admin)).Count);
-        Assert.Equal(0m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
     }
 
     [DatabaseFact]
     public async Task Part_payments_cash_discount_and_a_reversal_leave_exactly_what_is_open()
     {
         var admin = await app.BooksAsync();
-        var invoice = await app.SellAsync(admin, null, null, null, Line("Beratung", 1m, 1000m), Line("Fachbuch", 1m, 100m, rate: "reduced"));
+        var invoice = await app.SellAsync(admin, null, null, d => d with { CashDiscountPercent = 2m, CashDiscountDays = 10 }, Line("Beratung", 1m, 1000m), Line("Fachbuch", 1m, 100m, rate: "reduced"));
         await app.PayAsync(admin, invoice.Id, 500m);
         var rest = await app.PayAsync(admin, invoice.Id, 771.06m, 25.94m);
         await app.DispatchAsync();
-        Assert.Equal(0m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
         Assert.Equal(1271.06m, await app.BalanceOfAsync(admin, "1200"));
 
         // the discount takes its share of each rate back, tax included
@@ -202,7 +202,7 @@ public sealed class AccountingTests(AccountingFactory app)
 
         await app.PayAsync(admin, p => p.ReverseAsync(rest.Id, new ReverseInput("R\u00fcckgabe")));
         await app.DispatchAsync();
-        Assert.Equal(797m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(797m, await app.BalanceOfAsync(admin, "10000"));
         Assert.Equal(500m, await app.BalanceOfAsync(admin, "1200"));
         Assert.Equal(197m, (await app.ReportsAsync(admin, r => r.VatAsync(NewYear, Today))).Payable);
         Assert.Equal(4, (await app.EntriesAsync(admin)).Count);
@@ -216,7 +216,7 @@ public sealed class AccountingTests(AccountingFactory app)
         var contact = await app.CustomerAsync(admin);
         var payment = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 300m, Method = "transfer", ContactId = contact }));
         await app.DispatchAsync();
-        Assert.Equal(-300m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(-300m, await app.BalanceOfAsync(admin, "10000"));
 
         var invoice = await app.SellAsync(admin, 100m, contact: contact);
         await app.DispatchAsync();
@@ -227,7 +227,7 @@ public sealed class AccountingTests(AccountingFactory app)
         });
         await app.PayAsync(admin, p => p.RefundAsync(new RefundInput { PaymentId = payment.Id, Amount = 181m, Method = "transfer" }));
         await app.DispatchAsync();
-        Assert.Equal(0m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
         Assert.Equal(119m, await app.BalanceOfAsync(admin, "1200"));
         Assert.Empty(await app.OpenAsync(admin));
     }
@@ -242,9 +242,9 @@ public sealed class AccountingTests(AccountingFactory app)
         var paid = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 5m, Method = "transfer", ContactId = contact }));
         await app.PayAsync(admin, p => p.BookFeeAsync(paid.Id, new FeeInput(5m)));
         await app.DispatchAsync();
-        Assert.Equal([("1400", 714m), ("1776", -114m), ("8400", -600m)], Lines(Assert.Single(await app.OfAsync(admin, invoice.Id))));
+        Assert.Equal([("10000", 714m), ("1776", -114m), ("8400", -600m)], Lines(Assert.Single(await app.OfAsync(admin, invoice.Id))));
         Assert.Equal(-5m, await app.BalanceOfAsync(admin, "2650"));
-        Assert.Equal(714m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(714m, await app.BalanceOfAsync(admin, "10000"));
         Assert.Equal(114m, (await app.ReportsAsync(admin, r => r.VatAsync(NewYear, Today))).Payable);
     }
 
@@ -264,7 +264,7 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.DispatchAsync();
         foreach (var (document, account, amount) in new[] { (supply, "8125", 500m), (service, "8336", 200m), (reverse, "8337", 300m), (exempt, "8100", 80m) })
         {
-            Assert.Equal([("1400", amount), (account, -amount)], Lines(Assert.Single(await app.OfAsync(admin, document.Id))));
+            Assert.Equal([("10000", amount), (account, -amount)], Lines(Assert.Single(await app.OfAsync(admin, document.Id))));
         }
 
         var entry = Assert.Single(await app.OfAsync(admin, late.Id));
@@ -283,15 +283,15 @@ public sealed class AccountingTests(AccountingFactory app)
         var invoice = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5) });
         await app.DispatchAsync();
         var booked = Assert.Single(await app.OfAsync(admin, invoice.Id));
-        Assert.Equal([("1576", 38m), ("1600", -238m), ("4900", 200m)], Lines(booked));
+        Assert.Equal([("1576", 38m), ("4900", 200m), ("70000", -238m)], Lines(booked));
         Assert.Contains("A-1", booked.Text, StringComparison.Ordinal);
 
         var payment = await app.PayablesAsync(admin, p => p.PayAsync(invoice.Id, new SupplierPaymentInput { Amount = 100m, Date = Today }));
         await app.DispatchAsync();
-        Assert.Equal((-138m, -100m), (await app.BalanceOfAsync(admin, "1600"), await app.BalanceOfAsync(admin, "1200")));
+        Assert.Equal((-138m, -100m), (await app.BalanceOfAsync(admin, "70000"), await app.BalanceOfAsync(admin, "1200")));
         await app.PayablesAsync(admin, p => p.ReverseAsync(payment.Id, new ReverseInput("Falsches Konto")));
         await app.DispatchAsync();
-        Assert.Equal((-238m, 0m), (await app.BalanceOfAsync(admin, "1600"), await app.BalanceOfAsync(admin, "1200")));
+        Assert.Equal((-238m, 0m), (await app.BalanceOfAsync(admin, "70000"), await app.BalanceOfAsync(admin, "1200")));
 
         var again = (await app.EnvelopesAsync(admin, "purchasing")).Where(e => e.Type is PurchasingEvents.PaymentRecorded or PurchasingEvents.PaymentReversed or PurchasingEvents.InvoiceApproved).ToList();
         Assert.Equal([PurchasingEvents.InvoiceApproved, PurchasingEvents.PaymentRecorded, PurchasingEvents.PaymentReversed], again.Select(e => e.Type).Distinct().Order(StringComparer.Ordinal));
@@ -314,13 +314,13 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.DispatchAsync();
         var open = await app.OpenAsync(admin);
         Assert.True(open.Count == 0, string.Join(" ", open.Select(o => o.Code + " " + o.Key)));
-        Assert.Equal([("1574", 190m), ("1600", -1000m), ("1774", -190m), ("3425", 1000m)], Lines(Assert.Single(await app.OfAsync(admin, french.Id))));
+        Assert.Equal([("1574", 190m), ("1774", -190m), ("3425", 1000m), ("70000", -1000m)], Lines(Assert.Single(await app.OfAsync(admin, french.Id))));
 
         var invoice = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(7), Supply = InMay(7) });
         var credit = await app.BuyAsync(admin, new SupplierPaper { Number = "G-1", TypeCode = "381", Preceding = "A-1", Date = InMay(8), Supply = InMay(8), Lines = [new PaperLine("Lautsprecher", 1m, 100m)] });
         await app.DispatchAsync();
-        Assert.Equal([("1576", -19m), ("1600", 119m), ("4900", -100m)], Lines(Assert.Single(await app.OfAsync(admin, credit.Id))));
-        Assert.Equal(-1000m - 238m + 119m, await app.BalanceOfAsync(admin, "1600"));
+        Assert.Equal([("1576", -19m), ("4900", -100m), ("70000", 119m)], Lines(Assert.Single(await app.OfAsync(admin, credit.Id))));
+        Assert.Equal(-1000m - 238m + 119m, await app.BalanceOfAsync(admin, "70000"));
         var vat = await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), InMay(31)));
         Assert.Equal((190m, 190m + 38m - 19m), (vat.SaleTax, vat.InputTax));
         Assert.NotEqual(invoice.Id, credit.Id);
@@ -335,8 +335,8 @@ public sealed class AccountingTests(AccountingFactory app)
         var sold = await app.SellAsync(admin, 100m);
         var bought = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = Today, Supply = Today });
         await app.DispatchAsync();
-        Assert.Equal([("1400", 100m), ("8192", -100m)], Lines(Assert.Single(await app.OfAsync(admin, sold.Id))));
-        Assert.Equal([("1600", -238m), ("4900", 238m)], Lines(Assert.Single(await app.OfAsync(admin, bought.Id))));
+        Assert.Equal([("10000", 100m), ("8192", -100m)], Lines(Assert.Single(await app.OfAsync(admin, sold.Id))));
+        Assert.Equal([("4900", 238m), ("70000", -238m)], Lines(Assert.Single(await app.OfAsync(admin, bought.Id))));
         var vat = await app.ReportsAsync(admin, r => r.VatAsync(NewYear, Today));
         Assert.Equal((0m, 0m), (vat.SaleTax, vat.InputTax));
     }

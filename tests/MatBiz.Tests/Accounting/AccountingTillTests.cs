@@ -37,6 +37,7 @@ public sealed class AccountingTillTests(AccountingFactory app)
         Assert.Empty(await ClosedAsync(admin));
         var report = await ShiftsAsync(admin, s => s.CloseAsync(shift.Id, new PosCloseInput(20m)));
         await app.DispatchAsync();
+        Assert.Equal([LedgerGapCode.TillCash], (await app.OpenAsync(admin)).Select(o => o.Code));
         var entry = Assert.Single(await app.EntriesAsync(admin));
         Assert.Equal([("1000", 22.60m), ("1360", 11.90m), ("1771", -0.70m), ("1776", -3.80m), ("8300", -10m), ("8400", -20m)], Lines(entry));
         Assert.Equal((PosNames.Shift, shift.Id, Today), (entry.ReferenceType, entry.ReferenceId, entry.EntryDate));

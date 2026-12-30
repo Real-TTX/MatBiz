@@ -5,6 +5,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Rights;
 using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Datev;
 using MatBiz.Kernel.Demo;
@@ -30,7 +31,7 @@ public sealed class AccountingApiTests(AccountingFactory app)
     private static readonly string[] Pages =
     [
         "/accounting/Journal", "/accounting/Accounts", "/accounting/Accounts/Edit", "/accounting/Rules", "/accounting/Unposted", "/accounting/Periods", "/accounting/Reports", "/accounting/Reports?report=vat",
-        "/accounting/Reports?report=result", "/accounting/Reports?report=ledger&account=1400", "/accounting/Setup", "/accounting/DraftEdit",
+        "/accounting/Reports?report=result", "/accounting/Reports?report=ledger&account=10000", "/accounting/Setup", "/accounting/DraftEdit",
     ];
 
     [DatabaseFact]
@@ -135,7 +136,7 @@ public sealed class AccountingApiTests(AccountingFactory app)
         foreach (var address in new[] { api + "search?q=Geheim", api + "changes", "/", "/Search?q=Geheim" })
         {
             var text = await client.GetStringAsync(new Uri(address, UriKind.Relative));
-            Assert.DoesNotContain("Geheim", text.Replace("q=Geheim", string.Empty, StringComparison.Ordinal).Replace("value=\"Geheim\"", string.Empty, StringComparison.Ordinal).Replace("\u201eGeheim\u201c", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.DoesNotContain("Geheim", text.Replace("q=Geheim", string.Empty, StringComparison.Ordinal).Replace("\"text\":\"Geheim\"", string.Empty, StringComparison.Ordinal).Replace("value=\"Geheim\"", string.Empty, StringComparison.Ordinal).Replace("\u201eGeheim\u201c", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
             Assert.DoesNotContain("accounting.", text, StringComparison.Ordinal);
         }
 
@@ -164,7 +165,7 @@ public sealed class AccountingApiTests(AccountingFactory app)
         await app.SellAsync(admin, 100m, InMay(4));
         await app.SellAsync(admin, 200m);
         await app.DispatchAsync();
-        using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, AccountingRights.Read, AccountingRights.Export));
+        using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, AccountingRights.Read, AccountingRights.Export, KernelRights.TransferExport));
         async Task<string[]> FileAsync(string page)
         {
             var html = await client.AssertPageAsync(page);
@@ -176,7 +177,7 @@ public sealed class AccountingApiTests(AccountingFactory app)
 
         const string may = "&from=2026-05-01&to=2026-05-31";
         Assert.Contains(await FileAsync("/accounting/Reports?report=balances" + may), l => l.StartsWith("8400;", StringComparison.Ordinal) && l.Contains("100,00", StringComparison.Ordinal));
-        var sheet = await FileAsync("/accounting/Reports?report=ledger&account=1400" + may);
+        var sheet = await FileAsync("/accounting/Reports?report=ledger&account=10000" + may);
         Assert.Equal(2, sheet.Count(l => l.Contains("119,00", StringComparison.Ordinal)) + (sheet.Length > 2 ? 0 : 1));
         Assert.Contains(await FileAsync("/accounting/Reports?report=vat" + may), l => l.Contains("19,00", StringComparison.Ordinal));
         Assert.Contains(await FileAsync("/accounting/Reports?report=result" + may), l => l.Contains("8400", StringComparison.Ordinal));

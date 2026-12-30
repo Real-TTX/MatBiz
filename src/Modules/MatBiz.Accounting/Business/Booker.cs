@@ -163,9 +163,11 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         }
 
         var missing = new DatevSlot(role == DatevRole.Debtor ? DatevPurpose.DebtorCollective : DatevPurpose.CreditorCollective).Key;
-        if (outcome.Gaps.Count == 0 || outcome.Gaps.Any(g => g.Code != LedgerGapCode.AccountMissing || g.Key != missing))
+        var others = outcome.Gaps.Where(g => g.Code != LedgerGapCode.AccountMissing || g.Key != missing).ToList();
+        if (others.Count > 0 || outcome.Gaps.Count == 0)
         {
-            return (outcome, null);
+            // something else is missing too: that is the reason to name, for the account of the contact was never asked for
+            return (outcome with { Gaps = others }, null);
         }
 
         var party = await scope.Datev.AssignPartyAsync(record.Contact, role, ct);

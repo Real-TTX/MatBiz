@@ -119,7 +119,7 @@ public sealed class AccountingChartTests(AccountingFactory app)
         await app.SwitchAsync(admin, ModuleIds.Accounting, true);
         var entries = await app.EntriesAsync(admin);
         Assert.Equal(3, entries.Count);
-        Assert.Equal(119m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(119m, await app.BalanceOfAsync(admin, "10000"));
     }
 
     [DatabaseFact]

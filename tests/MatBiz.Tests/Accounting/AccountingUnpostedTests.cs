@@ -42,7 +42,7 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         var tries = await Task.WhenAll(app.UnpostedAsync(admin, u => TryAsync(() => u.RetryAsync(item.Id))), app.UnpostedAsync(admin, u => TryAsync(() => u.RetryAllAsync())));
         Assert.Contains(1, tries);
         var entry = Assert.Single(await app.EntriesAsync(admin));
-        Assert.Equal([("1400", 119m), ("1776", -19m), ("8400", -100m)], Lines(entry));
+        Assert.Equal([("10000", 119m), ("1776", -19m), ("8400", -100m)], Lines(entry));
         var done = (await app.UnpostedAsync(admin, u => u.FindAsync(item.Id)))!;
         Assert.Equal((UnpostedState.Booked, entry.Id), (done.State, done.EntryId));
         Assert.Equal("unposted_settled", await CodeAsync(() => app.UnpostedAsync(admin, u => u.RetryAsync(item.Id))));
@@ -112,14 +112,14 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         }
 
         // the money of the invoice is booked all the same
-        Assert.Equal((100m, 19m), (await app.BalanceOfAsync(admin, "1200"), await app.BalanceOfAsync(admin, "1400")));
+        Assert.Equal((100m, 19m), (await app.BalanceOfAsync(admin, "1200"), await app.BalanceOfAsync(admin, "10000")));
         Assert.Equal(new RetryResultDto(0, 2), await app.UnpostedAsync(admin, u => u.RetryAllAsync()));
 
         // by hand: the entry settles it, and undoing the entry opens it again
         var rest = open.Single(o => o.Code == LedgerGapCode.WriteOffTax);
         var entry = await app.JournalAsync(admin, j => j.PostAsync(new PostingInput
         {
-            EntryDate = Today, Text = "Forderungsverlust", UnpostedId = rest.Id, Lines = [new PostingLineInput("4900", 15.97m), new PostingLineInput("1776", 3.03m), new PostingLineInput("1400", 0m, 19m)],
+            EntryDate = Today, Text = "Forderungsverlust", UnpostedId = rest.Id, Lines = [new PostingLineInput("4900", 15.97m), new PostingLineInput("1776", 3.03m), new PostingLineInput("10000", 0m, 19m)],
         }));
         Assert.Equal(written.Id, entry.ReferenceId);
         Assert.Equal((UnpostedState.Booked, entry.Id), await StateAsync(admin, rest.Id));
@@ -136,7 +136,7 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         await app.SellAsync(admin, 100m);
         await app.DispatchAsync();
         var item = Assert.Single(await app.OpenAsync(admin));
-        Assert.Equal("note_required", await CodeAsync(() => app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput(" ", item.Revision)))));
+        Assert.Equal("required", await CodeAsync(() => app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput(" ", item.Revision)))));
         var aside = await app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput("Im alten System gebucht", item.Revision)));
         Assert.Equal((UnpostedState.Dismissed, "Im alten System gebucht"), (aside.State, aside.Note));
         Assert.Equal(0, (await app.BooksOfAsync(admin)).Unposted);
@@ -172,12 +172,12 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAsync(item.Id)));
         var entries = await app.EntriesAsync(admin);
         Assert.Equal(3, entries.Count);
-        Assert.Equal(119m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(119m, await app.BalanceOfAsync(admin, "10000"));
 
         // and once more
         await app.JournalAsync(admin, j => j.ReverseAsync(entries[2].Id));
         Assert.Single(await app.OpenAsync(admin));
-        Assert.Equal(0m, await app.BalanceOfAsync(admin, "1400"));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
     }
 
     [DatabaseFact]
@@ -203,7 +203,7 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         var credit = await app.BuyAsync(admin, new SupplierPaper { Number = "G-1", TypeCode = "381", Preceding = "A-1", Date = InMay(8), Supply = InMay(8), Lines = [new PaperLine("Lautsprecher", 1m, 100m)] });
         await app.PayablesAsync(admin, p => p.OffsetAsync(credit.Id, new SupplierOffsetInput(second.Id, 119m)));
         await app.DispatchAsync();
-        Assert.Equal((-238m - 238m + 119m, 0m), (await app.BalanceOfAsync(admin, "1600"), await app.BalanceOfAsync(admin, "1200")));
+        Assert.Equal((-238m - 238m + 119m, 0m), (await app.BalanceOfAsync(admin, "70000"), await app.BalanceOfAsync(admin, "1200")));
         Assert.Empty(await app.OpenAsync(admin));
         Assert.Equal(3, (await app.EntriesAsync(admin)).Count);
         Assert.Equal(0, (await app.UnpostedAsync(admin, u => u.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { ["state"] = "Dismissed" } }))).Total);

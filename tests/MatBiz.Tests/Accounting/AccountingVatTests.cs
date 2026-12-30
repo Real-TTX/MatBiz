@@ -4,6 +4,8 @@ using System.Text;
 using MatBiz.Contracts.Accounting;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
@@ -14,6 +16,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Tax.Business;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
+using MatBiz.Tests.Used;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Accounting.AccountingFactory;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
@@ -105,20 +108,23 @@ public sealed class AccountingVatTests(AccountingFactory app)
         await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1, PartyMode = DatevPartyMode.Collective }));
         await app.PayAsync(admin, second.Id, 119m);
         await app.DispatchAsync();
-        Assert.Equal((0m, 0m), (await app.BalanceOfAsync(admin, number), await app.BalanceOfAsync(admin, "1400")));
+        Assert.Equal((0m, 0m), (await app.BalanceOfAsync(admin, number), await app.BalanceOfAsync(admin, "10000")));
     }
 
     [DatabaseFact]
     public async Task Sales_with_margin_tax_are_named_until_a_person_booked_their_tax()
     {
-        var admin = await app.BooksAsync();
-        await app.SellAsync(admin, 500m, InMay(4), change: Case(TaxCaseKeys.Margin));
+        var admin = TestActors.Admin(await app.UsedCompanyAsync(requireVoucher: false));
+        await app.SwitchAsync(admin, ModuleIds.Accounting, true);
+        await app.SetUpAsync(admin);
+        var piece = await app.SinglePieceAsync(admin, "Thorens TD 160", 500m, i => i with { IsUnique = true, PurchasePrice = 249m });
+        await app.IssueAsync(admin, await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [piece], d => d with { DocumentDate = InMay(4), SupplyDate = InMay(4), SupplyDateTo = null }));
         await app.DispatchAsync();
         await app.SweepAsync(admin);
         var item = Assert.Single(await app.OpenAsync(admin));
         Assert.Equal((LedgerGapCode.MarginTax, false), (item.Code, item.CanRetry));
         Assert.Contains("Mai 2026", item.Text, StringComparison.Ordinal);
-        Assert.Equal([("1400", 500m), ("8200", -500m)], Lines(Assert.Single(await app.EntriesAsync(admin))));
+        Assert.Equal([("10000", 500m), ("8200", -500m)], Lines(Assert.Single(await app.EntriesAsync(admin))));
         Assert.True((await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), InMay(31)))).HasMargin);
     }
 
@@ -150,14 +156,14 @@ public sealed class AccountingVatTests(AccountingFactory app)
         var contact = await app.CustomerAsync(admin);
         await app.SellAsync(admin, new DateOnly(2026, 3, 3), contact, null, Line("Schraube", 1m, 0.17m), Line("Mutter", 1m, 0.17m), Line("Scheibe", 1m, 0.17m));
         await app.SellAsync(admin, 100m, new DateOnly(2026, 4, 8), contact);
-        var may = await app.SellAsync(admin, InMay(4), contact, null, Line("Beratung", 3m, 33.33m), Line("Fachbuch", 1m, 12.45m, rate: "reduced"));
+        var may = await app.SellAsync(admin, InMay(4), contact, d => d with { CashDiscountPercent = 2m, CashDiscountDays = 10 }, Line("Beratung", 3m, 33.33m), Line("Fachbuch", 1m, 12.45m, rate: "reduced"));
         await app.PayAsync(admin, may.Id, 129.69m, 2.62m, InMay(12));
         var wrong = await app.SellAsync(admin, 77.77m, InMay(6), contact);
         await app.CancelAsync(admin, wrong.Id);
         await app.SellAsync(admin, 100m, Today, contact, d => d with { SupplyDate = InMay(29) });
         await app.SellAsync(admin, 400m, InMay(8), await app.FrenchAsync(admin), Case(TaxCaseKeys.IntraEuSupply));
         var bought = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5), Lines = [new PaperLine("Kabel", 7m, 3.33m), new PaperLine("Buch", 1m, 9.99m, Percent: 7m)] });
-        await app.PayablesAsync(admin, p => p.PayAsync(bought.Id, new SupplierPaymentInput { Amount = 20m, Date = InMay(20) }));
+        await app.PayablesAsync(admin, p => p.PayAsync(bought.Id, new SupplierPaymentInput { Amount = 20m, Method = "transfer", Date = InMay(20) }));
         await app.BuyAsync(admin, new SupplierPaper
         {
             Number = "F-1", Date = InMay(9), Supply = InMay(9), Seller = "Son et Lumiere", SellerVat = "FR40303265045", SellerCountry = "FR", Lines = [new PaperLine("Lautsprecher", 1m, 333.33m, Percent: 0m, Category: "K")],

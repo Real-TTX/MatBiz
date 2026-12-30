@@ -37,7 +37,7 @@ public sealed class AccountingPeriodTests(AccountingFactory app)
 
         // what is undone later is undone on an open day
         var april = (await app.EntriesAsync(admin)).Single(e => e.Text == "Miete" && e.Total == 800m);
-        Assert.Equal(Today, (await app.JournalAsync(admin, j => j.ReverseAsync(april.Id))).EntryDate);
+        Assert.Equal(new DateOnly(2026, 6, 1), (await app.JournalAsync(admin, j => j.ReverseAsync(april.Id))).EntryDate);
     }
 
     [DatabaseFact]
