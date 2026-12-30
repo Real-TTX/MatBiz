@@ -230,6 +230,19 @@ public sealed class UsedReviewTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_import_is_offered_only_to_whoever_may_import()
+    {
+        var company = await app.UsedCompanyAsync();
+        await app.BoughtAsync(TestActors.Admin(company));
+        foreach (var may in new[] { false, true })
+        {
+            string[] rights = ["items.read", UsedRights.Read, UsedRights.Write, .. may ? new[] { KernelRights.TransferImport } : []];
+            using var client = app.ClientAs(TestActors.Person(company, rights));
+            Assert.Equal(may, (await client.AssertPageAsync("/used")).Contains("data-used-import", StringComparison.Ordinal));
+        }
+    }
+
+    [DatabaseFact]
     public async Task The_test_run_of_a_file_refuses_what_the_import_refuses()
     {
         var company = await app.UsedCompanyAsync();

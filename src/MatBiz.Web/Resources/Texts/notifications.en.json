@@ -4,7 +4,7 @@
   "notifications.Sub.Unread": "{0} unread.",
   "notifications.Empty.Title": "No notifications yet",
   "notifications.Empty.Text": "Here you find what concerns you: tasks assigned to you and the events you subscribed to.",
-  "notifications.New": "new",
+  "notifications.New": "New",
   "notifications.ReadAll": "Mark all as read",
   "notifications.AllRead.None": "Everything was read already.",
   "notifications.AllRead.Done": "{0} marked as read.",

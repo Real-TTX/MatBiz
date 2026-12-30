@@ -51,6 +51,12 @@ public sealed record DocumentTypeDefinition
     /// <summary>The text key of the title on the paper.</summary>
     public required string TitleKey { get; init; }
 
+    /// <summary>The text key of the title of a document that takes another one back in full ("Stornorechnung"); null for <see cref="TitleKey"/>.</summary>
+    public string? CancellationTitleKey { get; init; }
+
+    /// <summary>The text key of the title of a document of <paramref name="kind"/>, on its paper, its files and in its mail.</summary>
+    public string TitleKeyOf(DocumentKind kind) => kind == DocumentKind.Cancellation ? CancellationTitleKey ?? TitleKey : TitleKey;
+
     /// <summary>Sales (output tax) or purchases (input tax).</summary>
     public TaxDirection Direction { get; init; } = TaxDirection.Output;
 

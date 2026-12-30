@@ -67,10 +67,15 @@ public sealed class MenuService
         var features = on.Any(m => m.Of<MenuEntry>().Any(e => e.Feature is not null)) ? await _modules.FeaturesAsync(actor.CompanyId, ct) : [];
         var leftOut = await _areas.LeftOutAsync([.. on.Select(m => m.Id)], ct);
         var byArea = on
-            .SelectMany(m => m.Of<MenuEntry>().Select((entry, index) => (Module: m, Entry: entry, Index: index)))
+            .SelectMany(m => m.Of<MenuEntry>().Select((entry, index) =>
+            {
+                // an entry that belongs to the ones of another module stands in front of them, wherever they are
+                var beside = on.FirstOrDefault(o => o.Id == entry.BesideModule && o.Of<MenuEntry>().Any());
+                return (Module: m, Entry: entry, Index: index, Area: (beside ?? m).Module.Area, Order: beside?.Of<MenuEntry>().Min(e => e.Order) ?? entry.Order, IsGuest: beside is not null);
+            }))
             .Where(x => x.Entry.Feature is not { } feature || features.Contains(feature))
             .Where(x => !leftOut.Contains(x.Entry.TitleKey))
-            .GroupBy(x => x.Module.Module.Area)
+            .GroupBy(x => x.Area)
             .ToDictionary(g => g.Key, g => g.ToList());
         var first = (await _areas.FirstAsync(ct)).Select((key, place) => (key, place)).ToDictionary(x => x.key, x => x.place, StringComparer.Ordinal);
         var groups = new List<MenuGroupDto>();
@@ -82,7 +87,7 @@ public sealed class MenuService
             }
 
             var items = entries
-                .OrderBy(x => first.GetValueOrDefault(x.Entry.TitleKey, int.MaxValue)).ThenBy(x => x.Entry.Order).ThenBy(x => x.Module.Module.Order).ThenBy(x => x.Module.Id, StringComparer.Ordinal).ThenBy(x => x.Index)
+                .OrderBy(x => first.GetValueOrDefault(x.Entry.TitleKey, int.MaxValue)).ThenBy(x => x.Order).ThenByDescending(x => x.IsGuest).ThenBy(x => x.Module.Module.Order).ThenBy(x => x.Module.Id, StringComparer.Ordinal).ThenBy(x => x.Index)
                 .Select(x => ModuleItem(x.Entry, x.Module.Id, actor, language))
                 .OfType<MenuItemDto>()
                 .ToList();

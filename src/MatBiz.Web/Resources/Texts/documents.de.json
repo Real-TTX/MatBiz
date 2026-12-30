@@ -65,7 +65,7 @@
   "documents.Version.Upload": "Version hochladen",
   "documents.Versions.Title": "Versionen",
   "documents.Versions.Uploaded": "Hochgeladen",
-  "documents.Versions.Current": "aktuell",
+  "documents.Versions.Current": "Aktuell",
   "documents.Versions.Download": "Version {0} herunterladen",
   "documents.Save": "Speichern",
   "documents.DeleteConfirm": "Dieses Dokument mit allen Versionen löschen?",

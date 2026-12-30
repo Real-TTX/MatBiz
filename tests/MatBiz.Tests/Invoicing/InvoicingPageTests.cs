@@ -46,6 +46,26 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_copy_of_a_cancelled_invoice_says_that_it_bills_nothing_of_its_order()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var order = await app.OrderAsync(admin, null, Line("Lautsprecher", 2m, 100m));
+        var invoice = await app.IssueAsync(admin, await app.PartAsync(admin, order));
+        await app.CancelAsync(admin, invoice.Id);
+
+        // the order is open again, so whoever copies the invoice would bill it twice
+        Assert.Equal(2m, Assert.Single(await app.DocsAsync(admin, d => d.OpenQuantitiesAsync(order.Id, InvoicingDocuments.Invoice))).Open);
+        var page = await client.AssertPageAsync(List + "/Edit?copyOf=" + invoice.Id);
+        Assert.Contains("data-doc-copy-note", page, StringComparison.Ordinal);
+        Assert.Contains($"ist nicht mit Auftrag {order.Number} verkn\u00fcpft", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+
+        // one that was typed has nothing to say
+        var typed = await app.InvoiceAsync(admin);
+        Assert.DoesNotContain("data-doc-copy-note", await client.AssertPageAsync(List + "/Edit?copyOf=" + typed.Id), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task The_view_shows_what_is_open_and_starts_a_credit_note()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
@@ -123,6 +143,10 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         Assert.Contains("Stornorechnung GS-2026-0001", page, StringComparison.Ordinal);
         Assert.DoesNotContain("handler=Action", page, StringComparison.Ordinal);
         Assert.DoesNotContain("data-doc-copy", page, StringComparison.Ordinal);
+
+        // it takes back and asks for nothing: neither terms nor a day
+        Assert.DoesNotContain("data-doc-term", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("<dt>F\u00e4llig", page, StringComparison.Ordinal);
 
         // "Rechnungen" above it leads to the list with all of them, also from the editor of a draft and its line
         AssertCrumb(page);

@@ -65,7 +65,7 @@
   "documents.Version.Upload": "Upload version",
   "documents.Versions.Title": "Versions",
   "documents.Versions.Uploaded": "Uploaded",
-  "documents.Versions.Current": "current",
+  "documents.Versions.Current": "Current",
   "documents.Versions.Download": "Download version {0}",
   "documents.Save": "Save",
   "documents.DeleteConfirm": "Delete this document with all its versions?",

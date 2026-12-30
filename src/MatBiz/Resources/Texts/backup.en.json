@@ -120,7 +120,7 @@
   "backup.Plans.EditSub": "Target, scope, schedule, retention and encryption.",
   "backup.Plans.New": "New plan",
   "backup.Plans.Off": "switched off",
-  "backup.Plans.Encrypted": "encrypted",
+  "backup.Plans.Encrypted": "Encrypted",
   "backup.Plans.Empty.Title": "No plan yet",
   "backup.Plans.Empty.Text": "A plan says what is backed up when to which target.",
   "backup.Plans.NoTarget": "There is no target yet.",

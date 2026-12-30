@@ -140,7 +140,7 @@
   "payments.New.Due": "due on {0}",
   "payments.New.Settles": "This settles",
   "payments.New.Discount": "{0} cash discount",
-  "payments.New.Settled": "settled",
+  "payments.New.Settled": "Settled",
   "payments.New.Left": "{0} stays open",
   "payments.New.TakeDiscount": "Accept {0} cash discount",
   "payments.New.Rest": "{0} belong to no invoice yet. Allocate them later.",

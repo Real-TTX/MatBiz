@@ -51,9 +51,9 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     /// <summary>The menu without the stock: the areas in the order of the industry, by the text keys of their entries.</summary>
     private static readonly (ModuleArea Area, string[] Entries)[] ServiceMenu =
     [
-        (ModuleArea.Sales, ["contacts.Menu.Customers", "sales.Menu.Quotes", "sales.Menu.Orders", "invoicing.Menu.Invoices", "contacts.Menu.Suppliers", "subscriptions.Menu"]),
+        (ModuleArea.Sales, ["contacts.Menu.Customers", "sales.Menu.Quotes", "sales.Menu.Orders", "invoicing.Menu.Invoices", "subscriptions.Menu"]),
         (ModuleArea.Operations, ["projects.Menu.Projects", "projects.Menu.Times"]),
-        (ModuleArea.Goods, ["items.Menu.Items", "purchasing.Menu.Orders", "purchasing.Menu.Invoices", "purchasing.Menu.Payables"]),
+        (ModuleArea.Goods, ["items.Menu.Items", "contacts.Menu.Suppliers", "purchasing.Menu.Orders", "purchasing.Menu.Invoices", "purchasing.Menu.Payables"]),
         (ModuleArea.Finance, ["payments.Menu.OpenItems", "payments.Menu.Payments", "payments.Menu.Dunning", "tax.Module.Name", "reports.Module.Name"]),
     ];
 
@@ -147,6 +147,10 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         var other = await app.CreateCompanyAsync("Andere " + Tag());
         await app.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Stock);
         Assert.Contains((await MenuAsync(TestActors.Admin(other.Id))).AllItems, i => i.Key == "sales.Menu.Deliveries");
+
+        // suppliers stand with the purchasing while that is on, else with the customers
+        await app.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Purchasing);
+        Assert.Equal(ModuleArea.Sales, (await MenuAsync(TestActors.Admin(other.Id))).Groups.Single(g => g.Items.Any(i => i.Key == "contacts.Menu.Suppliers")).Area);
     }
 
     [DatabaseFact]

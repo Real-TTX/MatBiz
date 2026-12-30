@@ -181,7 +181,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
 
         // 10,000.00 net at 20 % = 12,000.00: the paper names the UID of the customer; 8,000.00 does not need it
         var big = await app.IssueAsync(vienna, await BillAsync(vienna, huber, ("Anlage", 1m, 10_000m, TaxRateClasses.Standard)));
-        Assert.Contains((await StoredPrintAsync(vienna, big.Id)).Facts, f => f.Value == "ATU87654321");
+        Assert.Contains((await StoredPrintAsync(vienna, big.Id)).Facts, f => (f.Label, f.Value) == ("Ihre UID-Nr.", "ATU87654321"));
         var small = await app.IssueAsync(vienna, await BillAsync(vienna, huber, ("Kabel", 1m, 8_000m, TaxRateClasses.Standard)));
         Assert.DoesNotContain((await StoredPrintAsync(vienna, small.Id)).Facts, f => f.Value == "ATU87654321");
         var footer = (await StoredStationeryAsync(vienna, big.Id)).FooterColumns.SelectMany(c => c).ToList();

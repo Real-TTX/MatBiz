@@ -140,7 +140,7 @@
   "payments.New.Due": "fällig am {0}",
   "payments.New.Settles": "Damit ist bezahlt",
   "payments.New.Discount": "{0} Skonto",
-  "payments.New.Settled": "erledigt",
+  "payments.New.Settled": "Erledigt",
   "payments.New.Left": "{0} bleiben offen",
   "payments.New.TakeDiscount": "{0} Skonto anerkennen",
   "payments.New.Rest": "{0} gehören noch zu keiner Rechnung. Ordne sie später zu.",

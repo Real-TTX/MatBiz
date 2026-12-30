@@ -33,7 +33,7 @@ internal sealed class EInvoiceIssueStep(IBizHost host, KernelDbContext db, EInvo
         }
 
         var xml = EInvoiceWriter.Xml(data, profile);
-        var title = Text.In(BizLanguages.Normalize(document.Language), context.Type.TitleKey);
+        var title = Text.In(BizLanguages.Normalize(document.Language), context.Type.TitleKeyOf(document.Kind));
         db.Add(new DocumentArtifact
         {
             DocumentAppId = document.Id,

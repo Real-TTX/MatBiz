@@ -66,6 +66,22 @@ public sealed class TextCatalogTests
         Expect.None([.. texts.Where(e => formal.IsMatch(e.Text)).Select(e => e.Key + ": " + e.Text)]);
     }
 
+    /// <summary>A pill says "Aktiv", not "aktiv", whatever page it is on.</summary>
+    [Fact]
+    public void The_words_in_pills_are_capitalised()
+    {
+        var keys = Repo.SourceFiles(Repo.Src, ".cshtml")
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "class=\"mat-pill[^\\n]*?>@\\(?L\\[([^\\n]*?)\\]"))
+            .SelectMany(m => Regex.Matches(m.Groups[1].Value, "\"([a-z]+\\.[A-Za-z.]+)\"(\\s*\\+)?"))
+            .Select(m => (Key: m.Groups[1].Value, IsPrefix: m.Groups[2].Success))
+            .Distinct()
+            .ToList();
+        Assert.Contains(("automation.Run.", true), keys);
+        Expect.None([.. Entries
+            .Where(e => char.IsLower(e.Text[0]) && keys.Any(k => k.IsPrefix ? e.Key.StartsWith(k.Key, StringComparison.Ordinal) : e.Key == k.Key))
+            .Select(e => e.Language + " " + e.Key + ": " + e.Text)]);
+    }
+
     /// <summary>The class of a tax rate has one name, on the page of an item as on the printed document.</summary>
     [Fact]
     public void The_zero_rate_has_one_name()

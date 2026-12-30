@@ -171,6 +171,9 @@ public sealed record PrintDocument
     /// <summary>The word for the tax of the country ("MWST", X-04): the column of the rates and the tax lines say it; null keeps the words of the paper ("USt.", "Umsatzsteuer").</summary>
     public string? TaxName { get; init; }
 
+    /// <summary>The word for the VAT number in the country of the company ("UID-Nr."); null keeps the word of the paper.</summary>
+    public string? VatIdName { get; init; }
+
     /// <summary>The Swiss payment part with the receipt (X-04), printed on a page of its own at the end; null for none.</summary>
     public PrintSwissQrBill? SwissQrBill { get; init; }
 

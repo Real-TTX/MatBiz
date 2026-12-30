@@ -384,6 +384,7 @@ public sealed class DocumentDispatchService
         string Day(DateOnly? date, bool has) => has && date is { } day ? format.Date(day) : DispatchText.Missing;
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["Title"] = Text.In(language, type.TitleKeyOf(document.Kind)),
             ["Number"] = document.Number ?? DispatchText.Missing,
             ["Customer"] = DispatchDocuments.Clean(document.Contact?.Name) ?? DispatchText.Missing,
             ["Amount"] = DocumentShareService.AmountOf(document, type, format) ?? DispatchText.Missing,

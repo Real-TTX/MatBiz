@@ -171,7 +171,7 @@
   "staff.Employee.Person": "Person",
   "staff.Employee.Contract": "Contract",
   "staff.Employee.Facts": "Details",
-  "staff.Employee.Left": "left",
+  "staff.Employee.Left": "Left",
   "staff.Employee.NoAccount": "no account",
   "staff.Employee.Saved": "{0} is saved ({1}).",
   "staff.Employee.Deleted": "The entry is deleted.",

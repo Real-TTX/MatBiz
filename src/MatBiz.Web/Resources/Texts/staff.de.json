@@ -171,7 +171,7 @@
   "staff.Employee.Person": "Person",
   "staff.Employee.Contract": "Vertrag",
   "staff.Employee.Facts": "Angaben",
-  "staff.Employee.Left": "ausgetreten",
+  "staff.Employee.Left": "Ausgetreten",
   "staff.Employee.NoAccount": "kein Konto",
   "staff.Employee.Saved": "{0} ist gespeichert ({1}).",
   "staff.Employee.Deleted": "Der Eintrag ist gelöscht.",

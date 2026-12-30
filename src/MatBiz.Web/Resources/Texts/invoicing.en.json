@@ -113,8 +113,8 @@
   "invoicing.Demo.Repair": "Calibrating the demo system",
   "invoicing.Mail.Invoice": "Invoice",
   "invoicing.Mail.Invoice.Subject": "Invoice {Number}",
-  "invoicing.Mail.Invoice.Body": "Hello,\n\nplease find attached our invoice {Number} of {Date} for {Amount}.\nPlease pay the amount by {DueDate}.\n\nKind regards\n{Company}",
+  "invoicing.Mail.Invoice.Body": "Hello,\n\nhere is our invoice {Number} of {Date} for {Amount}.\nPlease pay the amount by {DueDate}.\n\nKind regards\n{Company}",
   "invoicing.Mail.CreditNote": "Credit note",
-  "invoicing.Mail.CreditNote.Subject": "Credit note {Number}",
-  "invoicing.Mail.CreditNote.Body": "Hello,\n\nplease find attached our credit note {Number} of {Date} for {Amount}.\n\nKind regards\n{Company}"
+  "invoicing.Mail.CreditNote.Subject": "{Title} {Number}",
+  "invoicing.Mail.CreditNote.Body": "Hello,\n\nhere is our {Title} {Number} of {Date} for {Amount}.\n\nKind regards\n{Company}"
 }

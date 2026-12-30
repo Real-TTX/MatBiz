@@ -104,7 +104,7 @@
                         <dt>@L["doc.Head.ValidUntil"]</dt>
                         <dd>@DocumentFormat.Date(until, language)</dd>
                     }
-                    @if (d.DueDate is { } due)
+                    @if (d.Kind == DocumentKind.Regular && d.DueDate is { } due)
                     {
                         <dt>@L["doc.Side.Due"]</dt>
                         <dd>@DocumentFormat.Date(due, language)</dd>
@@ -114,7 +114,7 @@
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
                     }
-                    @if (!Model.Type.HasDueDate && Model.Type.HasPaymentTerm && priced)
+                    @if (d.Kind == DocumentKind.Regular && !Model.Type.HasDueDate && Model.Type.HasPaymentTerm && priced)
                     {
                         <dt>@L["doc.Head.PaymentTerm"]</dt>
                         <dd data-doc-term>@Model.TermText()</dd>

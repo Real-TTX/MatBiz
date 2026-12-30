@@ -4,7 +4,7 @@
   "notifications.Sub.Unread": "{0} ungelesen.",
   "notifications.Empty.Title": "Noch keine Benachrichtigungen",
   "notifications.Empty.Text": "Hier steht, was dich betrifft: Aufgaben, die dir zugewiesen werden, und die Ereignisse, die du abonniert hast.",
-  "notifications.New": "neu",
+  "notifications.New": "Neu",
   "notifications.ReadAll": "Alle als gelesen markieren",
   "notifications.AllRead.None": "Es war schon alles gelesen.",
   "notifications.AllRead.Done": "{0} als gelesen markiert.",

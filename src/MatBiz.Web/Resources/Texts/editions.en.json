@@ -31,7 +31,7 @@
   "editions.Kind.Skip": "already there",
   "editions.Kind.Unavailable": "not available yet",
   "editions.Kind.Unused": "not needed",
-  "editions.NotAppliedYet": "not applied yet",
+  "editions.NotAppliedYet": "Not applied yet",
   "editions.NotAppliedYet.Text": "MatBiz cannot apply this part of the industry yet. It comes with a later version.",
   "editions.NoChanges": "Nothing to do.",
   "editions.Unused.Title": "Not needed by this industry",

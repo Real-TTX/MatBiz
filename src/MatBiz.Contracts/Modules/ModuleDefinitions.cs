@@ -49,6 +49,9 @@ public sealed record MenuEntry(string TitleKey, string Href, string Icon, string
     /// <summary>A feature of the module without which the entry (with everything below it) is hidden; null for none (C-06).</summary>
     public string? Feature { get; init; }
 
+    /// <summary>Another module whose entries this one stands in front of, in the area of that module, while that one is on (suppliers: purchasing); null for none.</summary>
+    public string? BesideModule { get; init; }
+
     /// <summary>The entry and every entry below it.</summary>
     public IEnumerable<MenuEntry> Flatten() => (Children ?? []).SelectMany(c => c.Flatten()).Prepend(this);
 }

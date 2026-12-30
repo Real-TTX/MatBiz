@@ -18,6 +18,7 @@ internal static partial class DispatchText
     /// <summary>What a template of a document may use, with the values of its preview.</summary>
     public static IReadOnlyList<(string Name, string Example)> Placeholders { get; } =
     [
+        ("Title", "Rechnung"),
         ("Number", "RE-2026-0431"),
         ("Customer", "Hotel Seeblick GmbH"),
         ("Amount", "3.867,50 \u20ac"),

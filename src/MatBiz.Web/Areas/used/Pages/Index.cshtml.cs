@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Used;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
@@ -24,8 +25,8 @@ public sealed class IndexModel(UsedItemService pieces, SavedViewService views, I
     /// <summary>The currency of the purchase prices.</summary>
     public string Currency { get; private set; } = string.Empty;
 
-    /// <summary>Whether the person may bring pieces from a file.</summary>
-    public bool CanImport => pieces.CanWrite;
+    /// <summary>Whether the page of the import opens for the person.</summary>
+    public bool CanImport => pieces.CanWrite && host.Actor.Has(KernelRights.TransferImport);
 
     public async Task OnGetAsync(CancellationToken ct)
     {

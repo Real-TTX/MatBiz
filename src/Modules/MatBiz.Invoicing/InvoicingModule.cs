@@ -110,7 +110,6 @@ public sealed class InvoicingModule : BizModule
         .DocumentMailTemplate(InvoicingDocuments.Invoice, "invoicing.Mail.Invoice")
         .DocumentMailTemplate(InvoicingDocuments.CreditNote, "invoicing.Mail.CreditNote")
         .DocumentValidator<InvoicingValidator>()
-        .PrintCustomizer<CreditNotePrint>()
         .RecordType(InvoicingDocuments.Invoice, "invoicing.Record.Invoice", InvoiceIcon, InvoicePages + "/Details?id={id}", Read)
         .RecordSource<InvoiceSource>()
         .RecordType(InvoicingDocuments.CreditNote, "invoicing.Record.CreditNote", CreditNoteIcon, CreditNotePages + "/Details?id={id}", Read)
@@ -167,13 +166,17 @@ public sealed class InvoicingModule : BizModule
         PagePath = InvoicePages,
     };
 
-    /// <summary>The document type of a credit note: only ever the counter document of an invoice, final once it is issued.</summary>
+    /// <summary>
+    /// The document type of a credit note: only ever the counter document of an invoice, final once it is issued. On paper it is a "Stornorechnung" for all of an
+    /// invoice and a "Rechnungskorrektur" for a part: in German tax law "Gutschrift" is an invoice the customer writes, so the word stays in the pages.
+    /// </summary>
     public static DocumentTypeDefinition CreditNote { get; } = new()
     {
         Id = InvoicingDocuments.CreditNote,
         ApiSegment = "credit-notes",
         NameKey = "invoicing.CreditNote",
         TitleKey = "invoicing.Print.Correction",
+        CancellationTitleKey = "invoicing.Print.Cancellation",
         ContactRole = "customer",
         NumberRange = InvoicingDocuments.CreditNote,
         DefaultPattern = "GS-{YYYY}-{NNNN}",

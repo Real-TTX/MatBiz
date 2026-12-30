@@ -31,7 +31,7 @@
 @section TopActions {
     @if (Model.CanWrite && list.Result.Items.Count > 0)
     {
-        <a class="mat-btn mat-btn--primary" href="@InvoicingModule.InvoicePages/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["invoicing.Invoice"]</span></a>
+        <a class="mat-btn mat-btn--primary" href="@InvoicingModule.InvoicePages/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", L["invoicing.Invoice"].Value]</span></a>
     }
 }
 <div class="mat-list" data-doc-list="@InvoicingDocuments.Invoice">

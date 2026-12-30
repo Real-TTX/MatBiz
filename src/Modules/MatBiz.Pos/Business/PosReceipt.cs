@@ -111,7 +111,7 @@ internal sealed class PosReceiptPrint(SaleWork work) : IPrintCustomizer
             seller?.NameLine2,
             seller?.Street,
             string.Join(' ', new[] { seller?.PostalCode, seller?.City }.Where(v => !string.IsNullOrWhiteSpace(v))),
-            seller?.VatId is { Length: > 0 } vat ? T("pos.Receipt.VatId", vat) : seller?.TaxNumber is { Length: > 0 } tax ? T("pos.Receipt.TaxNumber", tax) : null,
+            seller?.VatId is { Length: > 0 } vat ? print.VatIdName is { } word ? word + " " + vat : T("pos.Receipt.VatId", vat) : seller?.TaxNumber is { Length: > 0 } tax ? T("pos.Receipt.TaxNumber", tax) : null,
         };
         if (work.Paper is not { } paper)
         {

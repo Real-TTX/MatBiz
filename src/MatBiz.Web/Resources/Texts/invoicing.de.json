@@ -113,8 +113,8 @@
   "invoicing.Demo.Repair": "Einmessen der Vorführanlage",
   "invoicing.Mail.Invoice": "Rechnung",
   "invoicing.Mail.Invoice.Subject": "Rechnung {Number}",
-  "invoicing.Mail.Invoice.Body": "Guten Tag,\n\nim Anhang finden Sie unsere Rechnung {Number} vom {Date} über {Amount}.\nBitte überweisen Sie den Betrag bis zum {DueDate}.\n\nMit freundlichen Grüßen\n{Company}",
+  "invoicing.Mail.Invoice.Body": "Guten Tag,\n\nhiermit erhalten Sie unsere Rechnung {Number} vom {Date} über {Amount}.\nBitte überweisen Sie den Betrag bis zum {DueDate}.\n\nMit freundlichen Grüßen\n{Company}",
   "invoicing.Mail.CreditNote": "Gutschrift",
-  "invoicing.Mail.CreditNote.Subject": "Gutschrift {Number}",
-  "invoicing.Mail.CreditNote.Body": "Guten Tag,\n\nim Anhang finden Sie unsere Gutschrift {Number} vom {Date} über {Amount}.\n\nMit freundlichen Grüßen\n{Company}"
+  "invoicing.Mail.CreditNote.Subject": "{Title} {Number}",
+  "invoicing.Mail.CreditNote.Body": "Guten Tag,\n\nhiermit erhalten Sie unsere {Title} {Number} vom {Date} über {Amount}.\n\nMit freundlichen Grüßen\n{Company}"
 }

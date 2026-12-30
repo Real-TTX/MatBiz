@@ -120,7 +120,7 @@
   "backup.Plans.EditSub": "Ziel, Umfang, Zeitplan, Aufbewahrung und Verschlüsselung.",
   "backup.Plans.New": "Neuer Plan",
   "backup.Plans.Off": "ausgeschaltet",
-  "backup.Plans.Encrypted": "verschlüsselt",
+  "backup.Plans.Encrypted": "Verschlüsselt",
   "backup.Plans.Empty.Title": "Noch kein Plan",
   "backup.Plans.Empty.Text": "Ein Plan legt fest, was wann auf welches Ziel gesichert wird.",
   "backup.Plans.NoTarget": "Es gibt noch kein Ziel.",

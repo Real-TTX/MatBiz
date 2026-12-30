@@ -54,7 +54,7 @@ eine Seite, die genau diesen Beleg zeigt, befristet und auf Wunsch hinter einem 
 5. `MarkSentAsync(documentAppId, channel, note)`: von Hand als versendet vermerken (`Post`, `Übergabe`, `Client`), damit auch ein
    Ausdruck oder eine Mail aus dem Desktop-Client am Beleg steht.
 6. Mailvorlagen (K-20) mit Vorgabetexten deutsch und englisch für `sales.quote`, `sales.order`, `invoicing.invoice` und die Gutschrift,
-   Platzhalter `{Number}`, `{Customer}`, `{Amount}`, `{Date}`, `{DueDate}`, `{ValidUntil}`, `{Company}`, `{Link}`. Die Anmeldung einer
+   Platzhalter `{Title}`, `{Number}`, `{Customer}`, `{Amount}`, `{Date}`, `{DueDate}`, `{ValidUntil}`, `{Company}`, `{Link}`. Die Anmeldung einer
    Belegart nennt ihren Vorlagenschlüssel; weitere Belegarten (Lieferschein, Bestellung) bringen ihre Vorlage selbst mit.
 7. Freigabelink: `DocumentShareService` nach `ShareService` aus Generation 2, an den Beleg statt an einen beliebigen Datensatz gebunden:
    `CreateAsync(documentAppId, ShareInput)` (Titel, Nachricht, 1 bis 365 Tage, Passwort), `ResolveAsync(token)`, `CheckPasswordAsync`,

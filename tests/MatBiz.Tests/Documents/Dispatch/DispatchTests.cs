@@ -144,6 +144,9 @@ public sealed class DispatchTests(PaymentsFactory app)
         Assert.All([invoice.Number!, amount, format.Date(app.Day()), format.Date(app.Day().AddDays(14)), name], t => Assert.Contains(t, mail.Body, StringComparison.Ordinal));
         Assert.DoesNotContain("{", mail.Body, StringComparison.Ordinal);
 
+        // whether the files go with it is decided later: the text names no attachment
+        Assert.DoesNotMatch("Anhang|attached", mail.Body);
+
         // a quote without an end leaves the sentence about it out
         var until = await app.QuoteAsync(admin, DispatchKit.Address(), d => d with { Language = language, ValidUntil = app.Day().AddDays(16) });
         var open = await app.QuoteAsync(admin, DispatchKit.Address(), d => d with { Language = language, ValidUntil = null });
@@ -153,6 +156,21 @@ public sealed class DispatchTests(PaymentsFactory app)
         Assert.Null(open.ValidUntil);
         Assert.DoesNotContain(valid, without.Body, StringComparison.Ordinal);
         Assert.DoesNotContain('\u0001', without.Body);
+    }
+
+    [DatabaseFact]
+    public async Task The_mail_of_a_cancellation_has_the_name_of_its_paper()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        foreach (var (language, title) in new[] { ("de", "Stornorechnung"), ("en", "Cancellation invoice") })
+        {
+            var invoice = await app.InvoiceForMailAsync(admin, DispatchKit.Address(), d => d with { Language = language });
+            await app.CancelAsync(admin, invoice.Id);
+            var note = Assert.Single(await app.CreditNotesAsync(admin, invoice.Id));
+            var mail = await app.SendingAsync(admin, d => d.ProposeAsync(note.Id));
+            Assert.Equal(title + " " + note.Number, mail.Subject);
+            Assert.Contains(title + " " + note.Number, mail.Body, StringComparison.Ordinal);
+        }
     }
 
     [DatabaseFact]

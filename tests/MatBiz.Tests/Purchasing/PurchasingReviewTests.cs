@@ -359,7 +359,7 @@ public sealed class PurchasingReviewTests(PurchasingFactory app)
         foreach (var (name, page) in new[] { ("empty", empty), ("list", await client.TextAsync("/purchasing")), ("supplier", await client.TextAsync("/purchasing/Supplier?id=" + supplier.Id)) })
         {
             Assert.False(page.Contains("Neu: Bestellung", StringComparison.Ordinal), name);
-            Assert.True(page.Contains("<span>Bestellung</span>", StringComparison.Ordinal), name);
+            Assert.True(page.Contains("<span>Bestellung anlegen</span>", StringComparison.Ordinal), name);
         }
     }
 

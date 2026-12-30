@@ -142,9 +142,10 @@ internal sealed class PrintDocumentBuilder(
         var values = await stationery.ValuesAsync(ct);
         var profile = await taxes.ForCompanyAsync(ct);
         var who = document.Seller is { } seller ? PrintCompany.Of(seller, company, profile) : PrintCompany.Of(company, profile);
+        var vatIdWord = profile.VatIdLabelKey is { } vatIdLabel ? TaxTexts.Get(vatIdLabel, language) : null;
         var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language,
             needsVatId: NamesBothVatIds(document, type) || !profile.TaxNumberReplacesVatId,
-            vatIdLabel: profile.VatIdLabelKey is { } vatIdLabel ? TaxTexts.Get(vatIdLabel, language) : null);
+            vatIdLabel: vatIdWord);
 
         var counterOf = document.CounterOfId is { } original
             ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
@@ -171,11 +172,11 @@ internal sealed class PrintDocumentBuilder(
 
         var print = new PrintDocument
         {
-            Title = T(type.TitleKey),
+            Title = T(type.TitleKeyOf(document.Kind)),
             Number = document.Number,
             Language = culture,
             Currency = document.Currency,
-            Facts = Facts(document, type, counterOf, sources, profile, labels, fmt, T),
+            Facts = Facts(document, type, counterOf, sources, profile, vatIdWord, labels, fmt, T),
             RecipientLines = Recipient(document, type, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
@@ -188,6 +189,7 @@ internal sealed class PrintDocumentBuilder(
             Stamp = draft ? labels.Draft : null,
             ShowPrices = type.ShowPrices || type.PaperPrices,
             SwissQrBill = bill,
+            VatIdName = vatIdWord,
             TaxName = profile.TaxNameKey is { } taxName ? TaxTexts.Get(taxName, language) : null,
         };
         if (!AsksForPayment(document, type))
@@ -279,7 +281,7 @@ internal sealed class PrintDocumentBuilder(
         ];
     }
 
-    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, List<PrintFact> sources, TaxProfile profile, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
+    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, List<PrintFact> sources, TaxProfile profile, string? vatIdWord, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
     {
         string T(string key, params object[] args) => t(key, args);
         var facts = new List<PrintFact>();
@@ -305,7 +307,7 @@ internal sealed class PrintDocumentBuilder(
                     Add(T("doc.Fact.CustomerNumber"), document.Contact?.Number);
                     break;
                 case PrintFacts.CustomerVatId:
-                    Add(T("doc.Fact.CustomerVatId"), document.Contact?.VatId);
+                    Add(vatIdWord is null ? T("doc.Fact.CustomerVatId") : T("doc.Fact.CustomerVatIdOf", vatIdWord), document.Contact?.VatId);
                     break;
                 case PrintFacts.CounterOf:
                     Add(T("doc.Fact.CounterOf"), counterOf);

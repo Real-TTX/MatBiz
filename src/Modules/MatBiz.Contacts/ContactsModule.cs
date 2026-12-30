@@ -95,7 +95,7 @@ public sealed class ContactsModule : BizModule
         .Right(Export, "contacts.Right.Export", RightLevel.Staff)
         .Menu(
             new MenuEntry("contacts.Menu.Customers", "/contacts?role=customer", "users", Read, Order: 10),
-            new MenuEntry("contacts.Menu.Suppliers", "/contacts?role=supplier", "store", Read, Order: 20))
+            new MenuEntry("contacts.Menu.Suppliers", "/contacts?role=supplier", "store", Read, Order: 20) { BesideModule = ModuleIds.Purchasing })
         .Create("contacts.New", "/contacts/Edit", "user", Write, order: 10)
         .Provides<IContactReader, ContactReader>()
         .Setting(new SettingDefinition(DefaultCountry, "contacts.Setting.DefaultCountry", SettingType.Text)
