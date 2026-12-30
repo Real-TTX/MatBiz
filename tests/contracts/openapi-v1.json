@@ -16640,8 +16640,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -16650,8 +16650,8 @@
               }
             }
           },
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -16795,8 +16795,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -16805,8 +16805,8 @@
               }
             }
           },
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -36920,6 +36920,44 @@
         },
         "description": "A location to create or change."
       },
+      "LockFilesDto": {
+        "required": [
+          "year",
+          "month",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The month (1 to 12).",
+            "format": "int32"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many documents it is about.",
+            "format": "int32"
+          }
+        },
+        "description": "A closed month with missing or changed files."
+      },
       "LockVerificationDto": {
         "type": "object",
         "properties": {
@@ -37002,6 +37040,13 @@
             ],
             "description": "How many documents of that month it is about.",
             "format": "int32"
+          },
+          "filesMonths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LockFilesDto"
+            },
+            "description": "Every month with a missing or changed file this call read, the oldest first; the first one is int? LockVerificationDto.FilesYear and int? LockVerificationDto.FilesMonth."
           },
           "nextYear": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -57215,7 +57260,7 @@
               "number",
               "string"
             ],
-            "description": "What one piece cost. Without string UsedRights.Margin it is left out: the known one stays.",
+            "description": "What one piece cost. Left out, the known one stays; \u0060null\u0060 takes it away. Without string UsedRights.Margin it is left out.",
             "format": "double"
           },
           "purchaseDate": {
@@ -57223,6 +57268,7 @@
               "null",
               "string"
             ],
+            "description": "When it was bought; left out, the known day stays, \u0060null\u0060 takes it away.",
             "format": "date"
           }
         },

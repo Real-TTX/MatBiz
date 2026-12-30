@@ -26,7 +26,7 @@ public sealed class IndexModel(UsedItemService pieces, SavedViewService views, I
     public string Currency { get; private set; } = string.Empty;
 
     /// <summary>Whether the page of the import opens for the person.</summary>
-    public bool CanImport => pieces.CanWrite && host.Actor.Has(KernelRights.TransferImport);
+    public bool CanImport => pieces.CanWrite && Has(KernelRights.TransferImport);
 
     public async Task OnGetAsync(CancellationToken ct)
     {
