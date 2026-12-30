@@ -8,6 +8,7 @@ using MatBiz.Kernel.Texts;
 using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MatBiz.Web.Areas.Accounting.Pages;
 

@@ -471,9 +471,7 @@ public sealed class JournalService
         var sides = new LedgerSides(input.Debit, input.Credit);
         if (Ledger.Problem(sides) is not LedgerProblem.None and var problem)
         {
-            var error = EntryWriter.Refusal(problem, null, [sides]);
-            error.Field = input.Credit != 0m && input.Debit == 0m ? nameof(input.Credit) : nameof(input.Debit);
-            throw error;
+            throw EntryWriter.RefusalAt(problem, input.Credit != 0m && input.Debit == 0m ? nameof(input.Credit) : nameof(input.Debit), [sides]);
         }
 
         (line.Account, line.Debit, line.Credit) = (account, input.Debit, input.Credit);

@@ -80,7 +80,7 @@ public sealed class LineModel(JournalService journal, AccountService accounts, B
     public Task<IActionResult> OnPostAsync(bool next, CancellationToken ct) => TryAsync(
         async () =>
         {
-            var (debit, credit) = (Number(Debit, nameof(Debit)), Number(Credit, nameof(Credit)));
+            var (debit, credit) = (AmountOf(Debit, nameof(Debit)), AmountOf(Credit, nameof(Credit)));
             if (!ModelState.IsValid)
             {
                 return await ShowAsync(ct);

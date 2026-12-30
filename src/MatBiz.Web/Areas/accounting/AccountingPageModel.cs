@@ -113,7 +113,7 @@ public abstract class AccountingPageModel(IBizHost host, BooksService books) : U
     }
 
     /// <summary>An amount typed into the field <paramref name="name"/>; null for an empty one, and with an error at the field for text that is no number.</summary>
-    protected decimal? Number(string? text, string name)
+    protected decimal? AmountOf(string? text, string name)
     {
         if (string.IsNullOrWhiteSpace(text))
         {

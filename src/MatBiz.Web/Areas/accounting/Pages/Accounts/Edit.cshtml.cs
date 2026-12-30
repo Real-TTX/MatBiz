@@ -78,7 +78,7 @@ public sealed class EditModel(AccountService accounts, LedgerReportService repor
     public Task<IActionResult> OnPostAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
-            var percent = Number(TaxPercent, nameof(TaxPercent));
+            var percent = AmountOf(TaxPercent, nameof(TaxPercent));
             if (!ModelState.IsValid)
             {
                 return await ShowAsync(ct);

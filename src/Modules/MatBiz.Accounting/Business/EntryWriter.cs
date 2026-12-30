@@ -58,23 +58,22 @@ internal sealed class EntryWriter(AccountingScope scope)
     public static BizException Closed(DateOnly until) => AccountingScope.At(nameof(PostingInput.EntryDate), "books_closed", "accounting.Error.BooksClosed", until);
 
     /// <summary>What is wrong with the lines, for the one who wrote them.</summary>
-    public static BizException Refusal(LedgerProblem problem, int? line, IEnumerable<LedgerSides> lines)
-    {
-        var error = problem switch
-        {
-            LedgerProblem.TooFewLines => new BizException("too_few_lines", "accounting.Error.TooFewLines"),
-            LedgerProblem.NotBalanced => new BizException("not_balanced", "accounting.Error.NotBalanced", Math.Abs(Ledger.Difference(lines))),
-            LedgerProblem.BothSides => new BizException("both_sides", "accounting.Error.BothSides"),
-            LedgerProblem.TooFine => new BizException("too_fine", "accounting.Error.TooFine"),
-            LedgerProblem.TooLarge => new BizException("too_large", "accounting.Error.TooLarge"),
-            LedgerProblem.Negative => new BizException("negative", "accounting.Error.Negative"),
-            _ => new BizException("no_amount", "accounting.Error.NoAmount"),
-        };
-        if (line is { } index)
-        {
-            error.Field = $"{nameof(PostingInput.Lines)}[{index}]";
-        }
+    public static BizException Refusal(LedgerProblem problem, int? line, IEnumerable<LedgerSides> lines) =>
+        RefusalAt(problem, line is { } index ? $"{nameof(PostingInput.Lines)}[{index}]" : null, lines);
 
-        return error;
+    /// <summary>The same at a field with a name of its own.</summary>
+    public static BizException RefusalAt(LedgerProblem problem, string? field, IEnumerable<LedgerSides> lines)
+    {
+        var (code, key) = problem switch
+        {
+            LedgerProblem.TooFewLines => ("too_few_lines", "accounting.Error.TooFewLines"),
+            LedgerProblem.NotBalanced => ("not_balanced", "accounting.Error.NotBalanced"),
+            LedgerProblem.BothSides => ("both_sides", "accounting.Error.BothSides"),
+            LedgerProblem.TooFine => ("too_fine", "accounting.Error.TooFine"),
+            LedgerProblem.TooLarge => ("too_large", "accounting.Error.TooLarge"),
+            LedgerProblem.Negative => ("negative", "accounting.Error.Negative"),
+            _ => ("no_amount", "accounting.Error.NoAmount"),
+        };
+        return new BizException(code, key, problem == LedgerProblem.NotBalanced ? [Math.Abs(Ledger.Difference(lines))] : []) { Field = field };
     }
 }

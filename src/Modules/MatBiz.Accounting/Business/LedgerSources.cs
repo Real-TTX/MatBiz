@@ -312,7 +312,7 @@ internal sealed class LedgerSources(AccountingScope scope)
     private static IEnumerable<LedgerSource> Shift(PosShiftReportDto report, Words words)
     {
         var shift = report.Shift;
-        var day = CompanyClock.DayOf(new DateTimeOffset(DateTime.SpecifyKind(shift.ClosedAt!.Value, DateTimeKind.Utc)), words.Zone);
+        var day = DateOnly.FromDateTime(HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(shift.ClosedAt!.Value, DateTimeKind.Utc)), words.Zone));
         var number = shift.ClosingNumber?.ToString(CultureInfo.InvariantCulture);
         var source = new LedgerSource
         {

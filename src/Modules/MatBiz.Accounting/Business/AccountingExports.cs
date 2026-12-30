@@ -59,7 +59,7 @@ internal sealed class JournalFile(AccountingScope scope, JournalService journal)
             [
                 entry.Number, Day(entry.EntryDate), Day(entry.TaxDay), entry.Text, entry.ReferenceLabel, Scope.T("accounting.Source." + entry.Source), line.Account.Number, line.Account.Name, Money(line.Debit),
                 Money(line.Credit), line.TaxRole is { } role && line.TaxCase is { } taxCase ? AccountingScope.TaxLabel(new(role, taxCase, line.TaxPercent), profile, Scope.Language) : null,
-                Day(Kernel.Companies.CompanyClock.DayOf(new DateTimeOffset(DateTime.SpecifyKind(entry.CreateDate, DateTimeKind.Utc)), zone)),
+                Day(DateOnly.FromDateTime(Kernel.Home.HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(entry.CreateDate, DateTimeKind.Utc)), zone))),
             ];
         }
     }

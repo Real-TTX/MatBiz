@@ -13,7 +13,7 @@ using MatBiz.Kernel.Todos;
 namespace MatBiz.Accounting.Business;
 
 /// <summary>Entries as a kind of record (K-13): found by number, text, record and account, with the right to read the books.</summary>
-internal sealed class EntrySource(AccountingScope scope, JournalService journal) : IRecordSource
+internal sealed class JournalEntryRecords(AccountingScope scope, JournalService journal) : IRecordSource
 {
     public string RecordType => AccountingNames.Entry;
 

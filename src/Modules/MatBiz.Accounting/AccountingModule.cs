@@ -98,7 +98,7 @@ public sealed class AccountingModule : BizModule
         .On<DocumentBooker>(PosEvents.ShiftClosed)
         .Job<LedgerSweep>(LedgerSweep.Every)
         .RecordType(AccountingNames.Entry, "accounting.Record.Entry", AccountingIcon, EntryPage + "?id={id}", AccountingRights.Read)
-        .RecordSource<EntrySource>()
+        .RecordSource<JournalEntryRecords>()
         .RecordType(AccountingNames.Account, "accounting.Record.Account", AccountingIcon, AccountPage + "?id={id}", AccountingRights.Read)
         .RecordSource<LedgerAccountSource>()
         .RecordTabs<InvoiceEntriesTab>()
