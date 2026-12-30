@@ -64,7 +64,7 @@ export default async function handwerk({ page, base, view, check, shot, noOverfl
   // ---------------------------------------------------------------------------------------------------- its work
   await open('/items/Edit');
   await page.fill('main input[name="Name"]', 'Kabelkanal');
-  await page.fill('main input[name="SalesPrice"]', '12,50');
+  await page.fill('main input[name="SalesPrice"]', '12.50');
   check((await main.locator('.mat-field', { has: page.locator('[name="Unit"]') }).innerHTML()).includes('lfm'), 'the running metre can be chosen');
   await pick('main [name="Unit"]', 'lfm');
   await save();
