@@ -1,10 +1,12 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Todos;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Todos;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Home;
@@ -90,6 +92,33 @@ public sealed class HomeTests(HomeFactory app)
         finally
         {
             app.Probe.Hanging.TryRemove(company.Id, out _);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_tile_that_is_given_up_does_not_disturb_the_next_ones_nor_the_page()
+    {
+        var company = await app.CompanyWithTilesAsync("Langsam");
+        app.Probe.Reading[company.Id] = true;
+        app.Probe.Waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            // it still reads with its database context when "Zu erledigen", which reads with the same one, has its turn
+            var (home, after) = await app.AsAsync(TestActors.Admin(company.Id), async sp =>
+            {
+                var loading = sp.GetRequiredService<IHome>().LoadAsync();
+                await app.Probe.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                app.Clock.Advance(HomeServiceTimeout + TimeSpan.FromMilliseconds(1));
+                var loaded = await loading.WaitAsync(TimeSpan.FromSeconds(30));
+                return (loaded, await sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlRawAsync("SELECT 1"));
+            });
+            Assert.Equal(DefaultOrder, HomeFactory.TestIds(home));
+            Assert.Equal(["tiletwo.flaky"], home.Tiles.Where(t => t.Failed).Select(t => t.Id));
+            Assert.Equal(-1, after);
+        }
+        finally
+        {
+            app.Probe.Reading.TryRemove(company.Id, out _);
         }
     }
 

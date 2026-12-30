@@ -62,6 +62,7 @@ public sealed class BetaModule : TestModule
         .Right(Write, "beta.Right.Write", RightLevel.Staff)
         .Menu(new MenuEntry("beta.Menu.Things", "/beta", "layers"))
         .Feature("beta.extra")
+        .Feature<ReaderCondition>("beta.reads")
         .Provides<IBetaReader, BetaReader>()
         .Job<BetaJob>(TimeSpan.FromHours(1));
 
@@ -124,6 +125,12 @@ public sealed class BetaJob(IBizHost host, ModuleProbe probe) : IModuleJob
 public sealed class ProbeCondition(ModuleProbe probe) : IFeatureCondition
 {
     public Task<bool> IsAvailableAsync(long companyId, CancellationToken ct) => Task.FromResult(probe.Condition);
+}
+
+/// <summary>The condition of <c>beta.reads</c>: the contract it is made with is beta's, not the empty one of nobody's company.</summary>
+public sealed class ReaderCondition(IBetaReader reader) : IFeatureCondition
+{
+    public Task<bool> IsAvailableAsync(long companyId, CancellationToken ct) => Task.FromResult(reader.Who == "beta");
 }
 
 /// <summary>What the test modules saw, and what they are told to do (fail, say yes).</summary>

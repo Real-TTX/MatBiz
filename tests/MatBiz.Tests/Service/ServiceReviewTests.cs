@@ -13,6 +13,7 @@ using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Service.Business;
 using MatBiz.Tests.Client;
+using MatBiz.Tests.Pricelists;
 using MatBiz.Tests.Support;
 using MatBiz.Used.Business;
 using Microsoft.EntityFrameworkCore;
@@ -397,6 +398,30 @@ public sealed class ServiceReviewTests(ServiceFactory app)
         await app.DispatchAsync();
         await app.JobAsync(company);
         Assert.Equal((7m, 0m), await app.LevelAsync(admin, goods));
+    }
+
+    [DatabaseFact]
+    public async Task The_price_list_of_the_customer_counts_on_its_order_as_on_an_invoice()
+    {
+        var (company, admin) = await app.ServiceCompanyAsync();
+        await app.SwitchAsync(company, ModuleIds.Pricelists, true);
+        var article = await app.ArticleAsync(admin, "Filter", 20m);
+        var order = await app.OrderAsync(admin);
+        Assert.Equal(20m, Assert.Single((await app.MaterialAsync(admin, order, 1m, null, item: article)).Items).UnitPrice);
+
+        var list = await app.PriceListAsync(admin, "W1", null, (article, 15m));
+        await app.PriceAsync(admin, list.Id, article, 12.5m, 10m);
+        await app.ForContactAsync(admin, list.Id, (await app.NowAsync(admin, order)).ContactId!.Value);
+        var items = (await app.MaterialAsync(admin, order, 2m, null, item: article)).Items;
+        Assert.Contains(items, i => i is { Quantity: 2m, UnitPrice: 15m });
+        items = (await app.MaterialAsync(admin, order, 10m, null, item: article)).Items;
+        Assert.Contains(items, i => i is { Quantity: 10m, UnitPrice: 12.5m });
+
+        // who books work needs no right to write invoices, and a typed price stays
+        var worker = TestActors.Person(company, MatBiz.Service.ServiceModule.Read, MatBiz.Service.ServiceModule.Write);
+        Assert.Equal(15m, await app.OrdersAsync(worker, o => o.PriceAsync(order.Id, article, 3m)));
+        items = (await app.MaterialAsync(admin, order, 4m, 9m, item: article)).Items;
+        Assert.Contains(items, i => i is { Quantity: 4m, UnitPrice: 9m });
     }
 
     // ------------------------------------------------------------------------------------------------------------- maintenance

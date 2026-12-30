@@ -32,6 +32,46 @@ public sealed class NulTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task JSON_with_NUL_answers_400_wherever_it_stands()
+    {
+        var client = app.ClientAs(TestActors.Admin((await app.CreateCompanyAsync("Nul")).Id));
+        const string nul = "\\u0000";
+        foreach (var json in new[]
+        {
+            $$"""{ "kind": "Company", "name": "a{{nul}}b" }""",
+            $$"""{ "kind": "Company", "name": "a\\\\{{nul}}" }""",
+            $$"""{ "kind": "Company", "name": "a", "customFields": { "x": "{{nul}}" } }""",
+        })
+        {
+            foreach (var once in new[] { false, true })
+            {
+                using var refused = await PostAsync(json, once);
+                await refused.ProblemAsync(HttpStatusCode.BadRequest, "invalid_value");
+            }
+        }
+
+        // the text of the escape is no NUL, and broken JSON is called what it is
+        using (var text = await PostAsync("""{ "kind": "Company", "name": "a\\u0000b" }"""))
+        {
+            Assert.Equal(HttpStatusCode.Created, text.StatusCode);
+        }
+
+        using var broken = await PostAsync("""{ "kind": """);
+        await broken.ProblemAsync(HttpStatusCode.BadRequest, "invalid_json");
+
+        async Task<HttpResponseMessage> PostAsync(string json, bool once = false)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(ClientKit.Api + "contacts", UriKind.Relative)) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            if (once)
+            {
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            }
+
+            return await client.SendAsync(request);
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_form_with_NUL_answers_400()
     {
         await app.EnsureAdministratorAsync();

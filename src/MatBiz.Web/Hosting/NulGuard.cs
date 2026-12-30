@@ -8,7 +8,8 @@ namespace MatBiz.Web.Hosting;
 /// <summary>
 /// No text of a person contains the character NUL, and PostgreSQL stores none: a value with one failed deep in a query, as a 500. A request that
 /// carries one in its query answers 400 here, before anything reads it; the client API as a problem with <c>code: "invalid_value"</c>. The values
-/// of a form are looked at by <see cref="NulFormFilter"/> for the pages and by <see cref="Filter"/> for the API.
+/// of a form are looked at by <see cref="NulFormFilter"/> for the pages and by <see cref="Filter"/> for the API, whose JSON is
+/// checked while it is read (<see cref="NulBody"/>).
 /// </summary>
 internal sealed class NulGuard(RequestDelegate next)
 {

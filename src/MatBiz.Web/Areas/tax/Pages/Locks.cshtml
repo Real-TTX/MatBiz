@@ -99,13 +99,14 @@
                                 <div class="mat-alert mat-alert--warning" role="status">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["tax.Lock.Verify.Broken", TaxView.Month(year, month)]</div></div>
                                 <p class="mat-muted">@L["tax.Lock.Verify.Count", found.Documents, found.Found]</p>
                             }
-                            if (found is { FilesPassed: false, FilesYear: { } filesYear, FilesMonth: { } filesMonth })
+                            foreach (var files in found.FilesMonths)
                             {
-                                <div class="mat-alert mat-alert--warning" role="status" data-files-missing="@found.FilesCount">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[found.FilesCount == 1 ? "tax.Lock.Verify.Files.One" : "tax.Lock.Verify.Files.Many", TaxView.Month(filesYear, filesMonth), found.FilesCount]</div></div>
+                                var filesKey = LocksModel.Key(files.Year, files.Month);
+                                <div class="mat-alert mat-alert--warning" role="status" data-files-missing="@files.Count" data-files-month="@filesKey">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[files.Count == 1 ? "tax.Lock.Verify.Files.One" : "tax.Lock.Verify.Files.Many", TaxView.Month(files.Year, files.Month), files.Count]</div></div>
                                 @if (Model.Confirms)
                                 {
-                                    <form method="post" asp-page-handler="Files" id="tax-lock-files">
-                                        <input type="hidden" name="Month" value="@LocksModel.Key(filesYear, filesMonth)" />
+                                    <form method="post" asp-page-handler="Files" id="tax-lock-files-@filesKey">
+                                        <input type="hidden" name="Month" value="@filesKey" />
                                         <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("file")<span>@L["tax.Lock.Verify.Files.Show"]</span></button>
                                     </form>
                                 }

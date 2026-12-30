@@ -1004,8 +1004,26 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             Margin = margin,
             MarginMissing = margin is null ? null : MissingCostText(margin.MissingCost),
             Successors = [.. types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite)],
+            CopyNote = stored is null ? await CopyNoteAsync(type, types, ct) : null,
             History = stored is null ? null : await Service<AuditTrail>().HistoryAsync(new RecordRef(DocumentRecord.Type, stored.Id), new PageQuery(1, 20), ct),
         };
+    }
+
+    /// <summary>
+    /// A copy takes nothing from the documents its original was made from: after a cancelled invoice the order is open again and would be billed a second time beside the copy.
+    /// Names those the person may read; null for an original that stands alone.
+    /// </summary>
+    private async Task<string?> CopyNoteAsync(DocumentTypeDto type, IReadOnlyList<DocumentTypeDto> types, CancellationToken ct)
+    {
+        if (!Guid.TryParse(Input.CopyOf, out var copyOf) || await Documents.GetAsync(copyOf, ct) is not { } original || original.TypeId != TypeId || original.Lines.All(l => l.SourceLineId is null))
+        {
+            return null;
+        }
+
+        const int most = 3;
+        var before = (await Documents.ChainAsync(copyOf, ct)).Predecessors.Where(p => type.Predecessors.Contains(p.TypeId))
+            .Select(p => (types.FirstOrDefault(t => t.Id == p.TypeId)?.Name + " " + p.Number).Trim()).ToList();
+        return before.Count == 0 ? null : T("doc.Editor.CopyUnlinked", string.Join(", ", before.Take(most)) + (before.Count > most ? " \u2026" : string.Empty));
     }
 
     // ------------------------------------------------------------------------------------------------------------- contact

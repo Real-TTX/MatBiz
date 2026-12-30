@@ -31,6 +31,12 @@
             <div class="mat-alert mat-alert--warning" role="status" data-doc-taken>@L["doc.Editor.KeyTaken"] <a href="@(Model.Href)?id=@taken">@L["doc.Editor.KeyTaken.Open"]</a></div>
         </div>
     }
+    @if (Model.CopyNote is { } copyNote)
+    {
+        <div class="mat-col-12">
+            <div class="mat-alert mat-alert--warning" role="status" data-doc-copy-note>@copyNote</div>
+        </div>
+    }
     <input type="hidden" name="Id" value="@Model.Stored?.Id" />
     <input type="hidden" name="Input.Id" value="@form.Id" />
     <input type="hidden" name="Input.Revision" value="@form.Revision" />

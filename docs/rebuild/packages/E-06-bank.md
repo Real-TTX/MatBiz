@@ -201,7 +201,6 @@ Eine falsche Buchung ist schlimmer als eine fehlende. Diese Fälle sind deshalb 
 
 ### Offen für später
 
-- Die IBAN über der Kopfzeile einer CSV (DKB, ING, alte Postbank) wird nicht gelesen: Eine solche Datei im falschen Konto fällt nicht auf.
 - Erstattungen an Kunden und Anzahlungen ohne Rechnung lassen sich nur beiseitelegen.
 - MatBill hat die oben genannten Fehler noch; das ist ein Vorschlag für das Repo MatBill.
 

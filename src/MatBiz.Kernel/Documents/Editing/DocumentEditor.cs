@@ -38,6 +38,7 @@ internal sealed class DocumentEditor(
     IModules modules,
     ICompanyClock clock,
     IPurchaseReader purchasing,
+    SalesPrices prices,
     IServiceProvider services) : IDocumentEditor
 {
     /// <summary>The setting that chooses among the prices of the sources: <see cref="PriceRuleSpecific"/> (the default) or <see cref="PriceRuleLowest"/>.</summary>
@@ -817,29 +818,8 @@ internal sealed class DocumentEditor(
             return (null, null);
         }
 
-        var offers = new List<PriceOffer>();
-        if (type.Direction == TaxDirection.Output && line.UnitPrice is { } own)
-        {
-            // the label is the hint of the line: none for the sales price, "Sonderpreis" for a price of quantity, group or period
-            offers.Add(new PriceOffer(own, ItemSource, line.FromTier ? Text.In(Actor.Language, "doc.Price.Tier") : string.Empty, PriceSpecificity.General));
-        }
-
-        var sources = RecordParts.Of<PriceSourceDefinition>(modules, Company(), d => d.ModuleId);
-        if (sources.Count > 0)
-        {
-            var currency = string.IsNullOrWhiteSpace(input.Currency) ? (await taxes.ForCompanyAsync(ct)).Currency : input.Currency.Trim().ToUpperInvariant();
-            var request = new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group) { SupplyDay = supply };
-            foreach (var source in sources)
-            {
-                var prices = RecordParts.Make<IPriceSource>(services, source.Implementation);
-                if (prices.Direction == type.Direction && await prices.ResolveAsync(request, ct) is { } offer)
-                {
-                    offers.Add(offer);
-                }
-            }
-        }
-
-        return (line, Choose(offers, settings.Get(PriceRuleSetting)));
+        var currency = string.IsNullOrWhiteSpace(input.Currency) ? (await taxes.ForCompanyAsync(ct)).Currency : input.Currency.Trim().ToUpperInvariant();
+        return (line, await prices.ChooseAsync(type.Direction, line, new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group) { SupplyDay = supply }, ct));
     }
 
     /// <summary>Whether the price of a line of <paramref name="taxCase"/> is the one the customer pays, also on a document with net prices (margin scheme, E-01).</summary>
@@ -904,20 +884,7 @@ internal sealed class DocumentEditor(
             : offers.OrderByDescending(o => o.Specificity).ThenBy(o => o.Price).FirstOrDefault();
 
     /// <summary>The price group of the contact of <paramref name="input"/>: its price group, else its group (<c>contacts.group</c>); null without one.</summary>
-    private async Task<string?> PriceGroupAsync(DocumentInput input, CancellationToken ct)
-    {
-        if (input.ContactId is not { } contact || !contacts.Available)
-        {
-            return null;
-        }
-
-        if (await contacts.SnapshotAsync(contact, null, ct) is { PriceGroup: { Length: > 0 } priceGroup })
-        {
-            return priceGroup;
-        }
-
-        return (await contacts.FindAsync(contact, ct))?.Group;
-    }
+    private Task<string?> PriceGroupAsync(DocumentInput input, CancellationToken ct) => prices.GroupAsync(input.ContactId, ct);
 
     // ------------------------------------------------------------------------------------------------------------- helpers
 

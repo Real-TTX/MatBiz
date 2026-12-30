@@ -52,7 +52,7 @@ public sealed class UsedItemService
     }
 
     /// <summary>
-    /// Writes what a person says of an item; it replaces everything that was known. Without <see cref="UsedRights.Margin"/> a purchase price is refused and the known one
+    /// Writes what a person says of an item; it replaces everything that was known, but a purchase price or its day that is left out stays. Without <see cref="UsedRights.Margin"/> a purchase price is refused and the known one
     /// stays. A price a voucher gave, or with which the piece was sold, is not changed here.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>used_goods_only</c>, <c>used_unknown_condition</c>,
@@ -172,14 +172,16 @@ public sealed class UsedItemService
 
     private static void SetPrice(UsedItem row, UsedItemInput clean)
     {
-        if (row.PurchasePrice == clean.PurchasePrice && row.PurchaseDate == clean.PurchaseDate)
+        // a client that leaves one out says nothing about it
+        var (price, date) = (clean.SaysPurchasePrice ? clean.PurchasePrice : row.PurchasePrice, clean.SaysPurchaseDate ? clean.PurchaseDate : row.PurchaseDate);
+        if (row.PurchasePrice == price && row.PurchaseDate == date)
         {
             return;
         }
 
         if (LockOf(row) is { } locked)
         {
-            // a client that sends no price says nothing about it
+            // empty fields do not ask for another price
             if (clean is { PurchasePrice: null, PurchaseDate: null })
             {
                 return;
@@ -188,7 +190,7 @@ public sealed class UsedItemService
             throw UsedError.Of("used_price_locked", "used.Error.PriceLocked." + locked, nameof(UsedItemInput.PurchasePrice));
         }
 
-        (row.PurchasePrice, row.PurchaseDate) = (clean.PurchasePrice, clean.PurchaseDate);
+        (row.PurchasePrice, row.PurchaseDate) = (price, date);
     }
 
     /// <summary>Why the purchase price cannot be changed; a price that is missing can always be added.</summary>
@@ -231,13 +233,13 @@ public sealed class UsedItemService
             throw UsedError.Of("invalid_price", "used.Error.Price", nameof(UsedItemInput.PurchasePrice));
         }
 
-        return input with
+        var clean = input with
         {
             Condition = condition,
             ConditionNote = UsedError.Clean(input.ConditionNote, UsedItem.NoteLength, nameof(UsedItemInput.ConditionNote)),
             SerialNumber = UsedError.Clean(input.SerialNumber, UsedItem.SerialLength, nameof(UsedItemInput.SerialNumber)),
-            PurchasePrice = input.PurchasePrice is { } price ? Rounding.Commercial(price, 4) : null,
         };
+        return input.PurchasePrice is { } price ? clean with { PurchasePrice = Rounding.Commercial(price, 4) } : clean;
     }
 
     /// <summary>The piece as saved, for the answer: whoever may write need not have the right to read.</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using MatBill.Domain.Billing;
+using MatBiz.Domain.Companies;
 
 namespace MatBiz.Domain.Banking;
 
@@ -12,6 +13,9 @@ public sealed record CsvTable(IReadOnlyList<string> Headers, IReadOnlyList<strin
 {
     /// <summary>The line of the file each row begins in.</summary>
     public IReadOnlyList<int> RowLines { get; init; } = [];
+
+    /// <summary>The IBAN the bank writes above the header row (DKB, ING, Postbank before): the account of all rows; null for none or for several.</summary>
+    public string? AccountIban { get; init; }
 
     /// <summary>The line of the file the row begins in; its place among the rows when the lines are not known.</summary>
     public int LineOf(int row) => row < RowLines.Count ? RowLines[row] : row + 1;
@@ -182,8 +186,31 @@ public static class CsvStatement
         var headers = records[header].Select(h => h.Trim()).ToArray();
 
         // a short row is a remark of the bank, unless it begins with a day: then the file broke off in a booking, which has to be named
-        var rows = Enumerable.Range(header + 1, records.Count - header - 1).Where(i => records[i].Length >= Math.Min(headers.Length, 3) || TryDate(records[i][0], out _)).ToList();
-        return new CsvTable(headers, [.. rows.Select(i => records[i])], delimiter) { RowLines = [.. rows.Select(i => numbers[i])] };
+        var rows = Enumerable.Range(header + 1, records.Count - header - 1).Where(i => (records[i].Length >= Math.Min(headers.Length, 3) || TryDate(records[i][0], out _)) && !IsBalance(records[i])).ToList();
+        return new CsvTable(headers, [.. rows.Select(i => records[i])], delimiter) { RowLines = [.. rows.Select(i => numbers[i])], AccountIban = IbanAbove(records.Take(header)) };
+    }
+
+    /// <summary>The one IBAN in the lines above the header: alone in its field, behind "IBAN:" or before "/ Girokonto". With two of them nobody knows which one it is.</summary>
+    private static string? IbanAbove(IEnumerable<string[]> records)
+    {
+        var found = records.SelectMany(r => r).Where(f => f.Length <= 200).SelectMany(f => f.Split('/', ':', '(', ')')).Select(StatementAccounts.Id).OfType<string>()
+            .Where(id => StatementAccounts.IsIban(id) && Iban.IsValid(id)).Distinct(StringComparer.Ordinal).Take(2).ToList();
+        return found.Count == 1 ? found[0] : null;
+    }
+
+    private static readonly string[] Balances = ["kontostand", "saldo", "anfangssaldo", "endsaldo", "schlusssaldo", "abschlusssaldo", "opening balance", "closing balance"];
+
+    private static readonly string[] BeforeBalance = ["alter ", "neuer ", "letzter ", "aktueller "];
+
+    private static readonly string[] AfterBalance = [" vom ", " am ", " zum ", " per "];
+
+    /// <summary>Whether a row is the balance some banks write among the bookings ("Kontostand;17.10.2026;;;1.234,56;EUR"): its first text says so and nothing else.</summary>
+    private static bool IsBalance(string[] row)
+    {
+        var text = (row.FirstOrDefault(f => f.Length > 0) ?? string.Empty).ToLowerInvariant().TrimEnd(':', ' ');
+        text = BeforeBalance.FirstOrDefault(b => text.StartsWith(b, StringComparison.Ordinal)) is { } before ? text[before.Length..] : text;
+        text = AfterBalance.Select(a => text.IndexOf(a, StringComparison.Ordinal)).Where(i => i > 0).DefaultIfEmpty(-1).Min() is > 0 and var at && TryDate(text[at..].Trim().Split(' ')[^1], out _) ? text[..at] : text;
+        return Balances.Contains(text, StringComparer.Ordinal);
     }
 
     private static char DetectDelimiter(string text)

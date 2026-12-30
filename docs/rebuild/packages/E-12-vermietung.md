@@ -193,6 +193,8 @@ MatBiz.Contracts 0.80.0, MatBiz.Domain 0.45.0, Ablauf `tests/e2e/flows/89-rental
 ### Grenzen
 
 - Stundenweise Miete, eigene Felder, Preise je Kunde und ein Reiter an der Rechnung gibt es nicht. Eine Position kommt im Ganzen zurück, nicht stückweise.
+- Fehlt bei der Rückgabe ein Teil und wurde der Standard-Lagerort seit der Übergabe geändert, geht das fehlende Stück am neuen Standard-Lagerort hinaus (`missing:<Position>`),
+  obwohl die Rücknahme an den alten bucht. Die Summe stimmt; die beiden Orte gleicht eine Umbuchung aus.
 - Kaution bucht nichts in Zahlungen oder Bank; sie ist nur am Vertrag vermerkt.
 - Der einbehaltene Betrag ist brutto. Aus netto gerechnet kann die Zeile bei einzelnen Beträgen um einen Cent abweichen.
 - Der Hinweis auf eine entfernte Zeile sieht nur, ob sie noch da ist: Eine geänderte Menge oder ein geänderter Preis fällt nicht auf. Am abgeschlossenen Vertrag steht er nicht mehr.

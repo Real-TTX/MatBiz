@@ -93,6 +93,29 @@ public sealed class UsedTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_price_left_out_of_a_change_stays_and_null_takes_it_away()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync());
+        var item = await app.ItemAsync(admin, "Dual 1229", 390m);
+        using var client = app.ClientAs(admin);
+        await PutAsync("""{ "condition": "gebraucht", "isUnique": true, "marginScheme": true, "purchasePrice": 120.5, "purchaseDate": "2026-06-01" }""");
+        await PutAsync("""{ "condition": "neu", "isUnique": true, "marginScheme": true }""");
+        var piece = await app.PieceAsync(admin, item);
+        Assert.Equal(("neu", 120.5m, new DateOnly(2026, 6, 1)), (piece.Condition, piece.PurchasePrice, piece.PurchaseDate));
+
+        await PutAsync("""{ "condition": "neu", "isUnique": true, "marginScheme": true, "purchasePrice": null, "purchaseDate": null }""");
+        piece = await app.PieceAsync(admin, item);
+        Assert.Equal((null, null), (piece.PurchasePrice, piece.PurchaseDate));
+
+        async Task PutAsync(string json)
+        {
+            using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            using var answer = await client.PutAsync(new Uri(UsedApi + "items/" + item, UriKind.Relative), content);
+            Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        }
+    }
+
+    [DatabaseFact]
     public async Task Articles_from_a_spreadsheet_bring_their_condition_and_margin_scheme()
     {
         var company = await app.UsedCompanyAsync();

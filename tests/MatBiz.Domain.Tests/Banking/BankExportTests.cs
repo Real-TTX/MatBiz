@@ -257,6 +257,41 @@ public sealed class BankExportTests
         Assert.True(Read($"Auftragskonto;Buchungstag;Name;Betrag\n{Customer};15.10.2026;B;2,00\n", Own).Info.IsOther);
     }
 
+    [Theory]
+    [InlineData("DKB", Dkb)]
+    [InlineData("Postbank before", PostbankOld)]
+    [InlineData("ING", Ing)]
+    public void The_account_above_the_table_is_the_account_of_the_file(string bank, string text)
+    {
+        var mine = Read(text, Own).Info;
+        Assert.True(mine is { Iban: Own, IsOther: false, HasSeveral: false }, bank);
+        Assert.Equal(Own, Read(text).Info.Iban);
+        Assert.True(Read(text, Supplier).Info is { Iban: Own, IsOther: true }, bank);
+    }
+
+    [Theory]
+    [InlineData($"\"Kontonummer:\";\"{Own} / Girokonto\"", Own)]
+    [InlineData("IBAN: DE89 3704 0044 0532 0130 00;", Own)]
+    [InlineData($"{Own};{Customer}", null)]
+    [InlineData("Kunde;DE00 0000", null)]
+    public void An_account_above_the_table_counts_only_when_it_is_the_only_one(string above, string? iban) =>
+        Assert.Equal(iban, Read(above + "\n\nBuchungstag;Name;Betrag\n15.10.2026;A;1,00\n").Info.Iban);
+
+    [Theory]
+    [InlineData("Kontostand;17.10.2026;;1.234,56;EUR")]
+    [InlineData("Neuer Saldo vom 17.10.2026:;;;1.234,56;EUR")]
+    [InlineData(";;Endsaldo;1.234,56;EUR")]
+    public void A_line_with_the_balance_is_neither_a_booking_nor_a_problem(string balance)
+    {
+        var file = Read("Buchungstag;Wertstellung;Name;Betrag;Währung\n15.10.2026;15.10.2026;Saldo GmbH;1,00;EUR\n" + balance + "\n");
+        Assert.Empty(file.Problems);
+        Assert.Equal(1m, Assert.Single(file.Lines).Amount);
+
+        // beside a column with the own account it is no second account either
+        file = Read($"Auftragskonto;Buchungstag;Name;Betrag;Währung\n{Own};15.10.2026;A;1,00;EUR\n" + balance + "\n");
+        Assert.True(file is { Problems.Count: 0, Lines.Count: 1, Info.HasSeveral: false });
+    }
+
     // ------------------------------------------------------------------------------------------------ the keys against reading twice
 
     [Fact]

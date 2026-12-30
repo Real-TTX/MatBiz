@@ -61,7 +61,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 | Status | `code` | Wann |
 |---|---|---|
 | 400 | `invalid_json` | Der Körper ist kein gültiges JSON (oder passt nicht zur Form). |
-| 400 | `invalid_value` | In der Abfrage oder einem Formularfeld steht ein NUL-Zeichen (`%00`). |
+| 400 | `invalid_value` | In der Abfrage, einem Formularfeld oder im JSON steht ein NUL-Zeichen (`%00`, `\u0000`). |
 | 401 | `unauthorized` | Kein, ein falscher oder ein getrennter Schlüssel (mit `WWW-Authenticate: Bearer`). |
 | 403 | `forbidden` | Das Recht fehlt. |
 | 403 | `company_forbidden` | Die Firma aus `X-MatBiz-Company` ist nicht erlaubt. |
@@ -725,8 +725,8 @@ festgeschrieben ist und wie lange etwas aufzubewahren ist, liest auch, wer nur `
   dran ist, mit `isOver` und dem Ergebnis der Prüfung.
 - `POST tax/locks` (`PeriodLockInput`: `year`, `month`): schreibt genau diesen nächsten Monat fest. Er muss vorbei und ohne Fund sein; Entwürfe halten nichts auf. Zweimal gesendet ist es
   einmal geschehen. Einen Weg zurück gibt es nicht. Codes: `not_next`, `period_not_over`, `check_open`, `month_invalid`, `busy` (gerade bucht jemand in dem Monat).
-- `GET tax/locks/verify?year=&month=` (`LockVerificationDto`): rechnet die Kette der Prüfsummen nach; `month` nennt den ersten Monat, der nicht mehr stimmt, `filesMonth` den ersten mit einer fehlenden
-  oder veränderten Datei. Sind es viele Belege, antwortet ein Aufruf nach rund 20 Sekunden mit `nextYear` und `nextMonth`: Der nächste Aufruf macht damit weiter.
+- `GET tax/locks/verify?year=&month=` (`LockVerificationDto`): rechnet die Kette der Prüfsummen nach; `month` nennt den ersten Monat, der nicht mehr stimmt, `filesMonths` jeden mit einer fehlenden
+  oder veränderten Datei (`year`, `month`, `count`), `filesMonth` den ersten davon. Sind es viele Belege, antwortet ein Aufruf nach rund 20 Sekunden mit `nextYear` und `nextMonth`: Der nächste Aufruf macht damit weiter.
   Er nennt nur, was er selbst fand: Funde früherer Aufrufe behält der Aufrufer.
 - `POST tax/integrity?from=&to=` (`IntegrityDto`): prüft höchstens ein Jahr und legt das Ergebnis ab: `numbers`, `hashes`, `papers`, `cases` und, ohne aufzuhalten, `drafts`.
   Dateien der Lieferanten liest die Prüfung rund 20 Sekunden lang; `unread` am Punkt `papers` zählt die, die sie danach nur noch gesucht hat.
@@ -946,8 +946,8 @@ am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.vo
 | `PUT margins/gaps/{id}` | `{ "purchasePrice" }` für ein Stück nachtragen, wo `missing` den Grund `PurchasePrice` oder `Item` nennt |
 | `vouchers` | Ankaufbelege mit den Wegen aus „Belege“; Aktionen `issue` und `cancel` (mit `reason`), kein Gegenbeleg |
 
-- `PUT items/{itemId}` ersetzt das Ganze: Was fehlt, wird leer oder `false`, mit `used.margin` auch der Ankaufpreis. Schick also zurück, was du gelesen hast. Nur ein
-  gesperrter Preis (aus einem Ankaufbeleg, oder das Stück ist verkauft) bleibt stehen, wenn `purchasePrice` und `purchaseDate` beide fehlen; ohne `used.margin` bleibt
+- `PUT items/{itemId}` ersetzt das Ganze: Was fehlt, wird leer oder `false`. Schick also zurück, was du gelesen hast. Nur `purchasePrice` und `purchaseDate` bleiben, wenn sie
+  fehlen; `null` nimmt sie weg, außer der Preis ist gesperrt (aus einem Ankaufbeleg, oder das Stück ist verkauft). Ohne `used.margin` bleibt
   er immer, und wer einen schickt, bekommt `403 forbidden`.
 - Ein Ankaufbeleg hat keine Zahlungsbedingung: Was ein Client dazu schickt, speichert der Server als sofort.
 - Codes der Stücke: `used_unknown_condition`, `used_goods_only`, `used_margin_unknown` (die Firma kennt keine Differenzbesteuerung),

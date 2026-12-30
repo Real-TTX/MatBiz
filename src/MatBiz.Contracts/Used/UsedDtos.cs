@@ -115,10 +115,27 @@ public sealed record UsedItemInput
 
     public bool MarginScheme { get; init; }
 
-    /// <summary>What one piece cost. Without <see cref="UsedRights.Margin"/> it is left out: the known one stays.</summary>
-    public decimal? PurchasePrice { get; init; }
+    /// <summary>What one piece cost. Left out, the known one stays; <c>null</c> takes it away. Without <see cref="UsedRights.Margin"/> it is left out.</summary>
+    public decimal? PurchasePrice
+    {
+        get;
+        init => (field, SaysPurchasePrice) = (value, true);
+    }
 
-    public DateOnly? PurchaseDate { get; init; }
+    /// <summary>When it was bought; left out, the known day stays, <c>null</c> takes it away.</summary>
+    public DateOnly? PurchaseDate
+    {
+        get;
+        init => (field, SaysPurchaseDate) = (value, true);
+    }
+
+    /// <summary>Whether somebody gave <see cref="PurchasePrice"/>, be it <c>null</c>.</summary>
+    [JsonIgnore]
+    public bool SaysPurchasePrice { get; private init; }
+
+    /// <summary>Whether somebody gave <see cref="PurchaseDate"/>, be it <c>null</c>.</summary>
+    [JsonIgnore]
+    public bool SaysPurchaseDate { get; private init; }
 }
 
 /// <summary>A piece as other modules see it: what may be told to a customer. What it cost is never in it.</summary>

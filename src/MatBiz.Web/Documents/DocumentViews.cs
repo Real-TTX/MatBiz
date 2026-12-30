@@ -216,6 +216,9 @@ public sealed class DocumentEditorView
     /// <summary>A new document posted again under the key of a draft that was changed since: that draft (the page links to it; nothing was stored).</summary>
     public Guid? Taken { get; set; }
 
+    /// <summary>The sentence of a copy whose original was made from other documents: it is not tied to them; null for every other form.</summary>
+    public string? CopyNote { get; init; }
+
     /// <summary>The page is drawn from a post that stored nothing: leaving it asks first (documents.js).</summary>
     public bool Unsaved { get; set; }
 

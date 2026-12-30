@@ -185,5 +185,5 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 - Stücke, die nach einer Gutschrift neu berechnet werden sollen, fehlen in der Auslastung, bis die neue Rechnung ausgestellt ist; war der Auftrag noch nicht ganz berechnet, fehlen danach ebenso viele nie berechnete Stücke, bis auch der Rest berechnet ist: Niemand sagt, ob eine Gutschrift eine Rückgabe oder eine Korrektur ist.
 - Mit `doc.priceRule` = `lowest` vergleicht der Belegeditor in einem Beleg in fremder Währung den Artikelpreis ohne Umrechnung mit dem Listenpreis. Das betrifft nur Belege über die API und liegt im
   Kern (`DocumentEditor`), den dieses Paket dort nicht ändert.
-- Serviceaufträge (E-09) rechnen ihren Preis direkt mit dem Artikel und kennen keine Preisquelle: Eine Kundenliste gilt dort nicht.
+- Serviceaufträge (E-09) fragen seit KLEIN-2 dieselben Preisquellen wie der Beleg (`ISalesPrices` im Kern): Eine Kundenliste gilt auch dort, am Tag der Buchung.
 - Kein Bestand je Lagerplatz, und der Platz steht nicht auf dem Lieferschein (eigene Pakete).

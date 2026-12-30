@@ -188,7 +188,8 @@ public sealed record StatementFile(
     {
         if (CsvStatement.OwnAccountColumn(table.Headers) is not { } column)
         {
-            return (table, new StatementInfo(null, null, null));
+            // one account for the whole file, named above the table
+            return (table, table.AccountIban is { } iban ? StatementAccounts.Choose([iban], account).Info : new StatementInfo(null, null, null));
         }
 
         var ids = table.Rows.Select(r => column < r.Length ? StatementAccounts.Id(r[column]) : null).ToList();

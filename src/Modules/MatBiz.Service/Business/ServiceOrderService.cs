@@ -752,16 +752,8 @@ public sealed class ServiceOrderService
         return await PriceAsync(order, item, quantity, day ?? await _scope.TodayAsync(ct), ct);
     }
 
-    private async Task<decimal?> PriceAsync(ServiceOrder order, Guid item, decimal quantity, DateOnly day, CancellationToken ct)
-    {
-        string? group = null;
-        if (order.ContactId is { } contact && await _scope.Contacts.FindAsync(contact, ct) is { } customer)
-        {
-            group = (await _scope.Contacts.SnapshotAsync(contact, ct: ct))?.PriceGroup is { Length: > 0 } own ? own : customer.Group;
-        }
-
-        return (await _scope.Items.LineAsync(new ItemLineRequest(item, quantity, group, day, PriceMode.Net), ct))?.UnitPrice is { } price ? Rounding.Commercial(price, 4) : null;
-    }
+    private async Task<decimal?> PriceAsync(ServiceOrder order, Guid item, decimal quantity, DateOnly day, CancellationToken ct) =>
+        await _scope.Prices.FindAsync(order.ContactId, item, quantity, day, PriceMode.Net, ct) is { Price: var price } ? Rounding.Commercial(price, 4) : null;
 
     /// <summary>The people who can be named as who does or did it.</summary>
     public Task<IReadOnlyList<PersonRefDto>> TechniciansAsync(CancellationToken ct = default)

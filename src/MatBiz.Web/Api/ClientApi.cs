@@ -161,6 +161,14 @@ internal sealed class ClientApiEdge(RequestDelegate next, ClientApiLimits limits
             return;
         }
 
+        // JSON with the character NUL is refused while it is read, before the database gets a text it cannot store (NulGuard has the query and the forms)
+        NulBody? body = null;
+        if (http.Request.HasJsonContentType())
+        {
+            body = new NulBody(http.Request.Body);
+            http.Request.Body = body;
+        }
+
         // a change with Idempotency-Key: its body is read by the endpoint and hashed by the filter
         if (IdempotencyFilter.Applies(http.Request))
         {
@@ -177,6 +185,10 @@ internal sealed class ClientApiEdge(RequestDelegate next, ClientApiLimits limits
             if (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
             {
                 await ApiProblems.WriteAsync(http, ApiCodes.TooLarge, "api.Error.TooLarge", limit / (1024 * 1024));
+            }
+            else if (body?.Found == true)
+            {
+                await ApiProblems.WriteAsync(http, NulGuard.Code, "api.Error.InvalidValue");
             }
             else
             {
@@ -206,6 +218,7 @@ internal sealed class ClientApiEdge(RequestDelegate next, ClientApiLimits limits
         // an error without a body: the guard, the locks, the routing (405), a binding that failed
         var (code, key) = http.Response.StatusCode switch
         {
+            StatusCodes.Status400BadRequest when body?.Found == true => (NulGuard.Code, "api.Error.InvalidValue"),
             StatusCodes.Status400BadRequest => (ApiCodes.InvalidJson, "api.Error.InvalidJson"),
             StatusCodes.Status401Unauthorized => (ApiCodes.Unauthorized, "api.Error.Unauthorized"),
             StatusCodes.Status403Forbidden => (ApiCodes.Forbidden, "kernel.Error.Forbidden"),

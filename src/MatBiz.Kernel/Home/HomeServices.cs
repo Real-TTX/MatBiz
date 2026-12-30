@@ -31,6 +31,7 @@ internal static class HomeServices
             sp.GetRequiredService<HomeTiles>(),
             sp.GetRequiredService<ITodos>(),
             sp.GetService<IPersonPreferences>(),
+            sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<ILogger<HomeService>>()));
         services.TryAddScoped(sp => new TodosTile(sp.GetRequiredService<ITodos>()));
         services.AddEditionStep<HomeEditionStep>();

@@ -6,9 +6,11 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Kernel.Home;
@@ -21,6 +23,7 @@ internal sealed class HomeService(
     HomeTiles tiles,
     ITodos todos,
     IPersonPreferences? preferences,
+    IServiceScopeFactory scopes,
     ILogger<HomeService> logger) : IHome
 {
     /// <summary>The key of the period a person chose last (<see cref="IPersonPreferences"/>).</summary>
@@ -165,27 +168,45 @@ internal sealed class HomeService(
             .ThenBy(t => t.Index)
             .ToList();
 
+        // the tiles share a scope of their own: one that took too long may still read with its services, so the next ones and the page go on without them
         var loaded = new List<TileDto>();
-        foreach (var made in candidates)
+        var room = new TileRoom(scopes.CreateAsyncScope());
+        try
         {
-            if (await LoadAsync(made, context, ct) is { } tile)
+            foreach (var made in candidates)
             {
-                loaded.Add(tile);
+                if (room.IsBusy)
+                {
+                    await room.DisposeAsync();
+                    room = new TileRoom(scopes.CreateAsyncScope());
+                }
+
+                if (await LoadAsync(made, room, context, ct) is { } tile)
+                {
+                    loaded.Add(tile);
+                }
             }
+        }
+        finally
+        {
+            await room.DisposeAsync();
         }
 
         return loaded;
     }
 
     /// <summary>One tile with its own time limit; an error or the limit makes a tile "could not be loaded".</summary>
-    private async Task<TileDto?> LoadAsync(MadeTile made, TileContext context, CancellationToken ct)
+    private async Task<TileDto?> LoadAsync(MadeTile made, TileRoom room, TileContext context, CancellationToken ct)
     {
         var tile = made.Tile;
         using var timeout = new CancellationTokenSource(TileTimeout, host.Clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         try
         {
-            var dto = await tile.LoadAsync(context, linked.Token).WaitAsync(linked.Token);
+            using var acting = room.Services.GetRequiredService<IBizHost>().RunAs(host.Actor);
+            var loading = RecordParts.Make<ITile>(room.Services, made.Definition.Implementation).LoadAsync(context, linked.Token);
+            room.Running = loading;
+            var dto = await loading.WaitAsync(linked.Token);
             return dto is null ? null : dto with { Id = tile.Id, Size = tile.Size };
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -200,6 +221,35 @@ internal sealed class HomeService(
                 Kpi = new KpiTile("\u2013", Note: Text.In(context.TextLanguage, "home.Tile.Failed")),
             };
         }
+    }
+}
+
+/// <summary>The scope tiles are loaded in; while the last one still runs it stays open, and goes when that one is done.</summary>
+internal sealed class TileRoom(AsyncServiceScope scope) : IAsyncDisposable
+{
+    public IServiceProvider Services => scope.ServiceProvider;
+
+    /// <summary>The tile loaded last.</summary>
+    public Task? Running { get; set; }
+
+    /// <summary>Whether that tile was given up and still runs.</summary>
+    public bool IsBusy => Running is { IsCompleted: false };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (IsBusy)
+        {
+            _ = LaterAsync(Running!);
+            return;
+        }
+
+        await scope.DisposeAsync();
+    }
+
+    private async Task LaterAsync(Task running)
+    {
+        await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await scope.DisposeAsync();
     }
 }
 

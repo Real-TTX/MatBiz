@@ -153,7 +153,7 @@ public sealed class PeriodLockService
     }
 
     /// <summary>
-    /// Works out the digests of the closed months again, the oldest first, and names the first one that no longer fits; beside it the first one with a missing or changed file. With many documents one call
+    /// Works out the digests of the closed months again, the oldest first, and names the first one that no longer fits; beside it every one with a missing or changed file. With many documents one call
     /// does not read them all: it answers with the month to go on with.
     /// </summary>
     /// <param name="from">The month to go on with (<see cref="LockVerificationDto.NextMonth"/> of the answer before); null for the first one.</param>
@@ -175,6 +175,7 @@ public sealed class PeriodLockService
         var rows = await _scope.Db.PeriodLock.AsNoTracking().OrderBy(l => l.Year).ThenBy(l => l.Month).ToListAsync(ct);
         var company = (await _scope.CompanyAsync(ct)).Id;
         var result = new LockVerificationDto { Passed = true, Months = rows.Count };
+        var files = new List<LockFilesDto>();
         var clock = Stopwatch.StartNew();
         var start = from is null ? 0 : Math.Max(0, rows.FindIndex(r => (r.Year, r.Month) == (from.Year, from.Month)));
         foreach (var i in Enumerable.Range(0, start).Where(i => found.Contains(new PeriodLockInput(rows[i].Year, rows[i].Month))).Concat(Enumerable.Range(start, rows.Count - start)))
@@ -191,14 +192,10 @@ public sealed class PeriodLockService
                 result = result with { Passed = false, Year = row.Year, Month = row.Month, Documents = row.Documents, Found = pass.Documents };
             }
 
-            if (result.FilesPassed && pass.MissingFiles > 0)
+            if (pass.MissingFiles > 0)
             {
-                result = result with { FilesPassed = false, FilesYear = row.Year, FilesMonth = row.Month, FilesCount = pass.MissingFiles };
-            }
-
-            if (!result.Passed && !result.FilesPassed)
-            {
-                break;
+                files.Add(new LockFilesDto(row.Year, row.Month, pass.MissingFiles));
+                result = result with { FilesPassed = false, FilesYear = files[0].Year, FilesMonth = files[0].Month, FilesCount = files[0].Count, FilesMonths = files };
             }
 
             if (i >= start && clock.Elapsed >= patience && i + 1 < rows.Count)

@@ -33,7 +33,7 @@ public sealed class VisibilityTests(ModuleFactory app)
         {
             Assert.Contains(BetaModule.Write, modules.RightsOf(company.Id).Select(r => r.Key));
             Assert.Contains("/beta", modules.Contributions<MenuEntry>(company.Id).Select(e => e.Href));
-            Assert.Equal(["alpha.basic", "alpha.maybe", "beta.extra", "sample.notes"], (await modules.FeaturesAsync(company.Id)).Order(StringComparer.Ordinal));
+            Assert.Equal(["alpha.basic", "alpha.maybe", "beta.extra", "beta.reads", "sample.notes"], (await modules.FeaturesAsync(company.Id)).Order(StringComparer.Ordinal));
         }
         finally
         {

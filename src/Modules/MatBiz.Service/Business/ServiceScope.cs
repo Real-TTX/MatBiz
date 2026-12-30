@@ -45,6 +45,9 @@ internal sealed class ServiceScope(IServiceProvider services, ServiceDbContext d
 
     public IContactReader Contacts => services.GetRequiredService<IContactReader>();
 
+    /// <summary>What an item costs a customer, price lists included (E-15), as on the line of an invoice.</summary>
+    public ISalesPrices Prices => services.GetRequiredService<ISalesPrices>();
+
     public IItemReader Items => services.GetRequiredService<IItemReader>();
 
     public IPeopleReader People => services.GetRequiredService<IPeopleReader>();

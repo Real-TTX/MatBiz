@@ -278,6 +278,37 @@ public sealed class PeriodReviewTests(TaxFactory app)
     }
 
     [DatabaseFact]
+    public async Task Every_month_with_a_missing_file_is_named_not_only_the_first()
+    {
+        var (company, admin, contact) = await StartAsync();
+        var march = await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 3, 4), 100m);
+        var may = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        foreach (var month in new[] { 3, 4, 5 })
+        {
+            await app.LockAsync(admin, new PeriodLockInput(2026, month));
+        }
+
+        // the digest of March is broken as well: that does not end the look at the months after it
+        await app.TamperAsync(company, async (d, db) =>
+        {
+            await db.Set<DocumentArtifact>().Where(a => (a.DocumentAppId == march.Id || a.DocumentAppId == may.Id) && a.Kind == DocumentArtifactKind.Pdf).ExecuteDeleteAsync();
+            await d.Where(x => x.AppId == march.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.GrossTotal, 1m));
+        });
+        var found = await VerifyAsync(admin);
+        Assert.Equal((false, 3, 3), (found.Passed, found.Month, found.FilesMonth));
+        Assert.Equal([new LockFilesDto(2026, 3, 1), new LockFilesDto(2026, 5, 1)], found.FilesMonths);
+        using var client = app.ClientAs(admin);
+        var page = await client.GetStringAsync("/tax/Locks?verify=true");
+        Assert.Contains("data-files-month=\"2026-03\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-files-month=\"2026-05\"", page, StringComparison.Ordinal);
+
+        // portions hand on all of them
+        Assert.Contains("&files=2026-03,2026-05#", Web.Areas.Tax.Pages.LocksModel.NextOf(found with { NextYear = 2026, NextMonth = 6 })!, StringComparison.Ordinal);
+        page = await client.GetStringAsync("/tax/Locks?verify=true&from=2026-05&files=2026-03,2026-05");
+        Assert.Contains("data-files-month=\"2026-03\"", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Many_closed_months_are_read_in_portions()
     {
         var (_, admin, contact) = await StartAsync();
@@ -350,7 +381,7 @@ public sealed class PeriodReviewTests(TaxFactory app)
         Assert.False((await app.ReturnsAsync(admin, r => r.CheckAsync(May))).Points.Single(p => p.Code == TaxCheckCodes.Hashes).Passed);
         using var client = app.ClientAs(admin);
         const string checks = "/tax/Locks?verify=true";
-        Assert.Contains("id=\"tax-lock-files\"", await client.GetStringAsync(checks), StringComparison.Ordinal);
+        Assert.Contains("id=\"tax-lock-files-2026-05\"", await client.GetStringAsync(checks), StringComparison.Ordinal);
         string page;
         using (var shown = await client.PostFormAsync(checks, new Dictionary<string, string> { ["Month"] = "2026-05" }, "/tax/Locks?handler=Files"))
         {

@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Modules;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Support;
 using MatBiz.Web.Pages.Shared.Home;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Home;
@@ -73,6 +75,9 @@ public sealed class TileProbe
 
     /// <summary>The company whose flaky tile waits until it is cancelled.</summary>
     public ConcurrentDictionary<long, bool> Hanging { get; } = new();
+
+    /// <summary>The company whose flaky tile reads from the database for some seconds and does not hear that it is cancelled.</summary>
+    public ConcurrentDictionary<long, bool> Reading { get; } = new();
 
     /// <summary>Set once the hanging tile waits.</summary>
     public TaskCompletionSource Waiting { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -229,7 +234,7 @@ public sealed class TwoMeterTile(IBizHost host, TileProbe probe) : TestTile(host
 }
 
 /// <summary><c>tiletwo.flaky</c>: a small figure, or an error, or a wait for ever, as <see cref="TileProbe"/> says.</summary>
-public sealed class TwoFlakyTile(IBizHost host, TileProbe probe) : TestTile(host, probe)
+public sealed class TwoFlakyTile(IBizHost host, TileProbe probe, IServiceProvider services) : TestTile(host, probe)
 {
     public override string Id => "tiletwo.flaky";
 
@@ -249,6 +254,13 @@ public sealed class TwoFlakyTile(IBizHost host, TileProbe probe) : TestTile(host
         {
             Probe.Waiting.TrySetResult();
             await Task.Delay(Timeout.Infinite, ct);
+        }
+
+        if (Probe.Reading.ContainsKey(company))
+        {
+            var reading = services.GetRequiredService<KernelDbContext>().Database.ExecuteSqlRawAsync("SELECT pg_sleep(3)", CancellationToken.None);
+            Probe.Waiting.TrySetResult();
+            await reading;
         }
 
         return new TileDto(Id, TileKind.Kpi, "Wackelig") { Kpi = new KpiTile("7") };

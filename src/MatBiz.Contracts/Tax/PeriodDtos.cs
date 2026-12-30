@@ -71,6 +71,12 @@ public sealed record PeriodStartDto(string Text, DateOnly Day, string? Href);
 /// <param name="Month">The month (1 to 12).</param>
 public sealed record PeriodLockInput(int Year, int Month);
 
+/// <summary>A closed month with missing or changed files.</summary>
+/// <param name="Year">The year.</param>
+/// <param name="Month">The month (1 to 12).</param>
+/// <param name="Count">How many documents it is about.</param>
+public sealed record LockFilesDto(int Year, int Month, int Count);
+
 /// <summary>Whether the closed months still are what they were.</summary>
 public sealed record LockVerificationDto
 {
@@ -101,6 +107,9 @@ public sealed record LockVerificationDto
 
     /// <summary>How many documents of that month it is about.</summary>
     public int FilesCount { get; init; }
+
+    /// <summary>Every month with a missing or changed file this call read, the oldest first; the first one is <see cref="FilesYear"/> and <see cref="FilesMonth"/>.</summary>
+    public IReadOnlyList<LockFilesDto> FilesMonths { get; init; } = [];
 
     /// <summary>The month to go on with when there was more to read than one call takes; null when all months were read.</summary>
     public int? NextYear { get; init; }

@@ -157,9 +157,10 @@ internal sealed class ModuleRegistry : IModules, Hosting.IDatabaseCache
                 // a condition is asked as the system of the company, in a scope of its own (it may read settings, connections …)
                 scope ??= _scopes.CreateAsyncScope();
                 var services = scope.Value.ServiceProvider;
-                var condition = (IFeatureCondition)services.GetRequiredService(feature.Condition);
                 using (services.GetRequiredService<IBizHost>().RunAs(BizActor.System(company)))
                 {
+                    // made inside too: what it takes may be the contract of a module, and which one answers is decided by the company when it is made
+                    var condition = (IFeatureCondition)services.GetRequiredService(feature.Condition);
                     if (await condition.IsAvailableAsync(company, ct))
                     {
                         names.Add(feature.Name);

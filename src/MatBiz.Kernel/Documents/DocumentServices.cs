@@ -70,6 +70,15 @@ internal static class DocumentServices
             sp.GetRequiredService<Contracts.People.IPeopleReader>(),
             sp.GetRequiredService<Audit.AuditFields>()));
         services.TryAddScoped<IDocumentOrigins>(sp => (DocumentService)sp.GetRequiredService<IDocuments>());
+        services.TryAddScoped(sp => new SalesPrices(
+            sp.GetRequiredService<IBizHost>(),
+            sp.GetRequiredService<IContactReader>(),
+            sp.GetRequiredService<IItemReader>(),
+            sp.GetRequiredService<ITaxProfiles>(),
+            sp.GetRequiredService<IKernelSettings>(),
+            sp.GetRequiredService<IModules>(),
+            sp));
+        services.TryAddScoped<ISalesPrices>(sp => sp.GetRequiredService<SalesPrices>());
         services.TryAddScoped<IDocumentEditor>(sp => new DocumentEditor(
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<IDocuments>(),
@@ -84,6 +93,7 @@ internal static class DocumentServices
             sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<ICompanyClock>(),
             sp.GetRequiredService<Contracts.Purchasing.IPurchaseReader>(),
+            sp.GetRequiredService<SalesPrices>(),
             sp));
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));
