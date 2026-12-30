@@ -260,8 +260,9 @@ public sealed class HandwerkDemo(CompanyService companies, CompanyCreationServic
                          },
                      })
             {
+                // the list, not the picker: somebody may have locked the contact meanwhile
                 var name = input.Name ?? input.FirstName + " " + input.LastName;
-                result[name] = (await contacts.PickAsync(name, ct: ct)).FirstOrDefault(c => c.Name == name)?.Id ?? (await contacts.CreateAsync(input with { IsCustomer = !input.IsSupplier }, ct)).Id;
+                result[name] = (await contacts.ListAsync(new ContactQuery(Search: name), ct)).Items.FirstOrDefault(c => c.Name == name)?.Id ?? (await contacts.CreateAsync(input with { IsCustomer = !input.IsSupplier }, ct)).Id;
             }
 
             return result;
@@ -270,21 +271,19 @@ public sealed class HandwerkDemo(CompanyService companies, CompanyCreationServic
         private async Task<Dictionary<string, Guid>> ItemsAsync()
         {
             var items = services.GetRequiredService<ItemService>();
-            var known = (await items.ListAsync(new ItemQuery(), ct)).Items.ToDictionary(i => i.Name, i => i.Id, StringComparer.Ordinal);
+            var result = new Dictionary<string, Guid>(StringComparer.Ordinal);
             foreach (var (name, kind, unit, price) in new[]
                      {
                          (Fitter, ItemKind.Service, "stunde", 58m), (Master, ItemKind.Service, "stunde", 75m), (Travel, ItemKind.Service, "pauschale", 50m), (Socket, ItemKind.Service, "stueck", 46m),
                          (Cable, ItemKind.Goods, "m", 2.40m), (Board, ItemKind.Goods, "stueck", 1450m), (Wallbox, ItemKind.Goods, "stueck", 1180m),
                      })
             {
-                if (!known.ContainsKey(name))
-                {
-                    // the material is bought for each site: nobody counts it
-                    known[name] = (await items.CreateAsync(new ItemInput { Kind = kind, Name = name, Unit = unit, SalesPrice = price, TracksStock = false }, ct)).Id;
-                }
+                // the material is bought for each site: nobody counts it
+                result[name] = (await items.ListAsync(new ItemQuery(Search: name), ct)).Items.FirstOrDefault(i => i.Name == name)?.Id
+                    ?? (await items.CreateAsync(new ItemInput { Kind = kind, Name = name, Unit = unit, SalesPrice = price, TracksStock = false }, ct)).Id;
             }
 
-            return known;
+            return result;
         }
 
         // --------------------------------------------------------------------------------------------------------- the sites

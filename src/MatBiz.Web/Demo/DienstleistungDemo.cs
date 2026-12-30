@@ -196,8 +196,9 @@ public sealed class DienstleistungDemo(CompanyService companies, CompanyCreation
                          },
                      })
             {
+                // the list, not the picker: somebody may have locked the contact meanwhile
                 var name = input.Name!;
-                result[name] = (await contacts.PickAsync(name, ct: ct)).FirstOrDefault(c => c.Name == name)?.Id ?? (await contacts.CreateAsync(input with { IsCustomer = true }, ct)).Id;
+                result[name] = (await contacts.ListAsync(new ContactQuery(Search: name), ct)).Items.FirstOrDefault(c => c.Name == name)?.Id ?? (await contacts.CreateAsync(input with { IsCustomer = true }, ct)).Id;
             }
 
             return result;
@@ -206,16 +207,14 @@ public sealed class DienstleistungDemo(CompanyService companies, CompanyCreation
         private async Task<Dictionary<string, Guid>> ItemsAsync()
         {
             var items = services.GetRequiredService<ItemService>();
-            var known = (await items.ListAsync(new ItemQuery(), ct)).Items.ToDictionary(i => i.Name, i => i.Id, StringComparer.Ordinal);
+            var result = new Dictionary<string, Guid>(StringComparer.Ordinal);
             foreach (var (name, unit, price) in new[] { (Consulting, "stunde", 120m), (Workshop, "tag", 960m), (Care, "monat", 450m), (Travel, "km", 0.42m) })
             {
-                if (!known.ContainsKey(name))
-                {
-                    known[name] = (await items.CreateAsync(new ItemInput { Kind = ItemKind.Service, Name = name, Unit = unit, SalesPrice = price }, ct)).Id;
-                }
+                result[name] = (await items.ListAsync(new ItemQuery(Search: name), ct)).Items.FirstOrDefault(i => i.Name == name)?.Id
+                    ?? (await items.CreateAsync(new ItemInput { Kind = ItemKind.Service, Name = name, Unit = unit, SalesPrice = price }, ct)).Id;
             }
 
-            return known;
+            return result;
         }
 
         /// <summary>
