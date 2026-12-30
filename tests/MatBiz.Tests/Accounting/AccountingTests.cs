@@ -9,6 +9,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Tax;
+using MatBiz.Tests.Client;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using static MatBiz.Tests.Accounting.AccountingFactory;
@@ -236,8 +237,8 @@ public sealed class AccountingTests(AccountingFactory app)
     {
         var admin = await app.BooksAsync();
         await app.DatevAsync(admin, "Fee~~~~", "2650");
-        var invoice = await app.SellAsync(admin, null, null, null, Line("Schlussrechnung", 1m, 1000m), Line("Abschlag", 1m, -400m));
-        var contact = invoice.Party!.ContactId!.Value;
+        var contact = await app.CustomerAsync(admin);
+        var invoice = await app.SellAsync(admin, null, contact, null, Line("Schlussrechnung", 1m, 1000m), Line("Abschlag", 1m, -400m));
         var paid = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 5m, Method = "transfer", ContactId = contact }));
         await app.PayAsync(admin, p => p.BookFeeAsync(paid.Id, new FeeInput(5m)));
         await app.DispatchAsync();

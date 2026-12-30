@@ -60,7 +60,7 @@ public sealed class AccountingChartTests(AccountingFactory app)
         var admin = await app.SwitchedOnAsync();
         var codes = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => CodeAsync(() => app.AsAsync(admin, sp =>
             sp.GetRequiredService<MatBiz.Accounting.Business.BooksService>().SaveAsync(new BooksInput { Chart = DatevChart.Skr03, BookFrom = NewYear })))));
-        Assert.Contains(null, codes);
+        Assert.Contains(codes, c => c is null);
         var accounts = await AccountsAsync(admin);
         Assert.Equal(accounts.Count, accounts.Select(a => a.Number).Distinct().Count());
         Assert.Equal(1, await app.CountAsync(admin, "accounting.\"Books\""));
@@ -91,7 +91,7 @@ public sealed class AccountingChartTests(AccountingFactory app)
         Assert.Empty(await AccountsAsync(admin));
 
         // nobody guesses an account for its invoices
-        var invoice = await app.SellAsync(admin, 100m, change: d => d with { EInvoiceFormat = Contracts.Invoicing.EInvoiceFormat.None });
+        var invoice = await app.SellAsync(admin, 100m, change: d => d with { EInvoiceFormat = Contracts.Documents.EInvoiceFormat.None });
         await app.DispatchAsync();
         Assert.Empty(await app.EntriesAsync(admin));
         Assert.Equal(invoice.Id, Assert.Single(await app.OpenAsync(admin)).ReferenceId);

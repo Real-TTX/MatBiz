@@ -11,6 +11,7 @@ using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
+using MatBiz.Tests.Client;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;

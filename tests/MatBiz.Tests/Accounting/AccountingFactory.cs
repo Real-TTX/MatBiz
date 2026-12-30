@@ -228,8 +228,8 @@ public sealed class AccountingFactory : InvoicingFactory
     /// <summary>The events of a module as they go out, the oldest first.</summary>
     internal Task<List<EventEnvelope>> EnvelopesAsync(BizActor actor, string module, params string[] types) => AsAsync(actor, async sp =>
     {
-        var rows = await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<string>(
-            $"SELECT \"EventId\"::text || '|' || \"Type\" || '|' || \"Version\"::text || '|' || \"Payload\"::text AS \"Value\" FROM {module}.\"OutboxMessage\" WHERE \"CompanyId\" = {actor.CompanyId} ORDER BY \"Id\"").ToListAsync();
+        var sql = $"SELECT \"EventId\"::text || '|' || \"Type\" || '|' || \"Version\"::text || '|' || \"Payload\"::text AS \"Value\" FROM {module}.\"OutboxMessage\" WHERE \"CompanyId\" = {actor.CompanyId} ORDER BY \"Id\"";
+        var rows = await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<string>(sql).ToListAsync();
         return rows.Select(r => r.Split('|', 4)).Where(r => types.Length == 0 || types.Contains(r[1]))
             .Select(r => new EventEnvelope(Guid.Parse(r[0]), r[1], int.Parse(r[2], System.Globalization.CultureInfo.InvariantCulture), Start.UtcDateTime, null, null, module, null, JsonDocument.Parse(r[3]).RootElement)).ToList();
     });
@@ -242,7 +242,10 @@ public sealed class AccountingFactory : InvoicingFactory
 
     /// <summary>One number straight from the tables of the company.</summary>
     public Task<long> CountAsync(BizActor actor, string table, string where = "TRUE") => AsAsync(actor, async sp =>
-        await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<long>($"SELECT count(*) AS \"Value\" FROM {table} WHERE \"CompanyId\" = {actor.CompanyId} AND {where}").SingleAsync());
+    {
+        var sql = $"SELECT count(*) AS \"Value\" FROM {table} WHERE \"CompanyId\" = {actor.CompanyId} AND {where}";
+        return await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<long>(sql).SingleAsync();
+    });
 
     /// <summary>Runs SQL in the tables of the company: what a stop in between leaves behind, or somebody who changes the database itself.</summary>
     public Task<int> ExecuteAsync(BizActor actor, string sql) => AsAsync(actor, sp => sp.GetRequiredService<KernelDbContext>().Database.ExecuteSqlRawAsync(sql));
