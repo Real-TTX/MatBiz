@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.People;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
@@ -19,7 +20,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Kernel.Documents.Archive;
 
 /// <summary><see cref="IDocumentArchive"/> over the tables of the document core.</summary>
-internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, DocumentService documents, IDocumentTypes types, IModules modules, IPeopleReader people) : IDocumentArchive
+internal sealed class DocumentArchive(
+    IBizHost host, KernelDbContext db, DocumentService documents, IDocumentTypes types, IModules modules, IPeopleReader people, AuditFields fields) : IDocumentArchive
 {
     /// <summary>How many documents are in memory together.</summary>
     internal const int Batch = 100;
@@ -234,8 +236,8 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         {
             var company = host.Actor.CompanyId!.Value;
             history = (await db.Set<AuditLog>().AsNoTracking().Where(a => a.CompanyId == company && a.RootType == DocumentRecord.Type && a.RootId != null && ids.Contains(a.RootId.Value)).OrderBy(a => a.Id)
-                    .Select(a => new { a.RootId, a.OccurredDate, a.ActorName, a.Action, a.Summary, a.Changes }).ToListAsync(ct))
-                .ToLookup(a => a.RootId!.Value, a => new ArchivedEntry(a.OccurredDate, a.ActorName, a.Action, a.Summary, a.Changes));
+                    .Select(a => new { a.RootId, a.RecordType, a.OccurredDate, a.ActorName, a.Action, a.Summary, a.Changes }).ToListAsync(ct))
+                .ToLookup(a => a.RootId!.Value, a => new ArchivedEntry(a.OccurredDate, a.ActorName, a.Action, a.Summary, Open(a.RecordType, a.Changes)));
         }
 
         var attachments = Array.Empty<(Guid Document, ArchivedAttachment File)>().ToLookup(p => p.Document, p => p.File);
@@ -254,6 +256,19 @@ internal sealed class DocumentArchive(IBizHost host, KernelDbContext db, Documen
         var names = issuers.Count == 0 ? [] : (await people.FindAsync(issuers, ct)).ToDictionary(p => p.PersonId, p => p.Name);
         return new Beside(papers, sources, history, names, attachments);
     }
+
+    /// <summary>
+    /// The changes of an entry without the fields only some may read (<see cref="AuditRightAttribute"/>): the archive leaves the house, whoever asks for it, so a field stays
+    /// only when its right is one every reader has. The entry itself always stays.
+    /// </summary>
+    private string? Open(string? recordType, string? changes)
+    {
+        var all = AuditWriter.Deserialize(changes);
+        var open = all.Where(c => !fields.IsGuarded(recordType, c.Field, out var right) || (right is not null && ReaderRights.Contains(right))).ToList();
+        return open.Count == all.Count ? changes : AuditWriter.Serialize(open);
+    }
+
+    private HashSet<string> ReaderRights => field ??= modules.AllContributions<RightDefinition>().Where(r => r.Level == RightLevel.Viewer).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
 
     private async Task<ArchivedDocument> MakeAsync(Document d, Beside beside, CancellationToken ct)
     {

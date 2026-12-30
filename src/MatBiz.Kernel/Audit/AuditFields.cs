@@ -18,6 +18,13 @@ internal sealed class AuditFields(IEnumerable<BizContextType> contexts, IService
     public bool Shows(string? recordType, string field, BizActor actor) =>
         recordType is null || !_guarded.Value.TryGetValue((recordType, field), out var right) || (right is not null && actor.Has(right));
 
+    /// <summary>Whether <paramref name="field"/> of a <paramref name="recordType"/> is guarded, and by which <paramref name="right"/>: null when nobody may read it.</summary>
+    public bool IsGuarded(string? recordType, string field, out string? right)
+    {
+        right = null;
+        return recordType is not null && _guarded.Value.TryGetValue((recordType, field), out right);
+    }
+
     private static Dictionary<(string RecordType, string Field), string?> Find(IEnumerable<BizContextType> contexts, IServiceScopeFactory scopes)
     {
         var guarded = new Dictionary<(string RecordType, string Field), string?>();

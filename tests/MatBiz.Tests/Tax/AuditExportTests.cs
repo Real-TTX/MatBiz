@@ -15,6 +15,7 @@ using MatBiz.Tax;
 using MatBiz.Tax.Business;
 using MatBiz.Tax.Data;
 using MatBiz.Tests.Invoicing;
+using MatBiz.Tests.Pricelists;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -198,6 +199,7 @@ public sealed class AuditExportTests(TaxFactory app)
         var (company, admin, contact) = await StartAsync();
         await app.VendorsAsync(admin);
         var bill = await app.ApprovedAsync(admin, new SupplierPaper { Number = "S-1" });
+        await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Purchasing.Business.PayablesService>().PayAsync(bill.Id, new Contracts.Purchasing.SupplierPaymentInput { Amount = 1m, Reference = "SEPA-77" }));
         var broken = await app.InvoiceOnAsync(admin, contact, Today, 100m);
         await app.TamperAsync(company, (d, _) => d.Where(x => x.AppId == broken.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.GrossTotal, 1m)));
         var asked = await app.AuditAsync(admin, a => a.CreateAsync(new AuditExportInput(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))));
@@ -212,6 +214,32 @@ public sealed class AuditExportTests(TaxFactory app)
         var documents = zip.Table("documents");
         Assert.Equal("0", documents.Column("Intact")[documents.Column("DocumentId").IndexOf(broken.Id.ToString())]);
         Assert.Contains("S-1", documents.Column("PartnerNumber"));
+
+        // what every reader may see stays in the history
+        Assert.Contains("SEPA-77", zip.Text("data/history.csv"), StringComparison.Ordinal);
+    }
+
+    /// <summary>The export leaves the house for somebody who may see no credit (E-15): the exception of an order is in its history, the amounts are not.</summary>
+    [DatabaseFact]
+    public async Task The_history_leaves_out_what_only_some_may_read()
+    {
+        var (company, admin, contact) = await StartAsync();
+        await app.TurnAsync(admin, ModuleIds.Pricelists, true);
+        await app.LimitAsync(admin, contact, 4711.17m, "Insolvenz");
+        var order = await app.ConfirmedAsync(admin, contact, 6000m);
+        var asked = await app.AuditAsync(admin, a => a.CreateAsync(new AuditExportInput(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30))));
+        await app.WriteAsync(company);
+        using var zip = await app.ZipAsync(admin, asked.Id);
+        var history = zip.Table("history");
+        var changes = Enumerable.Range(0, history.Column("Changes").Count).Where(i => history.Column("DocumentId")[i] == order.Id.ToString()).Select(i => history.Column("Changes")[i]).ToList();
+        var exception = Assert.Single(changes, c => c.Contains("DocumentAppId", StringComparison.Ordinal));
+        Assert.Contains("Overridden", exception, StringComparison.Ordinal);
+        Assert.DoesNotContain(changes, c => c.Contains("CreditLimit", StringComparison.Ordinal) || c.Contains("Used", StringComparison.Ordinal) || c.Contains("IsBlocked", StringComparison.Ordinal));
+        Assert.DoesNotContain("4711", zip.Text("data/history.csv"), StringComparison.Ordinal);
+
+        // on the page whoever may see credits still reads them
+        var trail = await app.AsAsync(admin, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(new Contracts.Records.RecordRef(MatBiz.Kernel.Documents.DocumentRecord.Type, order.Id)));
+        Assert.Contains("4711", JsonSerializer.Serialize(trail, PageKit.Json), StringComparison.Ordinal);
     }
 
     [DatabaseFact]
