@@ -87,4 +87,7 @@ public interface IInvoiceReader
     /// issued. An invoice whose credit notes took back everything and of which nothing was paid is not among them.
     /// </summary>
     Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default);
+
+    /// <summary>What <see cref="OpenAsync"/> has of one contact (E-15), without reading the documents of the others.</summary>
+    Task<IReadOnlyList<IssuedInvoiceDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default);
 }

@@ -30,6 +30,8 @@ public sealed class NullReceivablesReader : IReceivablesReader
 
     public Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OpenItemDto>>([]);
 
+    public Task<IReadOnlyList<OpenItemDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OpenItemDto>>([]);
+
     public Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyDictionary<int, string>>(new Dictionary<int, string>());
 }

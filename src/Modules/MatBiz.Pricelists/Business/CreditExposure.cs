@@ -69,47 +69,35 @@ internal sealed class CreditExposure(PricelistsScope scope)
     /// <summary>The open items, and the invoices the payments have not heard of yet.</summary>
     private async Task<IReadOnlyList<Amount>> ItemsAsync(Guid? contact, CancellationToken ct)
     {
-        var open = await scope.Receivables.OpenAsync(ct: ct);
+        // of one customer the database reads only that one: a check runs while the credits of the company are held
+        var open = contact is { } one ? await scope.Receivables.OpenOfContactAsync(one, ct) : await scope.Receivables.OpenAsync(ct: ct);
         var known = open.Select(i => i.DocumentAppId).ToHashSet();
-        var waiting = (await scope.Invoices.OpenAsync(ct: ct)).Where(i => i.Invoice.ContactAppId is not null && !known.Contains(i.Invoice.AppId)).ToList();
+        var waiting = (contact is { } same ? await scope.Invoices.OpenOfContactAsync(same, ct) : await scope.Invoices.OpenAsync(ct: ct)).Where(i => i.Invoice.ContactAppId is not null && !known.Contains(i.Invoice.AppId)).ToList();
         var booked = waiting.Count == 0
             ? []
             : (await scope.Receivables.PaymentsOfAsync([.. waiting.Select(i => i.Invoice.AppId)], ct)).SelectMany(p => p.Allocations).Select(a => a.DocumentAppId).ToHashSet();
         return
         [
-            .. open.Where(i => i.ContactAppId is { } c && (contact is null || c == contact)).Select(i => new Amount(i.ContactAppId!.Value, i.Currency, i.Open)),
-            .. waiting.Where(i => !booked.Contains(i.Invoice.AppId) && (contact is null || i.Invoice.ContactAppId == contact))
+            .. open.Where(i => i.ContactAppId is not null).Select(i => new Amount(i.ContactAppId!.Value, i.Currency, i.Open)),
+            .. waiting.Where(i => !booked.Contains(i.Invoice.AppId))
                 .Select(i => new Amount(i.Invoice.ContactAppId!.Value, i.Invoice.Currency, i.Balance?.Open ?? i.Invoice.Payable)),
         ];
     }
 
-    /// <summary>
-    /// What of the orders no invoice has: of a running one everything ordered, of a completed one only what was delivered. A cancelled one has nothing, and a draft of an
-    /// invoice takes nothing off, for it may never be issued.
-    /// </summary>
+    /// <summary>What of the orders no invoice has (<see cref="UnbilledAsync"/>); without the module invoicing everything ordered. A cancelled order has nothing.</summary>
     private async Task<IReadOnlyList<Amount>> OrdersAsync(Guid? contact, Guid? except, CancellationToken ct)
     {
         var bills = scope.IsOn(ModuleIds.Invoicing);
-        var target = bills ? InvoicingDocuments.Invoice : SalesDocuments.Delivery;
-        var running = (await scope.Documents.OpenLinesAsync(new OpenLinesQuery(SalesDocuments.Order, target, _running) { ContactId = contact }, ct)).Where(l => l.DocumentId != except).ToList();
-        var left = running.GroupBy(l => l.DocumentId)
-            .ToDictionary(o => o.Key, o => o.ToDictionary(l => l.LineId, l => bills ? l.Quantity - l.Taken : l.Quantity));
-        foreach (var done in left.Where(o => o.Value.Values.All(q => q == 0m)).Select(o => o.Key).ToList())
-        {
-            left.Remove(done);
-        }
-
-        if (bills)
-        {
-            await AddDeliveredAsync(left, running.Select(l => l.DocumentId).ToHashSet(), contact, ct);
-        }
-
+        var running = (await scope.Documents.OpenLinesAsync(
+            new OpenLinesQuery(SalesDocuments.Order, bills ? InvoicingDocuments.Invoice : SalesDocuments.Delivery, _running) { ContactId = contact }, ct)).Where(l => l.DocumentId != except).ToList();
+        var left = (bills ? await UnbilledAsync(running, contact, ct) : running.Select(l => (l.DocumentId, l.LineId, l.Quantity))).Where(l => l.Quantity != 0m).ToList();
         if (left.Count == 0)
         {
             return [];
         }
 
-        var orders = await scope.Documents.IssuedAsync(new IssuedDocumentQuery([SalesDocuments.Order], Ids: [.. left.Keys]), ct);
+        var open = left.ToDictionary(l => l.LineId, l => l.Quantity);
+        var orders = await scope.Documents.IssuedAsync(new IssuedDocumentQuery([SalesDocuments.Order], Ids: [.. left.Select(l => l.DocumentId).Distinct()]), ct);
         return
         [
             .. orders.Where(o => o.ContactId is not null).Select(o => new Amount(
@@ -118,37 +106,49 @@ internal sealed class CreditExposure(PricelistsScope scope)
                 CreditRules.Unbilled(
                     o.Totals.Gross,
                     o.PriceMode,
-                    [.. o.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => new CreditLine(l.Amount, l.TaxPercent, l.Quantity, left[o.Id].GetValueOrDefault(l.Id)))]))),
+                    [.. o.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => new CreditLine(l.Amount, l.TaxPercent, l.Quantity, open.GetValueOrDefault(l.Id)))]))),
         ];
     }
 
-    /// <summary>Adds the pieces of completed orders that were delivered and are on no invoice.</summary>
-    private async Task AddDeliveredAsync(Dictionary<Guid, Dictionary<Guid, decimal>> left, IReadOnlySet<Guid> running, Guid? contact, CancellationToken ct)
+    /// <summary>
+    /// What no invoice has of each order line: of a running order from everything ordered, of a completed one from what was delivered. An invoice counts with all its pieces
+    /// as long as it stands, whether it was made from the order or from a delivery note: what a credit note took back is settled there and does not come back to the order,
+    /// but the pieces of a cancelled invoice do. A draft of an invoice takes nothing off, for it may never be issued.
+    /// </summary>
+    private async Task<IEnumerable<(Guid DocumentId, Guid LineId, decimal Quantity)>> UnbilledAsync(IReadOnlyList<DocumentOpenLine> running, Guid? contact, CancellationToken ct)
     {
-        var delivered = (await scope.Documents.OpenLinesAsync(new OpenLinesQuery(SalesDocuments.Delivery, InvoicingDocuments.Invoice, [DeliveryStates.Issued]) { ContactId = contact }, ct))
-            .Where(l => l.Open + l.Drafted != 0m).ToList();
-        if (delivered.Count == 0)
+        var completed = await CompletedAsync(running.Select(l => l.DocumentId).ToHashSet(), contact, ct);
+        var lines = running.Select(l => l.LineId).Concat(completed.Select(l => l.LineId)).ToList();
+        var notes = await scope.Documents.TakingsAsync(lines, SalesDocuments.Delivery, ct);
+        var orderLine = notes.ToDictionary(n => n.LineId, n => n.SourceLineId);
+        var delivered = Sum(notes, n => n.SourceLineId);
+        var billed = Sum(await scope.Documents.TakingsAsync([.. lines, .. orderLine.Keys], InvoicingDocuments.Invoice, ct), i => orderLine.GetValueOrDefault(i.SourceLineId, i.SourceLineId));
+        return running.Select(l => (l.DocumentId, l.LineId, Left(l.Quantity, billed.GetValueOrDefault(l.LineId))))
+            .Concat(completed.Select(l => (l.DocumentId, l.LineId, Left(delivered.GetValueOrDefault(l.LineId), billed.GetValueOrDefault(l.LineId)))));
+
+        static Dictionary<Guid, decimal> Sum(IEnumerable<DocumentTaking> takings, Func<DocumentTaking, Guid> line) => takings.GroupBy(line).ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+
+        // more billed than there is leaves nothing; a deduction has a quantity below 0
+        static decimal Left(decimal all, decimal billed) => all >= 0m ? Math.Max(0m, all - billed) : Math.Min(0m, all - billed);
+    }
+
+    /// <summary>
+    /// The lines of the completed orders that may have something delivered but not billed: those with a delivery note an invoice did not take whole. Not every order ever
+    /// completed is read.
+    /// </summary>
+    private async Task<IReadOnlyList<DocumentOpenLine>> CompletedAsync(HashSet<Guid> running, Guid? contact, CancellationToken ct)
+    {
+        var notes = (await scope.Documents.OpenLinesAsync(new OpenLinesQuery(SalesDocuments.Delivery, InvoicingDocuments.Invoice, [DeliveryStates.Issued]) { ContactId = contact }, ct))
+            .Where(l => l.Quantity != l.Taken).Select(l => l.DocumentId).Distinct().ToList();
+        if (notes.Count == 0)
         {
-            return;
+            return [];
         }
 
-        var open = delivered.ToDictionary(l => l.LineId, l => l.Open + l.Drafted);
-        var notes = delivered.Select(l => l.DocumentId).Distinct().ToList();
-        var origins = (await scope.Documents.OriginsAsync(notes, ct)).Where(o => o.TypeId == SalesDocuments.Order && !running.Contains(o.Id)).ToLookup(o => o.DocumentId, o => o.Id);
-        if (origins.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var note in await scope.Documents.IssuedAsync(new IssuedDocumentQuery([SalesDocuments.Delivery], Ids: [.. origins.Select(o => o.Key)]), ct))
-        {
-            var order = origins[note.Id].First();
-            var lines = left.TryGetValue(order, out var known) ? known : left[order] = [];
-            foreach (var line in note.Lines.Where(l => l.SourceLineId is not null && open.ContainsKey(l.Id)))
-            {
-                lines[line.SourceLineId!.Value] = lines.GetValueOrDefault(line.SourceLineId.Value) + open[line.Id];
-            }
-        }
+        var orders = (await scope.Documents.OriginsAsync(notes, ct)).Where(o => o.TypeId == SalesDocuments.Order && !running.Contains(o.Id)).Select(o => o.Id).Distinct().ToList();
+        return orders.Count == 0
+            ? []
+            : await scope.Documents.OpenLinesAsync(new OpenLinesQuery(SalesDocuments.Order, InvoicingDocuments.Invoice, [OrderStates.Completed]) { DocumentIds = orders }, ct);
     }
 
     private sealed record Amount(Guid Contact, string Currency, decimal Value);

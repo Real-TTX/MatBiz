@@ -294,4 +294,8 @@ public sealed record IssuedTax(string Currency, string TaxCase, decimal Percent,
 /// <param name="Ids">Only these documents; null for all.</param>
 /// <param name="ByTaxDay">The date is the day the tax of a sale counts (<see cref="MatBiz.Domain.Tax.Reporting.TaxDay.OfSale"/>); it goes before <paramref name="BySupply"/>.</param>
 public sealed record IssuedDocumentQuery(
-    IReadOnlyList<string> TypeIds, DateOnly? From = null, DateOnly? To = null, bool BySupply = false, IReadOnlyCollection<Guid>? Ids = null, bool ByTaxDay = false);
+    IReadOnlyList<string> TypeIds, DateOnly? From = null, DateOnly? To = null, bool BySupply = false, IReadOnlyCollection<Guid>? Ids = null, bool ByTaxDay = false)
+{
+    /// <summary>Only documents of this contact; null for those of all.</summary>
+    public Guid? ContactId { get; init; }
+}

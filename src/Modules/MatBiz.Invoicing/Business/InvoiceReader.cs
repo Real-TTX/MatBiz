@@ -57,7 +57,13 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
         return notes.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery([InvoicingDocuments.CreditNote], Ids: notes), ct);
     }
 
-    public async Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default)
+    public Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) =>
+        OpenAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], To: asOf), ct);
+
+    public Task<IReadOnlyList<IssuedInvoiceDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default) =>
+        OpenAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice]) { ContactId = contactId }, ct);
+
+    private async Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(IssuedDocumentQuery query, CancellationToken ct)
     {
         if (host.Actor.CompanyId is null)
         {
@@ -65,7 +71,7 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
         }
 
         var open = await db.InvoiceBalance.AsNoTracking().Where(b => b.OpenAmount != 0m).Select(b => b.InvoiceAppId).ToListAsync(ct);
-        return open.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice], To: asOf, Ids: open), ct);
+        return open.Count == 0 ? [] : await ReadAsync(query with { Ids = open }, ct);
     }
 
     private static IssuedDocumentQuery Period(DateOnly from, DateOnly to, InvoiceDateKind by) =>

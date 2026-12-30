@@ -29,6 +29,9 @@ public interface IReceivablesReader
     /// </summary>
     Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default);
 
+    /// <summary>What <see cref="OpenAsync"/> has of one contact (E-15), without reading that of the others.</summary>
+    Task<IReadOnlyList<OpenItemDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default);
+
     /// <summary>The names of the dunning levels, by level.</summary>
     Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default);
 }

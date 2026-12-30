@@ -43,20 +43,26 @@ internal sealed class ReceivablesReader(PaymentScope scope, PaymentService payme
     public async Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsOfAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct = default) =>
         scope.Actor.CompanyId is null || documents.Count == 0 ? [] : await payments.ReceivedAsync(documents, ct);
 
-    public async Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default)
+    public Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) =>
+        OpenAsync(scope.Db.OpenItem.Where(i => asOf == null || i.DocumentDate <= asOf), ct);
+
+    public Task<IReadOnlyList<OpenItemDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default) =>
+        OpenAsync(scope.Db.OpenItem.Where(i => i.ContactAppId == contactId), ct);
+
+    public async Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default) =>
+        scope.Actor.CompanyId is null ? new Dictionary<int, string>() : await scope.LevelNamesAsync(ct);
+
+    private async Task<IReadOnlyList<OpenItemDto>> OpenAsync(IQueryable<OpenItem> of, CancellationToken ct)
     {
         if (scope.Actor.CompanyId is null)
         {
             return [];
         }
 
-        var items = await scope.Db.OpenItem.AsNoTracking().Where(i => i.Open != 0m && (asOf == null || i.DocumentDate <= asOf))
+        var items = await of.AsNoTracking().Where(i => i.Open != 0m)
             .OrderBy(i => i.DueDate ?? i.DocumentDate).ThenBy(i => i.Id).ToListAsync(ct);
         return await scope.ToDtosAsync(items, ct, everything: true);
     }
-
-    public async Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default) =>
-        scope.Actor.CompanyId is null ? new Dictionary<int, string>() : await scope.LevelNamesAsync(ct);
 }
 
 /// <summary>

@@ -257,6 +257,11 @@ internal sealed partial class DocumentService(
             matching = matching.Where(d => ids.Contains(d.AppId));
         }
 
+        if (query.ContactId is { } contact)
+        {
+            matching = matching.Where(d => d.ContactAppId == contact);
+        }
+
         if (query.ByTaxDay)
         {
             // the rule of TaxDay.OfSale in SQL
