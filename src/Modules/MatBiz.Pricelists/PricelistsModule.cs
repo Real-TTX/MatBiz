@@ -40,7 +40,7 @@ public sealed class PricelistsModule : BizModule
     public const string BinsFeature = "pricelists.bins";
 
     /// <summary>The icon of the module and of a price list.</summary>
-    public const string ListIcon = "table";
+    public const string ListIcon = "columns";
 
     /// <summary>The icon of the credit limit.</summary>
     public const string CreditIcon = "shield";

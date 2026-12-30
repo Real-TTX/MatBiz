@@ -172,7 +172,7 @@ Schema `pricelists`, Pflichtspalten aus ARCHITECTURE 5.1; Kontakt, Artikel und L
 
 - `IPriceSource` fragt heute zusätzlich nach Preisgruppe, Leistungstag und Richtung; `PriceRequest` heißt `ContactId`/`ItemId`. Listen folgen `ListRequest` (K-12) statt eigener Query-Klassen.
   `QuoteAsync` liegt in `PriceQuoteService`, damit `PriceListService` die Preisfindung nicht braucht.
-- Features heißen `pricelists.lists`, `pricelists.creditLimit`, `pricelists.bins`: Ein Feature darf nicht wie sein Modul heißen. Symbol `table` statt `tags` (gibt es im Satz nicht).
+- Features heißen `pricelists.lists`, `pricelists.creditLimit`, `pricelists.bins`: Ein Feature darf nicht wie sein Modul heißen. Symbol `columns` statt `tags` (gibt es im Satz nicht).
 - Das Recht heißt `pricelists.override_limit` statt `overrideLimit`: Der Kern erlaubt in Rechten nur kleine Buchstaben.
 - `Uses` nennt auch `invoicing`. `CreditAccount.IsUnlimited` ist neu: Sonst ließe sich ein Kunde vom Limit für alle nicht ausnehmen.
 - Weitere Seiten: `Assign`, `Copy`, `Contact`, `ContactCredit`, `CreditEdit`, `Item`, `ItemBins`, `ItemBin`, `Bins/Edit`, weil in Tabellen nichts bearbeitet wird (LIST-01).
