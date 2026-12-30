@@ -16605,6 +16605,840 @@
         }
       }
     },
+    "/api/apps/v1/pricelists/lists": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsLists",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfPriceListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.postPricelistsLists",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsListsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.putPricelistsListsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.deletePricelistsListsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}/copy": {
+      "post": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.postPricelistsListsByIdCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListCopyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}/lines": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsListsByIdLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfPriceListLineDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.postPricelistsListsByIdLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListLineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}/lines/{lineId}": {
+      "delete": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.deletePricelistsListsByIdLinesByLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}/assignments": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsListsByIdAssignments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListAssignmentDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.postPricelistsListsByIdAssignments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListAssignmentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListAssignmentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/lists/{id}/assignments/{assignmentId}": {
+      "delete": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.deletePricelistsListsByIdAssignmentsByAssignmentId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/contacts/{contactId}/lists": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsContactsByContactIdLists",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContactPriceListDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/quote": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsQuote",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "priceMode",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PriceMode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceQuoteDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/credit": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsCredit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfCreditStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/credit/{contactId}": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsCreditByContactId",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.putPricelistsCreditByContactId",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/bins": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsBins",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfBinDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.postPricelistsBins",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BinInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/bins/{id}": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsBinsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.deletePricelistsBinsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/items/{itemId}/bins": {
+      "get": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.getPricelistsItemsByItemIdBins",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemBinDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/pricelists/items/{itemId}/bins/{locationId}": {
+      "put": {
+        "tags": [
+          "pricelists"
+        ],
+        "operationId": "pricelists.putPricelistsItemsByItemIdBinsByLocationId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemBinInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemBinDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/pos/registers": {
       "get": {
         "tags": [
@@ -21718,6 +22552,1001 @@
         }
       }
     },
+    "/api/apps/v1/rental/units": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalUnits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfRentalUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalUnits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalUnitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalUnitDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/units/{id}": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalUnitsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.putRentalUnitsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalUnitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.deleteRentalUnitsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalContracts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfRentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContracts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalContractInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalContractsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.putRentalContractsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalContractInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.deleteRentalContractsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/lines": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/lines/{lineId}": {
+      "put": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.putRentalContractsByIdLinesByLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.deleteRentalContractsByIdLinesByLineId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/reserve": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdReserve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/hand-out": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdHandOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HandOutInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/return": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReturnInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/cancel": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalCancelInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/close": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdClose",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalCloseInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/deposits": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdDeposits",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/deposits/{depositId}": {
+      "delete": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.deleteRentalContractsByIdDepositsByDepositId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "depositId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/bill": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdBill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalBillInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalBillResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/contracts/{id}/reopen": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdReopen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/availability": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalAvailability",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/due": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalDue",
+        "parameters": [
+          {
+            "name": "until",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RentalDueDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rental/summary": {
+      "get": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.getRentalSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/site/sites": {
       "get": {
         "tags": [
@@ -25560,6 +27389,44 @@
         },
         "description": "The balances of a time. Over all accounts opening and closing come to zero, and debit is credit."
       },
+      "AvailabilityDto": {
+        "required": [
+          "fromDate",
+          "toDate",
+          "units",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "fromDate": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnitAvailabilityDto"
+            },
+            "description": "The units, by their number."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many units there are; more than Units when only a page of them was asked for.",
+            "format": "int32"
+          }
+        },
+        "description": "What is free between two days."
+      },
       "BankAccountInput": {
         "required": [
           "id",
@@ -26661,6 +28528,112 @@
           "Discarded"
         ],
         "description": "Where a run stands."
+      },
+      "BinDto": {
+        "required": [
+          "id",
+          "locationId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "description": "The location (its id in the module stock).",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short name (\u0060A-03-2\u0060), unique in the location."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether items can still get it."
+          },
+          "items": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many items lie there.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A storage bin: a place in a location where goods lie. It has no stock of its own."
+      },
+      "BinInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin to change, or the id the client chose for a new one; null for a new one.",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "description": "The location; a stored bin keeps it.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "At most 30 characters."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether items can get it; null for yes."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A storage bin to create or change (\u0060POST bins\u0060)."
       },
       "BomDto": {
         "required": [
@@ -27896,6 +29869,24 @@
         ],
         "description": "What a contact is: a company (an organisation) or a person."
       },
+      "ContactPriceListDto": {
+        "required": [
+          "list",
+          "assignment"
+        ],
+        "type": "object",
+        "properties": {
+          "list": {
+            "description": "The list.",
+            "$ref": "#/components/schemas/PriceListDto"
+          },
+          "assignment": {
+            "description": "Through what the contact has it.",
+            "$ref": "#/components/schemas/PriceListAssignmentDto"
+          }
+        },
+        "description": "A price list as a contact has it."
+      },
       "ContactStatus": {
         "enum": [
           "Lead",
@@ -27989,6 +29980,220 @@
           }
         },
         "description": "What was counted of an item at a location (\u0060POST stock/counts\u0060): the difference to the books is booked as an adjustment."
+      },
+      "CreditCurrencyDto": {
+        "required": [
+          "currency",
+          "openItems",
+          "openOrders"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency."
+          },
+          "openItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The open items; null when they are not known.",
+            "format": "double"
+          },
+          "openOrders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The confirmed orders not billed yet; null when they are not known.",
+            "format": "double"
+          }
+        },
+        "description": "What is open in another currency than the company\u0027s; it is not part of the sum."
+      },
+      "CreditInput": {
+        "type": "object",
+        "properties": {
+          "creditLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The customer\u0027s own limit in the currency of the company, from 0; null for the one of the settings.",
+            "format": "double"
+          },
+          "isUnlimited": {
+            "type": "boolean",
+            "description": "No limit, whatever the settings say; then decimal? CreditInput.CreditLimit is null."
+          },
+          "isBlocked": {
+            "type": "boolean"
+          },
+          "blockReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why nothing is delivered; needed for a block."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw, 0 for a customer without one; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "The credit limit and the delivery block of a customer (\u0060PUT credit/{contactId}\u0060)."
+      },
+      "CreditStateDto": {
+        "required": [
+          "contactId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company."
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The limit that applies: its own, else the one of the settings; null for none.",
+            "format": "double"
+          },
+          "creditLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The customer\u0027s own limit; null when it has none of its own.",
+            "format": "double"
+          },
+          "isUnlimited": {
+            "type": "boolean",
+            "description": "Whether it has no limit, whatever the settings say."
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "description": "Whether nothing is delivered to it."
+          },
+          "blockReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The open items, less credits; null when they are not known (the module payments is off).",
+            "format": "double"
+          },
+          "openOrders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The confirmed orders not billed yet; null when they are not known (the module sales is off).",
+            "format": "double"
+          },
+          "used": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is known to stand against the limit; only complete with bool CreditStateDto.IsComplete.",
+            "format": "double"
+          },
+          "free": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is left of the limit, below 0 when it is exceeded; null without a limit.",
+            "format": "double"
+          },
+          "isOver": {
+            "type": "boolean",
+            "description": "Whether decimal CreditStateDto.Used is more than the limit."
+          },
+          "isComplete": {
+            "type": "boolean",
+            "description": "Whether decimal CreditStateDto.Used is everything: false when a part is not known or in another currency."
+          },
+          "otherCurrencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditCurrencyDto"
+            },
+            "description": "What is open in other currencies."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision to send back with a change; 0 while nothing was saved for the customer.",
+            "format": "int64"
+          }
+        },
+        "description": "The credit of a customer: limit, block and what stands against it now, in the currency of the company."
       },
       "CsvMappingDto": {
         "type": "object",
@@ -29413,6 +31618,143 @@
           "Failed"
         ],
         "description": "Where a delivery to a webhook stands."
+      },
+      "DepositDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RentalDepositKind"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much; of a deposit that is kept with its tax inside.",
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How it was paid (cash, transfer)."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it is kept."
+          },
+          "invoiceTaxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case a person chose for it when it goes into the next invoice; null when it does not."
+          },
+          "isBilled": {
+            "type": "boolean",
+            "description": "Whether it stands on an invoice or its draft."
+          },
+          "invoiceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice (or draft) it stands on; null for none, and for who may not read invoices.",
+            "format": "uuid"
+          },
+          "isMissing": {
+            "type": "boolean",
+            "description": "Whether somebody took it out of that invoice."
+          }
+        },
+        "description": "Something that happened to the deposit of a contract."
+      },
+      "DepositInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose: one the contract has already is not booked again. Null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the contract the client saw; null does not check.",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RentalDepositKind"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day, not after today; null for today.",
+            "format": "date"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Needed for RentalDepositKind.Retained."
+          },
+          "invoiceTaxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Puts what is kept into the next invoice draft of the contract with this tax case; null does not. No case is suggested: whether it is compensation or a payment for a service is\r\nfor a person to say."
+          }
+        },
+        "description": "Money of a deposit that came, went back or is kept."
       },
       "DevicePollInput": {
         "required": [
@@ -33673,6 +36015,33 @@
         },
         "description": "How an invoice goes on as a subscription."
       },
+      "HandOutInput": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The lines; null for all that were not handed out."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Hands out units of a contract."
+      },
       "HolidayCopyInput": {
         "required": [
           "from",
@@ -34845,6 +37214,83 @@
           }
         },
         "description": "How many invoices are where, and what is open per currency: the counts of the views of the list, the tile and the badge of the menu."
+      },
+      "ItemBinDto": {
+        "required": [
+          "itemId",
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin; null while the item has none there.",
+            "format": "uuid"
+          },
+          "binCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "binName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision to send back with a change; 0 while the item never had a bin there.",
+            "format": "int64"
+          }
+        },
+        "description": "Where an item lies in a location."
+      },
+      "ItemBinInput": {
+        "type": "object",
+        "properties": {
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin; null takes the item out of its bin.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw, 0 for an item without a bin; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Puts an item into a bin (\u0060PUT items/{itemId}/bins/{locationId}\u0060)."
       },
       "ItemBookingDto": {
         "required": [
@@ -38890,6 +41336,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfBinDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfBomDto": {
         "required": [
           "items",
@@ -38904,6 +41415,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BomDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfCreditStateDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditStateDto"
             },
             "description": "The rows of this page."
           },
@@ -40060,6 +42636,136 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfPriceListDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceListDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfPriceListLineDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceListLineDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfProductionOrderDto": {
         "required": [
           "items",
@@ -40269,6 +42975,136 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoiceListItem"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfRentalContractDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalContractDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfRentalUnitDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalUnitDto"
             },
             "description": "The rows of this page."
           },
@@ -43868,6 +46704,503 @@
         },
         "description": "What \u0060POST prepare\u0060 starts a new document from: a contact (and its person), or a copy of another document."
       },
+      "PriceListAssignmentDto": {
+        "required": [
+          "id",
+          "priceListId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceListId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The contact; null for a group.",
+            "format": "uuid"
+          },
+          "contactNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceGroup": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the price group (value list \u0060contacts.group\u0060); null for a contact."
+          },
+          "priceGroupName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place among the lists of the same contact or group; the smallest comes first.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "Whom a price list is for: a contact or a price group."
+      },
+      "PriceListAssignmentInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The assignment to change, or the id the client chose for a new one; null for a new one.",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "priceGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 to 999; null for 1.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Assigns a price list (\u0060POST lists/{id}/assignments\u0060): to a contact or to a price group, exactly one of them."
+      },
+      "PriceListCopyInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for the new list, or null.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The surcharge on every price in percent; below 0 a deduction (from -100 to 1000).",
+            "format": "double"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day the new list applies.",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day the new list applies.",
+            "format": "date"
+          }
+        },
+        "description": "Makes a new list of an existing one with all its prices (\u0060POST lists/{id}/copy\u0060); whom it is for is not copied."
+      },
+      "PriceListDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short name (\u0060HAENDLER\u0060), unique in the company."
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of its prices; it applies only to documents in it."
+          },
+          "priceMode": {
+            "description": "Whether its prices are net or gross.",
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it applies; null since always.",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it applies; null for ever.",
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What it takes off the item\u0027s own price where it has no price, in percent; null for nothing.",
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliesToday": {
+            "type": "boolean",
+            "description": "Whether it applies today: active and inside its period."
+          },
+          "lines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many prices it has.",
+            "format": "int32"
+          },
+          "assignments": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many contacts and groups it is for.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision to send back with a change.",
+            "format": "int64"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A price list."
+      },
+      "PriceListInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The list; for a new one the id the client chose, or null.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its short name, at most 30 characters."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency; null for the one of the company. A list with prices keeps its currency."
+          },
+          "priceMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Net or gross; null for net. A list with prices keeps it.",
+                "$ref": "#/components/schemas/PriceMode"
+              }
+            ]
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Never before DateOnly? PriceListInput.ValidFrom.",
+            "format": "date"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether it is in use; null for yes."
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "0 to 100; only for a list in the currency of the company.",
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A price list to create or change (\u0060POST lists\u0060, \u0060PUT lists/{id}\u0060)."
+      },
+      "PriceListLineDto": {
+        "required": [
+          "id",
+          "priceListId",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceListId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceListCode": {
+            "type": "string",
+            "description": "The short name of the list."
+          },
+          "priceListName": {
+            "type": "string"
+          },
+          "appliesToday": {
+            "type": "boolean",
+            "description": "Whether its list applies today."
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity from which it applies.",
+            "format": "double"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The price of one unit in currency and price mode of the list.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A price of a list."
+      },
+      "PriceListLineInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The price to change, or the id the client chose for a new one; null for a new one.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The quantity from which it applies, above 0; null for 1.",
+            "format": "double"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "From 0, at most four places.",
+            "format": "double"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A price to create or change (\u0060POST lists/{id}/lines\u0060)."
+      },
       "PriceMode": {
         "enum": [
           "Net",
@@ -43914,6 +47247,84 @@
           }
         },
         "description": "A document in another price mode (\u0060POST price-mode\u0060)."
+      },
+      "PriceQuoteDto": {
+        "required": [
+          "contactId",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of one unit; null when there is none.",
+            "format": "double"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where it comes from: string PricelistNames.PriceSource, or \u0060items.item\u0060 for the item\u0027s own price; null without a price."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The source as a person reads it; null for the item\u0027s own price."
+          },
+          "priceListId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The price list; null for the item\u0027s own price.",
+            "format": "uuid"
+          },
+          "itemPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The item\u0027s own price for the quantity; null when it has none.",
+            "format": "double"
+          }
+        },
+        "description": "What a customer pays for an item (\u0060GET quote\u0060), as a new line of a document would have it."
       },
       "ProcedureSectionDto": {
         "required": [
@@ -46735,6 +50146,1161 @@
         },
         "description": "Money given back: for an item the company owes, or what is left of a payment. Exactly one of the two."
       },
+      "RentalAddressDto": {
+        "required": [
+          "addition",
+          "street",
+          "postalCode",
+          "city",
+          "countryCode"
+        ],
+        "type": "object",
+        "properties": {
+          "addition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The address of the customer as the contract has it."
+      },
+      "RentalBillingDto": {
+        "required": [
+          "lineId",
+          "unitName"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What they cost without tax when the draft was made.",
+            "format": "double"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the invoice; null while it is a draft."
+          },
+          "isMissing": {
+            "type": "boolean",
+            "description": "Whether somebody took them out of that invoice."
+          }
+        },
+        "description": "Days of a line that stand on an invoice or its draft."
+      },
+      "RentalBillInput": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is over on this day is billed; null for today, and for everything once all is back.",
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "Bills although another invoice (or draft) names the contract as its reference already, a copy of one that was cancelled for instance. Without it that is refused:\r\n\u0060invoice_exists\u0060.",
+            "default": false
+          }
+        },
+        "description": "Bills the rent of a contract."
+      },
+      "RentalBillResultDto": {
+        "required": [
+          "contract",
+          "invoiceId",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "contract": {
+            "description": "The contract.",
+            "$ref": "#/components/schemas/RentalContractDto"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "The draft.",
+            "format": "uuid"
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether it was there already and nothing new was due."
+          }
+        },
+        "description": "The draft the rent stands on."
+      },
+      "RentalCancelInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Gives a contract up before anything was handed out."
+      },
+      "RentalCloseInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          },
+          "waiveRent": {
+            "type": "boolean",
+            "description": "Closes it although some of its rent, or of the deposit that was kept, stands on no invoice. Without it that is refused: \u0060unbilled\u0060.",
+            "default": false
+          }
+        },
+        "description": "Closes a contract whose units are back."
+      },
+      "RentalContractDto": {
+        "required": [
+          "id",
+          "number",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the contract (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060MV-2026-0001\u0060), given by the server."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RentalStatus"
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalStatus"
+            },
+            "description": "The states that can follow now."
+          },
+          "contactId": {
+            "type": "string",
+            "description": "The customer (a contact).",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer; as long as the contract is a draft the one of now."
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The address of the customer; null in a list.",
+                "$ref": "#/components/schemas/RentalAddressDto"
+              }
+            ]
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "The first day of the first line; without lines the day asked for.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day of the last line.",
+            "format": "date"
+          },
+          "cycle": {
+            "$ref": "#/components/schemas/RentalCycle"
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "Whether something is out that should have been back."
+          },
+          "lineCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many lines there are.",
+            "format": "int32"
+          },
+          "rent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What all lines cost without tax for all of their days.",
+            "format": "double"
+          },
+          "unbilled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of decimal RentalContractDto.Rent stands on no invoice yet, whenever it is due.",
+            "format": "double"
+          },
+          "billedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day until which everything is billed; null while nothing is.",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company."
+          },
+          "agreedDeposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The deposit that was agreed; null takes decimal? RentalContractDto.SuggestedDeposit.",
+            "format": "double"
+          },
+          "suggestedDeposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the units suggest as a deposit; null when one of them says nothing.",
+            "format": "double"
+          },
+          "heldDeposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of the deposit is held now.",
+            "format": "double"
+          },
+          "hasMissing": {
+            "type": "boolean",
+            "description": "Whether something that is billed was taken out of its invoice or draft: it counts as billed until somebody opens it again (\u0060POST reopen\u0060). False in a list and once the contract is closed."
+          },
+          "cancelReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it was given up."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalLineDto"
+            },
+            "description": "The lines; empty in a list."
+          },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositDto"
+            },
+            "description": "What happened to the deposit; empty in a list."
+          },
+          "billings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalBillingDto"
+            },
+            "description": "What stands on invoices and their drafts; empty in a list and for who may not read invoices."
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A rental contract. A list has it without its lines, the deposit and the notes."
+      },
+      "RentalContractInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new contract; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, a contact of the module contacts. Once units are held it stays.",
+            "format": "uuid"
+          },
+          "fromDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day; null for today, or as it was. When the contract starts on another day and stays as long as it was, all of its lines move by as many days. When its length changes,\r\nlines that start on its first day move with it, and one that would lie outside is refused (\u0060period\u0060).",
+            "format": "date"
+          },
+          "toDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day; null for DateOnly? RentalContractInput.FromDate, or as it was. When the length changes, lines that end on the last day of the contract move with it: so a contract is made longer.",
+            "format": "date"
+          },
+          "cycle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "When the rent is billed; null takes the setting \u0060rental.defaultBillingCycle\u0060, or leaves it as it was.",
+                "$ref": "#/components/schemas/RentalCycle"
+              }
+            ]
+          },
+          "agreedDeposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The deposit that was agreed; null takes what the units suggest.",
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RentalLineInput"
+            },
+            "description": "The lines of a new contract; a contract that exists refuses them (\u0060lines_separate\u0060)."
+          }
+        },
+        "description": "What makes a contract. Its lines have calls of their own once it exists (RentalLineInput)."
+      },
+      "RentalCycle": {
+        "enum": [
+          "AtEnd",
+          "Weekly",
+          "Monthly"
+        ],
+        "description": "When the rent is billed."
+      },
+      "RentalDepositKind": {
+        "enum": [
+          "Received",
+          "Refunded",
+          "Retained"
+        ],
+        "description": "What happened to the deposit."
+      },
+      "RentalDueDto": {
+        "required": [
+          "contractId",
+          "number",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "contractId": {
+            "type": "string",
+            "description": "The contract.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rent of IReadOnlyList\u0026lt;RentalSectionDto\u0026gt; RentalDueDto.Sections without tax.",
+            "format": "double"
+          },
+          "retained": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was kept of the deposit and goes along, with its tax inside; it waits for the last invoice when some follow (decimal RentalDueDto.Following).",
+            "format": "double"
+          },
+          "following": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rent without tax that is due as well and needs an invoice of its own after this one, because another tax rate applies to its days; 0 for none.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalSectionDto"
+            }
+          }
+        },
+        "description": "What of a contract can be billed."
+      },
+      "RentalLineDto": {
+        "required": [
+          "id",
+          "unitId",
+          "unitNumber",
+          "unitName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "unitId": {
+            "type": "string",
+            "description": "The unit.",
+            "format": "uuid"
+          },
+          "unitNumber": {
+            "type": "string"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dayPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What a piece costs a day without tax, as the contract has it.",
+            "format": "double"
+          },
+          "weekPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "monthPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "deposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The deposit the unit suggested for a piece; null for none said.",
+            "format": "double"
+          },
+          "piecePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What a piece costs for all of the days without tax.",
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the line costs without tax.",
+            "format": "double"
+          },
+          "handedOutOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was handed out; null while it was not.",
+            "format": "date"
+          },
+          "returnedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it came back; null while it did not.",
+            "format": "date"
+          },
+          "returnState": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RentalReturnState"
+              }
+            ]
+          },
+          "affectedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of the pieces are damaged or missing.",
+            "format": "int32"
+          },
+          "returnNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "Whether it is out and should have been back."
+          },
+          "billedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of it that stands on an invoice; null for none.",
+            "format": "date"
+          }
+        },
+        "description": "A unit on a contract."
+      },
+      "RentalLineInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new line: one the contract has already is not made again. Null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the line the client saw; null does not check.",
+            "format": "int64"
+          },
+          "unitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day; null for the one of the contract.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day; null for the one of the contract.",
+            "format": "date"
+          }
+        },
+        "description": "What makes a line of a contract."
+      },
+      "RentalReturnState": {
+        "enum": [
+          "Ok",
+          "Damaged",
+          "Missing",
+          null
+        ]
+      },
+      "RentalRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A change that was made against Revision."
+      },
+      "RentalSectionDto": {
+        "required": [
+          "lineId",
+          "unitName",
+          "quantity",
+          "fromDate",
+          "toDate",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Days of a line that can be billed."
+      },
+      "RentalStatus": {
+        "enum": [
+          "Draft",
+          "Reserved",
+          "Out",
+          "Returned",
+          "Closed",
+          "Cancelled"
+        ],
+        "description": "Where a rental contract stands."
+      },
+      "RentalSummaryDto": {
+        "required": [
+          "returnsToday",
+          "late",
+          "handOutsToday",
+          "due"
+        ],
+        "type": "object",
+        "properties": {
+          "returnsToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Contracts with something that comes back today.",
+            "format": "int32"
+          },
+          "late": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Contracts with something that should have been back.",
+            "format": "int32"
+          },
+          "handOutsToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Contracts with something to hand out today or since before.",
+            "format": "int32"
+          },
+          "due": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Contracts with rent that can be billed.",
+            "format": "int32"
+          }
+        },
+        "description": "What there is to do."
+      },
+      "RentalUnitDto": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the unit (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060M-00001\u0060), given by the server."
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The article of the module items its pieces are booked as in the stock; null for none.",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number and name of Guid? RentalUnitDto.ItemId when the unit was saved last."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pieces there are.",
+            "format": "int32"
+          },
+          "outOfService": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them cannot be rented out: damaged or missing.",
+            "format": "int32"
+          },
+          "dayPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What a piece costs a day without tax; 0 is free of charge.",
+            "format": "double"
+          },
+          "weekPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What it costs for seven days; null for no price of its own.",
+            "format": "double"
+          },
+          "monthPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What it costs for a month; null for no price of its own.",
+            "format": "double"
+          },
+          "deposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The deposit that is suggested for a piece; null for none said.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company."
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "In what condition it is."
+          },
+          "isAvailable": {
+            "type": "boolean",
+            "description": "Whether it can be rented out; false for one that is blocked."
+          },
+          "freeToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pieces are free today.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Something that is rented out: one piece, or several alike."
+      },
+      "RentalUnitInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new unit; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An article of the module items that is kept in the stock.",
+            "format": "uuid"
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pieces there are, 1 to 9999.",
+            "format": "int32"
+          },
+          "outOfService": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them cannot be rented out.",
+            "format": "int32"
+          },
+          "dayPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a piece costs a day without tax; needed, 0 is free of charge.",
+            "format": "double"
+          },
+          "weekPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "monthPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "deposit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The deposit that is suggested for a piece; null says none, 0 that there is none.",
+            "format": "double"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What makes a unit."
+      },
       "ReorderInput": {
         "type": "object",
         "properties": {
@@ -47562,6 +52128,88 @@
           }
         },
         "description": "What another attempt did."
+      },
+      "ReturnInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision of the contract the client saw; null does not check.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day they came back, not after today; null for today.",
+            "format": "date"
+          },
+          "chargeUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day the rent is charged for; null for the day that was agreed, or the day they came back when that is later. A line that starts later is charged for its first day.",
+            "format": "date"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReturnLineInput"
+            },
+            "description": "What came back; null for all that is out, in order."
+          }
+        },
+        "description": "Takes back units of a contract."
+      },
+      "ReturnLineInput": {
+        "required": [
+          "lineId"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "state": {
+            "description": "In order, damaged or missing.",
+            "$ref": "#/components/schemas/RentalReturnState"
+          },
+          "affectedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many of its pieces are damaged or missing; null for all.",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was seen."
+          },
+          "block": {
+            "type": "boolean",
+            "description": "Whether damaged pieces cannot be rented out until somebody says so. Missing ones never can.",
+            "default": false
+          }
+        },
+        "description": "How a line came back."
       },
       "ReverseInput": {
         "required": [
@@ -54545,6 +59193,114 @@
         ],
         "description": "Where something that was not booked stands."
       },
+      "UnitAvailabilityDto": {
+        "required": [
+          "id",
+          "number",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unit.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "outOfService": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isAvailable": {
+            "type": "boolean",
+            "description": "Whether it can be rented out; one that is blocked has nothing free."
+          },
+          "free": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pieces are free on every day asked for.",
+            "format": "int32"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnitUseDto"
+            },
+            "description": "The contracts that take pieces on these days, by their first day."
+          }
+        },
+        "description": "A unit in AvailabilityDto."
+      },
+      "UnitUseDto": {
+        "required": [
+          "contractId",
+          "contractNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "contractId": {
+            "type": "string",
+            "description": "The contract.",
+            "format": "uuid"
+          },
+          "contractNumber": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "The first day the pieces are taken.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day the pieces are taken; what is out and late is taken until today.",
+            "format": "date"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isOut": {
+            "type": "boolean",
+            "description": "Whether they were handed out."
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "Whether they should have been back."
+          }
+        },
+        "description": "A contract that takes pieces of a unit."
+      },
       "UsedItemDto": {
         "required": [
           "id"
@@ -56086,6 +60842,9 @@
       "name": "used"
     },
     {
+      "name": "pricelists"
+    },
+    {
       "name": "pos"
     },
     {
@@ -56108,6 +60867,9 @@
     },
     {
       "name": "service"
+    },
+    {
+      "name": "rental"
     },
     {
       "name": "site"
