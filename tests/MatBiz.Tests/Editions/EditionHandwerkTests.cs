@@ -18,6 +18,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Shell;
 using MatBiz.Contracts.Site;
 using MatBiz.Contracts.Staff;
+using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Site;
 using MatBiz.Domain.Tax;
