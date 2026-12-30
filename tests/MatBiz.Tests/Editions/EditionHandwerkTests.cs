@@ -159,7 +159,7 @@ public sealed partial class EditionHandwerkTests(BizFactory app)
             var menu = await MenuAsync(admin);
             Assert.Equal(area, menu.Groups.Single(g => g.Area == ModuleArea.Operations).Title);
             Assert.Equal((items, times, projects), (Title(menu, "items.Menu.Items"), Title(menu, "projects.Menu.Times"), Title(menu, "projects.Menu.Projects")));
-            await Client(admin).AssertPageAsync("/items", items.Replace("&", "&amp;", StringComparison.Ordinal));
+            await Client(admin).AssertPageAsync("/items", items);
             await Client(admin).AssertPageAsync("/projects", projects);
         }
 
@@ -361,7 +361,12 @@ public sealed partial class EditionHandwerkTests(BizFactory app)
                 sites.Where(s => s.Status != SiteStatus.Closed).OrderBy(s => s.Name, StringComparer.Ordinal).Select(s => (s.Name, s.Status, s.OrderNet!.Value, s.BilledNet ?? 0m)));
             Assert.Equal(("Wallbox Rosenweg", true), (sites.Single(s => s.Status == SiteStatus.Closed).Name, sites.Single(s => s.Status == SiteStatus.Closed).PrivateCustomer));
             Assert.All(sites, s => Assert.Matches("^BV-2026-00[1-7]$", s.Number));
-            Assert.All(sites, s => Assert.Equal("elektro", s.CustomFields!.Value.GetProperty("gewerk").GetString()));
+            foreach (var one in sites)
+            {
+                var whole = (await sp.GetRequiredService<SiteService>().FindAsync(one.Id))!;
+                Assert.Equal("elektro", whole.CustomFields!.Value.GetProperty("gewerk").GetString());
+            }
+
             Assert.Equal(SiteStep.BillFinal, sites.Single(s => s.Name == "Praxisumbau").NextStep);
             Assert.Equal(SiteStep.IssueInvoice, sites.Single(s => s.Name.StartsWith("Sanierung", StringComparison.Ordinal)).NextStep);
             Assert.True(sites.Single(s => s.Name == "Beleuchtung Gastraum").StartDate > context.Today);
