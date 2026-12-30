@@ -21719,6 +21719,53 @@
         }
       }
     },
+    "/api/apps/v1/rental/contracts/{id}/reopen": {
+      "post": {
+        "tags": [
+          "rental"
+        ],
+        "operationId": "rental.postRentalContractsByIdReopen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RentalRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalContractDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/rental/availability": {
       "get": {
         "tags": [
@@ -29414,6 +29461,10 @@
             ],
             "description": "The invoice (or draft) it stands on; null for none, and for who may not read invoices.",
             "format": "uuid"
+          },
+          "isMissing": {
+            "type": "boolean",
+            "description": "Whether somebody took it out of that invoice."
           }
         },
         "description": "Something that happened to the deposit of a contract."
@@ -46065,6 +46116,10 @@
               "string"
             ],
             "description": "The number of the invoice; null while it is a draft."
+          },
+          "isMissing": {
+            "type": "boolean",
+            "description": "Whether somebody took them out of that invoice."
           }
         },
         "description": "Days of a line that stand on an invoice or its draft."
@@ -46310,6 +46365,10 @@
             "description": "What of the deposit is held now.",
             "format": "double"
           },
+          "hasMissing": {
+            "type": "boolean",
+            "description": "Whether something that is billed was taken out of its invoice or draft: it counts as billed until somebody opens it again (\u0060POST reopen\u0060). False in a list and once the contract is closed."
+          },
           "cancelReason": {
             "type": [
               "null",
@@ -46389,7 +46448,7 @@
               "null",
               "string"
             ],
-            "description": "The first day; null for today, or as it was. Lines that start on the first day of the contract move with it.",
+            "description": "The first day; null for today, or as it was. When the contract starts on another day and stays as long as it was, all of its lines move by as many days. When its length changes,\r\nlines that start on its first day move with it, and one that would lie outside is refused (\u0060period\u0060).",
             "format": "date"
           },
           "toDate": {
@@ -46397,7 +46456,7 @@
               "null",
               "string"
             ],
-            "description": "The last day; null for DateOnly? RentalContractInput.FromDate, or as it was. Lines that end on the last day of the contract move with it: so a contract is made longer.",
+            "description": "The last day; null for DateOnly? RentalContractInput.FromDate, or as it was. When the length changes, lines that end on the last day of the contract move with it: so a contract is made longer.",
             "format": "date"
           },
           "cycle": {
@@ -46497,7 +46556,16 @@
               "number",
               "string"
             ],
-            "description": "What was kept of the deposit and goes along, with its tax inside.",
+            "description": "What was kept of the deposit and goes along, with its tax inside; it waits for the last invoice when some follow (decimal RentalDueDto.Following).",
+            "format": "double"
+          },
+          "following": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rent without tax that is due as well and needs an invoice of its own after this one, because another tax rate applies to its days; 0 for none.",
             "format": "double"
           },
           "currency": {
