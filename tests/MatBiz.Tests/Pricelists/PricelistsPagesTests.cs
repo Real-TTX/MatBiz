@@ -176,7 +176,8 @@ public sealed class PricelistsPagesTests(PaymentsFactory app)
         await app.LimitAsync(admin, contact, 4711m);
         foreach (var (language, name) in new[] { ("de", "Kreditlimit"), ("en", "Credit limit") })
         {
-            using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, "contacts.read") with { Language = language });
+            using var client = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, "contacts.read"));
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
             var html = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/contacts/Details?tab=history&id=" + contact, UriKind.Relative)));
             Assert.Contains(" \u00b7 " + name, html, StringComparison.Ordinal);
             Assert.DoesNotContain("contacts.Timeline", html, StringComparison.Ordinal);

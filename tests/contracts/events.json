@@ -2747,6 +2747,16 @@
         "nullable": true
       },
       {
+        "name": "deliveryId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "deliveryNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "contactId",
         "type": "string",
         "nullable": false
@@ -2769,7 +2779,7 @@
       {
         "name": "used",
         "type": "number",
-        "nullable": false
+        "nullable": true
       },
       {
         "name": "isBlocked",
