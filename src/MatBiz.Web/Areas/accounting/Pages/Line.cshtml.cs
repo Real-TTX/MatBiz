@@ -60,7 +60,7 @@ public sealed class LineModel(JournalService journal, AccountService accounts, B
             }
             else if (draft.Difference != 0m)
             {
-                (Debit, Credit) = draft.Difference > 0m ? (null, AccountingView.Field(draft.Difference)) : (AccountingView.Field(-draft.Difference), null);
+                (Debit, Credit) = draft.Difference > 0m ? ((string?)null, AccountingView.Field(draft.Difference)) : (AccountingView.Field(-draft.Difference), (string?)null);
             }
 
             return await ShowAsync(ct);

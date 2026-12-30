@@ -103,7 +103,7 @@ public static class AccountingView
     public static string Unposted(Guid id) => AccountingModule.Pages + "/UnpostedItem?id=" + id.ToString("D");
 
     /// <summary>A report.</summary>
-    public static string Report(string report, DateOnly from, DateOnly to, string? account = null) =>
+    public static string Report(string report, DateOnly? from, DateOnly? to, string? account = null) =>
         $"{AccountingModule.ReportsPage}?report={report}&from={DocumentFormat.Iso(from)}&to={DocumentFormat.Iso(to)}" + (account is null ? null : "&account=" + Uri.EscapeDataString(account));
 
     /// <summary>The page of the record an entry was made of; null for one without.</summary>

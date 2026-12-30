@@ -38,8 +38,8 @@ public sealed class SetupModel(BooksService books, IBizHost host) : AccountingPa
         await ReadyAsync(ct);
 
         // without a chart nothing could be booked yet: first the accounts, then the switch
-        (Revision, Chart, BookFrom, AutoPost) = Books.IsSetUp ? (Books.Revision, Books.Chart, Books.BookFrom, Books.AutoPost)
-            : (null, Books.Charts[0], Books.FiscalYearStart, Books.Charts[0] != DatevChart.None);
+        (Revision, Chart, BookFrom, AutoPost) = Books.IsSetUp ? ((long?)Books.Revision, Books.Chart, Books.BookFrom, Books.AutoPost)
+            : ((long?)null, Books.Charts[0], Books.FiscalYearStart, Books.Charts[0] != DatevChart.None);
         return Show();
     }
 
