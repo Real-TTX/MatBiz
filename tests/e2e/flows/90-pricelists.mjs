@@ -137,6 +137,25 @@ export default async function pricelists({ page, base, view, check, shot, noOver
   await open(`${root}/Credit`);
   await picture('pricelists-credit');
 
+  // blocked after the order was confirmed: its delivery note says so, and the history of the customer names the change in words
+  await open(`${root}/ContactCredit?id=${contact}`);
+  await go('[data-credit-edit]');
+  await page.check('#credit-edit [name="IsBlocked"][type="checkbox"]', { force: true });
+  await page.fill('#credit-edit [name="BlockReason"]', 'Zahlt seit März nicht');
+  await go('#credit-edit button[type="submit"].mat-btn--primary');
+  await open(`/sales/OrderDeliveries?id=${order}`);
+  await go('[data-delivery-new]');
+  await open(`/sales/Deliveries/Details?id=${idOf()}`);
+  check((await text('[data-doc-problems]')).includes('Zahlt seit März nicht'), `the delivery note says that the customer is blocked (${await text('[data-doc-problems]')})`);
+  await picture('pricelists-delivery-blocked');
+  await open(`/sales/Orders/Details?id=${order}`);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await picture('pricelists-order-history');
+  await open(`/contacts/Details?id=${contact}&tab=history`);
+  const history = await text('main');
+  check(history.includes('· Kreditlimit') && !history.includes('contacts.Timeline'), 'the history of the customer names the credit limit in words');
+  await picture('pricelists-contact-history');
+
   // where the item lies
   await open(`${root}/Bins`);
   await picture('pricelists-bins');
