@@ -165,6 +165,9 @@ public sealed class LedgerTests
         Assert.Equal(
             ["70000 H 1000.00", "3425 S 1000.00 PurchaseBase~input-intra-eu~19", "1574 S 190.00 PurchaseTax~input-intra-eu~19", "1774 H 190.00 SaleTax~input-intra-eu~19"], Read(Rules().Document(paper)));
 
+        // whether the company may take it off is not known: nothing is booked
+        Assert.Equal(["InputTaxUnclear"], Gaps(Rules().Document(paper with { InputTax = DatevInputTax.Unknown })));
+
         // the template has no account for services of section 13b on purpose: it is said, not guessed
         Assert.Equal(["KeyMissing Expense~input-reverse-charge~19~~"], Gaps(Rules().Document(Purchase(new LedgerAmount(TaxCaseKeys.InputReverseCharge, 19m, 1000m, 0m, 190m, "services")))));
     }
@@ -239,6 +242,11 @@ public sealed class LedgerTests
         Assert.Equal(
             ["1000 S 119.00", "1360 S 107.00", "8400 H 100.00 SaleBase~taxable~19", "1776 H 19.00 SaleTax~taxable~19", "8300 H 100.00 SaleBase~taxable~7", "1771 H 7.00 SaleTax~taxable~7"],
             Read(Rules(DatevChart.Skr03, Row(DatevPurpose.Money, "1360", "card")).Till(till)));
+
+        // rounded to the coins of the country: the customer paid a cent more
+        var rounded = new LedgerTill([("cash", 10.05m)], [new(TaxCaseKeys.Taxable, 19m, 8.44m, 1.60m)], 0.01m);
+        Assert.Equal(
+            ["1000 S 10.05", "8400 H 8.44 SaleBase~taxable~19", "1776 H 1.60 SaleTax~taxable~19", "2700 H 0.01"], Read(Rules(DatevChart.Skr03, Row(DatevPurpose.Rounding, "2700")).Till(rounded)));
     }
 
     [Theory]

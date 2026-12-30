@@ -49,9 +49,9 @@ public sealed class AccountingVatTests(AccountingFactory app)
         Assert.Equal((0.51m, 0.10m, 19m), (line.Base, line.Tax, line.Percent));
 
         // a tax by hand does not say what it is on: no net amount rather than one that does not fit
-        await app.JournalAsync(admin, j => j.PostAsync(new PostingInput { EntryDate = new DateOnly(2026, 3, 9), Text = "Laden", Lines = [new PostingLineInput("1200", 119m), new PostingLineInput("8400", 0m, 100m), new PostingLineInput("1776", 0m, 19m)] }));
-        line = Assert.Single((await app.ReportsAsync(admin, r => r.VatAsync(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)))).Lines);
-        Assert.Equal((null, 19.10m), (line.Base, line.Tax));
+        await app.JournalAsync(admin, j => j.PostAsync(new PostingInput { EntryDate = new DateOnly(2026, 3, 9), Text = "Miete", Lines = [new PostingLineInput("4210", 100m), new PostingLineInput("1576", 19m), new PostingLineInput("1200", 0m, 119m)] }));
+        cents = await app.ReportsAsync(admin, r => r.VatAsync(new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)));
+        Assert.Equal([(0.51m, 0.10m), (null, 19m)], cents.Lines.Select(l => (l.Base, l.Tax)));
 
         // the tax accounts have what the report says, and debit is credit over everything
         var balances = await app.ReportsAsync(admin, r => r.BalancesAsync(NewYear, new DateOnly(2026, 12, 31)));

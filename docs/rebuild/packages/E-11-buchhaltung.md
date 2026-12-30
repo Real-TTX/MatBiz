@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [S-02]
-status: in-arbeit
+status: fertig
 ---
 
 # E-11 · Buchhaltung
@@ -110,22 +110,22 @@ Schema `accounting`, Standardspalten aus `BizDbContext`.
 
 ## Fertig, wenn
 
-- [ ] `LedgerTests`: Regeln aus Schritt 2 einzeln, dazu Saldo je Kontoart und Seitentausch beim Storno.
-- [ ] `AccountingTests.An_entry_by_hand_must_balance_and_is_undone_by_a_reversal` ist aus `parked/tests/AccountingTests.cs` übernommen:
+- [x] `LedgerTests`: Regeln aus Schritt 2 einzeln, dazu Saldo je Kontoart und Seitentausch beim Storno.
+- [x] `AccountingTests.An_entry_by_hand_must_balance_and_is_undone_by_a_reversal` ist aus `parked/tests/AccountingTests.cs` übernommen:
       ungleiche Seiten, unbekanntes Konto und fehlender Text werden abgelehnt; ein Storno lässt sich nicht noch einmal stornieren.
-- [ ] `AccountingTests.Invoices_and_payments_are_booked_and_the_report_shows_profit_and_vat` ist übernommen und auf die neuen Ereignisse
+- [x] `AccountingTests.Invoices_and_payments_are_booked_and_the_report_shows_profit_and_vat` ist übernommen und auf die neuen Ereignisse
       umgestellt; ein zweimal zugestelltes Ereignis ergibt eine Buchung.
-- [ ] `AccountingChartTests`: Einschalten mit SKR03 und mit SKR04 legt je 18 Konten und die Startregeln an; ein zweites Einschalten
-      verdoppelt nichts; ausgeschaltet laufen die Handler nicht, die Daten bleiben.
-- [ ] `AccountingUnpostedTests`: Ein Steuerfall ohne Regel landet in „Nicht gebucht“, nach dem Anlegen der Regel bucht „Erneut versuchen“;
+- [x] `AccountingChartTests`: Einschalten mit SKR03 und mit SKR04 legt je 18 Konten und die Startregeln an; ein zweites Einschalten
+      verdoppelt nichts; ausgeschaltet laufen die Handler nicht, die Daten bleiben. (Mehr als 18 Konten, siehe „Umsetzung“.)
+- [x] `AccountingUnpostedTests`: Ein Steuerfall ohne Regel landet in „Nicht gebucht“, nach dem Anlegen der Regel bucht „Erneut versuchen“;
       `AccountingCatchUpTests`: Einschalten mit `bookFrom` bucht ältere Belege genau einmal nach.
-- [ ] `AccountingPeriodTests`: Buchung von Hand in einen festgeschriebenen Monat wird abgelehnt; die automatische Buchung weicht auf den
+- [x] `AccountingPeriodTests`: Buchung von Hand in einen festgeschriebenen Monat wird abgelehnt; die automatische Buchung weicht auf den
       ersten offenen Tag aus; Monate lassen sich nur der Reihe nach festschreiben.
-- [ ] `AccountingVatTests`: Die Umsatzsteuer eines Monats aus dem Journal stimmt mit der Summe der Steuer der Belege dieses Monats überein.
-- [ ] `AccountingApiTests`: Rechte je Endpunkt, `404 module_off`, Vertragstest und Ereigniskatalog in `tests/contracts` grün.
-- [ ] Durchlauf von Ende zu Ende mit Playwright: Modul einschalten, Rechnung ausstellen, Zahlung erfassen, Journal zeigt zwei Buchungen,
+- [x] `AccountingVatTests`: Die Umsatzsteuer eines Monats aus dem Journal stimmt mit der Summe der Steuer der Belege dieses Monats überein.
+- [x] `AccountingApiTests`: Rechte je Endpunkt, `404 module_off`, Vertragstest und Ereigniskatalog in `tests/contracts` grün.
+- [x] Durchlauf von Ende zu Ende mit Playwright: Modul einschalten, Rechnung ausstellen, Zahlung erfassen, Journal zeigt zwei Buchungen,
       Buchung von Hand, Storno, Monat festschreiben, Summen- und Saldenliste öffnen; geprüft bei 390 px.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -140,3 +140,66 @@ Schema `accounting`, Standardspalten aus `BizDbContext`.
   Startregeln decken nur Regelsatz, ermäßigt und steuerfrei; alles andere erscheint in „Nicht gebucht“, bis die Firma ein Konto zuordnet.
 - Unveränderbarkeit der Buchungen folgt den GoBD; der Recherchebericht 09 führt diese Anforderung als nicht nachgeprüftes Wissen.
 - S-02 ist die einzige Voraussetzung im Kopf; gebraucht werden auch K-07, K-08 und K-21 (alle M1) sowie V-09, V-10 und W-04 (über S-02).
+
+
+## Umsetzung
+
+Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`, API unter `/api/apps/v1/accounting` (`docs/API.md`, Abschnitt `accounting`), Ablauf `tests/e2e/flows/91-accounting.mjs`.
+
+### Wie gebucht wird
+
+- **Das Ereignis weckt nur.** `DocumentBooker` liest den Beleg über den Lese-Vertrag seines Moduls (`LedgerSources`) und bucht, was dort jetzt steht. Darum ist es gleich, ob ein Ereignis doppelt, zu spät oder in
+  falscher Reihenfolge kommt: Je Beleg gibt es einen Schlüssel (`SourceKey`), eindeutig je Firma und Lauf, dazu den eindeutigen Index auf `EventId`. Geschrieben wird unter einer Sperre je Firma; zwei Worker
+  buchen nicht doppelt. Eine Zahlung bucht ihre Rechnungen mit, wenn deren Ereignis noch unterwegs ist.
+- **Nachbuchen**: `OnEnabledAsync`, das Einrichten und einmal am Tag `LedgerSweep` gehen die offenen Monate durch (und ein Jahr davor, denn eine Eingangsrechnung kommt oft spät). Das deckt eine Pause des Moduls,
+  einen Abbruch zwischen Ereignis und Buchung und ein verlorenes Ereignis ab.
+- **Konten kommen nur aus `IDatevAccounts`** (neu dort: `SetAsync` liest alle auf einmal, `AssignPartyAsync` vergibt die Nummer eines Kontakts wie der Export, `TakeTemplateAsync`). Journal und Export nennen für denselben
+  Beleg dieselben Konten (`AccountingVatTests.Journal_and_datev_export_name_the_same_accounts_for_the_same_document`). Der Export bucht mit Steuerschlüssel, das Journal mit eigener Zeile: Dafür braucht es die
+  Steuerkonten. Sie stehen mit den übrigen Kontonamen in `DatevCharts` (Quelle und `ToCheck`), die Tabelle `PostingRule` hält sie je Firma.
+- Jede automatische Buchung prüft vor dem Schreiben Netto + Steuer + Rundung = Betrag des Belegs und Soll = Haben. Die Steuer wird nie neu gerechnet, sie kommt je Steuerfall und Satz vom Beleg. Gegenbelege buchen
+  dieselben Konten auf der anderen Seite mit positivem Betrag.
+- `EntryDate` ist der Tag des Belegs, `TaxDay` der Tag der Steuer (`TaxDay` aus S-01). Die Auswertung „Umsatzsteuer“ zählt nach `TaxDay` und stimmt mit der Berechnung der Voranmeldung überein.
+- Eine Buchung wird nie geändert oder gelöscht: `JournalEntry` und `JournalLine` sind `IWrittenOnce`, der DbContext lehnt jede Änderung ab. Nummern kommen lückenlos aus `INumbers` in derselben Transaktion.
+
+### „Nicht gebucht“
+
+- Wer es in den Einstellungen lösen kann, bekommt den Knopf dorthin und „Erneut versuchen“: Konto fehlt, Steuerkonto fehlt, Konto geschlossen, Kontenrahmen bei DATEV geändert, storniert.
+- Nur von Hand oder mit Begründung zu erledigen, weil MatBiz den Buchungssatz nicht sicher kennt: fremde Währung, vor der Rechnung an einen Lieferanten gezahlt, Ausbuchung mit Steuer, Differenzsteuer eines Monats
+  (§ 25a UStG), Einlagen, Entnahmen und Kassendifferenz, Gutscheine an der Kasse, Übungsschichten, Beträge, die nicht aufgehen.
+- Wird eine automatische Buchung storniert, steht ihr Beleg wieder hier; er bucht sich nicht von selbst neu.
+
+### Entscheidungen
+
+- **Monate (S-03)**: Es gibt eine Sperre für Belege (`tax`) und eine für das Journal (`accounting`), in dieser Folge. `PeriodService.CloseAsync` schließt nur, was in „Festschreibung“ schon fest ist, der Reihe nach, wenn der Monat vorbei,
+  alles nachgebucht und nichts mehr offen ist. Buchungen von Hand gehen auch in einen Monat, dessen Belege fest sind, solange das Journal offen ist: Abschlussbuchungen kommen immer danach. Zurück geht es nie.
+- **`Requires` ist `invoicing` und `tax`** (geplant: nur `invoicing`). Konten, Steuertag und Festschreibung kommen aus `tax`; ohne dieses Modul gäbe es eine zweite Kontenliste und eine zweite Sperre. `tax` lässt sich nicht
+  ausschalten, solange `accounting` an ist.
+- **Einrichten auf einer eigenen Seite** (`Setup`, Tabelle `Books`) statt in den allgemeinen Einstellungen: Kontenrahmen, erster Tag, automatisch buchen. Der Kontenrahmen steht ab dem Einrichten fest (geplant: ab der ersten Buchung),
+  denn die Konten sind dann angelegt. Führt DATEV schon einen, gibt es nur diesen oder eigene Konten. Der erste Tag lässt sich nur auf einen früheren Tag verlegen und nicht mehr, wenn ein Monat abgeschlossen ist.
+- **Firma außerhalb Deutschlands**: SKR03 und SKR04 gelten nur in Deutschland. Eine Firma in Österreich oder der Schweiz führt eigene Konten, trägt sie bei den DATEV-Konten und Steuerkonten ein und liest das auf der Seite.
+- Belege vor dem ersten Tag werden nicht gebucht; ihr offener Stand gehört in die Eröffnungsbilanz, die jemand von Hand bucht. Zahlungen darauf werden gebucht.
+- Zeilen einer Buchung von Hand haben eigene Seiten (LIST-01); bis zum Buchen ist sie ein Entwurf. Die Id des Entwurfs wird die der Buchung: Ein Doppelklick bucht einmal.
+- Alle Rechte beginnen bei der Leitung. Die Prüferrolle (S-03) bekommt `accounting.read`, sonst nichts.
+
+### Abweichungen vom Paket
+
+- DTOs heißen `LedgerAccountDto`, `LedgerAccountInput`, `LedgerAccountType` (Namen in Contracts sind eindeutig). Mehr als 18 Konten je Rahmen, weil Steuerfälle, Skonto und Bestand eigene brauchen.
+- `PostingRule` hält nur die Steuerkonten; Erlös-, Aufwands-, Geld- und Personenkonten stehen allein bei DATEV.
+- `purchasing.invoice.paid` wird nicht gebraucht (es nennt keine Buchung). Neu: `purchasing.payment.recorded` je Zahlung. Neu: `IShiftReader` für die Schichten der Kasse (E-10).
+- Zusätzliche Seiten: `Setup`, `DraftEdit`, `Draft`, `Line`, `Rule`, `UnpostedItem`, `Document` (Reiter „Buchungen“).
+
+### Grenzen
+
+- Ein Beleg eines abgeschlossenen Monats steht am ersten offenen Tag, zählt für die Umsatzsteuer aber an seinem Steuertag. Die Umsatzsteuer eines abgeschlossenen Monats kann sich so noch ändern; dann ist die Voranmeldung zu berichtigen.
+- „Festschreibung“ kennt ohne einen ausgestellten Beleg keinen ersten Monat: Eine Firma, die nie eine Rechnung schrieb, kann ihre Bücher nicht abschließen.
+- Eine Kasse ohne Signatureinrichtung läuft in Deutschland nur zur Übung (E-10). Bis es die TSE gibt (X-05), stehen ihre Schichten darum unter „Nicht gebucht“ und nicht im Journal.
+- Die Auswertung „Umsatzsteuer“ zeigt kein Netto für einen Steuersatz, wenn eine Buchung von Hand nur die Steuer nennt (etwa Miete an Vorsteuer): Worauf sie entfällt, steht dort nicht.
+- Lohn, Anlagen, Abgrenzungen und der Jahresabschluss sind Buchungen von Hand. Gewinnvortrag wird nicht gebucht; Bestandskonten laufen weiter, Erfolgskonten beginnen jedes Jahr bei null.
+- Bankumsätze bucht erst die Zuordnung (E-06) als Zahlung; ein Umsatz ohne Zuordnung kommt nicht ins Journal.
+
+### Für den Steuerberater
+
+- Alle Kontonummern aus `DatevCharts` samt den neuen Namen und Steuerkonten (`ToCheck`), vor allem § 13b, innergemeinschaftlicher Erwerb, Differenzbesteuerung, Skonto je Satz.
+- Darf ein Beleg eines abgeschlossenen Monats am ersten offenen Tag stehen, mit dem Belegtag im Text?
+- Reicht die Folge „Belege fest, dann Journal zu“ für die GoBD, und genügt das Verbot im Programm (nicht in der Datenbank)?
+- Mahngebühren ohne Umsatzsteuer auf dem Konto, das `DatevCharts` nennt.
