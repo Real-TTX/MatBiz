@@ -331,6 +331,116 @@ public sealed class AccountingApiTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_reports_open_with_the_balances_and_the_vat_tells_home_and_oss_apart()
+    {
+        var admin = await app.BooksAsync();
+        await app.SellAsync(admin, 100m);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<MatBiz.Tax.Business.TaxSettingsService>().SaveRateAsync(new Contracts.Tax.RateInput("FR", "standard", 20m, NewYear)));
+        var consumer = await app.CustomerAsync(admin, c => c with
+        {
+            Kind = Contracts.Contacts.ContactKind.Person, Name = null, FirstName = "Ada", LastName = "Muster", Country = "FR", PostalCode = "75001", City = "Paris",
+        });
+        await app.SellAsync(admin, 100m, contact: consumer, change: Case(MatBiz.Domain.Tax.TaxCaseKeys.Oss));
+        await app.DispatchAsync();
+        using var client = app.ClientAs(admin);
+        var page = await client.AssertPageAsync("/accounting/Reports");
+        Assert.Contains("data-balances", page, StringComparison.Ordinal);
+        Assert.Contains("data-report-export", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("field is required", page, StringComparison.Ordinal);
+        Assert.Contains("data-balances", await client.AssertPageAsync("/accounting/Reports?report=nonsense"), StringComparison.Ordinal);
+
+        page = await client.AssertPageAsync("/accounting/Reports?report=vat");
+        Assert.Contains("data-payable=\"19", page, StringComparison.Ordinal);
+        Assert.Contains("data-vat-sum=\"oss\"", page, StringComparison.Ordinal);
+        var tile = await app.AsAsync(admin, async sp => await new MatBiz.Accounting.Business.ResultTile(sp.GetRequiredService<MatBiz.Accounting.Business.AccountingScope>(), sp.GetRequiredService<MatBiz.Accounting.Business.LedgerReportService>())
+            .LoadAsync(new TileContext(default, Today, Today, Today), CancellationToken.None));
+        Assert.Contains("19,00", tile!.Kpi!.Note, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_day_somebody_emptied_is_asked_for_and_never_guessed()
+    {
+        var admin = await app.SwitchedOnAsync();
+        using var client = app.ClientAs(admin);
+        using (var none = await client.PostFormAsync("/accounting/Setup", new Dictionary<string, string> { ["Chart"] = "Skr03", ["BookFrom"] = "", ["AutoPost"] = "true" }))
+        {
+            Assert.Contains("W\u00e4hle einen Tag.", WebUtility.HtmlDecode(await none.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
+        Assert.False((await app.BooksOfAsync(admin)).IsSetUp);
+        await app.SetUpAsync(admin);
+        using var draft = await client.PostFormAsync("/accounting/DraftEdit", new Dictionary<string, string> { ["Key"] = Guid.CreateVersion7().ToString("D"), ["EntryDate"] = "", ["Text"] = "Miete" });
+        Assert.Contains("W\u00e4hle einen Tag.", WebUtility.HtmlDecode(await draft.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        Assert.Empty(await app.JournalAsync(admin, j => j.DraftsAsync()));
+    }
+
+    [DatabaseFact]
+    public async Task Nobody_is_led_to_a_page_of_the_taxes_that_refuses_them()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        using var all = app.ClientAs(admin);
+        using var books = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, AccountingRightsAll()));
+        foreach (var page in new[] { "/accounting/Periods?year=2026", "/accounting/Rules", "/accounting/Setup" })
+        {
+            Assert.Contains("href=\"/tax/", await all.AssertPageAsync(page), StringComparison.Ordinal);
+            Assert.DoesNotContain("href=\"/tax/", await books.AssertPageAsync(page), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("data-period-ask", await books.AssertPageAsync("/accounting/Periods?year=2026"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Once_everything_is_booked_the_list_says_so_and_a_stale_tab_says_why_it_did_nothing()
+    {
+        var admin = await app.BooksAsync();
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", null);
+        await app.SellAsync(admin, 100m);
+        await app.DispatchAsync();
+        var item = Assert.Single(await app.OpenAsync(admin));
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", "8400");
+        await app.UnpostedAsync(admin, u => u.RetryAllAsync());
+        using var client = app.ClientAs(admin);
+        Assert.Contains("Alles gebucht", await client.AssertPageAsync("/accounting/Unposted"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Alles gebucht", await client.AssertPageAsync("/accounting/Unposted?q=nichts"), StringComparison.Ordinal);
+
+        // the form of a tab in which it was still open
+        var address = "/accounting/UnpostedItem?id=" + item.Id;
+        using var late = await client.PostFormAsync("/accounting/DraftEdit", new Dictionary<string, string> { ["Id"] = item.Id.ToString("D"), ["Note"] = "Alt", ["Revision"] = "1" }, address);
+        Assert.Equal((HttpStatusCode.Redirect, address), (late.StatusCode, late.Headers.Location?.ToString()));
+        Assert.True(late.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(c => c.Contains("TempData", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [DatabaseFact]
+    public async Task A_form_that_comes_back_changed_says_that_its_line_is_there_and_a_used_account_keeps_its_rate()
+    {
+        var admin = await app.BooksAsync();
+        using var client = app.ClientAs(admin);
+        var draft = (await app.JournalAsync(admin, j => j.SaveDraftAsync(new EntryDraftInput { EntryDate = Today, Text = "Miete" }))).Id;
+        var line = "/accounting/Line?id=" + draft;
+        var key = Guid.CreateVersion7().ToString("D");
+        foreach (var (amount, to) in new[] { ("10,00", "/accounting/Draft?id=" + draft), ("10,00", "/accounting/Draft?id=" + draft), ("12,00", line + "&line=" + key) })
+        {
+            using var sent = await client.PostFormAsync(line, new Dictionary<string, string> { ["Id"] = draft.ToString("D"), ["Key"] = key, ["Account"] = "4210", ["Debit"] = amount });
+            Assert.Equal((amount, to), (amount, sent.Headers.Location?.ToString()));
+        }
+
+        Assert.Equal(10m, Assert.Single((await app.JournalAsync(admin, j => j.DraftAsync(draft)))!.Lines).Debit);
+
+        // the page of an account somebody booked on meanwhile
+        await app.SellAsync(admin, 100m);
+        await app.DispatchAsync();
+        var sales = (await app.AccountsAsync(admin, a => a.ByNumberAsync("8400")))!;
+        using var refused = await client.PostFormAsync("/accounting/Accounts/Edit?id=" + sales.Id, new Dictionary<string, string>
+        {
+            ["Id"] = sales.Id.ToString("D"), ["Number"] = "8400", ["Type"] = "Revenue", ["Name"] = "Erl\u00f6se", ["TaxRole"] = "SaleBase", ["TaxCase"] = "taxable", ["TaxPercent"] = "7", ["IsActive"] = "true",
+            ["Revision"] = sales.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        Assert.Matches("name=\"TaxPercent\" value=\"19\"", await refused.Content.ReadAsStringAsync());
+    }
+
+    [DatabaseFact]
     public async Task The_tab_of_a_document_shows_its_entries_for_both_sides()
     {
         var admin = await app.BooksAsync();

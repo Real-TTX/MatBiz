@@ -56,6 +56,6 @@ else
     </form>
     @if (books.IsSetUp && books.HasCharts)
     {
-        <p class="mat-muted">@L["accounting.Setup.ToCheck"] <a href="@AccountingView.DatevAccountsPage">@L["accounting.Setup.DatevAccounts"]</a></p>
+        <p class="mat-muted">@L["accounting.Setup.ToCheck"]@if (Model.Has(AccountingView.ReadTaxes)) { <text> </text><a href="@AccountingView.DatevAccountsPage">@L["accounting.Setup.DatevAccounts"]</a> }</p>
     }
 }

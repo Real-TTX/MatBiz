@@ -53,6 +53,7 @@ public sealed class SetupModel(BooksService books, IBizHost host) : AccountingPa
                 return Show();
             }
 
+            NeedDay(BookFrom, nameof(BookFrom));
             if (!ModelState.IsValid)
             {
                 return Show();

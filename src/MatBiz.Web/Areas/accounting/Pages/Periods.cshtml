@@ -55,6 +55,10 @@
                                 <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-period-close data-confirm="@L["accounting.Period.Close.Confirm", AccountingView.Month(p.Year, p.Month)]" data-confirm-ok="@L["accounting.Period.Close"]">@L["accounting.Period.Close"]</button>
                             </form>
                         }
+                        else if (p.State == BooksPeriodState.NotLocked && !Model.Has(AccountingView.ReadTaxes))
+                        {
+                            <span class="mat-small mat-text-muted" data-period-ask>@L["accounting.Period.AskLock"]</span>
+                        }
                         else if (p.State == BooksPeriodState.NotLocked)
                         {
                             <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@AccountingView.LocksPage" data-period-lock>@L["accounting.Period.Lock"]</a>

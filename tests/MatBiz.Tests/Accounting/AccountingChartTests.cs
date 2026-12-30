@@ -55,6 +55,21 @@ public sealed class AccountingChartTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task No_account_is_made_before_the_books_are_set_up_and_a_first_day_out_of_range_names_the_range()
+    {
+        var admin = await app.SwitchedOnAsync();
+        Assert.Equal("not_set_up", await CodeAsync(() => app.AccountsAsync(admin, a => a.SaveAsync(new LedgerAccountInput { Number = "8400", Name = "Erl\u00f6se", Type = LedgerAccountType.Revenue }))));
+        foreach (var day in new[] { new DateOnly(2010, 1, 1), new DateOnly(2028, 1, 1) })
+        {
+            var refused = await Assert.ThrowsAsync<Contracts.BizException>(() => app.SetUpAsync(admin, from: day));
+            Assert.Equal(("book_from", "W\u00e4hle einen Tag zwischen 15.06.2016 und 15.06.2027."), (refused.Code, Kernel.Texts.Text.In("de", refused.TextKey, [.. refused.Args])));
+        }
+
+        await app.SetUpAsync(admin);
+        Assert.Contains(await AccountsAsync(admin), a => a.Number == "8400");
+    }
+
+    [DatabaseFact]
     public async Task Two_people_who_set_up_at_once_make_one_chart()
     {
         var admin = await app.SwitchedOnAsync();

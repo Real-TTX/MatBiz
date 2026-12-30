@@ -7,7 +7,9 @@ public sealed class NullShiftReader : IShiftReader
 {
     public bool Available => false;
 
-    public Task<IReadOnlyList<PosShiftReportDto>> ClosedAsync(DateTime fromUtc, DateTime beforeUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<PosShiftReportDto>>([]);
+    public Task<IReadOnlyList<PosClosedShiftDto>> ClosedAsync(DateTime fromUtc, DateTime beforeUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<PosClosedShiftDto>>([]);
 
-    public Task<PosShiftReportDto?> FindClosedAsync(Guid id, CancellationToken ct = default) => Task.FromResult<PosShiftReportDto?>(null);
+    public Task<PosClosedShiftDto?> FindClosedAsync(Guid id, CancellationToken ct = default) => Task.FromResult<PosClosedShiftDto?>(null);
+
+    public Task<bool> OpenSoldAsync(DateTime fromUtc, DateTime beforeUtc, CancellationToken ct = default) => Task.FromResult(false);
 }

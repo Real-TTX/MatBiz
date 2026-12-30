@@ -40,6 +40,10 @@ public sealed class AccountingVatTests(AccountingFactory app)
             var due = await app.AsAsync(admin, sp => sp.GetRequiredService<VatReturnService>().ComputeAsync(new TaxPeriod(2026, TaxPeriodKind.Month, month)));
             Assert.Equal((due.OutputTax, due.InputTax), (vat.SaleTax, vat.InputTax));
             Assert.Equal(vat.SaleTax - vat.InputTax, vat.Payable);
+
+            // what a consumer in France pays goes to France, through a return of its own
+            Assert.Equal(month == 5 ? 20m : 0m, vat.OssTax);
+            Assert.Equal(vat.OssTax, vat.Lines.Where(l => l.IsOss).Sum(l => l.Tax));
             Assert.Equal(0, vat.Unposted);
         }
 
@@ -63,7 +67,7 @@ public sealed class AccountingVatTests(AccountingFactory app)
         Assert.Equal(0m, balances.Accounts.Sum(a => a.Closing));
         var year = await app.ReportsAsync(admin, r => r.VatAsync(NewYear, new DateOnly(2026, 12, 31)));
         var rules = (await app.RulesAsync(admin, r => r.ListAsync())).Where(r => r.Account is not null).Select(r => r.Account!).ToHashSet(StringComparer.Ordinal);
-        Assert.Equal(year.Payable, -balances.Accounts.Where(a => rules.Contains(a.Number)).Sum(a => a.Closing));
+        Assert.Equal(year.Payable + year.OssTax, -balances.Accounts.Where(a => rules.Contains(a.Number)).Sum(a => a.Closing));
     }
 
     [DatabaseFact]
@@ -140,6 +144,133 @@ public sealed class AccountingVatTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task Cash_discount_on_a_sale_under_the_margin_scheme_names_the_month_of_the_payment()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync(requireVoucher: false));
+        await app.SwitchAsync(admin, ModuleIds.Accounting, true);
+        await app.SetUpAsync(admin);
+        var piece = await app.SinglePieceAsync(admin, "Thorens TD 160", 500m, i => i with { IsUnique = true, PurchasePrice = 249m });
+        var invoice = await app.IssueAsync(admin, await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [piece], d => d with
+        {
+            DocumentDate = InMay(28), SupplyDate = InMay(28), SupplyDateTo = null, CashDiscountPercent = 2m, CashDiscountDays = 30,
+        }));
+        await app.DispatchAsync();
+        Assert.Equal([InMay(31)], (await app.OpenAsync(admin)).Select(o => o.Date));
+        await app.PayAsync(admin, invoice.Id, 490m, 10m);
+        await app.DispatchAsync();
+        Assert.Equal([(LedgerGapCode.MarginTax, InMay(31)), (LedgerGapCode.MarginTax, new DateOnly(2026, 6, 30))], (await app.OpenAsync(admin)).Select(o => (o.Code, o.Date)));
+    }
+
+    [DatabaseFact]
+    public async Task What_is_not_booked_is_named_in_the_month_whose_tax_it_misses()
+    {
+        var admin = await app.BooksAsync();
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", null);
+        await app.SellAsync(admin, 100m, change: d => d with { SupplyDate = InMay(29) });
+        await app.DispatchAsync();
+        Assert.Equal(Today, Assert.Single(await app.OpenAsync(admin)).Date);
+        Assert.Equal((1, 0), (await OpenInAsync(InMay(1), InMay(31)), await OpenInAsync(June, new DateOnly(2026, 6, 30))));
+
+        // the same once an entry was undone
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", "8400");
+        await app.UnpostedAsync(admin, u => u.RetryAllAsync());
+        await app.JournalAsync(admin, async j => await j.ReverseAsync(Assert.Single(await app.EntriesAsync(admin)).Id));
+        Assert.Equal((1, 0), (await OpenInAsync(InMay(1), InMay(31)), await OpenInAsync(June, new DateOnly(2026, 6, 30))));
+
+        async Task<int> OpenInAsync(DateOnly from, DateOnly to) => (await app.ReportsAsync(admin, r => r.VatAsync(from, to))).Unposted;
+    }
+
+    [DatabaseFact]
+    public async Task An_account_every_rate_goes_to_says_nothing_about_the_tax_of_an_entry_by_hand()
+    {
+        var admin = await app.BooksAsync();
+        await app.VendorsAsync(admin);
+        await app.DatevAsync(admin, OtherCosts, "4670");
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", "8410");
+        await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5), Lines = [new PaperLine("Kabel", 1m, 100m)] });
+        await app.SellAsync(admin, 10m, InMay(6));
+        await app.DispatchAsync();
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(28m, InMay(20), "Verpflegung", debit: "4670")));
+        var vat = await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), InMay(31)));
+        Assert.Equal([(10m, 1.90m), (100m, 19m)], vat.Lines.Select(l => (l.Base, l.Tax)));
+        Assert.Null((await app.AccountsAsync(admin, a => a.ByNumberAsync("4670")))!.TaxRole);
+
+        // an account of one place alone still says what it is
+        var sales = (await app.AccountsAsync(admin, a => a.ByNumberAsync("8410")))!;
+        Assert.Equal((LedgerTaxRole.SaleBase, TaxCaseKeys.Taxable, 19m), (sales.TaxRole, sales.TaxCase, sales.TaxPercent));
+    }
+
+    [DatabaseTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_supplier_payment_is_taken_back_where_it_stands(bool invoiceComesBetween)
+    {
+        var admin = await app.BooksAsync(from: invoiceComesBetween ? NewYear : InMay(1));
+        await app.VendorsAsync(admin);
+        if (invoiceComesBetween)
+        {
+            await app.DatevAsync(admin, OtherCosts, null);
+        }
+
+        await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1, PartyMode = DatevPartyMode.Collective }));
+        var invoice = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = new DateOnly(2026, 4, 20), Supply = new DateOnly(2026, 4, 20) });
+        var payment = await app.PayablesAsync(admin, p => p.PayAsync(invoice.Id, new SupplierPaymentInput { Amount = 100m, Method = "transfer", Date = InMay(20) }));
+        await app.DispatchAsync();
+        Assert.Equal(100m, await app.BalanceOfAsync(admin, "70000"));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<DatevSettingsService>().SaveAsync(new DatevSettingsInput { Consultant = 1001, Client = 1, PartyMode = DatevPartyMode.Individual }));
+        if (invoiceComesBetween)
+        {
+            await app.DatevAsync(admin, OtherCosts, "4900");
+            await app.SweepAsync(admin);
+            Assert.Equal(2, (await app.EntriesAsync(admin)).Count);
+        }
+
+        await app.PayablesAsync(admin, p => p.ReverseAsync(payment.Id, new ReverseInput("Falsches Konto")));
+        await app.DispatchAsync();
+        Assert.Equal((0m, 0m), (await app.BalanceOfAsync(admin, "70000"), await app.BalanceOfAsync(admin, "1200")));
+    }
+
+    [DatabaseFact]
+    public async Task Cents_that_rounded_credit_notes_leave_in_switzerland_do_not_stay_with_the_customer()
+    {
+        var admin = await app.SwitchedOnAsync("CH");
+        await app.SetUpAsync(admin, DatevChart.None);
+        foreach (var (place, account) in new[] { ("DebtorCollective~~~~", "11000"), ("Revenue~taxable~~~", "3000"), ("Rounding~~~~", "6900") })
+        {
+            await app.DatevAsync(admin, place, account);
+        }
+
+        await app.AccountsAsync(admin, a => a.SaveAsync(new LedgerAccountInput { Number = "2200", Name = "MWST", Type = LedgerAccountType.Liability }));
+        var rule = (await app.RulesAsync(admin, r => r.ListAsync())).First(r => r.Role == LedgerTaxRole.SaleTax && r.TaxCase == TaxCaseKeys.Taxable && r.Percent == 8.1m);
+        await app.RulesAsync(admin, r => r.SaveAsync(rule.Key, new PostingRuleInput("2200", rule.Revision)));
+        var invoice = await app.SellAsync(admin, InMay(28), null, d => d with { PriceMode = PriceMode.Gross, EInvoiceFormat = Contracts.Documents.EInvoiceFormat.None }, Line("Beratung", 3m, 33.34m));
+        Assert.Equal(100m, invoice.Totals.Payable);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+        await app.DispatchAsync();
+        Assert.Equal(66.65m, await app.BalanceOfAsync(admin, "11000"));
+
+        // the second one takes back the rest, and its event is lost
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 2m));
+        await Task.WhenAll(app.SweepAsync(admin), app.SweepAsync(admin));
+        await app.DispatchAsync();
+        await app.SweepAsync(admin);
+        Assert.Empty(await app.OpenAsync(admin));
+        Assert.Equal((0m, 0m, 0m), (await app.BalanceOfAsync(admin, "11000"), await app.BalanceOfAsync(admin, "3000"), await app.BalanceOfAsync(admin, "2200")));
+        var entries = await app.EntriesAsync(admin);
+        Assert.Equal(4, entries.Count);
+        var rest = entries.Single(e => e.Total == 0.05m);
+        Assert.Equal((invoice.Id, Today), (rest.ReferenceId, rest.EntryDate));
+        Assert.Equal([("11000", 0.05m), ("6900", -0.05m)], Lines(rest));
+
+        // an invoice taken back at once leaves nothing
+        var other = await app.SellAsync(admin, InMay(28), null, d => d with { PriceMode = PriceMode.Gross, EInvoiceFormat = Contracts.Documents.EInvoiceFormat.None }, Line("Beratung", 3m, 33.34m));
+        await app.CancelAsync(admin, other.Id);
+        await app.DispatchAsync();
+        await app.SweepAsync(admin);
+        Assert.Equal(6, (await app.EntriesAsync(admin)).Count);
+    }
+
+    [DatabaseFact]
     public async Task The_sheet_of_an_account_runs_on_from_what_was_there_before()
     {
         var admin = await app.BooksAsync();
@@ -171,6 +302,12 @@ public sealed class AccountingVatTests(AccountingFactory app)
         var wrong = await app.SellAsync(admin, 77.77m, InMay(6), contact);
         await app.CancelAsync(admin, wrong.Id);
         await app.SellAsync(admin, 100m, Today, contact, d => d with { SupplyDate = InMay(29) });
+        await app.AsAsync(admin, sp => sp.GetRequiredService<TaxSettingsService>().SaveRateAsync(new RateInput("FR", "standard", 20m, new DateOnly(2026, 1, 1))));
+        var consumer = await app.CustomerAsync(admin, c => c with
+        {
+            Kind = ContactKind.Person, Name = null, FirstName = "Ada", LastName = "Muster", Country = "FR", PostalCode = "75001", City = "Paris",
+        });
+        await app.SellAsync(admin, 100m, InMay(7), consumer, Case(TaxCaseKeys.Oss));
         await app.SellAsync(admin, 400m, InMay(8), await app.FrenchAsync(admin), Case(TaxCaseKeys.IntraEuSupply));
         var bought = await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5), Lines = [new PaperLine("Kabel", 7m, 3.33m), new PaperLine("Buch", 1m, 9.99m, Percent: 7m)] });
         await app.PayablesAsync(admin, p => p.PayAsync(bought.Id, new SupplierPaymentInput { Amount = 20m, Method = "transfer", Date = InMay(20) }));

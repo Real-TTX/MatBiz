@@ -72,13 +72,16 @@ public sealed class AccountService
 
     /// <summary>Makes an account, or changes the one with <paramref name="id"/>.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>, <c>id_taken</c>, <c>account_used</c>, at their fields <c>required</c>, <c>too_long</c>, <c>number_invalid</c>, <c>number_taken</c>,
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_set_up</c>, <c>not_found</c>, <c>conflict</c>, <c>id_taken</c>, <c>account_used</c>, at their fields <c>required</c>, <c>too_long</c>, <c>number_invalid</c>, <c>number_taken</c>,
     /// <c>tax_case</c>, <c>percent</c>.
     /// </exception>
     public async Task<LedgerAccountDto> SaveAsync(LedgerAccountInput input, Guid? id = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.Demand(AccountingRights.Read, AccountingRights.Manage);
+
+        // the chart brings its accounts when the books are set up: one that is there before would be in its way
+        await _scope.RequireBooksAsync(ct);
         var number = input.Number?.Trim() ?? string.Empty;
         if (number.Length is 0 or > Account.NumberLength || !number.All(char.IsAsciiDigit))
         {

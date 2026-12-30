@@ -76,7 +76,7 @@ public sealed class BooksService
         var today = await _scope.TodayAsync(ct);
         if (input.BookFrom is { } day && (day < today.AddYears(-YearsBack) || day > today.AddYears(1)))
         {
-            throw AccountingScope.At(nameof(input.BookFrom), "book_from", "accounting.Error.BookFrom", YearsBack);
+            throw AccountingScope.At(nameof(input.BookFrom), "book_from", "accounting.Error.BookFrom", today.AddYears(-YearsBack), today.AddYears(1));
         }
 
         var books = await _scope.BooksAsync(ct);
@@ -200,7 +200,7 @@ public sealed class BooksService
     }
 
     /// <summary>What an account means for the VAT when all its places agree; an amount somebody books on it by hand counts there.</summary>
-    private static LedgerTax? TaxOf(IReadOnlyList<DatevSlot> slots, TaxProfile profile)
+    internal static LedgerTax? TaxOf(IReadOnlyList<DatevSlot> slots, TaxProfile profile)
     {
         var first = slots[0];
         if (first.CaseKey is not { } taxCase || slots.Any(s => s.CaseKey != taxCase))

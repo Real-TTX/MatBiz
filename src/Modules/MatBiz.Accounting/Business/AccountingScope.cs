@@ -2,6 +2,7 @@ using MatBiz.Accounting.Data;
 using MatBiz.Accounting.Models;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
@@ -94,6 +95,10 @@ internal sealed class AccountingScope(IServiceProvider services, AccountingDbCon
         var wanted = ids.OfType<long>().Distinct().ToList();
         return wanted.Count == 0 ? new Dictionary<long, string>() : (await Service<IPeopleReader>().FindAsync(wanted, ct)).ToDictionary(p => p.PersonId, p => p.Name);
     }
+
+    /// <summary>The keys of the payments that name a document: one over several stands at the first of them only.</summary>
+    public async Task<IReadOnlyList<string>> PaymentKeysAsync(Guid document, CancellationToken ct) =>
+        [.. (await Service<IReceivablesReader>().PaymentsOfAsync([document], ct)).SelectMany(p => new[] { LedgerSources.PaymentKey(p.Id), LedgerSources.WriteOffKey(p.Id), LedgerSources.FeeKey(p.Id) })];
 
     public static DateOnly LastDay(int year, int month) => new DateOnly(year, month, 1).AddMonths(1).AddDays(-1);
 

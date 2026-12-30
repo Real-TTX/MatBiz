@@ -32,7 +32,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@list.Empty("check", L["accounting.Empty.Unposted.Title"].Value, L["accounting.Empty.Unposted.Text"].Value, null, null)" />
+        <partial name="_MatEmpty" model="@(Model.AllBooked ? new EmptyStateModel("check", L["accounting.Empty.Unposted.Title"].Value, L["accounting.Empty.Unposted.Text"].Value, true) : list.Empty("check", L["accounting.Empty.Unposted.Title"].Value, L["accounting.Empty.Unposted.Text"].Value))" />
     }
     else
     {

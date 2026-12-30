@@ -51,6 +51,12 @@ public sealed class DatevAccountPlan
     public string? Plain(DatevPurpose purpose, string? method = null) =>
         _rows.GetValueOrDefault(new DatevSlot(purpose, PaymentMethod: purpose == DatevPurpose.Money ? method ?? string.Empty : null))?.Account;
 
+    /// <summary>The places whose amounts all go to one account.</summary>
+    /// <param name="number">The number of the account.</param>
+    /// <param name="length">How many digits the accounts of the books have; those of customers and suppliers have one more.</param>
+    public IReadOnlyList<DatevSlot> PlacesOf(string number, int length) =>
+        [.. _rows.Values.Where(r => Fit(r.Account, length + (IsPersonal(r.Slot.Purpose) ? 1 : 0)) == number).Select(r => r.Slot)];
+
     /// <summary>Where an amount of a tax case and rate goes.</summary>
     /// <param name="purpose">Sales, purchases, cash discount or write-offs.</param>
     /// <param name="caseKey">The tax case.</param>

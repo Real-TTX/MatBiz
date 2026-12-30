@@ -72,10 +72,14 @@ public sealed class JournalService
     public async Task<IReadOnlyList<JournalEntryDto>> OfRecordAsync(Guid record, CancellationToken ct = default)
     {
         _scope.Demand(AccountingRights.Read);
-        return await ToDtosAsync(await WithLines().Where(e => e.ReferenceId == record).OrderBy(e => e.Id).ToListAsync(ct), full: true, ct);
+        return await ToDtosAsync(await Of(WithLines(), record, await _scope.PaymentKeysAsync(record, ct)).OrderBy(e => e.Id).ToListAsync(ct), full: true, ct);
     }
 
-    internal Task<int> CountOfRecordAsync(Guid record, CancellationToken ct) => Db.JournalEntry.CountAsync(e => e.ReferenceId == record, ct);
+    internal async Task<int> CountOfRecordAsync(Guid record, CancellationToken ct) => await Of(Db.JournalEntry, record, await _scope.PaymentKeysAsync(record, ct)).CountAsync(ct);
+
+    /// <summary>The entries of a record: its own, those of a payment that also stands at another document, what a person booked for such a payment, and what undid one of them.</summary>
+    private IQueryable<JournalEntry> Of(IQueryable<JournalEntry> entries, Guid record, IReadOnlyList<string> payments) => entries.Where(e =>
+        e.ReferenceId == record || payments.Contains(e.SourceKey!) || payments.Contains(e.Reverses!.SourceKey!) || Db.Unposted.Any(u => u.EntryId == e.Id && payments.Contains(u.SourceKey)));
 
     internal async Task<IReadOnlyList<JournalEntryDto>> SearchAsync(string text, int max, CancellationToken ct) =>
         await ToDtosAsync(await (await SpecAsync(ct)).Search!(Db.JournalEntry.AsNoTracking().Include(e => e.Reverses), text.Trim()).OrderByDescending(e => e.Id).Take(max).ToListAsync(ct), full: false, ct);
@@ -287,7 +291,7 @@ public sealed class JournalService
             Db.Add(row);
         }
 
-        (row.Date, row.ReferenceType, row.ReferenceId, row.ReferenceLabel, row.Text) = (entry.SourceDate ?? entry.EntryDate, entry.ReferenceType, entry.ReferenceId, entry.ReferenceLabel, entry.Text);
+        (row.Date, row.TaxDay, row.ReferenceType, row.ReferenceId, row.ReferenceLabel, row.Text) = (entry.SourceDate ?? entry.EntryDate, entry.TaxDay, entry.ReferenceType, entry.ReferenceId, entry.ReferenceLabel, entry.Text);
         (row.Amount, row.Currency, row.Reason, row.Place) = (entry.Total, currency, LedgerGapCode.Reversed, entry.Number);
         Booker.Open(row);
     }

@@ -53,6 +53,9 @@ public enum LedgerGapCode
 
     /// <summary>A person undid the entry.</summary>
     Reversed,
+
+    /// <summary>The company books by hand, and its month was to be closed.</summary>
+    AutoPostOff,
 }
 
 /// <summary>What keeps a part of a record out of the journal.</summary>
@@ -225,14 +228,15 @@ public sealed class LedgerRules(DatevAccountPlan accounts, TaxProfile profile, F
     }
 
     /// <summary>
-    /// The lines of a rest that was written off. One with tax in it is not booked: whether and when the tax falls is decided by a person, as in the VAT return (S-01).
+    /// The lines of a rest that was written off. One with tax in it is not booked: whether and when the tax falls is decided by a person, as in the VAT return (S-01). Under the margin scheme the tax is
+    /// in the margin, and no document states it.
     /// </summary>
     /// <param name="party">The account of the customer.</param>
     /// <param name="parts">The rest per tax case and rate, with its sign.</param>
     public LedgerOutcome WriteOff(string party, IReadOnlyList<TaxPart> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        if (parts.Any(p => p.Tax != 0m))
+        if (parts.Any(p => p.Tax != 0m || (p.TaxCase == TaxCaseKeys.Margin && p.Gross != 0m)))
         {
             return LedgerOutcome.Of(LedgerGapCode.WriteOffTax);
         }
@@ -244,6 +248,17 @@ public sealed class LedgerRules(DatevAccountPlan accounts, TaxProfile profile, F
             Find(lines, DatevPurpose.WriteOff, part.TaxCase, part.Percent, null, DatevInputTax.Deducted, LedgerAccountType.Expense, part.Gross, null);
         }
 
+        return lines.Outcome();
+    }
+
+    /// <summary>The lines of the cents that are left when several credit notes, each of them rounded for itself, took an invoice back: nobody owes them.</summary>
+    /// <param name="party">The account of the customer.</param>
+    /// <param name="rest">What the invoice and its credit notes come to together.</param>
+    public LedgerOutcome Rest(string party, decimal rest)
+    {
+        var lines = new Lines();
+        lines.Party(party, false, -rest);
+        Round(lines, rest);
         return lines.Outcome();
     }
 

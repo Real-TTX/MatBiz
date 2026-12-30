@@ -152,8 +152,11 @@ internal sealed class Unposted : CompanyEntity, INotInChangeLog, INotAudited
 
     public string? EventType { get; set; }
 
-    /// <summary>The day of the record.</summary>
+    /// <summary>The day of the record: that is where it would be booked.</summary>
     public DateOnly Date { get; set; }
+
+    /// <summary>The day its tax counts, as <see cref="JournalEntry.TaxDay"/>.</summary>
+    public DateOnly TaxDay { get; set; }
 
     public string? ReferenceType { get; set; }
 

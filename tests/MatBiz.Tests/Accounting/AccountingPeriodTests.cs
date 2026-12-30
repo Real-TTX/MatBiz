@@ -1,8 +1,12 @@
+using MatBiz.Accounting.Data;
+using MatBiz.Accounting.Models;
 using MatBiz.Contracts.Accounting;
 using MatBiz.Domain.Accounting;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Accounting.AccountingFactory;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
@@ -111,6 +115,63 @@ public sealed class AccountingPeriodTests(AccountingFactory app)
 
         // nor does the start of the books move before a closed month
         Assert.Equal("books_closed", await CodeAsync(() => app.SetUpAsync(admin, from: NewYear)));
+    }
+
+    [DatabaseFact]
+    public async Task Books_kept_by_hand_close_no_month_before_somebody_looked_at_its_records()
+    {
+        var admin = await app.BooksAsync(from: InMay(1), auto: false);
+        var first = await app.SellAsync(admin, 100m, InMay(10));
+        var second = await app.SellAsync(admin, 200m, InMay(11));
+        var third = await app.SellAsync(admin, 300m, InMay(12));
+        await app.SellAsync(admin, 400m);
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal("unposted_open", await CodeAsync(() => CloseAsync(admin, 5)));
+        }
+
+        // the three of May, June goes on
+        var open = (await app.OpenAsync(admin)).ToDictionary(o => o.ReferenceId!.Value);
+        Assert.Equal(new[] { first.Id, second.Id, third.Id }.Order(), open.Keys.Order());
+        Assert.All(open.Values, o => Assert.Equal((LedgerGapCode.AutoPostOff, true), (o.Code, o.CanRetry)));
+        Assert.Equal(BooksPeriodState.Unposted, (await app.PeriodsAsync(admin, p => p.ListAsync(2026))).Single(p => p.Month == 5).State);
+
+        // the three ways out: by MatBiz, by hand, with a word
+        Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAsync(open[first.Id].Id)));
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(238m, InMay(11), debit: "10000", credit: "8400") with { UnpostedId = open[second.Id].Id }));
+        await app.UnpostedAsync(admin, u => u.DismissAsync(open[third.Id].Id, new DismissInput("Schon von Hand gebucht", open[third.Id].Revision)));
+        Assert.Equal(BooksPeriodState.Closed, (await CloseAsync(admin, 5)).State);
+
+        // switched on later, only what is new is booked
+        await app.SetUpAsync(admin, from: InMay(1));
+        Assert.Equal([119m, 238m, 476m], (await app.EntriesAsync(admin)).Select(e => e.Total));
+        Assert.Empty(await app.OpenAsync(admin));
+    }
+
+    [DatabaseFact]
+    public async Task The_first_day_of_the_books_moved_while_a_month_is_closing_counts()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        var code = await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<AccountingDbContext>();
+            await using var held = await db.Database.BeginTransactionAsync();
+            await db.LockAllAsync<JournalEntry>();
+
+            // it has read the first day and waits for the journal
+            var closing = CodeAsync(() => CloseAsync(admin, 5));
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            await db.Books.ExecuteUpdateAsync(b => b.SetProperty(x => x.BookFrom, NewYear));
+            await held.CommitAsync();
+            return await closing;
+        });
+        Assert.Equal("period_order", code);
+        Assert.Equal(0, await app.CountAsync(admin, "accounting.\"Period\""));
     }
 
     private Task<PeriodDto> CloseAsync(BizActor actor, int month) => app.PeriodsAsync(actor, p => p.CloseAsync(2026, month));

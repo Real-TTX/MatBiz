@@ -22,9 +22,12 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
     /// <summary>The reports in the order of the page.</summary>
     public static readonly IReadOnlyList<string> Names = ["Balances", "Ledger", "Vat", "Result"];
 
-    /// <summary>Which one.</summary>
+    /// <summary>Which one the address asks for; none is the first one.</summary>
     [BindProperty(SupportsGet = true)]
-    public string Report { get; set; } = string.Empty;
+    public string? Report { get; set; }
+
+    /// <summary>The one that is shown, one of <see cref="Names"/>.</summary>
+    public string Name { get; private set; } = Names[0];
 
     [BindProperty(SupportsGet = true)]
     public DateOnly? From { get; set; }
@@ -61,7 +64,7 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
                 return ToSetup();
             }
 
-            Report = Names.FirstOrDefault(n => string.Equals(n, Report, StringComparison.OrdinalIgnoreCase)) ?? Names[0];
+            Name = Names.FirstOrDefault(n => string.Equals(n, Report, StringComparison.OrdinalIgnoreCase)) ?? Names[0];
             var today = await clock.TodayAsync(ct);
             var month = new DateOnly(today.Year, today.Month, 1);
             var year = Books.FiscalYearStart;
@@ -71,7 +74,7 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
             ];
 
             // the VAT is about a month, the rest about the year
-            var usual = Spans[Report == "Vat" ? 0 : 2];
+            var usual = Spans[Name == "Vat" ? 0 : 2];
             var from = From ?? usual.From;
             var to = To ?? (From is null ? usual.To : from.AddMonths(1).AddDays(-1));
             (From, To) = (from, to);
@@ -80,7 +83,7 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
                 return Page();
             }
 
-            switch (Report)
+            switch (Name)
             {
                 case "Ledger" when await accounts.ByNumberAsync(Account, ct) is { } account:
                     Accounts = [new Choice(account.Number, account.Number + " " + account.Name)];
@@ -97,9 +100,9 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
                     break;
             }
 
-            if (Report != "Ledger" || Ledger is not null)
+            if (Name != "Ledger" || Ledger is not null)
             {
-                ExportHref = await ListExport.HrefAsync(transfers, AccountingView.Source(Report.ToLowerInvariant()), ReportLists.Request(from, to, Ledger?.Account.Number), ct);
+                ExportHref = await ListExport.HrefAsync(transfers, AccountingView.Source(Name.ToLowerInvariant()), ReportLists.Request(from, to, Ledger?.Account.Number), ct);
             }
 
             return Page();

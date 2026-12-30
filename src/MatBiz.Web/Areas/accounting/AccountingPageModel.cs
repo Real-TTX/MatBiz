@@ -112,6 +112,15 @@ public abstract class AccountingPageModel(IBizHost host, BooksService books) : U
         return ex is BizConflictException ? Text.T("accounting.Error.Conflict") : Text.T(ex.TextKey, [.. ex.Args]);
     }
 
+    /// <summary>Says at the field <paramref name="name"/> that a day is missing: the services take a day of their own for none, and nobody would see it.</summary>
+    protected void NeedDay(DateOnly? day, string name)
+    {
+        if (day is null && ModelState.GetValueOrDefault(name) is not { Errors.Count: > 0 })
+        {
+            AddError(name, Text.T("accounting.Error.DateRequired"));
+        }
+    }
+
     /// <summary>An amount typed into the field <paramref name="name"/>; null for an empty one, and with an error at the field for text that is no number.</summary>
     protected decimal? AmountOf(string? text, string name)
     {

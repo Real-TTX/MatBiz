@@ -314,6 +314,17 @@ public sealed class ShiftService
         Payments = [.. report.Payments.Select(p => p with { Label = PosText.Tender(p.Kind, _scope.Actor.Language) })],
     };
 
+    /// <summary>What was paid per method; the sales come with their payments.</summary>
+    internal static IReadOnlyList<PosTenderSumDto> PaymentsOf(IEnumerable<Sale> sales, string language) =>
+        [.. sales.SelectMany(s => s.Payments).GroupBy(p => p.Kind).OrderBy(g => g.Key).Select(g => new PosTenderSumDto(g.Key, PosText.Tender(g.Key, language), g.Count(), g.Sum(p => p.Amount)))];
+
+    /// <summary>What was sold per tax case and rate, as the receipts say it.</summary>
+    internal static IReadOnlyList<PosTaxDto> TaxesOf(IEnumerable<Sale> sales) =>
+    [
+        .. sales.SelectMany(s => PosScope.Read<List<PosTaxDto>>(s.Taxes)).GroupBy(t => (t.TaxCase, t.Percent)).OrderByDescending(g => g.Key.Percent).ThenBy(g => g.Key.TaxCase, StringComparer.Ordinal)
+            .Select(g => new PosTaxDto(g.Key.TaxCase, g.First().Label, g.Key.Percent, g.Sum(t => t.Net), g.Sum(t => t.Tax), g.Sum(t => t.Gross))),
+    ];
+
     private async Task<PosShiftReportDto> WorkOutAsync(Shift shift, CancellationToken ct)
     {
         var sales = await Db.Sale.AsNoTracking().Include(s => s.Payments).Where(s => s.ShiftId == shift.Id).OrderBy(s => s.Id).ToListAsync(ct);
@@ -332,16 +343,8 @@ public sealed class ShiftService
             Tax = sales.Sum(s => s.Tax),
             Rounding = sales.Sum(s => s.Rounding),
             Total = sales.Sum(s => s.Total),
-            Payments =
-            [
-                .. payments.GroupBy(p => p.Kind).OrderBy(g => g.Key)
-                    .Select(g => new PosTenderSumDto(g.Key, PosText.Tender(g.Key, _scope.Actor.Language), g.Count(), g.Sum(p => p.Amount))),
-            ],
-            Taxes =
-            [
-                .. sales.SelectMany(s => PosScope.Read<List<PosTaxDto>>(s.Taxes)).GroupBy(t => (t.TaxCase, t.Percent)).OrderByDescending(g => g.Key.Percent).ThenBy(g => g.Key.TaxCase, StringComparer.Ordinal)
-                    .Select(g => new PosTaxDto(g.Key.TaxCase, g.First().Label, g.Key.Percent, g.Sum(t => t.Net), g.Sum(t => t.Tax), g.Sum(t => t.Gross))),
-            ],
+            Payments = PaymentsOf(sales, _scope.Actor.Language),
+            Taxes = TaxesOf(sales),
             CashSales = payments.Where(p => p.Kind == TenderKind.Cash).Sum(p => p.Amount),
             Deposits = Moved(CashMoveKind.Deposit),
             Withdrawals = Moved(CashMoveKind.Withdrawal),

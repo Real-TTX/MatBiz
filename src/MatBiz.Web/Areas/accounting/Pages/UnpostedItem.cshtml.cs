@@ -34,10 +34,17 @@ public sealed class UnpostedItemModel(UnpostedService unposted, BooksService boo
             Flash(Text.T("accounting.Flash.Dismissed"));
             return Redirect(AccountingModule.UnpostedPage);
         },
-        ex =>
+        async ex =>
         {
+            // settled meanwhile, the page has no form any more that could say it
+            if (await unposted.FindAsync(Id, ct) is { State: not UnpostedState.Open })
+            {
+                FlashError(Said(ex));
+                return Redirect(AccountingView.Unposted(Id));
+            }
+
             AddError(ex is BizConflictException ? null : ex.Field, Said(ex));
-            return ShowAsync(ct);
+            return await ShowAsync(ct);
         });
 
     public Task<IActionResult> OnPostRetryAsync(CancellationToken ct) => TryAsync(

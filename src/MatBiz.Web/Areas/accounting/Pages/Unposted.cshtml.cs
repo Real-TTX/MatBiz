@@ -17,6 +17,9 @@ public sealed class UnpostedModel(UnpostedService unposted, BooksService books, 
     /// <summary>What the page draws: toolbar, rows, pager.</summary>
     public ListPage<UnpostedDto> List { get; private set; } = null!;
 
+    /// <summary>Whether an empty list means that everything is booked: it asks for what is open and for nothing else.</summary>
+    public bool AllBooked { get; private set; }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (!await ReadyAsync(ct))
@@ -32,6 +35,7 @@ public sealed class UnpostedModel(UnpostedService unposted, BooksService books, 
         }
 
         var state = await views.ApplyAsync(asked, definition, ct);
+        AllBooked = string.IsNullOrWhiteSpace(state.Request.Search) && state.Request.Filters.Count == 1 && state.Request.Filters.GetValueOrDefault(UnpostedList.StateFilter) == nameof(UnpostedState.Open);
         List = ListViews.Page(definition, state, await unposted.ListAsync(state.Request, ct), AccountingModule.UnpostedPage);
         return Page();
     }

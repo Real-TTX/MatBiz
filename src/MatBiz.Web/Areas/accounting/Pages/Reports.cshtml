@@ -7,7 +7,7 @@
 @using MatBiz.Web.Documents
 @{
     Layout = "_BizLayout";
-    var report = Model.Report;
+    var report = Model.Name;
     ViewData["Title"] = L["accounting.Reports." + report].Value;
     ViewData["PageSub"] = L["accounting.Reports.Span", AccountingView.Day(Model.From), AccountingView.Day(Model.To)].Value;
     ViewData["ActiveHref"] = AccountingModule.JournalPage;
@@ -164,19 +164,22 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var l in vat.Lines)
+                @foreach (var oss in vat.Lines.Any(l => l.IsOss) ? new[] { false, true } : [false])
                 {
-                    <tr data-vat-line="@l.Role" data-tax="@AccountingView.Plain(l.Tax)">
-                        <td class="mat-table__primary" data-label="@L["accounting.Column.Tax"]">@l.Label</td>
-                        <td data-label="@L["accounting.Column.Kind"]">@L["accounting.Vat." + l.Role]</td>
-                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Base"]">@(l.Base is { } on ? AccountingView.Money(on, Model.Currency) : "\u2013")</td>
-                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.TaxAmount"]">@AccountingView.Money(l.Tax, Model.Currency)</td>
+                    foreach (var l in vat.Lines.Where(l => l.IsOss == oss))
+                    {
+                        <tr data-vat-line="@l.Role" data-tax="@AccountingView.Plain(l.Tax)">
+                            <td class="mat-table__primary" data-label="@L["accounting.Column.Tax"]">@l.Label</td>
+                            <td data-label="@L["accounting.Column.Kind"]">@L["accounting.Vat." + (oss ? "Oss" : l.Role.ToString())]</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.Base"]">@(l.Base is { } on ? AccountingView.Money(on, Model.Currency) : "\u2013")</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["accounting.Column.TaxAmount"]">@AccountingView.Money(l.Tax, Model.Currency)</td>
+                        </tr>
+                    }
+                    <tr data-vat-sum="@(oss ? "oss" : "home")">
+                        <td class="mat-table__primary" data-label="" colspan="3"><strong>@L["accounting.Reports." + (oss ? "VatOss" : vat.Payable < 0m ? "VatBack" : "VatPayable")]</strong></td>
+                        <td class="mat-num mat-nowrap" data-label=""><strong>@AccountingView.Money(oss ? vat.OssTax : Math.Abs(vat.Payable), Model.Currency)</strong></td>
                     </tr>
                 }
-                <tr>
-                    <td class="mat-table__primary" data-label="" colspan="3"><strong>@L[vat.Payable < 0m ? "accounting.Reports.VatBack" : "accounting.Reports.VatPayable"]</strong></td>
-                    <td class="mat-num mat-nowrap" data-label=""><strong>@AccountingView.Money(Math.Abs(vat.Payable), Model.Currency)</strong></td>
-                </tr>
             </tbody>
         </mat-table>
     </div>

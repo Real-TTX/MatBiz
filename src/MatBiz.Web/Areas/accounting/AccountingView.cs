@@ -32,6 +32,9 @@ public static class AccountingView
     /// <summary>Where the documents of a month are locked (S-03).</summary>
     public const string LocksPage = "/tax/Locks";
 
+    /// <summary>The right the pages of the taxes ask for; nobody is led to one that refuses them.</summary>
+    public const string ReadTaxes = "tax.read";
+
     /// <summary>The accounts for DATEV (S-02).</summary>
     public const string DatevAccountsPage = "/tax/Datev/Accounts";
 

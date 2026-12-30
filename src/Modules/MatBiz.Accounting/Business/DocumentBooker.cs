@@ -59,7 +59,7 @@ internal sealed class DocumentBooker(AccountingScope scope, LedgerSources source
             await BookAsync([.. (await sources.SupplierPaymentsAsync(day, day, ct)).Where(s => s.Key == key)], key);
         }
 
-        Task BookAsync(IReadOnlyList<LedgerSource> records, string about) => booker.BookAsync(records, again: false, envelope, about, ct);
+        Task BookAsync(IReadOnlyList<LedgerSource> records, string about) => booker.BookAsync(records, Asked.ByNobody, envelope, about, ct);
     }
 }
 

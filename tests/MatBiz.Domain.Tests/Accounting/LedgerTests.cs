@@ -227,6 +227,9 @@ public sealed class LedgerTests
     public void A_write_off_with_tax_in_it_is_left_to_a_person_and_a_fee_needs_its_account()
     {
         Assert.Equal(["WriteOffTax"], Gaps(Rules().WriteOff(Customer, [new TaxPart(TaxCaseKeys.Taxable, 19m, 100m, 19m, 119m)])));
+
+        // under the margin scheme the document states no tax, but the sale has one
+        Assert.Equal(["WriteOffTax"], Gaps(Rules(DatevChart.Skr03, Row(DatevPurpose.WriteOff, "2400")).WriteOff(Customer, [new TaxPart(TaxCaseKeys.Margin, 0m, 500m, 0m, 500m)])));
         Assert.Equal(["AccountMissing WriteOff~export~~~"], Gaps(Rules().WriteOff(Customer, [new TaxPart(TaxCaseKeys.Export, 0m, 100m, 0m, 100m)])));
         Assert.Equal(["10000 H 100.00", "2400 S 100.00"], Read(Rules(DatevChart.Skr03, Row(DatevPurpose.WriteOff, "2400")).WriteOff(Customer, [new TaxPart(TaxCaseKeys.Export, 0m, 100m, 0m, 100m)])));
 

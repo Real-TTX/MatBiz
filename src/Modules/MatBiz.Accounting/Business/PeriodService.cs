@@ -1,7 +1,9 @@
 using MatBiz.Accounting.Models;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Accounting;
+using MatBiz.Contracts.Pos;
 using MatBiz.Contracts.Tax;
+using MatBiz.Kernel.Home;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Accounting.Business;
@@ -63,7 +65,7 @@ public sealed class PeriodService
 
     /// <summary>Closes the books of a month for good. What the other modules have of it is booked first; nothing of it may be left unbooked.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_set_up</c>, <c>not_found</c>, <c>period_running</c>, <c>period_order</c>, <c>period_not_locked</c>, <c>unposted_open</c>.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_set_up</c>, <c>not_found</c>, <c>period_running</c>, <c>period_order</c>, <c>period_not_locked</c>, <c>shift_open</c>, <c>unposted_open</c>.
     /// </exception>
     public async Task<PeriodDto> CloseAsync(int year, int month, CancellationToken ct = default)
     {
@@ -87,19 +89,31 @@ public sealed class PeriodService
                 throw new BizException("period_not_locked", "accounting.Error.PeriodNotLocked");
             }
 
+            // what a till sold in the month is booked once its shift is closed
+            var zone = (await _scope.CompanyAsync(ct)).TimeZone;
+            if (await _scope.Service<IShiftReader>().OpenSoldAsync(HomeClock.StartOfDayUtc(from, zone).UtcDateTime, HomeClock.StartOfDayUtc(last.AddDays(1), zone).UtcDateTime, ct))
+            {
+                throw new BizException("shift_open", "accounting.Error.ShiftOpen");
+            }
+
+            // one of the two does something: books that are kept by hand get a list of what they miss
             await _booker.CatchUpAsync(from, last, ct);
-            await CloseAsync(books, from, last, ct);
+            await _booker.ListMissingAsync(from, last, ct);
+            await CloseAsync(from, last, ct);
         }
 
         return (await ListAsync(year, ct)).First(p => p.Month == month);
     }
 
-    private async Task CloseAsync(Books books, DateOnly from, DateOnly last, CancellationToken ct)
+    private async Task CloseAsync(DateOnly from, DateOnly last, CancellationToken ct)
     {
         var db = _scope.Db;
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await _scope.HoldAsync(ct);
+
+        // somebody may have moved the first day meanwhile
+        var books = await _scope.RequireBooksAsync(ct);
         var until = await _scope.ClosedUntilAsync(ct);
         if (until >= last)
         {

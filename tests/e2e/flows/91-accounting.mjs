@@ -160,19 +160,28 @@ export default async function accounting({ page, base, view, check, shot, noOver
   await open('/accounting/Periods');
   await picture('periods');
   if (phone) {
-    if (await page.locator('[data-period-close]').count() === 0) {
+    // documents are locked month by month from the first one there is: that may lie before the books
+    for (let i = 0; i < 24 && await page.locator('[data-period-close]').count() === 0 && await page.locator('[data-period-lock]').count() > 0; i++) {
       await go(page.locator('[data-period-lock]').first());
       await go('#tax-lock-check button');
       await confirmed('#tax-lock-form button');
       await open('/accounting/Periods');
     }
 
-    const month = await page.locator('tr[data-period]:has([data-period-close])').getAttribute('data-period');
+    const states = await page.locator('tr[data-period]').evaluateAll(rows => rows.map(r => `${r.dataset.period} ${r.dataset.state}`).join(', '));
+    check(await page.locator('[data-period-close]').count() === 1, `one month can be closed (${states})`);
+    const month = await page.locator('tr[data-period]:has([data-period-close])').getAttribute('data-period', { timeout: 2000 });
     await confirmed('[data-period-close]');
     check(await page.getAttribute(`tr[data-period="${month}"]`, 'data-state') === 'Closed', `${month} is closed`);
     await sound('the months after closing');
     await picture('periods-closed');
   }
+
+  // the tab itself, as a person opens it: without a report in the address
+  await open('/accounting/Journal');
+  await go('.mat-tabs a[href$="/accounting/Reports"]');
+  check(path() === '/accounting/Reports' && await page.locator('[data-balances]').count() === 1, 'the tab of the reports opens with the balances');
+  await sound('the reports behind the tab');
 
   // the reports, and their files
   for (const [report, selector] of [['balances', '[data-balances]'], ['vat', '[data-vat]'], ['result', '[data-result]'], ['ledger&account=1200', '[data-ledger="1200"]']]) {

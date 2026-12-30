@@ -73,6 +73,7 @@ public sealed class DraftEditModel(JournalService journal, UnpostedService unpos
     public Task<IActionResult> OnPostAsync(CancellationToken ct) => TryAsync(
         async () =>
         {
+            NeedDay(EntryDate, nameof(EntryDate));
             if (!ModelState.IsValid)
             {
                 return Again();

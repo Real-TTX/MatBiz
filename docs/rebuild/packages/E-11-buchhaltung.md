@@ -166,6 +166,9 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
 - Wer es in den Einstellungen lösen kann, bekommt den Knopf dorthin und „Erneut versuchen“: Konto fehlt, Steuerkonto fehlt, Konto geschlossen, Kontenrahmen bei DATEV geändert, storniert.
 - Nur von Hand oder mit Begründung zu erledigen, weil MatBiz den Buchungssatz nicht sicher kennt: fremde Währung, vor der Rechnung an einen Lieferanten gezahlt, Ausbuchung mit Steuer, Differenzsteuer eines Monats
   (§ 25a UStG), Einlagen, Entnahmen und Kassendifferenz, Gutscheine an der Kasse, Übungsschichten, Beträge, die nicht aufgehen.
+- **Automatisch buchen ist aus**: Dann bucht MatBiz nichts von selbst. Beim Abschließen eines Monats kommt jeder Beleg, der weder gebucht noch erledigt ist, mit eigenem Grund (`AutoPostOff`) hierher. Drei Wege führen hinaus:
+  MatBiz bucht ihn auf Knopfdruck, eine Buchung von Hand erledigt ihn, oder jemand nennt den Grund, warum er nicht gebucht wird. So kann auch eine Firma, die von Hand bucht, ihre Monate abschließen.
+- Ist das Modul eines Belegs aus, sagt „Erneut versuchen“ genau das und nicht, der Beleg sei weg.
 - Wird eine automatische Buchung storniert, steht ihr Beleg wieder hier; er bucht sich nicht von selbst neu.
 
 ### Entscheidungen
@@ -179,6 +182,15 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
 - **Firma außerhalb Deutschlands**: SKR03 und SKR04 gelten nur in Deutschland. Eine Firma in Österreich oder der Schweiz führt eigene Konten, trägt sie bei den DATEV-Konten und Steuerkonten ein und liest das auf der Seite.
 - Belege vor dem ersten Tag werden nicht gebucht; ihr offener Stand gehört in die Eröffnungsbilanz, die jemand von Hand bucht. Zahlungen darauf werden gebucht.
 - Zeilen einer Buchung von Hand haben eigene Seiten (LIST-01); bis zum Buchen ist sie ein Entwurf. Die Id des Entwurfs wird die der Buchung: Ein Doppelklick bucht einmal.
+- **Schicht über das Monatsende**: Jeder Monat bekommt seine eigene Buchung mit seinen Verkäufen, Zahlungen und Steuern, Belegtag und Steuertag ist der letzte Verkaufstag darin. Der Teil im Monat des Kassenschlusses behält den
+  Schlüssel `shift:<id>`, frühere Teile heißen `shift:<id>:<Jahr-Monat>`. Einlagen, Entnahmen und die Kassendifferenz gehören zum Kassenschluss. Solange eine Schicht mit Verkäufen eines Monats offen ist, lässt sich der Monat
+  nicht abschließen. Eine Schicht, die vor dieser Aufteilung als Ganzes gebucht wurde, bekommt keine Teile dazu; wer sie storniert und neu bucht, bekommt die Aufteilung.
+- **One-Stop-Shop**: Die Steuer anderer EU-Länder steht in „Umsatzsteuer“ mit eigener Summe und zählt nicht zur Zahllast, auch nicht auf der Kachel, in der CSV und in der API.
+- **Rest aus gerundeten Gutschriften**: Nehmen Gutschriften eine Rechnung ganz zurück und bleiben durch das Runden Cent offen (Schweiz: 5 Rappen), bucht MatBiz diesen Rest einmal auf das Rundungskonto. Ein größerer Rest
+  kommt unter „Nicht gebucht“.
+- **Skonto auf einen Verkauf mit Differenzsteuer** erinnert im Monat der Zahlung noch einmal an die Differenzsteuer; eine Ausbuchung davon wird nie ohne Steuer gebucht, sondern steht unter „Nicht gebucht“.
+- **Storno einer Lieferantenzahlung** geht auf das Konto, auf dem die Zahlung steht, auch wenn sich die Art der Personenkonten seitdem geändert hat.
+- Ein Konto, auf das mehrere Steuerfälle oder Sätze laufen, nennt keine Steuer. Eine Buchung von Hand darauf zählt darum nicht als Steuergrundlage.
 - Alle Rechte beginnen bei der Leitung. Die Prüferrolle (S-03) bekommt `accounting.read`, sonst nichts.
 
 ### Abweichungen vom Paket
@@ -195,6 +207,8 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
 - Eine Kasse ohne Signatureinrichtung läuft in Deutschland nur zur Übung (E-10). Bis es die TSE gibt (X-05), stehen ihre Schichten darum unter „Nicht gebucht“ und nicht im Journal.
 - Die Auswertung „Umsatzsteuer“ zeigt kein Netto für einen Steuersatz, wenn eine Buchung von Hand nur die Steuer nennt (etwa Miete an Vorsteuer): Worauf sie entfällt, steht dort nicht.
 - Lohn, Anlagen, Abgrenzungen und der Jahresabschluss sind Buchungen von Hand. Gewinnvortrag wird nicht gebucht; Bestandskonten laufen weiter, Erfolgskonten beginnen jedes Jahr bei null.
+- Der Rundungsrest aus Gutschriften steht nur im Journal, nicht im DATEV-Export: Dort gibt es keinen Beleg dazu.
+- Eine früher als Ganzes gebuchte Schicht, deren Verkäufe der früheren Monate zusammen null ergeben, lässt sich nicht von einer aufgeteilten unterscheiden. Der frühere Teil wird dann nachgebucht (Summe null).
 - Bankumsätze bucht erst die Zuordnung (E-06) als Zahlung; ein Umsatz ohne Zuordnung kommt nicht ins Journal.
 
 ### Für den Steuerberater

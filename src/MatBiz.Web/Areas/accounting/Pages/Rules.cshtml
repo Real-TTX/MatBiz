@@ -10,7 +10,7 @@
     var manage = Model.Has(AccountingRights.Manage);
 }
 <partial name="_AccountingTabs" model='new AccountingTabs("Rules", Model.Books.Unposted)' />
-<p class="mat-muted">@L["accounting.Rules.Text"] <a href="@AccountingView.DatevAccountsPage" data-datev-accounts>@L["accounting.Rules.Datev"]</a></p>
+<p class="mat-muted">@L["accounting.Rules.Text"] @if (Model.Has(AccountingView.ReadTaxes)) { <a href="@AccountingView.DatevAccountsPage" data-datev-accounts>@L["accounting.Rules.Datev"]</a> } else { @L["accounting.Rules.Datev"] }</p>
 @foreach (var group in Model.Rules.GroupBy(r => r.Role))
 {
     var title = L["accounting.Vat." + group.Key].Value;

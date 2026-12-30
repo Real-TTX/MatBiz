@@ -1,7 +1,9 @@
+using MatBiz.Accounting.Business;
 using MatBiz.Contracts.Accounting;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain.Accounting;
@@ -9,6 +11,7 @@ using MatBiz.Domain.Datev;
 using MatBiz.Domain.Tax;
 using MatBiz.Tests.Purchasing;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Accounting.AccountingFactory;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
@@ -207,6 +210,75 @@ public sealed class AccountingUnpostedTests(AccountingFactory app)
         Assert.Empty(await app.OpenAsync(admin));
         Assert.Equal(3, (await app.EntriesAsync(admin)).Count);
         Assert.Equal(0, (await app.UnpostedAsync(admin, u => u.ListAsync(new ListRequest { Filters = new Dictionary<string, string> { ["state"] = "Dismissed" } }))).Total);
+    }
+
+    [DatabaseFact]
+    public async Task Trying_all_takes_what_was_undone_and_tried_before_but_nothing_a_person_set_aside()
+    {
+        var admin = await app.BooksAsync();
+        var invoice = await app.SellAsync(admin, 100m);
+        await app.DispatchAsync();
+        await app.JournalAsync(admin, async j => await j.ReverseAsync(Assert.Single(await app.EntriesAsync(admin)).Id));
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", null);
+        var item = Assert.Single(await app.OpenAsync(admin));
+        Assert.Equal(new RetryResultDto(0, 1), await app.UnpostedAsync(admin, u => u.RetryAsync(item.Id)));
+        Assert.Equal(LedgerGapCode.AccountMissing, Assert.Single(await app.OpenAsync(admin)).Code);
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", "8400");
+
+        // set aside after the list was read: the decision stands
+        item = (await app.UnpostedAsync(admin, u => u.FindAsync(item.Id)))!;
+        item = await app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput("Test", item.Revision)));
+        Assert.Equal(0, await AllAsync());
+        await app.UnpostedAsync(admin, u => u.ReopenAsync(item.Id, item.Revision));
+        Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAllAsync()));
+        Assert.Equal((3, 119m), ((await app.EntriesAsync(admin)).Count, await app.BalanceOfAsync(admin, "10000")));
+        Assert.Equal(0, await AllAsync());
+
+        Task<int> AllAsync() => app.AsAsync(admin, async sp => await sp.GetRequiredService<Booker>().BookAsync(
+            await sp.GetRequiredService<LedgerSources>().InvoicesAsync([invoice.Id], CancellationToken.None), Asked.ForAll, null, null, CancellationToken.None));
+    }
+
+    [DatabaseFact]
+    public async Task A_record_of_a_module_that_is_off_is_not_called_gone()
+    {
+        var admin = await app.BooksAsync();
+        await app.VendorsAsync(admin);
+        await app.DatevAsync(admin, OtherCosts, null);
+        await app.BuyAsync(admin, new SupplierPaper { Number = "A-1", Date = InMay(6), Supply = InMay(5) });
+        await app.DispatchAsync();
+        var item = Assert.Single(await app.OpenAsync(admin));
+        await app.SwitchAsync(admin, ModuleIds.Purchasing, false);
+        Assert.Equal("source_off", await CodeAsync(() => app.UnpostedAsync(admin, u => u.RetryAsync(item.Id))));
+        await app.SwitchAsync(admin, ModuleIds.Purchasing, true);
+        await app.DatevAsync(admin, OtherCosts, "4900");
+        Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAsync(item.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task A_payment_over_two_invoices_stands_at_both()
+    {
+        var admin = await app.BooksAsync();
+        var contact = await app.CustomerAsync(admin);
+        var first = await app.SellAsync(admin, 100m, contact: contact);
+        var second = await app.SellAsync(admin, 50m, contact: contact);
+        await app.DispatchAsync();
+        await app.DatevAsync(admin, "Money~~~~transfer", null);
+        var (one, two) = (await ItemAsync(admin, first), await ItemAsync(admin, second));
+        await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 178.50m, Method = "transfer", Allocations = [new AllocationInput(one, 119m), new AllocationInput(two, 59.50m)] }));
+        await app.DispatchAsync();
+        foreach (var id in new[] { first.Id, second.Id })
+        {
+            Assert.Equal(178.50m, Assert.Single(await app.UnpostedAsync(admin, u => u.OfRecordAsync(id))).Amount);
+        }
+
+        await app.DatevAsync(admin, "Money~~~~transfer", "1200");
+        await app.UnpostedAsync(admin, u => u.RetryAllAsync());
+        var payment = (await app.EntriesAsync(admin)).Single(e => e.Total == 178.50m);
+        await app.JournalAsync(admin, j => j.ReverseAsync(payment.Id));
+        foreach (var (id, own) in new[] { (first.Id, 119m), (second.Id, 59.50m) })
+        {
+            Assert.Equal([own, 178.50m, 178.50m], (await app.JournalAsync(admin, j => j.OfRecordAsync(id))).Select(e => e.Total));
+        }
     }
 
     internal static LedgerAccountInput Input(LedgerAccountDto a) => new()

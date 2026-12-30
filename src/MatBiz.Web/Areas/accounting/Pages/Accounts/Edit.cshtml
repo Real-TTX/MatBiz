@@ -2,7 +2,9 @@
 @model MatBiz.Web.Areas.Accounting.Pages.Accounts.EditModel
 @using MatBiz.Accounting
 @using MatBiz.Contracts.Accounting
+@using MatBiz.Kernel.Texts
 @using MatBiz.Web.Areas.Accounting
+@using MatBiz.Web.Documents
 @{
     Layout = "_BizLayout";
     var stored = Model.Stored;
@@ -56,7 +58,7 @@ else
                     <input type="hidden" name="Type" value="@stored.Type" />
                     <input type="hidden" name="TaxRole" value="@stored.TaxRole" />
                     <input type="hidden" name="TaxCase" value="@stored.TaxCase" />
-                    <input type="hidden" name="TaxPercent" value="@Model.TaxPercent" />
+                    <input type="hidden" name="TaxPercent" value="@DocumentFormat.Percent(stored.TaxPercent, BizLanguages.Current)" />
                     <div class="mat-field mat-field--full">
                         <dl class="mat-kv">
                             <dt>@L["accounting.Column.Number"]</dt>

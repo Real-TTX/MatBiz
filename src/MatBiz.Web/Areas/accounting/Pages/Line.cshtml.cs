@@ -99,7 +99,22 @@ public sealed class LineModel(JournalService journal, AccountService accounts, B
                     await journal.AddLineAsync(Id, input, ct);
                     return Redirect(next ? AccountingView.Line(Id) : AccountingView.Draft(Id));
                 },
-                async made => (await journal.DraftAsync(Id, ct))?.Lines.Any(l => l.Id == made) == true ? Redirect(AccountingView.Draft(Id)) : null);
+                async made =>
+                {
+                    if ((await journal.DraftAsync(Id, ct))?.Lines.FirstOrDefault(l => l.Id == made) is not { } there)
+                    {
+                        return null;
+                    }
+
+                    if ((there.Account, there.Debit, there.Credit) == (Account?.Trim(), input.Debit, input.Credit))
+                    {
+                        return Redirect(AccountingView.Draft(Id));
+                    }
+
+                    // the form came back with other values: its line is there, and stays as it is until it is changed
+                    FlashError(Text.T("accounting.Error.LineThere"));
+                    return Redirect(AccountingView.Line(Id, made));
+                });
         },
         ex =>
         {

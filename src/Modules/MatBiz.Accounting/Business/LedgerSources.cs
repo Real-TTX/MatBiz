@@ -7,6 +7,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Tax;
 using MatBiz.Domain.Accounting;
 using MatBiz.Domain.Datev;
+using MatBiz.Domain.Documents;
 using MatBiz.Domain.Payments;
 using MatBiz.Domain.Pos;
 using MatBiz.Domain.Tax;
@@ -20,6 +21,12 @@ namespace MatBiz.Accounting.Business;
 /// <param name="Accounts">The accounts of DATEV.</param>
 /// <param name="PartyOf">The account a document or payment stands on (<see cref="LedgerSource.Key"/>); null while it is not booked.</param>
 internal sealed record BookingKit(LedgerRules Rules, DatevAccountSet Accounts, Func<string, string?> PartyOf);
+
+/// <summary>A record that has a part in it when it was booked before the parts were told apart.</summary>
+/// <param name="Key">Its key.</param>
+/// <param name="Sales">What was sold with tax in all of it: an entry over that much has every part.</param>
+/// <param name="Amount">What all of it is about, as something that waited says it.</param>
+internal sealed record LedgerWhole(string Key, decimal Sales, decimal Amount);
 
 /// <summary>A record, or the part of one that is booked for itself.</summary>
 internal sealed record LedgerSource
@@ -60,7 +67,10 @@ internal sealed record LedgerSource
     /// <summary>Every record <see cref="Book"/> asks the account of.</summary>
     public IReadOnlyList<string> Related { get; init; } = [];
 
-    /// <summary>Whether it has sales under the margin scheme.</summary>
+    /// <summary>What it is a part of, when that can be booked as a whole already; null for a record of its own.</summary>
+    public LedgerWhole? Whole { get; init; }
+
+    /// <summary>Whether it has sales under the margin scheme, or cash discount on one.</summary>
     public bool HasMargin { get; init; }
 
     /// <summary>The lines with the account of the customer or supplier.</summary>
@@ -77,9 +87,11 @@ internal sealed class LedgerSources(AccountingScope scope)
     public async Task<IReadOnlyList<LedgerSource>> OfAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
         var words = await WordsAsync(ct);
+        var issued = await scope.Service<IInvoiceReader>().IssuedAsync(from, to, InvoiceDateKind.InvoiceDate, ct);
         List<LedgerSource> all =
         [
-            .. (await scope.Service<IInvoiceReader>().IssuedAsync(from, to, InvoiceDateKind.InvoiceDate, ct)).Select(i => Invoice(i, words)),
+            .. issued.Select(i => Invoice(i, words)),
+            .. (await RoundingsAsync(issued, words, ct)).Where(r => r.Date >= from && r.Date <= to),
             .. (await scope.Service<IPurchaseInvoiceReader>().ApprovedAsync(from, to, PurchaseInvoiceDate.Invoice, ct)).SelectMany(p => Purchase(p, words)),
             .. await PaymentsAsync(from, to, ct),
             .. await SupplierPaymentsAsync(from, to, ct),
@@ -90,11 +102,12 @@ internal sealed class LedgerSources(AccountingScope scope)
         return [.. all.OrderBy(s => s.Date)];
     }
 
-    /// <summary>Invoices and credit notes.</summary>
+    /// <summary>Invoices and credit notes, and what rounding left of those that are taken back.</summary>
     public async Task<IReadOnlyList<LedgerSource>> InvoicesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var words = await WordsAsync(ct);
-        return [.. (await scope.Service<IInvoiceReader>().FindAsync(ids, ct)).Select(i => Invoice(i, words))];
+        var issued = await scope.Service<IInvoiceReader>().FindAsync(ids, ct);
+        return [.. issued.Select(i => Invoice(i, words)), .. await RoundingsAsync(issued, words, ct)];
     }
 
     /// <summary>Supplier invoices and credit notes of a day.</summary>
@@ -118,15 +131,15 @@ internal sealed class LedgerSources(AccountingScope scope)
         return [.. (await scope.Service<IPayablesReader>().PaymentsAsync(from, to, ct)).Select(p => SupplierPayment(p, words))];
     }
 
-    /// <summary>The closed shifts of the tills, by the day of the company they were closed on.</summary>
+    /// <summary>The closed shifts of the tills: each month has what was sold in it, the one of the closing also the cash.</summary>
     public async Task<IReadOnlyList<LedgerSource>> ShiftsAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
         var words = await WordsAsync(ct);
         var shifts = await scope.Service<IShiftReader>().ClosedAsync(HomeClock.StartOfDayUtc(from, words.Zone).UtcDateTime, HomeClock.StartOfDayUtc(to.AddDays(1), words.Zone).UtcDateTime, ct);
-        return [.. shifts.SelectMany(s => Shift(s, words))];
+        return [.. shifts.SelectMany(s => Shift(s, words)).Where(s => s.Date >= from && s.Date <= to)];
     }
 
-    /// <summary>One closed shift.</summary>
+    /// <summary>One closed shift, with all its months.</summary>
     public async Task<IReadOnlyList<LedgerSource>> ShiftAsync(Guid id, CancellationToken ct)
     {
         var words = await WordsAsync(ct);
@@ -139,7 +152,7 @@ internal sealed class LedgerSources(AccountingScope scope)
         ArgumentNullException.ThrowIfNull(key);
         return key[..key.IndexOf(':', StringComparison.Ordinal)] switch
         {
-            "invoice" when record is { } invoice => await InvoicesAsync([invoice], ct),
+            "invoice" or "rounding" when record is { } invoice => await InvoicesAsync([invoice], ct),
             "purchase" or "prepaid" => await PurchasesAsync(day, day, ct),
             "payment" or "write-off" or "fee" => await PaymentsAsync(day, day, ct),
             "supplier-payment" => await SupplierPaymentsAsync(day, day, ct),
@@ -148,9 +161,26 @@ internal sealed class LedgerSources(AccountingScope scope)
         };
     }
 
+    /// <summary>Whether the module a key comes from is on: while it is off, its records are there but cannot be read.</summary>
+    public bool CanRead(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key[..key.IndexOf(':', StringComparison.Ordinal)] switch
+        {
+            "purchase" or "prepaid" => scope.Service<IPurchaseInvoiceReader>().Available,
+            "payment" or "write-off" or "fee" => scope.Service<IReceivablesReader>().Available,
+            "supplier-payment" => scope.Service<IPayablesReader>().Available,
+            "shift" or "shift-cash" => scope.Service<IShiftReader>().Available,
+            _ => scope.Service<IInvoiceReader>().Available,
+        };
+    }
+
     // ------------------------------------------------------------------------------------------------------------- keys
 
     public static string InvoiceKey(Guid id) => "invoice:" + id.ToString("N");
+
+    /// <summary>What rounding left of an invoice that is taken back.</summary>
+    public static string RoundingKey(Guid id) => "rounding:" + id.ToString("N");
 
     public static string PurchaseKey(Guid id) => "purchase:" + id.ToString("N");
 
@@ -163,6 +193,9 @@ internal sealed class LedgerSources(AccountingScope scope)
     public static string SupplierPaymentKey(Guid id) => "supplier-payment:" + id.ToString("N");
 
     public static string ShiftKey(Guid id) => "shift:" + id.ToString("N");
+
+    /// <summary>What a shift sold in a month before the one it was closed in; the month of the closing keeps the key of the shift.</summary>
+    public static string ShiftKey(Guid id, DateOnly day) => ShiftKey(id) + ":" + day.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
     /// <summary>The reminder of a month with sales under the margin scheme.</summary>
     public static string MarginKey(DateOnly day) => "margin:" + day.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -186,6 +219,46 @@ internal sealed class LedgerSources(AccountingScope scope)
                 Party = party, Total = invoice.Payable, Rounding = invoice.Rounding, Amounts = [.. invoice.Taxes.Select(t => new LedgerAmount(t.TaxCase, t.Percent, t.Net, t.Tax))],
             }),
         };
+    }
+
+    /// <summary>
+    /// What is left of invoices that several credit notes took back completely: each document is rounded for itself (in Switzerland to 0.05), so together they can miss zero by some cents, and the open
+    /// items owe nothing any more. The entries of the documents stay as they are; the rest is one of its own, on the day of the last credit note.
+    /// </summary>
+    private async Task<IReadOnlyList<LedgerSource>> RoundingsAsync(IReadOnlyList<IssuedInvoiceDto> issued, Words words, CancellationToken ct)
+    {
+        var reader = scope.Service<IInvoiceReader>();
+        var known = issued.ToDictionary(i => i.Invoice.AppId);
+        var named = issued.Select(i => i.Invoice.CounterOfAppId).OfType<Guid>().Distinct().Where(id => !known.ContainsKey(id)).ToList();
+        var taken = issued.Concat(named.Count == 0 ? [] : await reader.FindAsync(named, ct)).Where(i => i.Phase == DocumentPhase.Cancelled && i.Invoice.TypeId == InvoicingDocuments.Invoice).ToList();
+        List<LedgerSource> rests = [];
+        foreach (var invoice in taken.Select(i => i.Invoice))
+        {
+            // one credit note over all of it leaves nothing
+            if (issued.Any(i => i.Invoice.CounterOfAppId == invoice.AppId && i.Invoice.Payable == -invoice.Payable))
+            {
+                continue;
+            }
+
+            var notes = await reader.CreditNotesAsync(invoice.AppId, ct);
+            var rest = invoice.Payable + notes.Sum(n => n.Invoice.Payable);
+            if (rest == 0m || notes.Count == 0)
+            {
+                continue;
+            }
+
+            var day = notes.Max(n => n.Invoice.InvoiceDate);
+            rests.Add(new LedgerSource
+            {
+                Key = RoundingKey(invoice.AppId), Text = words.Named("Rounding", invoice.Number, invoice.ContactName), ReferenceType = invoice.TypeId, ReferenceId = invoice.AppId, Label = invoice.Number,
+                Date = day, TaxDay = day, Amount = rest, Currency = invoice.Currency, Role = DatevRole.Debtor, Contact = invoice.ContactAppId, ContactName = invoice.ContactName, StandsOn = [InvoiceKey(invoice.AppId)],
+
+                // more than rounding gives is no rounding
+                Book = (kit, party) => Math.Abs(rest) > 0.05m * (notes.Count + 1) ? LedgerOutcome.Of(LedgerGapCode.SumDiffers) : kit.Rules.Rest(party, rest),
+            });
+        }
+
+        return rests;
     }
 
     private static IEnumerable<LedgerSource> Purchase(ApprovedPurchaseInvoiceDto invoice, Words words)
@@ -233,6 +306,9 @@ internal sealed class LedgerSources(AccountingScope scope)
             ReferenceId = first?.DocumentAppId, Label = first?.DocumentNumber, Date = payment.Date, TaxDay = payment.Date, Amount = payment.Amount, Currency = payment.Currency, Role = DatevRole.Debtor,
             Contact = payment.ContactAppId, ContactName = payment.ContactName,
 
+            // cash discount on a sale under the margin scheme lowers the margin, and so its tax, in the month of the payment
+            HasMargin = payment.Allocations.Any(a => a.Kind == AllocationKind.CashDiscount && a.Taxes.Any(t => t.TaxCase == TaxCaseKeys.Margin && t.Gross != 0m)),
+
             // the rest of a payment stays where the payment stands
             StandsOn = [.. new[] { payment.OriginId, payment.ReversesId }.OfType<Guid>().Select(PaymentKey)],
             Related = [.. payment.Allocations.Select(a => InvoiceKey(a.DocumentAppId)).Distinct()],
@@ -255,7 +331,7 @@ internal sealed class LedgerSources(AccountingScope scope)
             yield return source with
             {
                 Key = WriteOffKey(payment.Id), Text = words.Named("WriteOff", string.Join(", ", written.Select(a => a.DocumentNumber).OfType<string>().Distinct()), payment.ContactName), Amount = written.Sum(a => a.Amount),
-                StandsOn = [InvoiceKey(written[0].DocumentAppId)],
+                StandsOn = [InvoiceKey(written[0].DocumentAppId)], HasMargin = false,
                 Book = (kit, party) =>
                 {
                     var parts = written.Select(a => kit.Rules.WriteOff(kit.PartyOf(InvoiceKey(a.DocumentAppId)) ?? party, [.. a.Taxes])).ToList();
@@ -269,7 +345,7 @@ internal sealed class LedgerSources(AccountingScope scope)
         {
             yield return source with
             {
-                Key = FeeKey(payment.Id), Text = words.Named("Fee", payment.Reference, payment.ContactName), Amount = payment.Fee, Book = (kit, party) => kit.Rules.Fee(party, payment.Fee),
+                Key = FeeKey(payment.Id), Text = words.Named("Fee", payment.Reference, payment.ContactName), Amount = payment.Fee, HasMargin = false, Book = (kit, party) => kit.Rules.Fee(party, payment.Fee),
             };
         }
     }
@@ -289,7 +365,10 @@ internal sealed class LedgerSources(AccountingScope scope)
         {
             Key = SupplierPaymentKey(payment.Id), Text = words.Named(kind, payment.ExternalNumber ?? payment.InvoiceNumber, payment.SupplierName), ReferenceType = payment.TypeId, ReferenceId = payment.InvoiceId,
             Label = payment.InvoiceNumber, Date = payment.Date, TaxDay = payment.Date, Amount = payment.Amount, Currency = payment.Currency, Role = DatevRole.Creditor, Contact = payment.SupplierId,
-            ContactName = payment.SupplierName, StandsOn = [PurchaseKey(payment.InvoiceId)], Related = other is { } id ? [PurchaseKey(id)] : [],
+            ContactName = payment.SupplierName,
+
+            // what is taken back is taken back where it stands, wherever the invoice was booked meanwhile
+            StandsOn = [.. payment.ReversesId is { } reversed ? new[] { SupplierPaymentKey(reversed) } : [], PurchaseKey(payment.InvoiceId)], Related = other is { } id ? [PurchaseKey(id)] : [],
             Book = (kit, party) => kit.Rules.Payment(new LedgerPayment
             {
                 Supplier = true, Amount = payment.Amount, Method = payment.Method ?? string.Empty, Party = party, InputTax = kit.Accounts.InputTax(payment.Date),
@@ -309,19 +388,40 @@ internal sealed class LedgerSources(AccountingScope scope)
 
     // ------------------------------------------------------------------------------------------------------------- tills
 
-    private static IEnumerable<LedgerSource> Shift(PosShiftReportDto report, Words words)
+    /// <summary>
+    /// A shift is one part, unless it sold in another month than it was closed in: tax and revenue belong to the month of the sale. The month of the closing keeps the key of the shift, so one that was
+    /// booked whole is never booked again.
+    /// </summary>
+    private static IEnumerable<LedgerSource> Shift(PosClosedShiftDto closed, Words words)
     {
-        var shift = report.Shift;
+        var (report, shift) = (closed.Report, closed.Report.Shift);
         var day = DateOnly.FromDateTime(HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(shift.ClosedAt!.Value, DateTimeKind.Utc)), words.Zone));
         var number = shift.ClosingNumber?.ToString(CultureInfo.InvariantCulture);
-        var source = new LedgerSource
+        var whole = new PosShiftMonthDto(day, report.Total, report.Rounding, report.Payments, report.Taxes);
+
+        // a shift with practice receipts is booked by hand as a whole
+        var months = report.IsTraining ? [] : closed.Months;
+        var last = months.Count == 0 ? whole : months.FirstOrDefault(IsLast) ?? new PosShiftMonthDto(day, 0m, 0m, [], []);
+        bool IsLast(PosShiftMonthDto month) => (month.LastSale.Year, month.LastSale.Month) == (day.Year, day.Month);
+        LedgerSource Part(string key, PosShiftMonthDto sold, DateOnly on, LedgerWhole? of) => new()
         {
-            Key = ShiftKey(shift.Id), Text = words.Named("Shift", number, shift.RegisterName), ReferenceType = PosNames.Shift, ReferenceId = shift.Id, Label = shift.RegisterName + " " + number, Date = day, TaxDay = day,
-            Amount = report.Total, Currency = shift.Currency, HasMargin = !report.IsTraining && report.Taxes.Any(t => t.TaxCase == TaxCaseKeys.Margin && t.Net != 0m),
+            Key = key, Text = words.Named("Shift", months.Count == 0 ? number : number + " \u00b7 " + words.Month(on), shift.RegisterName), ReferenceType = PosNames.Shift, ReferenceId = shift.Id,
+            Label = shift.RegisterName + " " + number, Date = on, TaxDay = on, Amount = sold.Total, Currency = shift.Currency, Whole = of,
+            HasMargin = !report.IsTraining && sold.Taxes.Any(t => t.TaxCase == TaxCaseKeys.Margin && t.Net != 0m),
             Book = (kit, _) => report.IsTraining ? LedgerOutcome.Of(LedgerGapCode.Practice)
-                : report.Payments.Any(p => p.Kind == TenderKind.Voucher && p.Amount != 0m) ? LedgerOutcome.Of(LedgerGapCode.TillVoucher)
-                : kit.Rules.Till(new LedgerTill([.. report.Payments.Select(p => (Method(p.Kind), p.Amount))], [.. report.Taxes.Select(t => new LedgerAmount(t.TaxCase, t.Percent, t.Net, t.Tax))], report.Rounding)),
+                : sold.Payments.Any(p => p.Kind == TenderKind.Voucher && p.Amount != 0m) ? LedgerOutcome.Of(LedgerGapCode.TillVoucher)
+                : kit.Rules.Till(new LedgerTill([.. sold.Payments.Select(p => (Method(p.Kind), p.Amount))], [.. sold.Taxes.Select(t => new LedgerAmount(t.TaxCase, t.Percent, t.Net, t.Tax))], sold.Rounding)),
         };
+
+        // an entry over all of the shift has the earlier months in it; one over as much as the last month alone does not tell
+        var (all, own) = (whole.Taxes.Sum(t => t.Gross), last.Taxes.Sum(t => t.Gross));
+        var booked = all != own && whole.Total != last.Total ? new LedgerWhole(ShiftKey(shift.Id), all, whole.Total) : null;
+        foreach (var month in months.Where(m => !IsLast(m)))
+        {
+            yield return Part(ShiftKey(shift.Id, month.LastSale), month, month.LastSale, booked);
+        }
+
+        var source = Part(ShiftKey(shift.Id), last, day, null);
         yield return source;
 
         // where cash came from and went, and why some is missing, no till knows
@@ -349,6 +449,8 @@ internal sealed class LedgerSources(AccountingScope scope)
     /// <summary>The journal has one language, whoever looks: the one of the company.</summary>
     private sealed record Words(string Language, string Zone)
     {
+        public string Month(DateOnly day) => day.ToString("MMMM yyyy", HomeClock.CultureOf(Language));
+
         public string Named(string kind, string? number, string? name) => AccountingScope.Cut(
             string.Join(" \u00b7 ", new[] { (Kernel.Texts.Text.In(Language, "accounting.Entry." + kind) + " " + number).Trim(), name }.Where(p => !string.IsNullOrWhiteSpace(p))), JournalEntry.TextLength);
     }

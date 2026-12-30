@@ -107,7 +107,7 @@ internal sealed class VatFile(AccountingScope scope, LedgerReportService reports
         var (from, to) = await TimeAsync(reports, query, ct);
         foreach (var line in (await reports.VatAsync(from, to, ct)).Lines)
         {
-            yield return [Scope.T("accounting.Vat." + line.Role), line.Label, line.Base is { } on ? Money(on) : null, Money(line.Tax)];
+            yield return [Scope.T(line.IsOss ? "accounting.Vat.Oss" : "accounting.Vat." + line.Role), line.Label, line.Base is { } on ? Money(on) : null, Money(line.Tax)];
         }
     }
 }

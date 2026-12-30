@@ -134,7 +134,8 @@ public sealed class LedgerReportService
             var (owed, taken) = (-Of(LedgerTaxRole.SaleTax, taxCase, percent), Of(LedgerTaxRole.PurchaseTax, taxCase, percent));
             VatLineDto Line(LedgerTaxRole role, decimal? on, decimal tax) => new()
             {
-                Role = role, TaxCase = taxCase, Percent = percent, Label = AccountingScope.CaseLabel(taxCase, percent, profile, _scope.Language), Base = unknown.Exists(u => u.TaxCase == taxCase && u.TaxPercent == percent) ? null : on, Tax = tax,
+                Role = role, TaxCase = taxCase, Percent = percent, Label = AccountingScope.CaseLabel(taxCase, percent, profile, _scope.Language),
+                IsOss = profile.Case(taxCase)?.RateRule == TaxRateRule.Destination, Base = unknown.Exists(u => u.TaxCase == taxCase && u.TaxPercent == percent) ? null : on, Tax = tax,
             };
             if (owed is not null || sold is not null)
             {
@@ -150,12 +151,14 @@ public sealed class LedgerReportService
         // what was booked and undone in the same time says nothing
         lines.RemoveAll(l => l.Tax == 0m && l.Base is null or 0m);
         var order = profile.Cases.Select((c, i) => (c.Key, i)).ToDictionary(c => c.Key, c => c.i, StringComparer.Ordinal);
-        lines = [.. lines.OrderBy(l => l.Role).ThenBy(l => order.GetValueOrDefault(l.TaxCase, int.MaxValue)).ThenByDescending(l => l.Percent)];
-        var (sale, input) = (lines.Where(l => l.Role == LedgerTaxRole.SaleTax).Sum(l => l.Tax), lines.Where(l => l.Role == LedgerTaxRole.PurchaseTax).Sum(l => l.Tax));
+        lines = [.. lines.OrderBy(l => l.IsOss).ThenBy(l => l.Role).ThenBy(l => order.GetValueOrDefault(l.TaxCase, int.MaxValue)).ThenByDescending(l => l.Percent)];
+
+        // what other EU countries get goes through the one-stop shop, a return of its own: it is not due here (S-01)
+        var (sale, input) = (lines.Where(l => l.Role == LedgerTaxRole.SaleTax && !l.IsOss).Sum(l => l.Tax), lines.Where(l => l.Role == LedgerTaxRole.PurchaseTax).Sum(l => l.Tax));
         return new VatReportDto
         {
-            From = from, To = to, Lines = lines, SaleTax = sale, InputTax = input, Payable = sale - input, HasMargin = lines.Exists(l => l.TaxCase == TaxCaseKeys.Margin),
-            Unposted = await _scope.Db.Unposted.CountAsync(u => u.State == UnpostedState.Open && u.Date >= from && u.Date <= to, ct),
+            From = from, To = to, Lines = lines, SaleTax = sale, InputTax = input, Payable = sale - input, OssTax = lines.Where(l => l.IsOss).Sum(l => l.Tax), HasMargin = lines.Exists(l => l.TaxCase == TaxCaseKeys.Margin),
+            Unposted = await _scope.Db.Unposted.CountAsync(u => u.State == UnpostedState.Open && u.TaxDay >= from && u.TaxDay <= to, ct),
         };
     }
 

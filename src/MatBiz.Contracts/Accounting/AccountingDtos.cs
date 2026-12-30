@@ -531,6 +531,9 @@ public sealed record VatLineDto
 
     public string Label { get; init; } = string.Empty;
 
+    /// <summary>Whether it belongs into the return of the one-stop shop (OSS) and so is in no sum but <see cref="VatReportDto.OssTax"/>.</summary>
+    public bool IsOss { get; init; }
+
     /// <summary>What the tax is on; null when the books cannot say it (a tax that was booked by hand).</summary>
     public decimal? Base { get; init; }
 
@@ -546,7 +549,7 @@ public sealed record VatReportDto
 
     public IReadOnlyList<VatLineDto> Lines { get; init; } = [];
 
-    /// <summary>The tax that is owed.</summary>
+    /// <summary>The tax that is owed at home.</summary>
     public decimal SaleTax { get; init; }
 
     /// <summary>The tax that is taken off.</summary>
@@ -555,10 +558,13 @@ public sealed record VatReportDto
     /// <summary>What is to be paid; below zero what comes back.</summary>
     public decimal Payable { get; init; }
 
+    /// <summary>The tax of other EU countries, which goes through the one-stop shop: a return of its own.</summary>
+    public decimal OssTax { get; init; }
+
     /// <summary>Whether there are sales under the margin scheme, whose tax is not in the figures.</summary>
     public bool HasMargin { get; init; }
 
-    /// <summary>How much of the time is not booked.</summary>
+    /// <summary>How much whose tax counts in the time is not booked.</summary>
     public int Unposted { get; init; }
 }
 

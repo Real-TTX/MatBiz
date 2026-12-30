@@ -15,7 +15,7 @@ namespace MatBiz.Accounting.Business;
 public sealed class UnpostedService
 {
     /// <summary>What no attempt can book: it takes a decision nobody has written down.</summary>
-    private static readonly LedgerGapCode[] ByHand =
+    internal static readonly LedgerGapCode[] ByHand =
         [LedgerGapCode.WriteOffTax, LedgerGapCode.Prepaid, LedgerGapCode.MarginTax, LedgerGapCode.Practice, LedgerGapCode.TillCash, LedgerGapCode.TillVoucher, LedgerGapCode.Currency, LedgerGapCode.SumDiffers];
 
     private readonly AccountingScope _scope;
@@ -51,8 +51,10 @@ public sealed class UnpostedService
     public async Task<IReadOnlyList<UnpostedDto>> OfRecordAsync(Guid record, CancellationToken ct = default)
     {
         _scope.Demand(AccountingRights.Read);
-        return await ToDtosAsync(await Open().Include(u => u.Entry).Where(u => u.ReferenceId == record).OrderBy(u => u.Id).ToListAsync(ct), ct);
+        return await ToDtosAsync(await OfRecord(record, await _scope.PaymentKeysAsync(record, ct)).OrderBy(u => u.Id).ToListAsync(ct), ct);
     }
+
+    private IQueryable<Unposted> OfRecord(Guid record, IReadOnlyList<string> payments) => Open().Include(u => u.Entry).Where(u => u.ReferenceId == record || payments.Contains(u.SourceKey));
 
     private IQueryable<Unposted> Open() => _scope.Db.Unposted.AsNoTracking().Where(u => u.State == UnpostedState.Open);
 
@@ -63,7 +65,7 @@ public sealed class UnpostedService
     // ------------------------------------------------------------------------------------------------------------- settling
 
     /// <summary>Tries to book one of them once more, also a record whose entry somebody undid.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>unposted_settled</c>, <c>by_hand</c>, <c>source_gone</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>unposted_settled</c>, <c>by_hand</c>, <c>source_off</c>, <c>source_gone</c>.</exception>
     public async Task<RetryResultDto> RetryAsync(Guid id, CancellationToken ct = default)
     {
         _scope.Demand(AccountingRights.Read, AccountingRights.Book);
@@ -78,13 +80,26 @@ public sealed class UnpostedService
             throw new BizException("by_hand", "accounting.Error.ByHand");
         }
 
-        var records = (await _sources.AroundAsync(row.SourceKey, row.ReferenceId, row.Date, ct)).Where(s => s.Key == row.SourceKey).ToList();
+        if (!_sources.CanRead(row.SourceKey))
+        {
+            throw new BizException("source_off", "accounting.Error.SourceOff");
+        }
+
+        var around = await _sources.AroundAsync(row.SourceKey, row.ReferenceId, row.Date, ct);
+        var records = around.Where(s => s.Key == row.SourceKey).ToList();
         if (records.Count == 0)
         {
             throw new BizException("source_gone", "accounting.Error.SourceGone");
         }
 
-        await _booker.BookAsync(records, again: true, null, null, ct);
+        // an entry that had everything in it comes back as the parts it has by now: all of them, or the months before would be lost
+        var covered = await _booker.CoveredAsync(around.Where(s => s.Whole?.Key == row.SourceKey), ct);
+        await _booker.BookAsync(records, Asked.ForOne, null, null, ct);
+        if (covered.Count > 0)
+        {
+            await _booker.BookAsync([.. around.Where(s => covered.Contains(s.Key))], Asked.ByNobody, null, null, ct);
+        }
+
         return await LeftAsync([row.Id], ct);
     }
 
@@ -97,7 +112,7 @@ public sealed class UnpostedService
         foreach (var month in rows.GroupBy(r => (r.Date.Year, r.Date.Month)).OrderBy(g => g.Key))
         {
             var keys = month.Select(r => r.SourceKey).ToHashSet(StringComparer.Ordinal);
-            await _booker.BookAsync([.. (await _sources.OfAsync(month.Min(r => r.Date), month.Max(r => r.Date), ct)).Where(s => keys.Contains(s.Key))], again: false, null, null, ct);
+            await _booker.BookAsync([.. (await _sources.OfAsync(month.Min(r => r.Date), month.Max(r => r.Date), ct)).Where(s => keys.Contains(s.Key))], Asked.ForAll, null, null, ct);
         }
 
         return await LeftAsync([.. rows.Select(r => r.Id)], ct) with { Left = await Open().CountAsync(ct) };

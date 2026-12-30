@@ -35,9 +35,12 @@ export default async function invoicing({ page, base, view, check, shot, noOverf
     check((await look(page)) === 'airy', `${path} has data-look="airy"`);
   }
 
-  // the list: the invoices of the demo, the one of the mockup among them, the counts of the views
-  await page.goto(base + list, { waitUntil: 'networkidle' });
+  // the invoice of the mockup, searched for: the flows before this one write invoices too, and it may stand on the second page by now
+  await page.goto(`${base}${list}?q=-0431`, { waitUntil: 'networkidle' });
   check((await page.locator('[data-doc-list] tr', { hasText: '-0431' }).first().textContent())?.includes('3.867,50'), 'the list shows the invoice of the mockup with 3.867,50 €');
+
+  // the list: the invoices of the demo, the counts of the views
+  await page.goto(base + list, { waitUntil: 'networkidle' });
   check(await page.locator('[data-view-count]').count() === 5, 'five views have their count');
   await tableFits(page, '[data-doc-list]', view, check, 'the list');
   await calm(page);

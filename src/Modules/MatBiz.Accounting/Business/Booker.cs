@@ -11,6 +11,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Accounting.Business;
 
+/// <summary>Who wants records booked: that decides what of an earlier decision holds.</summary>
+internal enum Asked
+{
+    /// <summary>Nobody, it goes by itself: what was booked once, undone or set aside stays as it is.</summary>
+    ByNobody,
+
+    /// <summary>Somebody who closes a month of books kept by hand: only what is not listed anywhere yet.</summary>
+    ToList,
+
+    /// <summary>Somebody for all that waits: also what was tried once more after its entry was undone, but nothing a person undid or set aside meanwhile.</summary>
+    ForAll,
+
+    /// <summary>Somebody for this one: also what was undone.</summary>
+    ForOne,
+}
+
 /// <summary>
 /// Books what happened in the other modules, each part of a record once: the journal is held while it looks what is there and writes what is missing, so neither an event that comes twice nor two workers at
 /// once book anything twice. An event only wakes it; what counts is what the modules say now, so an event out of order, a pause of the module or a crash between event and entry changes nothing.
@@ -39,7 +55,27 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         for (var day = start; day <= last;)
         {
             var end = AccountingScope.LastDay(day.Year, day.Month) is var month && month < last ? month : last;
-            await BookAsync(await sources.OfAsync(day, end, ct), again: false, null, null, ct);
+            await BookAsync(await sources.OfAsync(day, end, ct), Asked.ByNobody, null, null, ct);
+            day = end.AddDays(1);
+        }
+    }
+
+    /// <summary>
+    /// Of books that are kept by hand: puts what is dated until <paramref name="until"/> and neither booked nor settled into "not booked", so that no month is closed while nobody looked at its records.
+    /// It looks a year back as well, for a supplier invoice can come after its month was closed.
+    /// </summary>
+    public async Task ListMissingAsync(DateOnly from, DateOnly until, CancellationToken ct)
+    {
+        if (await scope.BooksAsync(ct) is not { AutoPost: false } books)
+        {
+            return;
+        }
+
+        var start = from.AddYears(-1) is var back && back > books.BookFrom ? back : books.BookFrom;
+        for (var day = start; day <= until;)
+        {
+            var end = AccountingScope.LastDay(day.Year, day.Month) is var month && month < until ? month : until;
+            await BookAsync(await sources.OfAsync(day, end, ct), Asked.ToList, null, null, ct);
             day = end.AddDays(1);
         }
     }
@@ -49,16 +85,16 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
 
     /// <summary>Books what of <paramref name="records"/> is not in the journal.</summary>
     /// <param name="records">The records, in the order they are booked.</param>
-    /// <param name="again">Somebody asked for it: also what was set aside, and what somebody undid.</param>
+    /// <param name="asked">Who wants it; <see cref="Asked.ToList"/> writes no entry.</param>
     /// <param name="told">The event that told of them; null for none.</param>
     /// <param name="toldOf">The record the event is about.</param>
     /// <param name="ct">The cancellation.</param>
     /// <returns>How many entries were written.</returns>
-    public async Task<int> BookAsync(IReadOnlyList<LedgerSource> records, bool again, EventEnvelope? told, string? toldOf, CancellationToken ct)
+    public async Task<int> BookAsync(IReadOnlyList<LedgerSource> records, Asked asked, EventEnvelope? told, string? toldOf, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(records);
         scope.Db.ChangeTracker.Clear();
-        if (await scope.BooksAsync(ct) is not { } books || !await AnythingAsync(records, books, again, ct))
+        if (await scope.BooksAsync(ct) is not { } books || !await AnythingAsync(records, books, asked, ct))
         {
             return 0;
         }
@@ -77,11 +113,12 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         foreach (var chunk in records.Where(r => r.Date >= books.BookFrom).Chunk(Together))
         {
             // what is there already is left out before anything is worked out: a contact gets a number of its own only for what is booked
-            var there = await ThereAsync(chunk, again, ct);
+            var there = await ThereAsync(chunk, asked, ct);
             List<(LedgerSource Record, LedgerOutcome Outcome, string? Party)> ready = [];
             foreach (var record in chunk.Where(r => !there.Contains(r.Key)))
             {
-                var (outcome, party) = kit is null || (books.Chart != DatevChart.None && set!.Chart != books.Chart) ? (LedgerOutcome.Of(LedgerGapCode.ChartDiffers), null)
+                var (outcome, party) = asked == Asked.ToList ? (Listed(record, kit, parties, currency), null)
+                    : kit is null || (books.Chart != DatevChart.None && set!.Chart != books.Chart) ? (LedgerOutcome.Of(LedgerGapCode.ChartDiffers), null)
                     : !string.Equals(record.Currency, currency, StringComparison.OrdinalIgnoreCase) ? (LedgerOutcome.Of(LedgerGapCode.Currency), null)
                     : await WorkOutAsync(record, kit, parties, ct);
                 if (party is not null)
@@ -94,7 +131,7 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
 
             if (ready.Count > 0)
             {
-                written += await WriteAsync(books, set, ready, again, told, toldOf, ct);
+                written += await WriteAsync(books, set, profile, ready, asked, told, toldOf, ct);
             }
         }
 
@@ -103,11 +140,11 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
 
     // ------------------------------------------------------------------------------------------------------------- what is to do
 
-    private async Task<bool> AnythingAsync(IReadOnlyList<LedgerSource> records, Books books, bool again, CancellationToken ct)
+    private async Task<bool> AnythingAsync(IReadOnlyList<LedgerSource> records, Books books, Asked asked, CancellationToken ct)
     {
         foreach (var chunk in records.Where(r => r.Date >= books.BookFrom).Chunk(500))
         {
-            if ((await ThereAsync(chunk, again, ct)).Count < chunk.Length)
+            if ((await ThereAsync(chunk, asked, ct)).Count < chunk.Length)
             {
                 return true;
             }
@@ -116,24 +153,42 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         return false;
     }
 
-    /// <summary>What of <paramref name="records"/> is settled: booked, or set aside by somebody. Who asks again gets what was undone or set aside once more, never what stands in the journal.</summary>
-    private async Task<HashSet<string>> ThereAsync(IReadOnlyCollection<LedgerSource> records, bool again, CancellationToken ct)
+    /// <summary>What of <paramref name="records"/> is settled: booked, or set aside by somebody. What stands in the journal is never booked again, whoever asks.</summary>
+    private async Task<HashSet<string>> ThereAsync(IReadOnlyCollection<LedgerSource> records, Asked asked, CancellationToken ct)
     {
         var keys = records.Select(r => r.Key).ToList();
         var entries = await scope.Db.JournalEntry.AsNoTracking().Where(e => keys.Contains(e.SourceKey!))
             .Select(e => new { e.SourceKey, Undone = scope.Db.JournalEntry.Any(r => r.ReversesId == e.Id) }).ToListAsync(ct);
-        var there = entries.GroupBy(e => e.SourceKey!).Where(g => !again || g.Any(e => !e.Undone)).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        if (!again)
+        var there = entries.GroupBy(e => e.SourceKey!).Where(g => asked is Asked.ByNobody or Asked.ToList || g.Any(e => !e.Undone)).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+
+        // booked by hand or set aside, a person decided about the record; who asks for one that was undone decides anew
+        there.UnionWith(await scope.Db.Unposted.AsNoTracking()
+            .Where(u => keys.Contains(u.SourceKey) && (u.State != UnpostedState.Open || asked == Asked.ToList || (asked != Asked.ForOne && u.Reason == LedgerGapCode.Reversed))).Select(u => u.SourceKey).ToListAsync(ct));
+        there.UnionWith(await CoveredAsync(records, ct));
+        return there;
+    }
+
+    /// <summary>
+    /// Those of <paramref name="records"/> that are part of one that was booked or set aside as a whole (<see cref="LedgerSource.Whole"/>). Undone, the whole still speaks for its parts, until it is
+    /// booked anew: then its entry has only what is its own.
+    /// </summary>
+    internal async Task<IReadOnlyCollection<string>> CoveredAsync(IEnumerable<LedgerSource> records, CancellationToken ct)
+    {
+        var parts = records.Where(r => r.Whole is not null).ToList();
+        if (parts.Count == 0)
         {
-            there.UnionWith(await scope.Db.Unposted.AsNoTracking().Where(u => keys.Contains(u.SourceKey) && (u.State != UnpostedState.Open || u.Reason == LedgerGapCode.Reversed)).Select(u => u.SourceKey).ToListAsync(ct));
-        }
-        else
-        {
-            // booked by hand: the entry of a person stands for the record
-            there.UnionWith(await scope.Db.Unposted.AsNoTracking().Where(u => keys.Contains(u.SourceKey) && u.State == UnpostedState.Booked).Select(u => u.SourceKey).ToListAsync(ct));
+            return [];
         }
 
-        return there;
+        var keys = parts.Select(r => r.Whole!.Key).Distinct(StringComparer.Ordinal).ToList();
+        var entries = (await scope.Db.JournalEntry.AsNoTracking().Where(e => keys.Contains(e.SourceKey!))
+            .Select(e => new { e.SourceKey, e.SourceRun, Sales = e.Lines.Where(l => l.TaxRole == LedgerTaxRole.SaleBase || l.TaxRole == LedgerTaxRole.SaleTax).Sum(l => l.Credit - l.Debit) }).ToListAsync(ct))
+            .GroupBy(e => e.SourceKey!).ToDictionary(g => g.Key, g => g.MaxBy(e => e.SourceRun)!.Sales, StringComparer.Ordinal);
+        var settled = await scope.Db.Unposted.AsNoTracking().Where(u => keys.Contains(u.SourceKey) && u.State != UnpostedState.Open).ToDictionaryAsync(u => u.SourceKey, u => u.Amount, StringComparer.Ordinal, ct);
+        return
+        [
+            .. parts.Where(r => entries.TryGetValue(r.Whole!.Key, out var sales) ? sales == r.Whole.Sales : settled.TryGetValue(r.Whole.Key, out var amount) && amount == r.Whole.Amount).Select(r => r.Key),
+        ];
     }
 
     /// <summary>The accounts of customers and suppliers the related records stand on.</summary>
@@ -150,6 +205,22 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         }
 
         return parties;
+    }
+
+    /// <summary>
+    /// What keeps a record waiting that nobody wanted booked: that the company books by hand, or what no attempt could book either. A contact gets no number for it. One without lines is not worth a word.
+    /// </summary>
+    private static LedgerOutcome Listed(LedgerSource record, BookingKit? kit, Dictionary<string, string> parties, string currency)
+    {
+        if (!string.Equals(record.Currency, currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return LedgerOutcome.Of(LedgerGapCode.Currency);
+        }
+
+        var outcome = kit is null ? null : record.Book(kit, record.StandsOn.Select(parties.GetValueOrDefault).FirstOrDefault(p => p is not null) ?? string.Empty);
+        return outcome is { Lines.Count: 0, Gaps.Count: 0 } ? outcome
+            : outcome?.Gaps.FirstOrDefault(g => UnpostedService.ByHand.Contains(g.Code)) is { } gap ? LedgerOutcome.Of(gap.Code, gap.Key)
+            : LedgerOutcome.Of(LedgerGapCode.AutoPostOff);
     }
 
     /// <summary>The lines of a record. The account of the contact is asked for only when it is needed: a contact gets its number for good.</summary>
@@ -177,7 +248,7 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
     // ------------------------------------------------------------------------------------------------------------- writing
 
     private async Task<int> WriteAsync(
-        Books books, DatevAccountSet? set, List<(LedgerSource Record, LedgerOutcome Outcome, string? Party)> ready, bool again, EventEnvelope? told, string? toldOf, CancellationToken ct)
+        Books books, DatevAccountSet? set, TaxProfile profile, List<(LedgerSource Record, LedgerOutcome Outcome, string? Party)> ready, Asked asked, EventEnvelope? told, string? toldOf, CancellationToken ct)
     {
         var db = scope.Db;
         db.ChangeTracker.Clear();
@@ -185,13 +256,13 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         await scope.HoldAsync(ct);
 
         // somebody else may have been faster since the look before
-        var there = await ThereAsync([.. ready.Select(r => r.Record)], again, ct);
+        var there = await ThereAsync([.. ready.Select(r => r.Record)], asked, ct);
         var closed = await scope.ClosedUntilAsync(ct);
         var keys = ready.Select(r => r.Record.Key).ToList();
         var margins = ready.Where(r => r.Record.HasMargin).Select(r => LedgerSources.MarginKey(r.Record.TaxDay)).Distinct().ToList();
         var waiting = (await db.Unposted.Where(u => keys.Contains(u.SourceKey) || margins.Contains(u.SourceKey)).ToListAsync(ct)).ToDictionary(u => u.SourceKey, StringComparer.Ordinal);
         var runs = await db.JournalEntry.AsNoTracking().Where(e => keys.Contains(e.SourceKey!)).GroupBy(e => e.SourceKey!).Select(g => new { g.Key, Last = g.Max(e => e.SourceRun) }).ToDictionaryAsync(g => g.Key, g => g.Last, ct);
-        var chart = new ChartOfNow(scope, books, set, await db.Account.IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).ToListAsync(ct));
+        var chart = new ChartOfNow(scope, books, set, profile, await db.Account.IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).ToListAsync(ct));
         var written = 0;
         foreach (var (record, outcome, party) in ready.Where(r => !there.Contains(r.Record.Key)))
         {
@@ -207,6 +278,11 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
             {
                 // nothing to book, as when an offset stays on one account
                 Settle(row, null);
+                if (row is not null)
+                {
+                    row.Amount = record.Amount;
+                }
+
                 continue;
             }
 
@@ -247,7 +323,7 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
             (row.EventId, row.EventType) = (told.Id, told.Type);
         }
 
-        (row.Date, row.ReferenceType, row.ReferenceId, row.ReferenceLabel) = (record.Date, record.ReferenceType, record.ReferenceId, record.Label is { } label ? AccountingScope.Cut(label, JournalEntry.LabelLength) : null);
+        (row.Date, row.TaxDay, row.ReferenceType, row.ReferenceId, row.ReferenceLabel) = (record.Date, record.TaxDay, record.ReferenceType, record.ReferenceId, record.Label is { } label ? AccountingScope.Cut(label, JournalEntry.LabelLength) : null);
         (row.Text, row.Amount, row.Currency) = (record.Text, record.Amount, record.Currency);
         (row.Reason, row.Place) = (gap.Code, gap.Key);
         Open(row);
@@ -288,6 +364,9 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
             row.Date = booked;
         }
 
+        // an entry by hand counts for the VAT on its own day
+        row.TaxDay = row.Date;
+
         Open(row);
     }
 
@@ -297,11 +376,12 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
         private readonly AccountingScope _scope;
         private readonly Books _books;
         private readonly DatevAccountSet? _set;
+        private readonly TaxProfile _profile;
         private readonly Dictionary<string, Account> _accounts = new(StringComparer.Ordinal);
 
-        public ChartOfNow(AccountingScope scope, Books books, DatevAccountSet? set, IEnumerable<Account> accounts)
+        public ChartOfNow(AccountingScope scope, Books books, DatevAccountSet? set, TaxProfile profile, IEnumerable<Account> accounts)
         {
-            (_scope, _books, _set) = (scope, books, set);
+            (_scope, _books, _set, _profile) = (scope, books, set, profile);
             foreach (var account in accounts.OrderBy(a => a.UpdateState != UpdateState.Deleted))
             {
                 // one that is there comes after one that was deleted with the same number
@@ -318,12 +398,28 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
             var number = NumberOf(line);
             if (!_accounts.TryGetValue(number, out var account))
             {
-                account = new Account { Number = number, Type = line.Type, Name = AccountingScope.Cut(NameOf(line, record), Account.NameLength), TaxRole = line.Tax?.Role, TaxCase = line.Tax?.TaxCase, TaxPercent = line.Tax?.Percent };
+                var tax = TaxOf(line, number);
+                account = new Account { Number = number, Type = line.Type, Name = AccountingScope.Cut(NameOf(line, record), Account.NameLength), TaxRole = tax?.Role, TaxCase = tax?.TaxCase, TaxPercent = tax?.Percent };
                 _scope.Db.Add(account);
                 _accounts[number] = account;
             }
 
             return account;
+        }
+
+        /// <summary>
+        /// What an amount booked on the new account by hand means for the VAT: not what its first line happens to be, but what all places agree on that lead there. An account of a cost category takes
+        /// every rate, so it says nothing.
+        /// </summary>
+        private LedgerTax? TaxOf(LedgerPosting line, string number)
+        {
+            if (line.Slot is null)
+            {
+                return line.Tax;
+            }
+
+            var places = _set?.Plan.PlacesOf(number, _books.AccountLength) ?? [];
+            return places.Count > 0 && BooksService.TaxOf(places, _profile) is { Percent: not null } tax ? tax : null;
         }
 
         /// <summary>DATEV may have accounts of another length by now: the books keep the one they began with.</summary>
