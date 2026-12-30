@@ -69,8 +69,8 @@ internal sealed class PricelistsDbContext(DbContextOptions<PricelistsDbContext> 
         });
         modelBuilder.Entity<CreditException>(e =>
         {
-            // an order is confirmed once, so its event comes once
-            e.HasIndex(x => new { x.CompanyId, x.OrderAppId }).IsUnique();
+            // a document is issued once, so its event comes once
+            e.HasIndex(x => new { x.CompanyId, x.DocumentAppId }).IsUnique();
         });
         modelBuilder.Entity<Bin>(e =>
         {

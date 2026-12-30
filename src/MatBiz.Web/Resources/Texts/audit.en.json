@@ -87,6 +87,6 @@
   "audit.Record.pricelists.line": "Price",
   "audit.Record.pricelists.assignment": "Assignment",
   "audit.Record.pricelists.credit": "Credit limit",
-  "audit.Record.pricelists.creditException": "Confirmed over the credit limit",
+  "audit.Record.pricelists.creditException": "Exception from credit limit or delivery block",
   "audit.Record.pricelists.itemBin": "Item in the bin"
 }

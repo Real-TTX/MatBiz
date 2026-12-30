@@ -41,14 +41,14 @@ internal sealed class CreditAccount : CompanyEntity, IAuditChild
 }
 
 /// <summary>
-/// An order that was confirmed over the credit limit or for a blocked customer (table <c>pricelists.CreditException</c>): once for each order, written in the
-/// transaction that confirms it. Its history stands at the order and says who did it.
+/// An order that was confirmed over the credit limit or for a blocked customer, or a delivery note issued for a blocked one (table <c>pricelists.CreditException</c>): once
+/// for each document, written in the transaction that issues it. Its history stands at the document and says who did it.
 /// </summary>
 [RecordType(PricelistsModule.ExceptionType)]
 internal sealed class CreditException : CompanyEntity, IAuditChild, INotInChangeLog
 {
-    /// <summary>The order.</summary>
-    public Guid OrderAppId { get; set; }
+    /// <summary>The order or the delivery note.</summary>
+    public Guid DocumentAppId { get; set; }
 
     /// <summary>The customer.</summary>
     public Guid ContactId { get; set; }
@@ -57,14 +57,15 @@ internal sealed class CreditException : CompanyEntity, IAuditChild, INotInChange
     [AuditRight(PricelistRights.Credit)]
     public decimal? CreditLimit { get; set; }
 
-    /// <summary>What was known to be open with the order.</summary>
+    /// <summary>What was known to be open with the order; null when only the block was looked at.</summary>
     [AuditRight(PricelistRights.Credit)]
-    public decimal Used { get; set; }
+    public decimal? Used { get; set; }
 
+    [AuditRight(PricelistRights.Credit)]
     public bool IsBlocked { get; set; }
 
-    /// <summary>Whether the order would have been refused but for the right to override it.</summary>
+    /// <summary>Whether it would have been refused but for the right to override it.</summary>
     public bool Overridden { get; set; }
 
-    public RecordRef AuditRoot => new(DocumentRecord.Type, OrderAppId);
+    public RecordRef AuditRoot => new(DocumentRecord.Type, DocumentAppId);
 }

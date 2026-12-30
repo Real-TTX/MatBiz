@@ -239,11 +239,11 @@ namespace MatBiz.Pricelists.Data.Migrations
                     b.Property<decimal?>("CreditLimit")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid>("DocumentAppId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");
-
-                    b.Property<Guid>("OrderAppId")
-                        .HasColumnType("uuid");
 
                     b.Property<bool>("Overridden")
                         .HasColumnType("boolean");
@@ -261,7 +261,7 @@ namespace MatBiz.Pricelists.Data.Migrations
                     b.Property<long?>("UpdateUserId")
                         .HasColumnType("bigint");
 
-                    b.Property<decimal>("Used")
+                    b.Property<decimal?>("Used")
                         .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
@@ -271,7 +271,7 @@ namespace MatBiz.Pricelists.Data.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.HasIndex("CompanyId", "OrderAppId")
+                    b.HasIndex("CompanyId", "DocumentAppId")
                         .IsUnique();
 
                     b.ToTable("CreditException", "pricelists");

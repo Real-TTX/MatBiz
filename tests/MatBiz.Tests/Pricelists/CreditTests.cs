@@ -169,6 +169,167 @@ public sealed class CreditTests(PaymentsFactory app)
         Assert.Equal(476m, (await app.CreditOfAsync(admin, second)).OpenOrders);
     }
 
+    /// <summary>
+    /// What stands against the credit after every step of an order over ten pieces of 119.00 each. The two amounts of a step are added up by hand: what the invoices have open,
+    /// and what of the order no invoice has. <c>note</c> issues a delivery note, <c>bill</c> an invoice from the order, <c>billnote</c> one from the last delivery note
+    /// (<c>first</c> from the first), <c>draft</c> leaves it a draft and <c>issue</c> issues that, <c>credit</c> takes pieces of the last invoice back, <c>void</c> cancels it.
+    /// </summary>
+    [DatabaseFact]
+    public async Task Whatever_happens_to_an_order_each_piece_counts_once()
+    {
+        string[] orders =
+        [
+            // billed from the order although a delivery note has the pieces
+            "note 4 = 0 1190; bill 4 = 476 714; complete = 476 0; pay 476 = 0 0",
+
+            // a draft takes nothing off, neither before nor after the order is completed
+            "note 10 = 0 1190; draft 10 = 0 1190; complete = 0 1190; issue = 1190 0; pay 1190 = 0 0",
+
+            // what a credit note takes back is settled and does not come back as an order
+            "note 10 = 0 1190; billnote 10 = 1190 0; credit 2 = 952 0; complete = 952 0; pay 952 = 0 0",
+            "bill 4 = 476 714; pay 100 = 376 714; credit 1 = 257 714; complete = 257 0",
+
+            // billed anew after the credit note: only the new invoice counts
+            "bill 10 = 1190 0; credit 2 = 952 0; bill 2 = 1190 0",
+
+            // in parts from both sides
+            "note 6 = 0 1190; billnote 2 = 238 952; bill 3 = 595 595; note 4 = 595 595; complete = 595 595; billnote 4 = 1071 119",
+
+            // a delivery note that is billed whole still counts as delivered beside one that is not
+            "note 4 = 0 1190; note 3 = 0 1190; first 4 = 476 714; complete = 476 357; billnote 1 = 595 238; void = 476 357",
+
+            // a cancelled invoice gives its pieces back, a cancelled order has none
+            "bill 4 = 476 714; void = 0 1190; cancel = 0 0",
+            "note 10 = 0 1190; billnote 10 = 1190 0; complete = 1190 0; void = 0 1190",
+
+            // a cancelled delivery note was never delivered
+            "note 5 = 0 1190; note 2 = 0 1190; unnote = 0 1190; complete = 0 595",
+        ];
+        var admin = await app.WholesaleAsync();
+        var expected = new Dictionary<Guid, (decimal, decimal)>();
+        foreach (var steps in orders)
+        {
+            var contact = await app.CustomerAsync(admin);
+            await app.LimitAsync(admin, contact, 5000m);
+            var order = (await app.ConfirmedAsync(admin, contact, 1000m, 10m)).Id;
+            var (notes, bill, draft) = (new List<Guid>(), Guid.Empty, Guid.Empty);
+            foreach (var step in steps.Split(';', StringSplitOptions.TrimEntries))
+            {
+                var words = step.Split(' ');
+                var number = words[1] == "=" ? 0m : Number(words[1]);
+                switch (words[0])
+                {
+                    case "note": notes.Add((await IssuedAsync(SalesDocuments.Delivery, order, number, DeliveryActions.Issue)).Id); break;
+                    case "unnote": await app.ActAsync(admin, await app.GetAsync(admin, notes[^1]), DeliveryActions.Cancel, "Falsch"); break;
+                    case "bill": bill = (await IssuedAsync(InvoicingDocuments.Invoice, order, number, InvoiceActions.Issue)).Id; break;
+                    case "billnote": bill = (await IssuedAsync(InvoicingDocuments.Invoice, notes[^1], number, InvoiceActions.Issue)).Id; break;
+                    case "first": bill = (await IssuedAsync(InvoicingDocuments.Invoice, notes[0], number, InvoiceActions.Issue)).Id; break;
+                    case "draft": draft = (await TakenAsync(InvoicingDocuments.Invoice, order, number)).Id; break;
+                    case "issue": await app.IssueAsync(admin, await app.GetAsync(admin, bill = draft)); break;
+                    case "credit": await app.IssueAsync(admin, await app.CreditAsync(admin, await app.GetAsync(admin, bill), number)); break;
+                    case "void": await app.CancelAsync(admin, bill); break;
+                    case "pay": await app.PayAsync(admin, bill, number); break;
+                    case "complete": await app.ActAsync(admin, await app.GetAsync(admin, order), OrderActions.Complete); break;
+                    case "cancel": await app.ActAsync(admin, await app.GetAsync(admin, order), OrderActions.Cancel, "Storno"); break;
+                    default: Assert.Fail(words[0]); break;
+                }
+
+                // before the payments heard of it and after
+                expected[contact] = (Number(words[^2]), Number(words[^1]));
+                var at = steps + " / " + step + ": ";
+                Assert.Equal((at, expected[contact]), (at, await OpenAsync(contact)));
+                await app.DispatchAsync();
+                Assert.Equal((at, expected[contact]), (at, await OpenAsync(contact)));
+            }
+        }
+
+        // the list reads all customers at once and says the same of each
+        var list = (await app.CreditsAsync(admin, c => c.ListAsync(new ListRequest { PageSize = 100 }))).Items;
+        Assert.Equal(expected.OrderBy(e => e.Key).Select(e => (e.Key, e.Value)), list.OrderBy(c => c.ContactId).Select(c => (c.ContactId, (c.OpenItems!.Value, c.OpenOrders!.Value))));
+
+        static decimal Number(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
+        async Task<(decimal, decimal)> OpenAsync(Guid contact) => await app.CreditOfAsync(admin, contact) is var credit ? (credit.OpenItems!.Value, credit.OpenOrders!.Value) : default;
+
+        async Task<DocumentDto> TakenAsync(string type, Guid from, decimal quantity)
+        {
+            var line = (await app.GetAsync(admin, from)).Lines.Single(l => l.Kind == DocumentLineKind.Item).Id;
+            return await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(type, [from], [new SuccessorLineInput(line, quantity)])));
+        }
+
+        async Task<DocumentDto> IssuedAsync(string type, Guid from, decimal quantity, string action) => await app.ActAsync(admin, await TakenAsync(type, from, quantity), action);
+    }
+
+    [DatabaseFact]
+    public async Task A_blocked_customer_gets_no_goods_for_an_order_confirmed_before()
+    {
+        var admin = await app.WholesaleAsync();
+        string[] rights = [.. Seller, "sales.deliveries.read", "sales.deliveries.write", "sales.deliveries.issue"];
+        var (keeper, chief) = (TestActors.Person(admin.CompanyId!.Value, rights), TestActors.Person(admin.CompanyId!.Value, [.. rights, PricelistRights.OverrideLimit]));
+        var contact = await app.CustomerAsync(admin);
+        var order = await app.ConfirmedAsync(admin, contact, 1000m, 10m);
+
+        // far over the limit, but the limit was asked when the order was confirmed: a delivery note says nothing of it
+        await app.LimitAsync(admin, contact, 1m);
+        await app.LimitModeAsync(admin, CreditLimitModes.Block);
+        Assert.Empty(CreditProblemsOf(await IssueAsync(keeper, await NoteAsync(1m))));
+        Assert.Empty(await ExceededAsync(admin));
+
+        // blocked since: refused, also a note that was a draft before, and without the reason for whoever may not see credits
+        var waiting = await NoteAsync(1m);
+        await app.LimitAsync(admin, contact, null, "Insolvenz");
+        var note = await app.GetAsync(keeper, waiting.Id);
+        Assert.Equal([(CreditProblems.DeliveryBlocked, true)], CreditProblemsOf(note));
+        Assert.DoesNotContain("Insolvenz", string.Join(' ', note.Problems.Select(p => p.Text)), StringComparison.Ordinal);
+        Assert.Equal([CreditProblems.DeliveryBlocked], await StoppedAsync(() => IssueAsync(keeper, note)));
+        Assert.Equal(DeliveryStates.Draft, (await app.GetAsync(admin, note.Id)).State);
+
+        // whoever may override it delivers, and the history of the note says who
+        Assert.Equal([(CreditProblems.DeliveryBlocked, false)], CreditProblemsOf(await app.GetAsync(chief, note.Id)));
+        await IssueAsync(chief, note);
+        Assert.Contains("creditException", await TrailAsync(admin, note.Id), StringComparison.Ordinal);
+        Assert.Equal([(order.Id, true)], await ExceededAsync(admin));
+
+        // only a hint: everybody delivers, and it is noted for each delivery note
+        await app.LimitModeAsync(admin, CreditLimitModes.Warn);
+        var hint = await NoteAsync(2m);
+        Assert.Equal([(CreditProblems.DeliveryBlocked, false)], CreditProblemsOf(await app.GetAsync(keeper, hint.Id)));
+        hint = await IssueAsync(keeper, hint);
+        Assert.Equal([(order.Id, true), (order.Id, false)], await ExceededAsync(admin));
+        var last = (await EventsAsync(admin))[^1];
+        Assert.Equal((order.Number, hint.Id, hint.Number, (decimal?)null, true), (last.OrderNumber, last.DeliveryId, last.DeliveryNumber, last.Used, last.IsBlocked));
+
+        async Task<DocumentDto> NoteAsync(decimal quantity) => await app.DocsAsync(admin, d => d.CreateSuccessorAsync(
+            new SuccessorInput(SalesDocuments.Delivery, [order.Id], [new SuccessorLineInput(order.Lines.Single(l => l.Kind == DocumentLineKind.Item).Id, quantity)])));
+
+        Task<DocumentDto> IssueAsync(BizActor actor, DocumentDto delivery) => app.ActAsync(actor, delivery, DeliveryActions.Issue);
+    }
+
+    [DatabaseFact]
+    public async Task A_check_reads_the_open_items_of_its_customer_only()
+    {
+        var admin = await app.WholesaleAsync();
+        var (contact, other) = (await app.CustomerAsync(admin), await app.CustomerAsync(admin));
+        var (known, foreign) = (await app.InvoiceForAsync(admin, contact, null, Line("A", 1m, 100m)), await app.InvoiceForAsync(admin, other, null, Line("B", 1m, 100m)));
+        await app.DispatchAsync();
+
+        // one the payments have not heard of yet, of each
+        var fresh = await app.InvoiceForAsync(admin, contact, null, Line("C", 1m, 200m));
+        await app.InvoiceForAsync(admin, other, null, Line("D", 1m, 200m));
+        await app.AsAsync(admin, async sp =>
+        {
+            Assert.Equal([known.Id], (await sp.GetRequiredService<Contracts.Payments.IReceivablesReader>().OpenOfContactAsync(contact)).Select(i => i.DocumentAppId));
+            Assert.Equal([known.Id, fresh.Id], (await sp.GetRequiredService<IInvoiceReader>().OpenOfContactAsync(contact)).Select(i => i.Invoice.AppId));
+            Assert.Contains(foreign.Id, (await sp.GetRequiredService<IInvoiceReader>().OpenAsync()).Select(i => i.Invoice.AppId));
+            Assert.Equal(4, (await sp.GetRequiredService<IInvoiceReader>().OpenAsync()).Count);
+
+            // the exposure of one customer never asks for those of all
+            var exposure = new CreditExposure(new PricelistsScope(new OnlyOneContact(sp)));
+            Assert.Equal(357m, (await exposure.ReadAsync(contact, null, CancellationToken.None))[contact].OpenItems);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => exposure.ReadAsync(null, null, CancellationToken.None));
+        });
+    }
+
     [DatabaseFact]
     public async Task Other_currencies_are_said_and_never_added()
     {
@@ -262,12 +423,36 @@ public sealed class CreditTests(PaymentsFactory app)
     private async Task<string> TrailAsync(BizActor admin, Guid order) => System.Text.Json.JsonSerializer.Serialize(
         await app.AsAsync(admin, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(new RecordRef(DocumentRecord.Type, order))), PageKit.Json);
 
-    private async Task<List<(Guid Order, bool Overridden)>> ExceededAsync(BizActor admin) => await app.AsAsync(admin, async sp =>
+    private async Task<List<(Guid Order, bool Overridden)>> ExceededAsync(BizActor admin) => [.. (await EventsAsync(admin)).Select(e => (e.OrderId, e.Overridden))];
+
+    private async Task<List<CreditExceededEvent>> EventsAsync(BizActor admin) => await app.AsAsync(admin, async sp =>
     {
         var payloads = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
             Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw<string>(
                 sp.GetRequiredService<Kernel.Data.KernelDbContext>().Database,
                 "SELECT \"Payload\"::text AS \"Value\" FROM pricelists.\"OutboxMessage\" WHERE \"CompanyId\" = {0} AND \"Type\" = 'pricelists.credit.exceeded' ORDER BY \"Id\"", admin.CompanyId!));
-        return payloads.Select(p => System.Text.Json.JsonSerializer.Deserialize<CreditExceededEvent>(p, PageKit.Json)!).Select(e => (e.OrderId, e.Overridden)).ToList();
+        return payloads.Select(p => System.Text.Json.JsonSerializer.Deserialize<CreditExceededEvent>(p, PageKit.Json)!).ToList();
     });
+
+    /// <summary>The services of a request in which reading the open items of all customers fails.</summary>
+    private sealed class OnlyOneContact(IServiceProvider services) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(Contracts.Payments.IReceivablesReader) ? new Receivables(services.GetRequiredService<Contracts.Payments.IReceivablesReader>()) : services.GetService(serviceType);
+
+        private sealed class Receivables(Contracts.Payments.IReceivablesReader inner) : Contracts.Payments.IReceivablesReader
+        {
+            public bool Available => inner.Available;
+
+            public Task<IReadOnlyList<Contracts.Payments.ReceivedPaymentDto>> PaymentsAsync(DateOnly from, DateOnly to, CancellationToken ct = default) => inner.PaymentsAsync(from, to, ct);
+
+            public Task<IReadOnlyList<Contracts.Payments.ReceivedPaymentDto>> PaymentsOfAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct = default) => inner.PaymentsOfAsync(documents, ct);
+
+            public Task<IReadOnlyList<Contracts.Payments.OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) => throw new InvalidOperationException("everybody");
+
+            public Task<IReadOnlyList<Contracts.Payments.OpenItemDto>> OpenOfContactAsync(Guid contactId, CancellationToken ct = default) => inner.OpenOfContactAsync(contactId, ct);
+
+            public Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default) => inner.DunningNamesAsync(ct);
+        }
+    }
 }

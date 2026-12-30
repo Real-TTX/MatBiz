@@ -74,10 +74,10 @@ namespace MatBiz.Pricelists.Data.Migrations
                 {
                     Id = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    OrderAppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     ContactId = table.Column<Guid>(type: "uuid", nullable: false),
                     CreditLimit = table.Column<decimal>(type: "numeric(18,2)", nullable: true),
-                    Used = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
+                    Used = table.Column<decimal>(type: "numeric(18,2)", nullable: true),
                     IsBlocked = table.Column<bool>(type: "boolean", nullable: false),
                     Overridden = table.Column<bool>(type: "boolean", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
@@ -306,10 +306,10 @@ namespace MatBiz.Pricelists.Data.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CreditException_CompanyId_OrderAppId",
+                name: "IX_CreditException_CompanyId_DocumentAppId",
                 schema: "pricelists",
                 table: "CreditException",
-                columns: new[] { "CompanyId", "OrderAppId" },
+                columns: new[] { "CompanyId", "DocumentAppId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

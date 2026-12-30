@@ -51,6 +51,11 @@ public sealed record CreditExceededEvent
 
     public string? OrderNumber { get; init; }
 
+    /// <summary>The delivery note of the order that was issued for a blocked customer; null when it is about the confirmation of the order.</summary>
+    public Guid? DeliveryId { get; init; }
+
+    public string? DeliveryNumber { get; init; }
+
     /// <summary>The customer.</summary>
     public required Guid ContactId { get; init; }
 
@@ -62,12 +67,12 @@ public sealed record CreditExceededEvent
     /// <summary>The limit; null when there is none and the delivery block is the reason.</summary>
     public decimal? CreditLimit { get; init; }
 
-    /// <summary>What was known to be open with the order.</summary>
-    public decimal Used { get; init; }
+    /// <summary>What was known to be open with the order; null when only the block was looked at.</summary>
+    public decimal? Used { get; init; }
 
     /// <summary>Whether the customer is blocked.</summary>
     public bool IsBlocked { get; init; }
 
-    /// <summary>Whether the order was refused but for the right to override it; false when it was only a hint.</summary>
+    /// <summary>Whether it was refused but for the right to override it; false when it was only a hint.</summary>
     public bool Overridden { get; init; }
 }

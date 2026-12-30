@@ -87,6 +87,6 @@
   "audit.Record.pricelists.line": "Preis",
   "audit.Record.pricelists.assignment": "Zuordnung",
   "audit.Record.pricelists.credit": "Kreditlimit",
-  "audit.Record.pricelists.creditException": "Über dem Kreditlimit bestätigt",
+  "audit.Record.pricelists.creditException": "Ausnahme von Kreditlimit oder Liefersperre",
   "audit.Record.pricelists.itemBin": "Artikel am Platz"
 }
