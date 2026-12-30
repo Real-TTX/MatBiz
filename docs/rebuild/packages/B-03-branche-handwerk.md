@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-06, E-05, E-07]
-status: offen
+status: fertig
 ---
 
 # B-03 · Branche Handwerk
@@ -111,21 +111,21 @@ Beispieldaten (`HandwerkDemo`, alles erfunden, Domain nur `.example`): Firma „
 
 ## Fertig, wenn
 
-- [ ] `EditionFileTests.Every_edition_file_is_valid` (K-06) nimmt `handwerk.json` an; der eigene Test
+- [x] `EditionFileTests.Every_edition_file_is_valid` (K-06) nimmt `handwerk.json` an; der eigene Test
       `Every_module_list_record_type_range_setting_and_tile_named_exists` lässt nur fehlen, was der Plan später baut.
-- [ ] Test `Applying_gives_the_area_Baustellen_right_after_Verkauf`: Verkauf: Kunden, Angebote, Aufträge, Rechnungen; Baustellen:
+- [x] Test `Applying_gives_the_area_Baustellen_right_after_Verkauf`: Verkauf: Kunden, Angebote, Aufträge, Rechnungen; Baustellen:
       Baustellen, Aufmaß, Zeiten; Ware: Artikel & Leistungen, Lager, Einkauf; Finanzen: Zahlungen,
       Steuer, Auswertungen; kein Eintrag „Vertriebskanäle" (prüfen: der Eintrag „Projekte" aus E-05 steht zusätzlich im Bereich).
-- [ ] Test `The_terms_hold_for_this_company_only`: eine zweite Firma mit „Handel" liest weiter „Betrieb" und „Artikel"; englisch
+- [x] Test `The_terms_hold_for_this_company_only`: eine zweite Firma mit „Handel" liest weiter „Betrieb" und „Artikel"; englisch
       heißt der Bereich „Sites".
-- [ ] Test `Applying_switches_on_and_never_off_and_twice_changes_nothing`; eine neue Firma mit „Handwerk" hat genau die Module aus
+- [x] Test `Applying_switches_on_and_never_off_and_twice_changes_nothing`; eine neue Firma mit „Handwerk" hat genau die Module aus
       `modules.on`.
-- [ ] Test `The_first_site_of_the_year_is_BV_2026_001_and_prices_are_net`.
-- [ ] Test `The_home_page_starts_with_revenue_receivables_running_sites_and_hours`.
-- [ ] Test `The_demo_company_has_six_sites_and_an_invoice_under_reverse_charge_without_tax` (`--demo` zweimal: kein Unterschied).
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): neue Firma anlegen und dabei „Handwerk" wählen (K-22), Baustelle anlegen; Bild von „Heute" bei 1360 px
+- [x] Test `The_first_site_of_the_year_is_BV_2026_001_and_prices_are_net`.
+- [x] Test `The_home_page_starts_with_revenue_receivables_running_sites_and_hours`.
+- [x] Test `The_demo_company_has_six_sites_and_an_invoice_under_reverse_charge_without_tax` (`--demo` zweimal: kein Unterschied).
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): neue Firma anlegen und dabei „Handwerk" wählen (K-22), Baustelle anlegen; Bild von „Heute" bei 1360 px
       neben dem Mockup abgelegt; 390 px ohne Querscrollen.
-- [ ] Name und Kurztext deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Name und Kurztext deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -137,3 +137,56 @@ Beispieldaten (`HandwerkDemo`, alles erfunden, Domain nur `.example`): Firma „
   Lohnanteil liegen in E-07 und V-03; der Bericht 09 führt § 13b, § 48b und § 35a ohne geprüfte Quelle. Je ein Beispiel prüft ein
   Steuerberater im Paket S-04, vor M3 (so verlangt es E-07).
 - `site.retentionPercent` bleibt 0: Ein Einbehalt ist eine Vereinbarung im Vertrag, kein Wert, den eine Vorlage vorgeben sollte.
+
+## Umsetzung
+
+`src/MatBiz.Kernel/Editions/handwerk.json`, Beispielfirma `src/MatBiz.Web/Demo/HandwerkDemo.cs`, Tests
+`tests/MatBiz.Tests/Editions/EditionHandwerkTests.cs`, Ablauf `tests/e2e/flows/92-handwerk.mjs`. MatBiz.Contracts und MatBiz.Domain
+unverändert, MatBiz.Rendering 0.15.0.
+
+### Drei allgemeine Erweiterungen
+
+- **`menu.first`**: eine Liste von Einträgen (Textschlüssel), die in ihrem Bereich zuerst stehen, in dieser Reihenfolge. Ohne sie stünden
+  Projekte und Zeiten (E-05) vor Baustellen und Aufmaß. Gilt wie `areaOrder`, solange die Branche die der Firma ist.
+- **Einheiten in der E-Rechnung:** „Satz“ geht als SET hinaus, „Running metre“ wie „lfm“ als MTR; vorher als „Stück“ (C62).
+- **`SiteBillingService.CatchUpAsync` ist öffentlich:** Der Seeder stellt Baustellenrechnungen aus, ohne dass die App die Ereignisse liefert;
+  ohne den Aufruf hielte die Baustelle ihre Schlussrechnung für einen Entwurf und ließe sich nicht abschließen.
+
+### Abweichungen vom Umfang
+
+- **Zeichen:** `hard-hat` gibt es im Symbolsatz von MatUi nicht, die Branche trägt `ruler` wie das Modul `site`.
+- **Einheiten:** `std` und `psch` entfallen, „Stunde“ und „Pauschale“ gibt es schon. **Herkunft:** `empfehlung` gibt es schon, `stammkunde`
+  heißt dort „Bestandskunde“.
+- **Feld `ausfuehrung` am Angebot** entfällt: Belege sind kein Ziel für eigene Felder.
+- **`invoicing.paymentTermDays`** gibt es nicht. Die Vorgabe jeder Firma ist 14 Tage netto; der Test prüft die Fälligkeit.
+- **Abschnitt `tax`** fehlt: `TaxEditionStep` kennt nur Zeitraum und Steuerfälle, an beidem ändert die Branche nichts.
+- **Heute:** Eine Kachel „Stunden diese Woche“ gibt es nicht; an ihrer Stelle steht `projects.hours` („Offene Stunden“, noch nicht berechnet).
+  Die breite Liste der Baustellen gibt es als Kachel auch nicht.
+- **Begriff „Projekt“:** Nicht nur Titel und Menü, alle Texte von `projects` sagen „Bauvorhaben“ (englisch „internal project“), sonst stünden
+  zwei Wörter auf einer Seite. `items.Module.Name` heißt schon „Artikel & Leistungen“.
+- **Zweite Firma im Test der Begriffe:** „Dienstleistung“ statt „Handel“, B-01 gibt es hier noch nicht.
+- **Beispielfirma:** sieben Baustellen. Sechs sind offen wie im Mockup, die siebte ist abgeschlossen: Den Lohnanteil weist nur die Rechnung
+  einer Baustelle aus, also braucht der Privatkunde eine. Die Nummern laufen von `BV-<Jahr>-001` bis `-007` nach dem Eingang der Aufträge.
+- **Stunden der Woche** liegen auf Bauvorhaben mit dem Namen der Baustelle: Eine Baustelle nimmt keine Stunden an. Sie sind nicht abrechenbar,
+  weil nach Aufmaß abgerechnet wird; abrechenbar ist der Notdienst.
+- **§ 13b in der Beispielfirma:** Bei beiden Bauunternehmen steht der Steuerfall am Kontakt. Die Branche selbst setzt niemanden auf § 13b.
+- `staff` ist nur in der Beispielfirma eingeschaltet. Das Material dort führt keinen Bestand.
+
+### Wechsel der Branche
+
+`Another_industry_later_leaves_what_the_company_entered`: „Dienstleistung“ und danach wieder „Handwerk“ lassen Baustelle, Feldwerte, umbenannte
+Listenwerte, Einstellungen, Nummernmuster und die eigene Anordnung von „Heute“ stehen; kein Modul geht aus.
+
+### Offen, nicht Teil dieses Pakets
+
+- Stunden direkt auf eine Baustelle buchen (heute doppelt: Baustelle und Bauvorhaben).
+- Kacheln „Stunden diese Woche“ und „Baustellen“ (breit); Karten „Diese Woche“ und „Hinweis“ des Mockups.
+- Eigene Felder an Belegen (Ausführungszeitraum).
+- Unter „Artikel & Leistungen“ heißt der Knopf weiter „Neuer Artikel“, auch für eine Leistung.
+- Der Steuerberater prüft § 13b, § 48b und § 35a in S-04; die Texte kommen aus E-07 und V-03.
+
+### Für B-01 und B-04
+
+- `menu.first` ordnet Einträge, `menu.without` blendet sie aus.
+- `The_words_are_the_same_keys_in_both_languages_and_keep_their_placeholders` sucht auch Texte eines Moduls, die ein Begriff vergessen hat.
+- Die Reihenfolge der Karten (`order`) steht in `CreationTests`, die Namen der Beispielfirmen in `DemoTests`.
