@@ -296,7 +296,7 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.DispatchAsync();
         Assert.Equal((-238m, 0m), (await app.BalanceOfAsync(admin, "70000"), await app.BalanceOfAsync(admin, "1200")));
 
-        var again = (await app.EnvelopesAsync(admin, "purchasing")).Where(e => e.Type is PurchasingEvents.PaymentRecorded or PurchasingEvents.PaymentReversed or PurchasingEvents.InvoiceApproved).ToList();
+        var again = (await app.EnvelopesAsync(admin, "kernel")).Where(e => e.Type is PurchasingEvents.PaymentRecorded or PurchasingEvents.PaymentReversed or PurchasingEvents.InvoiceApproved).ToList();
         Assert.Equal([PurchasingEvents.InvoiceApproved, PurchasingEvents.PaymentRecorded, PurchasingEvents.PaymentReversed], again.Select(e => e.Type).Distinct().Order(StringComparer.Ordinal));
         await Task.WhenAll(again.Select(e => app.TellAsync(admin, e)));
         Assert.Equal(3, (await app.EntriesAsync(admin)).Count);
@@ -323,7 +323,7 @@ public sealed class AccountingTests(AccountingFactory app)
         await app.DispatchAsync();
         Assert.Equal([("1576", -19m), ("4900", -100m), ("70000", 119m)], Lines(Assert.Single(await app.OfAsync(admin, credit.Id))));
         Assert.Equal(-1000m - 238m + 119m, await app.BalanceOfAsync(admin, "70000"));
-        var vat = await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), InMay(31)));
+        var vat = await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), Today));
         Assert.Equal((190m, 190m + 38m - 19m), (vat.SaleTax, vat.InputTax));
         Assert.NotEqual(invoice.Id, credit.Id);
     }

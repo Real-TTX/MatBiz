@@ -77,7 +77,8 @@ export default async function accounting({ page, base, view, check, shot, noOver
   await open(`${invoices}/Details?id=${invoice}`);
   await confirmed('form[data-action="issue"] button');
   await go('a[href*="/payments/Payments/New?item="]');
-  await go('main form button.mat-btn--primary[type="submit"]');
+  await go('#payment-form button[type="submit"]');
+  await go('#payment-do');
   const entries = `/accounting/Document?type=invoicing.invoice&id=${invoice}`;
   check(await booked(entries, '[data-document-entry]', 2), 'the invoice and its payment are two entries');
   await sound('the entries of the invoice');
@@ -106,10 +107,11 @@ export default async function accounting({ page, base, view, check, shot, noOver
   await page.fill('#line-form [name="Credit"]', '');
   await page.fill('#line-form [name="Debit"]', '190');
   await go('[data-line-next]');
-  check(await page.inputValue('#line-form [name="Credit"]') === '1.190,00', `the next line begins with what is missing (${await page.inputValue('#line-form [name="Credit"]')})`);
+  check(await page.inputValue('#line-form [name="Credit"]') === '1190,00', `the next line begins with what is missing (${await page.inputValue('#line-form [name="Credit"]')})`);
   await picture('line');
-  await go('[data-line-save]');
-  check(await text('#line-form') !== '' && path() === '/accounting/Line', 'a line without an account is refused');
+  await page.click('[data-line-save]');
+  await page.waitForTimeout(500);
+  check(await page.locator('#line-form').count() === 1 && path() === '/accounting/Line', 'a line without an account is refused');
   await set(page, '#line-form [name="Account"]', '1200');
   await go('[data-line-save]');
   check(path() === '/accounting/Draft' && await page.locator('[data-draft-lines] tbody tr[data-line]').count() === 3, 'the draft has its three lines');

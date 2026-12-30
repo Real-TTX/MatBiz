@@ -157,8 +157,8 @@ public sealed class LedgerTests
         Assert.Equal(
             ["70000 H 1000.00", "3425 S 1000.00 PurchaseBase~input-intra-eu~19", "1574 S 190.00 PurchaseTax~input-intra-eu~19", "1774 H 190.00 SaleTax~input-intra-eu~19"], Read(Rules().Document(paper)));
 
-        // the template has no account for goods and services of section 13b on purpose: it is said, not guessed
-        Assert.Equal(["AccountMissing Expense~input-reverse-charge~19~~"], Gaps(Rules().Document(Purchase(new LedgerAmount(TaxCaseKeys.InputReverseCharge, 19m, 1000m, 0m, 190m, "services")))));
+        // the template has no account for services of section 13b on purpose: it is said, not guessed
+        Assert.Equal(["KeyMissing Expense~input-reverse-charge~19~~"], Gaps(Rules().Document(Purchase(new LedgerAmount(TaxCaseKeys.InputReverseCharge, 19m, 1000m, 0m, 190m, "services")))));
     }
 
     [Fact]

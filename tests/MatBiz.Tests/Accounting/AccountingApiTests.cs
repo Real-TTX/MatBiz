@@ -178,7 +178,8 @@ public sealed class AccountingApiTests(AccountingFactory app)
         const string may = "&from=2026-05-01&to=2026-05-31";
         Assert.Contains(await FileAsync("/accounting/Reports?report=balances" + may), l => l.StartsWith("8400;", StringComparison.Ordinal) && l.Contains("100.00", StringComparison.Ordinal));
         var sheet = await FileAsync("/accounting/Reports?report=ledger&account=10000" + may);
-        Assert.Equal(2, sheet.Count(l => l.Contains("119.00", StringComparison.Ordinal)) + (sheet.Length > 2 ? 0 : 1));
+        Assert.Equal(3, sheet.Length);
+        Assert.EndsWith(";119.00;0.00;119.00", sheet[2], StringComparison.Ordinal);
         Assert.Contains(await FileAsync("/accounting/Reports?report=vat" + may), l => l.Contains("19.00", StringComparison.Ordinal));
         Assert.Contains(await FileAsync("/accounting/Reports?report=result" + may), l => l.Contains("8400", StringComparison.Ordinal));
         Assert.Equal(7, (await FileAsync("/accounting/Journal")).Length);

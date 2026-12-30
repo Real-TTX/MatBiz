@@ -66,7 +66,7 @@ public static class JournalList
                 SortSpec<JournalEntry>.By("date", "accounting.Sort.Date", e => e.EntryDate),
                 SortSpec<JournalEntry>.By("total", "accounting.Sort.Total", e => e.Total),
             ],
-            DefaultSort = "number",
+            DefaultSort = "date",
             DefaultDescending = true,
             Columns =
             [
