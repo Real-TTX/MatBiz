@@ -15,7 +15,7 @@ namespace MatBiz.Tests.Invoicing;
 public sealed class InvoicingDemoTests
 {
     [DatabaseFact]
-    public async Task The_demo_has_twelve_invoices_in_every_state_and_a_second_run_changes_nothing()
+    public async Task The_demo_has_fourteen_invoices_in_every_state_and_a_second_run_changes_nothing()
     {
         await using var app = new BizFactory();
         var seeder = app.Services.GetRequiredService<DemoSeeder>();
@@ -38,7 +38,7 @@ public sealed class InvoicingDemoTests
             invoices.Add((await DocsAsync(d => d.GetAsync(context.GetAppId("invoicing.invoice." + name))))!.State);
         }
 
-        Assert.Equal(12, invoices.Count);
+        Assert.Equal(14, invoices.Count);
         foreach (var state in new[] { InvoiceStates.Draft, InvoiceStates.Issued, InvoiceStates.PartiallyPaid, InvoiceStates.Paid, InvoiceStates.Cancelled })
         {
             Assert.Contains(state, invoices);

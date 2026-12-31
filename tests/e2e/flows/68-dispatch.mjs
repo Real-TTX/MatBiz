@@ -175,7 +175,7 @@ async function calm(page) {
 }
 
 /** A mail server that takes every mail and keeps its text (no TLS, no sign-in, this machine only). */
-function sink() {
+export function sink() {
   const mails = [];
   const listener = net.createServer(socket => {
     let data = false;

@@ -224,7 +224,11 @@ public sealed class DunningService
     /// named while the others go on.
     /// </summary>
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, <c>required</c> (nothing chosen), <c>invalid</c> (too many), <c>outdated</c> (the proposal is of another day), <c>item_not_found</c>.</exception>
-    public async Task<DunningRunDto> RunAsync(DunningSelection selection, CancellationToken ct = default)
+    public async Task<DunningRunDto> RunAsync(DunningSelection selection, CancellationToken ct = default) =>
+        await RunAsync(selection, await _scope.TodayAsync(ct), ct);
+
+    /// <summary>The same as if today were <paramref name="today"/>: only the demo writes letters of days that are over.</summary>
+    internal async Task<DunningRunDto> RunAsync(DunningSelection selection, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(selection);
         _scope.Demand(PaymentsModule.Dunning, PaymentsModule.Read, PaymentScope.ReadInvoices);
@@ -234,7 +238,6 @@ public sealed class DunningService
             _scope.Demand(PaymentScope.ReadContacts);
         }
 
-        var today = await _scope.TodayAsync(ct);
         if (selection.AsOf is { } day && day != today)
         {
             throw new BizException("outdated", "payments.Error.ProposalOutdated");

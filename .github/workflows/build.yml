@@ -173,6 +173,8 @@ jobs:
         env:
           MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
           MATBIZ_E2E_CONFIGURATION: Release
+          # flows/94-sales-chain.mjs sends its e-invoices through the validator that lies there since the step above
+          MATBIZ_KOSIT: ${{ runner.temp }}/kosit
         run: |
           npm ci --no-audit --no-fund
           npx playwright-core install --with-deps chromium-headless-shell

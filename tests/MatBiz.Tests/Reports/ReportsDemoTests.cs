@@ -26,7 +26,7 @@ public sealed class ReportsDemoTests
 
         var invoices = await app.AsAsync(admin, sp => sp.GetRequiredService<IDocuments>().ListAsync(
             new DocumentQuery(InvoicingDocuments.Invoice, Page: new PageQuery(1, 100)) { AlsoTypes = [InvoicingDocuments.CreditNote] }));
-        var issued = invoices.Items.Where(i => i.Number is not null).ToList();
+        var issued = invoices.Items.Where(i => i.Number is not null && i.DocumentDate.Year == BizFactory.Start.Year).ToList();
         var year = new PeriodInput { Kind = PeriodKind.Year };
         var summary = await ReportAsync(r => r.SummaryAsync(year));
         Assert.Equal(issued.Sum(i => i.NetTotal), summary.Figures.Single(f => f.Measure == ReportMeasures.Revenue).Value);

@@ -23,10 +23,12 @@ public sealed class PaymentsDemoTests
 
         // every invoice of the list shows what the open items say
         var before = await StateAsync();
-        // five of the demo of the payments, one from the statement of the demo of the bank
-        Assert.Equal(6, before.Payments.Count);
+        // the invoices of the months before are paid; of the others five by the demo of the payments, one from the statement of the demo of the bank
+        var past = Enumerable.Range(1, 24).Count(i => context.FindAppId("invoicing.invoice.past." + i) is not null);
+        Assert.True(past >= 12, "past: " + past);
+        Assert.Equal(past + 6, before.Payments.Count);
         Assert.All(before.Payments, p => Assert.Equal((PaymentKind.Receipt, 0m), (p.Kind, p.Unallocated)));
-        Assert.Equal((4, 2), (before.Invoices.Count(i => i.State == InvoiceStates.Paid), before.Invoices.Count(i => i.State == InvoiceStates.PartiallyPaid)));
+        Assert.Equal((past + 4, 2), (before.Invoices.Count(i => i.State == InvoiceStates.Paid), before.Invoices.Count(i => i.State == InvoiceStates.PartiallyPaid)));
         foreach (var invoice in before.Invoices.Where(i => i.State != InvoiceStates.Draft))
         {
             var item = (await app.AsAsync(admin, sp => sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id)))!;

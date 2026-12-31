@@ -6,7 +6,7 @@ namespace MatBiz.Contacts.Business;
 
 /// <summary>
 /// The contacts of the sample company „Klangwerk HiFi" (V-01), through the module's services like every seeder: customers, suppliers, a
-/// supplier that is a customer too, a private customer, customers in France and Switzerland, a prospect and contact persons. The range goes on
+/// supplier that is a customer too, a private customer, customers in France and Switzerland, a builder who owes the tax itself (§ 13b), a prospect and contact persons. The range goes on
 /// at 10051, so „Café Elbblick" (the customer of the mockups) gets K-10057. A contact that exists (by name) is left as it is.
 /// </summary>
 public sealed class ContactsDemo(ContactService contacts, ContactLinkService links, AddressService addresses, ContactNoteService notes, NumberRangeService ranges) : IDemoData
@@ -82,6 +82,12 @@ public sealed class ContactsDemo(ContactService contacts, ContactLinkService lin
         Company("Tonstudio Wilhelmsburg e.K.", "Veringstra\u00dfe 70", "21107", "Hamburg", "DE", source: "messe") with { Status = ContactStatus.Lead },
         Company("HiFi-Versand S\u00fcd GmbH", "Landsberger Stra\u00dfe 101", "80339", "M\u00fcnchen", "DE", supplier: true, industry: "handel") with { PaymentTermDays = 30 },
         Person("Tom", "Hansen", null, null, null) with { Salutation = "herr" },
+        Person("Thomas", "Brandt", "Osterstra\u00dfe 61", "20259", "Hamburg", customer: true, group: "endkunde") with { Salutation = "herr", Email = "thomas.brandt@mail.example" },
+        Company("Praxis Dr. Albers", "Waitzstra\u00dfe 9", "22607", "Hamburg", "DE", customer: true, group: "c", industry: "dienstleistung") with { Email = "praxis@dr-albers.example", PaymentTermDays = 14 },
+        Company("Hansebau Beispiel GmbH", "Kattrepelsbr\u00fccke 4", "20095", "Hamburg", "DE", customer: true, group: "b", industry: "handwerk") with
+        {
+            VatId = "DE811204735", TaxCase = "reverse-charge", Email = "rechnung@hansebau.example",
+        },
     ];
 
     private static ContactInput Company(
