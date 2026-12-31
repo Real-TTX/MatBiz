@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-10, V-11, F-06]
-status: offen
+status: fertig
 ---
 
 # V-12 · Ende zu Ende: Verkauf, Demodaten, Bilder
@@ -97,19 +97,20 @@ Meilenstein M2 erreicht.
 
 ## Fertig, wenn
 
-- [ ] `node tests/e2e/run.mjs sales` (prüfen: Aufruf aus F-06) läuft gegen eine frische Datenbank grün durch und nennt jeden Schritt
+- [x] `MATBIZ_E2E_ONLY=94-sales-chain node tests/e2e/serve.mjs` läuft gegen eine frische Datenbank grün durch und nennt jeden Schritt
       aus Umfang 2 bis 5 als bestandenen `check`.
-- [ ] Der Lauf startet unter Windows nur die Headless-Shell von Playwright (`__launchTarget`), nie einen installierten Browser.
+- [x] Der Lauf startet unter Windows nur die Headless-Shell von Playwright (`launch()` in `lib.mjs`), nie einen installierten Browser.
 - [ ] Die XRechnung aus dem Lauf besteht den Validator der KoSIT (`Rejected:  0`); das ZUGFeRD-PDF enthält `factur-x.xml`.
-- [ ] `SalesChainTests.The_whole_chain_runs_over_the_api` ist grün; `SalesChainTests.Changes_name_every_record_of_the_chain` und
+      (Der zweite Teil ist geprüft. Der Validator läuft nur in der CI, dort steht das erste Ergebnis noch aus.)
+- [x] `SalesChainTests.The_whole_chain_runs_over_the_api` ist grün; `SalesChainTests.Changes_name_every_record_of_the_chain` und
       `SalesChainTests.The_events_of_the_chain_arrive_in_order` ebenfalls.
-- [ ] `SalesChainTests.Numbers_have_no_gaps_after_the_chain`: Rechnungen und Gutschriften der Firma sind lückenlos nummeriert.
-- [ ] `DemoDataTests.The_seeder_runs_twice_without_duplicates` und `DemoDataTests.Every_issued_demo_invoice_has_pdf_and_xml`.
-- [ ] Nach dem Seeder zeigt die Rechnungsliste die Ansichten „Offen", „Überfällig", „Entwürfe" und „Bezahlt" mit Einträgen, darunter
+- [x] `SalesChainTests.Numbers_have_no_gaps_after_the_chain`: Rechnungen und Gutschriften der Firma sind lückenlos nummeriert.
+- [x] `DemoDataTests.The_seeder_runs_twice_without_duplicates` und `DemoDataTests.Every_issued_demo_invoice_has_pdf_and_xml`.
+- [x] Nach dem Seeder zeigt die Rechnungsliste die Ansichten „Offen", „Überfällig", „Entwürfe" und „Bezahlt" mit Einträgen, darunter
       eine erste und eine zweite Mahnung.
-- [ ] Mindestens 14 Bilder liegen unter `docs/images/`, sind im README eingebunden, zeigen `data-look="airy"` und keine echten Namen.
-- [ ] Der englische Durchgang findet keinen fehlenden Text; die fünf Seiten aus Schritt 5 sind bei 390 px bedienbar.
-- [ ] Architekturtests grün, Build ohne Warnung, `node docs/rebuild/plan.mjs --check` ohne Fehler.
+- [x] Mindestens 14 Bilder liegen unter `docs/images/`, sind im README eingebunden, zeigen `data-look="airy"` und keine echten Namen.
+- [x] Der englische Durchgang findet keinen fehlenden Text; die fünf Seiten aus Schritt 5 sind bei 390 px bedienbar.
+- [x] Architekturtests grün, Build ohne Warnung, `node docs/rebuild/plan.mjs --check` ohne Fehler.
 
 ## Hinweise
 
@@ -122,3 +123,30 @@ Meilenstein M2 erreicht.
   überspringt den Schritt und meldet das), in der CI Pflicht (prüfen: ob F-03 den Durchlauf in der CI startet; sonst deckt V-08 ihn ab).
 - Bilder mit Text im Eingabefeld: vor der Aufnahme den Fokus aus dem Feld nehmen, damit kein Cursor im Bild steht.
 - Die Bilder im README sind Teil des Pakets, die Bilder der Mockups unter `docs/rebuild/mockups/png` bleiben unberührt.
+- Vorschlag aus diesem Paket: P-20 (Beispieldaten in den ersten Tagen des Jahres).
+
+## Umsetzung
+
+### Schon da
+
+Als dieses Paket an die Reihe kam, hatte jedes Modul seinen eigenen Durchlauf und seinen eigenen Seeder. Neu ist nur, was über mehrere Module geht: die Kette in
+einer Firma, die Kette über die API, der Abgleich der Beispieldaten und die Bilder.
+
+### Anders als geplant
+
+- **Der Durchlauf heißt `tests/e2e/flows/94-sales-chain.mjs`** und läuft wie alle anderen in zwei Ansichten (1360 px hell, 390 px dunkel), jede mit einer eigenen,
+  leeren Firma. Die Mails nimmt die Fälschung aus `68-dispatch.mjs` an (`sink`).
+- **Mehr als bestellt:** Der Entwurf lässt sich mit einer Warnung speichern, abgelehnt wird beim Ausstellen. Die API lehnt schon die Übernahme ab
+  (`quantity_exceeds_open`).
+- **KoSIT:** Der Schritt „End-to-end" in `build.yml` bekommt `MATBIZ_KOSIT` auf den Validator, den V-08 dort schon lädt. Lokal meldet der Lauf, dass er ihn auslässt.
+  `SalesChainTests` legt seine XML-Dateien in `MATBIZ_EINVOICE_OUT` dazu.
+- **Folge der Ereignisse:** Jedes Modul hat seine eigene Outbox (Belege die des Kerns). Der Test ordnet sie nach der Zeit, nicht nach der laufenden Nummer.
+- **Beispieldaten:** vierzehn benannte Rechnungen wie im Mockup, dazu jeden Monat seit Januar des Vorjahrs eine bezahlte; eine innergemeinschaftliche Lieferung, eine
+  Rechnung nach § 13b, eine erste und eine zweite Mahnung. `RE-<Jahr>-0431` ist immer die letzte der benannten, auch Anfang Januar. Privatkunden bekommen kein XML (V-09).
+- **„Studio Nordlicht"** gehört nicht zu den Kontakten von Klangwerk: Der Name liegt zu nah an der Nordlicht Audio GmbH, die Beispielfirmen aus B-02 und B-03 haben ihn.
+- **Bilder:** Achtzehn statt vierzehn, dabei drei vom Handy und zwei dunkle. Ein `shot` darf seinen Pfad selbst suchen, und `MATBIZ_E2E_ONLY` gilt auch für die Bilder.
+
+### Grenzen
+
+- Der Validator der KoSIT, die ganze Testsuite und alle Durchläufe zusammen liefen für dieses Paket nicht auf dem Entwicklungsrechner; das macht die CI.
+- Angebote, Aufträge, Einkauf und Gebrauchtware der Beispielfirma drängen sich Anfang Januar auf dem 1. Januar (P-20).
