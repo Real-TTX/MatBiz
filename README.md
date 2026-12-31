@@ -10,7 +10,68 @@ ausschalten; eine Branche stellt die passende Auswahl zusammen.
 - [Architektur](docs/rebuild/ARCHITECTURE.md): die Entscheidungen, an die sich jedes Paket hält
 - [Plan](docs/rebuild/PLAN.md): die Arbeitspakete mit Abhängigkeiten und Meilensteinen
 
-![MatBiz: Startseite „Heute" (Mockup)](docs/rebuild/mockups/png/01-heute.png)
+## So sieht es aus
+
+Alle Bilder zeigen die erfundene Beispielfirma „Klangwerk HiFi GmbH" (`--demo`) und entstehen aus der laufenden App
+(`tests/e2e/README.md`).
+
+### Heute
+
+Die Startseite zeigt Zahlen und das, was als Nächstes zu tun ist. Jede Kachel gehört einem Modul und führt in dessen Liste. Hell und
+dunkel folgen dem Gerät oder der eigenen Wahl.
+
+![Startseite „Heute"](docs/images/heute.png)
+![Startseite „Heute", dunkel](docs/images/heute-dunkel.png)
+
+### Kontakt und Artikel
+
+Kunden und Lieferanten stehen in einer Liste mit Suche, Filtern und gespeicherten Ansichten. Die Seite eines Kontakts sammelt Anschriften,
+Ansprechpartner, Notizen und Belege. Artikel und Leistungen bringen Preis, Einheit und Steuersatz in jeden Beleg mit.
+
+![Liste der Kunden](docs/images/kontakte.png)
+![Seite eines Kontakts](docs/images/kontakt.png)
+![Liste der Artikel](docs/images/artikel.png)
+
+### Angebot und Auftrag
+
+Ein Angebot entsteht aus Kontakt und Positionen, jede Position auf ihrer eigenen Seite. Summen je Steuersatz, Rabatte und Skonto rechnet der
+Server. Nimmt der Kunde an, wird daraus mit einem Klick ein Auftrag, und die Belegkette zeigt beide.
+
+![Angebot bearbeiten](docs/images/angebot-bearbeiten.png)
+![Auftrag mit Belegkette](docs/images/auftrag.png)
+
+### Rechnung
+
+Ein Auftrag wird ganz oder in Teilen berechnet, nie über mehr als offen ist. Beim Ausstellen entstehen Nummer, PDF und geprüfte E-Rechnung
+(ZUGFeRD oder XRechnung), danach ändert sich nichts mehr. Die Rechnung geht per Mail hinaus oder über einen Link, den der Kunde ohne
+Anmeldung öffnet.
+
+![Liste der Rechnungen](docs/images/rechnungen.png)
+![Rechnung mit Vorschau](docs/images/rechnung.png)
+![Seite eines Freigabelinks](docs/images/freigabeseite.png)
+
+### Zahlung und Mahnung
+
+Eine Zahlung schlägt Betrag und Skonto vor und verteilt sich auf die offenen Posten. Was falsch gebucht ist, wird storniert und neu erfasst.
+Der Mahnlauf schlägt vor, wer erinnert wird, und legt die Schreiben als PDF an.
+
+![Zahlung erfassen](docs/images/zahlung-erfassen.png)
+![Offene Posten](docs/images/offene-posten.png)
+![Mahnlauf](docs/images/mahnlauf.png)
+![Mahnschreiben](docs/images/mahnschreiben.png)
+
+### Module
+
+Jede Firma schaltet ein, was sie braucht. Eine Branche stellt die passende Auswahl zusammen. Was aus ist, verschwindet aus Menü, Seiten und
+API; die Daten bleiben.
+
+![Module einer Firma](docs/images/module.png)
+
+### Am Handy
+
+Alle Seiten passen auf das Handy. Aus Tabellen werden Karten. MatBiz lässt sich dort als App installieren.
+
+<img src="docs/images/heute-handy.png" width="260" alt="Heute am Handy"> <img src="docs/images/rechnungen-handy.png" width="260" alt="Rechnungen am Handy, dunkel"> <img src="docs/images/rechnung-handy.png" width="260" alt="Rechnung am Handy">
 
 ## Bauen und testen
 

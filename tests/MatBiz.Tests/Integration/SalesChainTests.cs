@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
@@ -296,7 +297,9 @@ public sealed class SalesChainTests(PaymentsFactory app)
         var key = Guid.NewGuid().ToString("N");
         var (status, replayed, text) = await SendAsync(chain, address, body, key);
         Assert.True((int)status is >= 200 and < 300 && !replayed, $"{address} answered {(int)status}: {text}");
-        Assert.Equal((status, true, text), await SendAsync(chain, address, body, key));
+        var again = await SendAsync(chain, address, body, key);
+        Assert.Equal((status, true), (again.Status, again.Replayed));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(text), JsonNode.Parse(again.Text)), $"{address} answered something else the second time: {again.Text}");
         return JsonSerializer.Deserialize<T>(text, PageKit.Json)!;
     }
 

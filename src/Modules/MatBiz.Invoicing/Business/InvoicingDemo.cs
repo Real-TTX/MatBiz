@@ -107,9 +107,9 @@ public sealed class InvoicingDemo(
             sales.Add(new("part", string.Empty, string.Empty, Later(confirmed.DocumentDate, Ago(9)), []));
         }
 
-        // the invoice of the mockup (docs/rebuild/mockups/png/03-rechnungen.png), always in the year of today
+        // the invoice of the mockup (docs/rebuild/mockups/png/03-rechnungen.png), always in the year of today and the last of all
         var newYear = new DateOnly(context.Today.Year, 1, 1);
-        sales.Add(new("mockup", hotel, "Lobby", Later(newYear, Ago(2)), [("A-00142", 12m), ("A-00063", 2m), ("A-00214", 3m), ("L-00004", 8m)]));
+        sales.Add(new("mockup", hotel, "Lobby", Later(sales.Max(s => s.Date), Later(newYear, Ago(2))), [("A-00142", 12m), ("A-00063", 2m), ("A-00214", 3m), ("L-00004", 8m)]));
 
         // numbers count per year: those of last year start at 1, those of this one so that the mockup gets its number
         await ranges.SetNextAsync(InvoicingDocuments.Invoice, MockupInvoice + 1 - sales.Count(s => s.Date >= newYear), ct);

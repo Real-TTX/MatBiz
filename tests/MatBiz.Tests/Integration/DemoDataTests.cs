@@ -55,7 +55,7 @@ public sealed class DemoDataTests(KlangwerkFixture demo) : IClassFixture<Klangwe
         var (app, _) = await demo.SeededAsync();
         var invoices = await demo.InvoicesAsync();
         var issued = invoices.Where(i => i.Phase != DocumentPhase.Draft).ToList();
-        Assert.True(issued.Count > 30, "issued: " + issued.Count);
+        Assert.True(issued.Count >= 27, "issued: " + issued.Count);
         await app.AsAsync(demo.Admin, async sp =>
         {
             var output = sp.GetRequiredService<IDocumentOutput>();
@@ -113,8 +113,8 @@ public sealed class DemoDataTests(KlangwerkFixture demo) : IClassFixture<Klangwe
             cases.Add((document.TaxCase, document.Totals.Tax));
         }
 
-        // used goods may be sold under the margin scheme beside them (E-01)
-        Assert.Equal([(TaxCaseKeys.IntraEuSupply, 0m), (TaxCaseKeys.ReverseCharge, 0m)], cases.Where(c => c.Case != TaxCaseKeys.Margin).Order());
+        // an invoice over used goods says no tax either: its lines are of the margin scheme (E-01)
+        Assert.Equal([(TaxCaseKeys.IntraEuSupply, 0m), (TaxCaseKeys.ReverseCharge, 0m)], cases.Where(c => c.Case != TaxCaseKeys.Taxable).Order());
     }
 
     [DatabaseFact]

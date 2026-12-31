@@ -154,11 +154,11 @@ export default async function salesChain({ page, base, view, check, shot, noOver
   await open(`/sales/Quotes/Edit?id=${quote}`);
   const totals = await text('[data-doc-totals]');
   check(['2.022,00', '365,18', '7,00', '2.394,18'].every(sum => totals.includes(sum)), `the sums per rate: 365,18 at 19 %, 7,00 at 7 % (${totals})`);
-  check(totals.includes('2 %') || totals.includes('2\u00a0%'), 'the cash discount is named');
   await picture('quote-editor');
   await open(`/sales/Quotes/Details?id=${quote}`);
   await act('send');
   check(await state() === 'sent', 'the quote is sent');
+  check(/2\s*%/.test(await text('[data-doc-term]')), `the quote names the cash discount (${await text('[data-doc-term]')})`);
   const quoteNumber = (await text('h1')).replace('Angebot ', '');
   check((await file('pdf', quote)).subarray(0, 5).toString() === '%PDF-', 'the quote is a PDF');
 
@@ -383,8 +383,20 @@ export default async function salesChain({ page, base, view, check, shot, noOver
     await page.click('#user-form label.mat-switch:has(input[name="Invite"])');
   }
 
-  await fill({ Password: person.password });
+  // with a mail server a new account has no field for a password: it gets one on its page
+  const byHand = await page.locator('#user-form [name="Password"]').count() > 0;
+  if (byHand) {
+    await fill({ Password: person.password });
+  }
+
   await go('#user-form button[type="submit"]:not([formaction])');
+  if (!byHand) {
+    await open('/Settings/Users');
+    await go(`main tr:has-text("${person.name}") a, main a:has-text("${person.name}")`);
+    await fill({ Password: person.password });
+    await go('#user-form button[type="submit"]:not([formaction])');
+  }
+
   await open('/Company/People/Edit');
   await page.fill('#person-form [name="Email"]', person.email);
   for (const role of await page.locator('#person-form label.mat-check').all()) {
