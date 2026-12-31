@@ -18,10 +18,10 @@ namespace MatBiz.Purchasing.Business;
 internal sealed class PurchasingDemo(
     ConditionService conditions, ReceiptService receipts, PurchasingDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges) : IDemoData
 {
-    /// <summary>The number of the first order of the demo; the one that is expected is the third.</summary>
-    public const long FirstOrder = 71;
+    /// <summary>The number of the last order of the demo in the year of today, the one that is expected (<c>B-2026-0073</c>).</summary>
+    public const long MockupOrder = 73;
 
-    /// <summary>The number of the first goods receipt of the demo.</summary>
+    /// <summary>The number of the first goods receipt of the demo. Every receipt is dated today, whenever its goods came.</summary>
     public const long FirstReceipt = 58;
 
     /// <summary>Where the context has the order whose goods came.</summary>
@@ -77,11 +77,11 @@ internal sealed class PurchasingDemo(
             await PriceAsync(neighbour, "A-00142", "89-0142", 54.90m, 1m, 1);
         }
 
-        await ranges.SetNextAsync(PurchasingDocuments.Order, FirstOrder, ct);
+        // numbers count per year: early in January the earlier orders are of last year, the last one never is
+        DateOnly Ago(int days) => context.Ago(days);
+        var lastOrder = context.AgoThisYear(3);
+        await ranges.SetNextAsync(PurchasingDocuments.Order, context.FirstNumber(MockupOrder, Ago(12), Ago(9), lastOrder), ct);
         await ranges.SetNextAsync(PurchasingDocuments.Receipt, FirstReceipt, ct);
-
-        // numbers count per year: everything of the demo lies in the year of today
-        DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
 
         var done = await PlaceAsync(wholesaler, Ago(12), Ago(7), [("A-00142", 10m)], ct);
         await receipts.ReceiveAsync(done.Id, new ReceiptInput { ReceiptDate = Ago(6), DeliveryNote = "LS-88120" }, ct);
@@ -92,7 +92,7 @@ internal sealed class PurchasingDemo(
             new ReceiptInput { ReceiptDate = Ago(1), DeliveryNote = "NA-5512", Lines = [.. parts.Lines.Take(1).Select(l => new ReceiptLineInput(l.Id, 2m))] },
             ct);
 
-        var expected = await PlaceAsync(wholesaler, Ago(3), context.Today.AddDays(2), [("A-00214", 20m), ("A-00063", 1m)], ct);
+        var expected = await PlaceAsync(wholesaler, lastOrder, context.Today.AddDays(2), [("A-00214", 20m), ("A-00063", 1m)], ct);
         context.Remember(ReceivedKey, done.Id);
         context.Remember(PartlyKey, parts.Id);
         context.Remember(ExpectedKey, expected.Id);

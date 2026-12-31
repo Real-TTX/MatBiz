@@ -36,9 +36,9 @@ public sealed class PurchasingDemoTests
         var bills = await InvoicesAsync();
         Assert.Equal(
         [
-            ("ER-2026-0041", "paid", PurchasingDemo.Wholesaler, 600.95m, 0m),
-            ("ER-2026-0042", "approved", PurchasingDemo.Dealer, 2046.80m, 2046.80m),
-            ("ER-2026-0043", "partiallyPaid", PurchasingDemo.Neighbour, 295.12m, 145.12m),
+            ("ER-2026-0041", "partiallyPaid", PurchasingDemo.Neighbour, 295.12m, 145.12m),
+            ("ER-2026-0042", "paid", PurchasingDemo.Wholesaler, 600.95m, 0m),
+            ("ER-2026-0043", "approved", PurchasingDemo.Dealer, 2046.80m, 2046.80m),
             (null, "draft", SupplierInvoiceDemo.Unknown, 470.10m, 0m),
             (null, "draft", PurchasingDemo.Wholesaler, 1291.15m, 0m),
         ], bills);

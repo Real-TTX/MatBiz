@@ -46,7 +46,7 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   await open(invoices);
   check((await look(page)) === 'airy', `${invoices} has data-look="airy"`);
   const list = await text('[data-supplier-invoices]');
-  check(/ER-\d{4}-0041/.test(list) && list.includes('Stadtwerke Alsterbogen'), 'the list has the invoices of the demo');
+  check(/ER-\d{4}-0043/.test(list) && list.includes('Stadtwerke Alsterbogen'), 'the list has the invoices of the demo');
   const waiting = await text('main a[href*="status=draft"]');
   check(/[1-9]/.test(waiting), `the list says how many wait for a look (${waiting})`);
   await picture('list');

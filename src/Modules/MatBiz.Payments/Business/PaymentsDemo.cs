@@ -38,7 +38,8 @@ internal sealed class PaymentsDemo(PaymentService payments, OpenItemService item
         {
             if (context.FindAppId("invoicing.invoice." + name) is { } invoice && await items.ForDocumentAsync(invoice, ct) is { } item && item.Item.Paid == 0m)
             {
-                var day = item.Item.DocumentDate.AddDays(10);
+                // the last one is always of this year, so that the year has money that came in from its first day on
+                var day = name == Paid[^1].Invoice ? context.AgoThisYear(2) : item.Item.DocumentDate.AddDays(10);
                 await payments.RecordAsync(
                     new PaymentInput
                     {

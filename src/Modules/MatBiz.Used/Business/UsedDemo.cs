@@ -59,15 +59,13 @@ internal sealed class UsedDemo(
         await DescribeAsync(found[2], "defekt", "Dual", "1219-77041");
         await DescribeAsync(found[3], "gebraucht", "Technics", "SL-B2290114");
 
-        // numbers count per year: everything of the demo lies in the year of today
-        DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
         if (context.FindAppId("contacts.Plattenladen Ottensen") is not { } seller || context.FindAppId("contacts.Caf\u00e9 Elbblick") is not { } buyer)
         {
             return;
         }
 
-        await BuyAsync(seller, Ago(20), [(found[0].AppId, 249m), (found[3].AppId, 390m)], ct);
-        await BuyAsync(seller, Ago(8), [(found[1].AppId, 820m)], ct);
+        await BuyAsync(seller, context.Ago(20), [(found[0].AppId, 249m), (found[3].AppId, 390m)], ct);
+        await BuyAsync(seller, context.Ago(8), [(found[1].AppId, 820m)], ct);
 
         var input = await editor.PrepareAsync(InvoicingDocuments.Invoice, new PrepareInput(buyer), DocumentDefaults.None, ct) with { DocumentDate = context.Today, Subject = T("Invoice") };
         var line = await editor.ResolveLineAsync(InvoicingDocuments.Invoice, input, found[3].AppId, 1m, ct: ct);

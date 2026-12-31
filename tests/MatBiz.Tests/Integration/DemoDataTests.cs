@@ -1,9 +1,16 @@
+using System.Globalization;
 using System.Text;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Reports;
+using MatBiz.Contracts.Sales;
+using MatBiz.Contracts.Tax;
+using MatBiz.Contracts.Used;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Reports;
 using MatBiz.Domain.Tax;
 using MatBiz.Invoicing.Business;
 using MatBiz.Kernel.Data;
@@ -12,6 +19,8 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Payments.Business;
+using MatBiz.Reports.Business;
+using MatBiz.Tax.Business;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -124,26 +133,60 @@ public sealed class DemoDataTests(KlangwerkFixture demo) : IClassFixture<Klangwe
         Assert.Equal([(TaxCaseKeys.IntraEuSupply, 0m), (TaxCaseKeys.ReverseCharge, 0m)], cases.Where(c => c.Case != TaxCaseKeys.Taxable).Order());
     }
 
-    [DatabaseFact]
-    public async Task In_the_first_days_of_a_year_the_demo_is_as_full_as_in_june()
+    [DatabaseTheory]
+    [InlineData("2026-12-31")]
+    [InlineData("2027-01-01")]
+    [InlineData("2027-01-02")]
+    [InlineData("2027-01-15")]
+    public async Task Around_the_turn_of_the_year_the_demo_is_as_full_as_in_june(string day)
     {
+        var today = DateOnly.Parse(day, CultureInfo.InvariantCulture);
         await using var app = new BizFactory();
-        app.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 2, 9, 0, 0, TimeSpan.Zero));
+        app.Clock.SetUtcNow(new DateTimeOffset(today, new TimeOnly(9, 0), TimeSpan.Zero));
         var context = await app.Services.GetRequiredService<DemoSeeder>().RunAsync();
         await PaymentsFactory.DispatchAsync(app);
         var admin = TestActors.Admin(context.CompanyId);
 
-        var mockup = (await app.AsAsync(admin, sp => sp.GetRequiredService<IDocuments>().GetAsync(context.GetAppId("invoicing.invoice.mockup"))))!;
-        Assert.Equal("RE-2027-0431", mockup.Number);
         var summary = await app.AsAsync(admin, sp => sp.GetRequiredService<InvoiceService>().SummaryAsync());
         Assert.True(summary is { Overdue: >= 3, Drafts: >= 2, Paid: >= 12 }, summary.ToString());
-
-        // numbers and dates agree in both years
-        var issued = (await KlangwerkFixture.InvoicesAsync(app, admin, null)).Where(i => i.Number is not null).OrderBy(i => i.Number, StringComparer.Ordinal).ToList();
-        Assert.Equal([2026, 2027], issued.Select(i => i.DocumentDate.Year).Distinct());
         foreach (var name in InvoicingDemo.Invoices)
         {
             Assert.NotNull(context.FindAppId("invoicing.invoice." + name));
+        }
+
+        // the numbers of the mockups are of this year, and in each year numbers and dates agree
+        var quotes = await DocumentsAsync(SalesDocuments.Quote);
+        Assert.Equal(new[] { 34, 25, 16, 6, 0 }.Select(ago => today.AddDays(-ago)), quotes.Select(q => q.DocumentDate));
+        Assert.Equal($"AN-{today.Year}-0193", quotes[^1].Number);
+        Assert.Equal($"AU-{today.Year}-0114", (await DocumentsAsync(SalesDocuments.Order))[^1].Number);
+        Assert.Equal($"LS-{today.Year}-0204", Assert.Single(await DocumentsAsync(SalesDocuments.Delivery)).Number);
+        Assert.Equal($"B-{today.Year}-0073", (await DocumentsAsync(PurchasingDocuments.Order))[^1].Number);
+        Assert.EndsWith($"-{today.Year}-0059", (await DocumentsAsync(PurchasingDocuments.Receipt))[^1].Number, StringComparison.Ordinal);
+        Assert.Equal(2, (await DocumentsAsync(UsedDocuments.Voucher)).Count);
+        var mockup = context.GetAppId("invoicing.invoice.mockup");
+        Assert.Equal($"RE-{today.Year}-0431", Assert.Single(await DocumentsAsync(InvoicingDocuments.Invoice), i => i.Id == mockup).Number);
+
+        // a supplier's invoice is late, one was paid
+        var bills = await DocumentsAsync(PurchasingDocuments.Invoice);
+        Assert.Equal(new[] { ("partiallyPaid", today.AddDays(-6)), ("paid", today.AddDays(24)), ("approved", today.AddDays(5)) }, bills.Select(b => (b.State, b.DueDate!.Value)));
+        Assert.Equal($"ER-{today.Year}-0043", bills[^1].Number);
+
+        // no figure of this year is empty, and the month before can be exported at once
+        var figures = await app.AsAsync(admin, sp => sp.GetRequiredService<ReportService>().SummaryAsync(new PeriodInput { Kind = PeriodKind.Year }));
+        Assert.All(figures.Figures, f => Assert.True(f.Value > 0m, f.Measure));
+        var month = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+        var export = await app.AsAsync(admin, sp => sp.GetRequiredService<DatevExportService>().PreviewAsync(new DatevRange(month, month.AddMonths(1).AddDays(-1))));
+        Assert.Empty(export.Gaps.Select(g => $"{g.Code} {g.Key} {g.Text}"));
+        Assert.True(export.Bookings > 0, "bookings: " + export.Bookings);
+
+        // the numbered documents of a type, by year and number
+        async Task<List<DocumentListItem>> DocumentsAsync(string type)
+        {
+            var all = (await app.AsAsync(admin, sp => sp.GetRequiredService<IDocuments>().ListAsync(new DocumentQuery(type, Page: new PageQuery(1, 100))))).Items
+                .Where(i => i.Number is not null).OrderBy(i => i.Number, StringComparer.Ordinal).ToList();
+            Assert.Equal(all.Select(i => i.DocumentDate).Order(), all.Select(i => i.DocumentDate));
+            Assert.All(all, i => Assert.Contains($"-{i.DocumentDate.Year}-", i.Number, StringComparison.Ordinal));
+            return all;
         }
     }
 }

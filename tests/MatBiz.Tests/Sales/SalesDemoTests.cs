@@ -36,7 +36,7 @@ public sealed class SalesDemoTests
 
         var before = await StatesAsync();
         Assert.Equal(
-            ["sales.delivery LS-2026-0204 issued", "sales.order AU-2026-0112 completed", "sales.order AU-2026-0113 confirmed", "sales.order AU-2026-0114 open", "sales.order AU-2026-0115 partlyDelivered",
+            ["sales.delivery LS-2026-0204 issued", "sales.order AU-2026-0111 completed", "sales.order AU-2026-0112 partlyDelivered", "sales.order AU-2026-0113 confirmed", "sales.order AU-2026-0114 open",
                 "sales.quote AN-2026-0189 accepted", "sales.quote AN-2026-0190 sent", "sales.quote AN-2026-0191 accepted", "sales.quote AN-2026-0192 sent", "sales.quote AN-2026-0193 draft"],
             before);
         await seeder.RunAsync();

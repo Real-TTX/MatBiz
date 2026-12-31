@@ -14,15 +14,15 @@ using MatBiz.Kernel.Numbers;
 namespace MatBiz.Purchasing.Business;
 
 /// <summary>
-/// The supplier invoices of „Klangwerk HiFi GmbH" (W-04) on the orders of <see cref="PurchasingDemo"/>: one that is paid with cash discount, one that falls due,
-/// one that is paid in part and late, and two e-invoices that came in: one names an order whose goods are not there and has another price, the other is from a
+/// The supplier invoices of „Klangwerk HiFi GmbH" (W-04) on the orders of <see cref="PurchasingDemo"/>: one that is paid in part and late, one that is
+/// paid with cash discount, one that falls due, and two e-invoices that came in: one names an order whose goods are not there and has another price, the other is from a
 /// supplier nobody has entered yet. It writes only into a company without supplier invoices.
 /// </summary>
 internal sealed class SupplierInvoiceDemo(
     IncomingInvoiceService invoices, PayablesService payables, IDocuments documents, IDocumentEditor editor, NumberRangeService ranges) : IDemoData
 {
-    /// <summary>The number of the first supplier invoice of the demo.</summary>
-    public const long FirstInvoice = 41;
+    /// <summary>The number of the last supplier invoice of the demo that is approved.</summary>
+    public const long LastInvoice = 43;
 
     /// <summary>The number the supplier gave the invoice that names an order without goods.</summary>
     public const string Unexpected = "HVS-24263";
@@ -45,30 +45,10 @@ internal sealed class SupplierInvoiceDemo(
             return;
         }
 
-        await ranges.SetNextAsync(PurchasingDocuments.Invoice, FirstInvoice, ct);
-        DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
-
-        // paid with cash discount, two days before its end
-        var order = await OrderAsync(received, ct);
-        var paid = await ImportAsync(
-            new DemoPaper("HVS-24188", PurchasingDemo.Wholesaler, "Landsberger Stra\u00dfe 101", "80339", "M\u00fcnchen", "143/237/81205", "DE02120300000000202051", Ago(6), Ago(6), Ago(6).AddDays(30))
-            {
-                Order = order.Number, Terms = "#SKONTO#TAGE=10#PROZENT=2.00#", Lines = [.. order.Lines.Select(l => new DemoPaperLine(l.Name, l.Quantity, l.UnitPrice, "HVS-4711"))],
-            },
-            Ago(5), ct);
-        paid = await invoices.ApproveAsync(paid.Id, null, paid.Revision, ct);
-        var discount = Math.Round(paid.Totals.Payable * 0.02m, 2, MidpointRounding.AwayFromZero);
-        await payables.PayAsync(paid.Id, new SupplierPaymentInput { Date = Ago(2), Amount = paid.Totals.Payable - discount, CashDiscount = discount, Method = "transfer", Reference = "HVS-24188" }, ct);
-
-        // half of the order came, that half is billed and falls due
-        order = await OrderAsync(partly, ct);
-        var due = await ImportAsync(
-            new DemoPaper("NA-7731", PurchasingDemo.Dealer, "Hafenstra\u00dfe 4", "28217", "Bremen", "60/118/04217", "DE89370400440532013000", Ago(1), Ago(1), context.Today.AddDays(5))
-            {
-                VatId = "DE811569863", Order = order.Number, Lines = [new DemoPaperLine(order.Lines[0].Name, 2m, order.Lines[0].UnitPrice, "NA-PS-300")],
-            },
-            context.Today, ct);
-        await invoices.ApproveAsync(due.Id, null, due.Revision, ct);
+        // approved in the order of their dates; numbers count per year, and the last one is always of this year
+        DateOnly Ago(int days) => context.Ago(days);
+        var lastDate = context.AgoThisYear(1);
+        await ranges.SetNextAsync(PurchasingDocuments.Invoice, context.FirstNumber(LastInvoice, Ago(20), Ago(6), lastDate), ct);
 
         // work without an order, captured by hand; a part is paid, the rest is late
         var input = await editor.NewAsync(PurchasingDocuments.Invoice, ct: ct) with { DocumentDate = Ago(20) };
@@ -90,10 +70,32 @@ internal sealed class SupplierInvoiceDemo(
         late = await invoices.ApproveAsync(late.Id, null, late.Revision, ct);
         await payables.PayAsync(late.Id, new SupplierPaymentInput { Date = Ago(8), Amount = 150m, Method = "transfer", Reference = "2611-88" }, ct);
 
+        // paid with cash discount, two days before its end
+        var order = await OrderAsync(received, ct);
+        var paid = await ImportAsync(
+            new DemoPaper("HVS-24188", PurchasingDemo.Wholesaler, "Landsberger Stra\u00dfe 101", "80339", "M\u00fcnchen", "143/237/81205", "DE02120300000000202051", Ago(6), Ago(6), Ago(6).AddDays(30))
+            {
+                Order = order.Number, Terms = "#SKONTO#TAGE=10#PROZENT=2.00#", Lines = [.. order.Lines.Select(l => new DemoPaperLine(l.Name, l.Quantity, l.UnitPrice, "HVS-4711"))],
+            },
+            Ago(5), ct);
+        paid = await invoices.ApproveAsync(paid.Id, null, paid.Revision, ct);
+        var discount = Math.Round(paid.Totals.Payable * 0.02m, 2, MidpointRounding.AwayFromZero);
+        await payables.PayAsync(paid.Id, new SupplierPaymentInput { Date = Ago(2), Amount = paid.Totals.Payable - discount, CashDiscount = discount, Method = "transfer", Reference = "HVS-24188" }, ct);
+
+        // half of the order came, that half is billed and falls due
+        order = await OrderAsync(partly, ct);
+        var due = await ImportAsync(
+            new DemoPaper("NA-7731", PurchasingDemo.Dealer, "Hafenstra\u00dfe 4", "28217", "Bremen", "60/118/04217", "DE89370400440532013000", lastDate, lastDate, context.Today.AddDays(5))
+            {
+                VatId = "DE811569863", Order = order.Number, Lines = [new DemoPaperLine(order.Lines[0].Name, 2m, order.Lines[0].UnitPrice, "NA-PS-300")],
+            },
+            context.Today, ct);
+        await invoices.ApproveAsync(due.Id, null, due.Revision, ct);
+
         // what came in and waits for somebody: goods that are not there at another price, and power from a supplier nobody knows
         order = await OrderAsync(expected, ct);
         await ImportAsync(
-            new DemoPaper(Unexpected, PurchasingDemo.Wholesaler, "Landsberger Stra\u00dfe 101", "80339", "M\u00fcnchen", "143/237/81205", "DE02120300000000202051", Ago(1), Ago(1), Ago(1).AddDays(30))
+            new DemoPaper(Unexpected, PurchasingDemo.Wholesaler, "Landsberger Stra\u00dfe 101", "80339", "M\u00fcnchen", "143/237/81205", "DE02120300000000202051", lastDate, lastDate, lastDate.AddDays(30))
             {
                 Order = order.Number, Lines = [new DemoPaperLine(order.Lines[0].Name, order.Lines[0].Quantity, order.Lines[0].UnitPrice + 0.5m, "HVS-2250"), .. order.Lines.Skip(1).Select(l => new DemoPaperLine(l.Name, l.Quantity, l.UnitPrice, "HVS-6300"))],
             },

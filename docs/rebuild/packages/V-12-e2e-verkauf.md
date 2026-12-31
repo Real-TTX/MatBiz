@@ -123,7 +123,7 @@ Meilenstein M2 erreicht.
   überspringt den Schritt und meldet das), in der CI Pflicht (prüfen: ob F-03 den Durchlauf in der CI startet; sonst deckt V-08 ihn ab).
 - Bilder mit Text im Eingabefeld: vor der Aufnahme den Fokus aus dem Feld nehmen, damit kein Cursor im Bild steht.
 - Die Bilder im README sind Teil des Pakets, die Bilder der Mockups unter `docs/rebuild/mockups/png` bleiben unberührt.
-- Vorschlag aus diesem Paket: P-20 (Beispieldaten in den ersten Tagen des Jahres).
+- Vorschlag aus diesem Paket: P-20 (Beispieldaten in den ersten Tagen des Jahres), inzwischen umgesetzt.
 
 ## Umsetzung
 
@@ -149,4 +149,3 @@ einer Firma, die Kette über die API, der Abgleich der Beispieldaten und die Bil
 ### Grenzen
 
 - Der Validator der KoSIT, die ganze Testsuite und alle Durchläufe zusammen liefen für dieses Paket nicht auf dem Entwicklungsrechner; das macht die CI.
-- Angebote, Aufträge, Einkauf und Gebrauchtware der Beispielfirma drängen sich Anfang Januar auf dem 1. Januar (P-20).

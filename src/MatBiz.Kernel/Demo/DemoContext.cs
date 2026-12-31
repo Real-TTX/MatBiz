@@ -27,6 +27,18 @@ public sealed class DemoContext
     /// <summary>The day the demo is made for (the host's clock, Europe/Berlin): dates and amounts of documents hang on it.</summary>
     public DateOnly Today { get; }
 
+    /// <summary>The day <paramref name="days"/> before <see cref="Today"/>; early in January that is one of last year.</summary>
+    public DateOnly Ago(int days) => Today.AddDays(-days);
+
+    /// <summary>As <see cref="Ago"/>, but never before 1 January: for the last document of a kind, whose number the mockups name with the year of today.</summary>
+    public DateOnly AgoThisYear(int days) => Ago(days) is var day && day.Year == Today.Year ? day : new DateOnly(Today.Year, 1, 1);
+
+    /// <summary>
+    /// Where a range that counts per year has to start this year so that the last document of <paramref name="dates"/> gets the number <paramref name="last"/>. What is dated
+    /// last year counts there from 1.
+    /// </summary>
+    public long FirstNumber(long last, params IEnumerable<DateOnly> dates) => last + 1 - dates.Count(d => d.Year == Today.Year);
+
     /// <summary>
     /// The company the seeders work in: <see cref="DemoSeeder"/> runs each of them as the system in it. <see cref="DefaultCompanyId"/> until the
     /// company seeder (<c>CompanyDemo</c>, K-02) sets the key of the sample company it made or found.

@@ -44,7 +44,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
 
   await open('/tax/Locks');
   check((await look(page)) === 'airy', 'the page has the look of the app');
-  const month = await page.getAttribute('#tax-lock-next', 'data-month');
+  let month = await page.getAttribute('#tax-lock-next', 'data-month');
   check(/^\d{4}-\d{2}$/.test(month ?? ''), `the next month to close is named (${month})`);
   await picture('locks-start');
   if (!phone) {
@@ -54,6 +54,17 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     check(await page.locator('#tax-lock-form').count() === 1, 'a month without a finding can be closed');
     await picture('locks-checked');
   } else {
+    // the numbers of this year can only jump in a month of this year: the months of last year are closed first, but not early in a year, when other flows still write into them
+    const year = String(new Date().getFullYear());
+    for (let i = 0; new Date().getMonth() >= 2 && month.slice(0, 4) < year && i < 24; i++) {
+      await go('#tax-lock-check button');
+      await page.click('#tax-lock-form button');
+      await page.waitForSelector('dialog[open] button[value="ok"]');
+      await go('dialog[open] button[value="ok"]');
+      await page.goto(base + '/tax/Locks', { waitUntil: 'networkidle' });
+      month = await page.getAttribute('#tax-lock-next', 'data-month');
+    }
+
     // the draft is written before its month is closed
     const draft = await draftIn(page, base, go, `${month}-10`);
     check(!!draft, `a draft dated in ${month} is written`);
@@ -61,7 +72,7 @@ export default async function gobd({ page, base, view, check, shot, noOverflow, 
     let second = null;
 
     // the numbers jump: the page asks first, and the next invoice leaves a gap behind it
-    const gap = month.slice(0, 4) === String(new Date().getFullYear());
+    const gap = month.slice(0, 4) === year;
     if (gap) {
       await open('/Settings/Numbers/Edit?key=invoicing.invoice');
       const save = 'form:has([name="Next"]) button[type="submit"]:not([formaction])';

@@ -20,14 +20,14 @@ namespace MatBiz.Sales.Business;
 /// </summary>
 public sealed class SalesDemo(SalesService sales, DeliveryService deliveries, SalesDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges, IBizHost host) : IDemoData
 {
-    /// <summary>The number of the first quote of the demo; the mockup's is the fifth (<c>AN-2026-0193</c>).</summary>
-    public const long FirstQuote = 189;
+    /// <summary>The number of the mockup's quote in the year of today (<c>AN-2026-0193</c>), the last of the demo.</summary>
+    public const long MockupQuote = 193;
 
-    /// <summary>The number of the first order of the demo.</summary>
-    public const long FirstOrder = 112;
+    /// <summary>The number of the last order of the demo.</summary>
+    public const long LastOrder = 114;
 
-    /// <summary>The number of the first delivery note of the demo.</summary>
-    public const long FirstDelivery = 204;
+    /// <summary>The number of the mockup's delivery note (<c>LS-2026-0204</c>).</summary>
+    public const long MockupDelivery = 204;
 
     /// <summary>The customer of the mockup.</summary>
     public const string CafeElbblick = "Caf\u00e9 Elbblick";
@@ -44,12 +44,11 @@ public sealed class SalesDemo(SalesService sales, DeliveryService deliveries, Sa
             return;
         }
 
-        await ranges.SetNextAsync(SalesDocuments.Quote, FirstQuote, ct);
-        await ranges.SetNextAsync(SalesDocuments.Order, FirstOrder, ct);
-        await ranges.SetNextAsync(SalesDocuments.Delivery, FirstDelivery, ct);
-
-        // numbers count per year: everything of the demo lies in the year of today
-        DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
+        // written in the order of their dates, so numbers and dates agree; they count per year, and early in January some are of last year
+        DateOnly Ago(int days) => context.Ago(days);
+        await ranges.SetNextAsync(SalesDocuments.Quote, context.FirstNumber(MockupQuote, Ago(34), Ago(25), Ago(16), Ago(6), context.Today), ct);
+        await ranges.SetNextAsync(SalesDocuments.Order, context.FirstNumber(LastOrder, Ago(48), Ago(9), context.Today, context.Today), ct);
+        await ranges.SetNextAsync(SalesDocuments.Delivery, MockupDelivery, ct);
 
         var hotel = await QuoteAsync(context, DemoContext.Klangwerk.FirstCustomer, "Hotel", Ago(34), Ago(34).AddDays(30), [("A-00142", 24m, 5m), ("A-00063", 3m, 0m), ("L-00004", 32m, 0m)], ct);
         var shop = await QuoteAsync(context, "Plattenladen Ottensen", "Shop", Ago(25), context.Today.AddDays(5), [("A-00045", 2m, 0m), ("A-00214", 6m, 0m)], ct);
@@ -64,6 +63,10 @@ public sealed class SalesDemo(SalesService sales, DeliveryService deliveries, Sa
         done = await documents.TransitionAsync(done.Id, OrderActions.Confirm, done.Revision, ct: ct);
         await documents.TransitionAsync(done.Id, OrderActions.Complete, done.Revision, ct: ct);
 
+        var parts = await OrderAsync(context, "Nordlicht Audio GmbH", "Showroom", Ago(9), context.Today.AddDays(5), [("A-00045", 2m, 0m), ("A-00118", 4m, 0m)], ct);
+        parts = await documents.TransitionAsync(parts.Id, OrderActions.Confirm, parts.Revision, ct: ct);
+        await DeliverHalfAsync(parts, context.AgoThisYear(2), ct);
+
         await SendAsync(hotel, ct);
         var big = await sales.ToOrderAsync(hotel.Id, ct: ct);
         big = await WithDeliveryAsync(big, context.Today.AddDays(12), ct);
@@ -71,10 +74,6 @@ public sealed class SalesDemo(SalesService sales, DeliveryService deliveries, Sa
 
         await SendAsync(office, ct);
         await sales.ToOrderAsync(office.Id, ct: ct);
-
-        var parts = await OrderAsync(context, "Nordlicht Audio GmbH", "Showroom", Ago(9), context.Today.AddDays(5), [("A-00045", 2m, 0m), ("A-00118", 4m, 0m)], ct);
-        parts = await documents.TransitionAsync(parts.Id, OrderActions.Confirm, parts.Revision, ct: ct);
-        await DeliverHalfAsync(parts, Ago(2), ct);
     }
 
     /// <summary>A delivery note with half of the order, issued; the rest stays open.</summary>
