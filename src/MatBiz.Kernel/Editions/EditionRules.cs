@@ -28,7 +28,7 @@ public static class EditionRules
     /// <summary>Per language a text key → a term (<c>"contacts.Title": "Gäste"</c>).</summary>
     public const string Terms = "terms";
 
-    /// <summary>The menu: <c>areaOrder</c>, <c>without</c> and <c>first</c>.</summary>
+    /// <summary>The menu: <c>areaOrder</c>, <c>without</c>, <c>first</c> and <c>move</c>.</summary>
     public const string Menu = "menu";
 
     /// <summary>The value lists: list → label and values.</summary>
@@ -60,6 +60,9 @@ public static class EditionRules
 
     /// <summary>The key of the entries of <see cref="Menu"/> that stand first in their area: a list of text keys of entries.</summary>
     public const string First = "first";
+
+    /// <summary>The key of the entries <see cref="Menu"/> shows in another area than the one of their module: area → text keys of entries.</summary>
+    public const string Move = "move";
 
     /// <summary>The longest id of an industry (<c>CompanyEdition.EditionId</c>).</summary>
     public const int IdLength = 40;
@@ -226,7 +229,7 @@ public static class EditionRules
     {
         if (section.ValueKind != JsonValueKind.Object)
         {
-            add("'menu' must be an object with 'areaOrder', 'without' and 'first'");
+            add("'menu' must be an object with 'areaOrder', 'without', 'first' and 'move'");
             return;
         }
 
@@ -244,9 +247,15 @@ public static class EditionRules
                 continue;
             }
 
+            if (property.Name == Move)
+            {
+                CheckMove(property.Value, known, add);
+                continue;
+            }
+
             if (property.Name != AreaOrder)
             {
-                add($"'menu.{property.Name}' is unknown (known: {AreaOrder}, {Without}, {First})");
+                add($"'menu.{property.Name}' is unknown (known: {AreaOrder}, {Without}, {First}, {Move})");
                 continue;
             }
 
@@ -275,6 +284,37 @@ public static class EditionRules
             if (entry.ValueKind != JsonValueKind.String || !BizLanguages.Codes.All(l => known.HasText(entry.GetString()!, l)))
             {
                 add($"'menu.{First}' names '{entry}', which is no key of the text catalogue");
+            }
+        }
+    }
+
+    private static void CheckMove(JsonElement section, EditionKnown known, Action<string> add)
+    {
+        if (section.ValueKind != JsonValueKind.Object)
+        {
+            add($"'menu.{Move}' must be an object: area → text keys of entries of the menu");
+            return;
+        }
+
+        foreach (var target in section.EnumerateObject())
+        {
+            if (!TryArea(target.Name, out _))
+            {
+                add($"'menu.{Move}' names '{target.Name}', which is no area");
+            }
+
+            if (target.Value.ValueKind != JsonValueKind.Array)
+            {
+                add($"'menu.{Move}.{target.Name}' must be a list of text keys");
+                continue;
+            }
+
+            foreach (var entry in target.Value.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.String || !BizLanguages.Codes.All(l => known.HasText(entry.GetString()!, l)))
+                {
+                    add($"'menu.{Move}.{target.Name}' names '{entry}', which is no key of the text catalogue");
+                }
             }
         }
     }

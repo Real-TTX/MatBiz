@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-06, E-02, E-08, E-10, E-15]
-status: offen
+status: fertig
 ---
 
 # B-04 · Produktion, Gastronomie, Großhandel
@@ -113,22 +113,22 @@ Beispieldaten (alles erfunden, Domain nur `.example`, Beträge relativ zu `Today
 
 ## Fertig, wenn
 
-- [ ] `EditionFileTests.Every_edition_file_is_valid` (K-06) nimmt alle drei Dateien an; je Datei der Test
+- [x] `EditionFileTests.Every_edition_file_is_valid` (K-06) nimmt alle drei Dateien an; je Datei der Test
       `Every_module_list_record_type_range_setting_and_tile_named_exists` (nur empfohlene Module dürfen fehlen).
-- [ ] Je Vorlage `Applying_switches_on_and_never_off_and_twice_changes_nothing` und ein Menütest: Produktion zeigt den Bereich
+- [x] Je Vorlage `Applying_switches_on_and_never_off_and_twice_changes_nothing` und ein Menütest: Produktion zeigt den Bereich
       „Fertigung" mit Fertigungsaufträgen und Stücklisten nach dem Verkauf; Gastronomie zeigt „Gäste", „Speisen & Getränke", „Kasse"
       und in einer neu angelegten Firma (vor der Branche ohne Module, K-22) keine Einträge „Angebote" und „Aufträge"; Großhandel zeigt „Preislisten"
       (prüfen: Einträge aus den Manifesten von E-08, E-10 und E-15).
-- [ ] Test `Gastronomie_a_new_item_is_gross_and_restaurant_food_and_a_drink_is_standard`: mit Leistungsdatum ab 01.01.2026 rechnet
+- [x] Test `Gastronomie_a_new_item_is_gross_and_restaurant_food_and_a_drink_is_standard`: mit Leistungsdatum ab 01.01.2026 rechnet
       die Steuer-Engine für die Speise 7 % und für das Getränk 19 %; ein Bon mit beiden weist zwei Steuerzeilen aus.
-- [ ] Test `Gastronomie_an_expired_batch_cannot_be_sold_and_three_days_before_it_shows_on_the_home_page`.
-- [ ] Test `Produktion_completing_an_order_books_components_out_and_the_product_in_with_the_edition_settings`.
-- [ ] Test `Grosshandel_the_customer_of_a_price_list_gets_its_price_and_an_eu_customer_gets_the_intra_eu_case`.
-- [ ] Test `The_three_demo_companies_exist_side_by_side_and_do_not_see_each_other` (`--demo` zweimal: kein Unterschied).
-- [ ] Die Seite „Module" zeigt sechs Branchen in der Reihenfolge des Mockups und „Eigene Auswahl" zuletzt.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): je Vorlage neue Firma mit dieser Branche anlegen (K-22), ein typischer Schritt (Fertigungsauftrag
+- [x] Test `Gastronomie_an_expired_batch_cannot_be_sold_and_three_days_before_it_shows_on_the_home_page`.
+- [x] Test `Produktion_completing_an_order_books_components_out_and_the_product_in_with_the_edition_settings`.
+- [x] Test `Grosshandel_the_customer_of_a_price_list_gets_its_price_and_an_eu_customer_gets_the_intra_eu_case`.
+- [x] Test `The_three_demo_companies_exist_side_by_side_and_do_not_see_each_other` (`--demo` zweimal: kein Unterschied).
+- [ ] Die Seite „Module" zeigt sechs Branchen in der Reihenfolge des Mockups und „Eigene Auswahl" zuletzt. (Fünf stimmen; Handel fehlt bis B-01.)
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): je Vorlage neue Firma mit dieser Branche anlegen (K-22), ein typischer Schritt (Fertigungsauftrag
       anlegen; Bon kassieren; Preisliste zuweisen); Bild von „Heute" je Vorlage bei 1360 px; 390 px ohne Querscrollen.
-- [ ] Namen und Kurztexte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Namen und Kurztexte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -141,3 +141,64 @@ Beispieldaten (alles erfunden, Domain nur `.example`, Beträge relativ zu `Today
   bestehenden Firma bleibt es an; ausschalten kann es nur ein Mensch. „Gäste" gilt nur in der Oberfläche, die API sagt `contacts`.
 - Die Beispielfirmen heißen wie Geschäftspartner von Klangwerk (Audiovertrieb Süd, Café Elbblick), sind aber eigene Firmen der
   Installation und teilen keine Daten.
+
+## Umsetzung
+
+`src/MatBiz.Kernel/Editions/produktion.json`, `gastronomie.json`, `grosshandel.json`; Beispielfirmen `src/MatBiz.Web/Demo/ProduktionDemo.cs`,
+`GastronomieDemo.cs`, `GrosshandelDemo.cs` mit dem gemeinsamen Teil `IndustryDemo.cs`; Tests `tests/MatBiz.Tests/Editions/EditionProduktionTests.cs`,
+`EditionGastronomieTests.cs`, `EditionGrosshandelTests.cs`; Ablauf `tests/e2e/flows/93-branchen.mjs`. MatBiz.Contracts und MatBiz.Domain unverändert.
+
+### Allgemeine Erweiterungen
+
+- **`menu.move`** (Bereich → Einträge): Einträge, die in einem anderen Bereich stehen als ihr Modul. Das Modul `production` gehört zum Bereich
+  „Ware“; ohne `move` bliebe „Fertigung“ leer. Gilt wie `areaOrder` und `first`, solange die Branche die der Firma ist.
+- **`items.defaultRateClass`** bietet auch „Speisen in der Gastronomie“ an. Die Satzklasse gab es, die Einstellung kannte sie nicht. Ein Land
+  ohne diese Klasse nimmt wie bisher den Normalsatz.
+- **Hinweis zur Kasse:** Die Vorschau einer Branche mit Kasse und die Kachel „Kasse“ auf der Seite „Module“ sagen „Nur zum Üben …“, solange
+  niemand signiert (`SaleService.IsPracticeAsync`). Mit X-05 verschwindet der Satz von selbst.
+- **`EditionTestBase`**: die Helfer, die B-02 und B-03 je für sich hatten, stehen einmal; alle fünf Testklassen erben davon.
+
+### Abweichungen vom Umfang
+
+- **Zeichen:** `utensils` und `boxes` gibt es im Symbolsatz nicht; `layers` trägt schon „Eigene Auswahl“. Jede Branche trägt das Zeichen ihres
+  Moduls: `wrench` (Fertigung), `grid` (Kasse), `box` (Lager).
+- **`invoicing.paymentTermDays`** gibt es nicht. Die Kunden der Beispielfirma haben 30 Tage am Kontakt; eine neue Firma beginnt mit 14 Tagen.
+- **Abschnitt `tax`** fehlt: `TaxEditionStep` kennt nur Zeitraum und Steuerfälle, an beidem ändern die drei nichts.
+- **Heute:** Eine Kachel „unter Meldebestand“ gibt es nicht, die Zahl steht unter `stock.value`. Bei der Produktion ist
+  `invoicing.receivables` die vierte Kachel.
+- **„Rechnungsumsatz“ in der Gastronomie:** `reports.revenue` und das Diagramm zählen nur Rechnungen, keine Bons. Neben „Kasse heute“ hieße
+  „Umsatz“ etwas Falsches, darum heißen beide dort „Rechnungsumsatz“.
+- **„Gäste“:** Alle Texte der Module, die „Kunde“ sagen, haben den Begriff, sonst stünden zwei Wörter auf einer Seite. „Kundennummer“ und die
+  gedruckten Belege bleiben.
+- **`channels`** ist empfohlen, das Modul gibt es noch nicht; die Vorschau nennt es „nicht verfügbar“.
+- **Seite „Module“:** Sie zeigt fünf Branchen und „Eigene Auswahl“ zuletzt. Die sechste, Handel (B-01), gibt es hier noch nicht; sie kommt mit
+  `order` 1 nach vorn.
+- **Einheiten:** `items.unit` hat „Rolle“, „Paket“ und „Stück“ schon; nur die genannten kommen dazu.
+
+### Allergene
+
+Die 14 Werte stehen in der Reihenfolge von Anhang II der Verordnung (EU) Nr. 1169/2011, jeweils mit dem führenden Namen des Eintrags. Geprüft
+am 30.12.2026: englisch gegen legislation.gov.uk (Anhang II), deutsch gegen die Wiedergabe des Anhangs beim Bundesministerium für Ernährung
+(„Allergenkennzeichnung“); EUR-Lex gab keinen Text heraus. Die Ausnahmen des Anhangs stehen nicht in der Liste.
+
+### Beispielfirmen
+
+- **Regalwerk Süd GmbH:** zehn Regale heute fertig (`FA-00001`), acht überfällig (`FA-00002`): Von den Schraubensets sind vier da, der
+  Meldebestand ist zehn, die Lieferung ist seit gestern fällig und steht unter „Zu erledigen“.
+- **Café Elbblick GmbH:** Käsekuchen `KK-118` läuft in zwei Tagen ab, der nächste kommt heute. Fünf Bons, alle als Übungsbons ohne Signatur wie bei
+  Klangwerk (E-10). Die Schicht bleibt offen.
+- **Audiovertrieb Süd GmbH:** Listen „Fachhandel“ (10 %) und „Großkunde“ (18 %) nach Preisgruppe, Klangwerk im Limit, Hörraum Isar darüber und im
+  Verzug, Wien als innergemeinschaftliche Lieferung. Die USt-IdNrn. haben die richtige Form und eine falsche Prüfziffer.
+- „Zu erledigen“ füllt sich 20 Sekunden nach dem Start der App und dann stündlich (K-17). Werden Beispieldaten daneben angelegt, steht dort bis dahin
+  nichts, obwohl die Kacheln schon Überfälliges zählen.
+- Der Bestand ist jeweils nach der letzten Rechnung gezählt: Eine Rechnung ohne Lieferschein bucht kein Lager.
+
+### Offen, nicht Teil dieses Pakets
+
+- „Zu erledigen“ kennt keine Punkte für überfällige Fertigungsaufträge, Artikel unter Meldebestand, bald ablaufende Chargen und Kunden über dem
+  Kreditlimit; nur die Kacheln zeigen sie.
+- Bons im Umsatz (`reports`) und in der Umsatzsteuer (`tax`).
+- E-Rechnung: Karton, Palette, VE, Portion, Glas, Flasche, Kiste und Fass gehen als „Stück“ (C62) hinaus.
+- „Neuer Artikel“ heißt in der Gastronomie weiter so.
+- `StockReader` (W-01) merkt sich die Lagerorte je Scope: Liest jemand Bestände, bevor die erste Buchung den ersten Lagerort anlegt, kennt
+  derselbe Scope ihn danach nicht, und `production.requireComponents` meldet fehlende Teile. Eine Seite je Anfrage ist davon nicht betroffen.

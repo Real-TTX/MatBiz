@@ -1,9 +1,11 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Editions;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
+using MatBiz.Pos.Business;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Pages.Settings.Modules;
@@ -13,12 +15,15 @@ namespace MatBiz.Web.Pages.Settings.Modules;
 /// by section, with "Anwenden" and "Zurück" under it. Applying needs <see cref="KernelRights.ModulesManage"/> and leads back to the page
 /// "Module"; what could not be done stays on this page as a list.
 /// </summary>
-public sealed class EditionModel(IBizHost host, EditionService editions) : SettingsPageModel(host)
+public sealed class EditionModel(IBizHost host, EditionService editions, SaleService sales) : SettingsPageModel(host)
 {
     [BindProperty(SupportsGet = true)]
     public string? Id { get; set; }
 
     public EditionPreviewDto? Preview { get; private set; }
+
+    /// <summary>Whether the industry brings the till and it is only for practice in the country of the company (E-10: nobody signs its receipts yet).</summary>
+    public bool TillIsPractice { get; private set; }
 
     /// <summary>What applying could not do (after a post).</summary>
     public IReadOnlyList<EditionProblemDto> Problems { get; private set; } = [];
@@ -82,6 +87,8 @@ public sealed class EditionModel(IBizHost host, EditionService editions) : Setti
         try
         {
             Preview = await editions.PreviewAsync(Id, ct);
+            TillIsPractice = Preview.Sections.Any(s => s.Section == EditionRules.Modules && s.Changes.Any(c => c.Key == ModuleIds.Pos && c.Kind != EditionChangeKind.Unused))
+                && await sales.IsPracticeAsync(ct);
             return true;
         }
         catch (BizException ex) when (ex.Code == "edition_unknown")

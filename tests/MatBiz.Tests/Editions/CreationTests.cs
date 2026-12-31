@@ -25,7 +25,7 @@ public sealed class CreationFactory : BizFactory
           "id": "werkstatt",
           "version": 2,
           "icon": "wrench",
-          "order": 5,
+          "order": 50,
           "modules": { "on": ["beta"] }
         }
         """;
@@ -176,13 +176,13 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
     {
         var choices = await app.AsAsync(TestActors.Nobody, sp => sp.GetRequiredService<CompanyCreationService>().ChoicesAsync());
 
-        Assert.Equal(["dienstleistung", "handwerk", "werkstatt", "muster", string.Empty], choices.Select(c => c.Id));
-        var werkstatt = choices[2];
+        Assert.Equal(["dienstleistung", "handwerk", "produktion", "gastronomie", "grosshandel", "werkstatt", "muster", string.Empty], choices.Select(c => c.Id));
+        var werkstatt = choices[5];
         Assert.Equal(2, werkstatt.ModuleCount);
         var own = choices[^1];
         Assert.True(own.IsOwnChoice);
         Assert.Equal(("Eigene Auswahl", 2 + ProductModules.Core.Count), (own.Name, own.ModuleCount));
-        Assert.Equal(1, choices[3].ModuleCount); // muster: sample; the other id it names is never a module
+        Assert.Equal(1, choices[6].ModuleCount); // muster: sample; the other id it names is never a module
     }
 
     [DatabaseFact]

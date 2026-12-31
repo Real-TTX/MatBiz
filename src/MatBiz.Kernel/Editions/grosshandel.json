@@ -1,0 +1,68 @@
+{
+  "id": "grosshandel",
+  "version": 1,
+  "icon": "box",
+  "order": 6,
+  "sample": "audiovertrieb",
+  "modules": {
+    "on": ["contacts", "items", "invoicing", "payments", "tax", "stock", "purchasing", "reports", "sales", "pricelists"],
+    "recommended": ["tracking", "channels", "bank", "automation"]
+  },
+  "menu": {
+    "areaOrder": ["sales", "goods", "finance", "operations"]
+  },
+  "lookups": {
+    "contacts.group": {
+      "values": [
+        { "key": "fachhandel", "label": { "de": "Fachhandel", "en": "Specialist retailer" } },
+        { "key": "grosskunde", "label": { "de": "Großkunde", "en": "Key account" } },
+        { "key": "wiederverkaeufer", "label": { "de": "Wiederverkäufer", "en": "Reseller" } },
+        { "key": "filialist", "label": { "de": "Filialist", "en": "Chain" } },
+        { "key": "export", "label": { "de": "Export", "en": "Export" } }
+      ]
+    },
+    "items.unit": {
+      "values": [
+        { "key": "karton", "label": { "de": "Karton", "en": "Carton" } },
+        { "key": "palette", "label": { "de": "Palette", "en": "Pallet" } },
+        { "key": "ve", "label": { "de": "VE", "en": "Pack unit" } }
+      ]
+    },
+    "custom.lieferbedingung": {
+      "label": { "de": "Lieferbedingung", "en": "Delivery terms" },
+      "values": [
+        { "key": "exw", "label": { "de": "EXW", "en": "EXW" } },
+        { "key": "fca", "label": { "de": "FCA", "en": "FCA" } },
+        { "key": "dap", "label": { "de": "DAP", "en": "DAP" } },
+        { "key": "ddp", "label": { "de": "DDP", "en": "DDP" } }
+      ]
+    }
+  },
+  "fields": [
+    { "record": "contacts.contact", "key": "lieferbedingung", "type": "Select", "lookup": "custom.lieferbedingung", "label": { "de": "Lieferbedingung", "en": "Delivery terms" }, "section": { "de": "Großhandel", "en": "Wholesale" } },
+    { "record": "contacts.contact", "key": "mindestbestellwert", "type": "Number", "label": { "de": "Mindestbestellwert netto", "en": "Minimum order value" }, "section": { "de": "Großhandel", "en": "Wholesale" } },
+    { "record": "contacts.contact", "key": "aussendienst", "type": "Text", "label": { "de": "Betreuung im Außendienst", "en": "Sales representative" }, "section": { "de": "Großhandel", "en": "Wholesale" } }
+  ],
+  "settings": {
+    "items.priceMode": "Net",
+    "stock.issueOn": "delivery"
+  },
+  "numbers": {
+    "sales.quote": "AN-{YYYY}-{NNNN}",
+    "sales.order": "AU-{YYYY}-{NNNN}",
+    "invoicing.invoice": "RE-{YYYY}-{NNNN}",
+    "invoicing.creditNote": "GS-{YYYY}-{NNNN}",
+    "purchasing.order": "B-{YYYY}-{NNNN}",
+    "items.goods": "A-{NNNNN}",
+    "items.service": "L-{NNNNN}",
+    "contacts.contact": "K-{NNNNN}"
+  },
+  "home": [
+    "reports.revenue",
+    "invoicing.receivables",
+    "stock.value",
+    "pricelists.overLimit",
+    "kernel.todos",
+    "reports.revenueByMonth"
+  ]
+}

@@ -27,6 +27,12 @@ public interface IMenuAreas
     /// company's industry names some.
     /// </summary>
     Task<IReadOnlyList<string>> FirstAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+    /// <summary>
+    /// The entries (their text keys) that stand in another area than the one of their module (B-04), with that area. None unless the company's industry names some.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, ModuleArea>> MovedAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, ModuleArea>>(new Dictionary<string, ModuleArea>());
 }
 
 /// <summary>The fixed order of the areas: Sales, Goods, Finance, Operations.</summary>

@@ -27,6 +27,7 @@ public sealed class EditionFile
         AreaOrder = ReadAreaOrder(Section(EditionRules.Menu));
         MenuWithout = ReadWithout(Section(EditionRules.Menu));
         MenuFirst = ReadFirst(Section(EditionRules.Menu));
+        MenuMoved = ReadMoved(Section(EditionRules.Menu));
     }
 
     /// <summary>Where the file came from (<c>handel.json</c>).</summary>
@@ -79,6 +80,9 @@ public sealed class EditionFile
     /// of their modules.
     /// </summary>
     public IReadOnlyList<string> MenuFirst { get; }
+
+    /// <summary>The entries that stand in another area than the one of their module (<c>menu.move</c>: area → entries): entry → area.</summary>
+    public IReadOnlyDictionary<string, ModuleArea> MenuMoved { get; }
 
     /// <summary>The text key of the name of the industry <paramref name="id"/>.</summary>
     public static string NameKeyOf(string id) => "editions." + id + ".Name";
@@ -226,6 +230,28 @@ public sealed class EditionFile
         section is { ValueKind: JsonValueKind.Object } menu && menu.Get(EditionRules.First) is { ValueKind: JsonValueKind.Array } first
             ? [.. first.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct(StringComparer.Ordinal)]
             : [];
+
+    private static IReadOnlyDictionary<string, ModuleArea> ReadMoved(JsonElement? section)
+    {
+        var moved = new Dictionary<string, ModuleArea>(StringComparer.Ordinal);
+        if (section is not { ValueKind: JsonValueKind.Object } menu || menu.Get(EditionRules.Move) is not { ValueKind: JsonValueKind.Object } move)
+        {
+            return moved;
+        }
+
+        foreach (var target in move.EnumerateObject().Where(t => t.Value.ValueKind == JsonValueKind.Array))
+        {
+            if (EditionRules.TryArea(target.Name, out var area))
+            {
+                foreach (var entry in target.Value.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String))
+                {
+                    moved[entry.GetString()!] = area;
+                }
+            }
+        }
+
+        return moved;
+    }
 
     private static IReadOnlyList<ModuleArea>? ReadAreaOrder(JsonElement? section)
     {

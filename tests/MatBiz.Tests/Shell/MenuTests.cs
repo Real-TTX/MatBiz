@@ -92,6 +92,15 @@ public sealed class MenuTests
         Assert.Equal(Hrefs(plain, ModuleArea.Goods), Hrefs(first, ModuleArea.Goods));
     }
 
+    /// <summary>The seam of the industries (B-04): the entries it names stand in the area it names, the others stay where their module is.</summary>
+    [Fact]
+    public async Task An_entry_an_industry_moves_stands_in_the_other_area()
+    {
+        var menu = await new MenuKit(on: ["shop", "money", "stock"], areas: new QuotesInOperations()).BuildAsync(TestActors.Admin(Company));
+        Assert.Equal(["/shop"], Hrefs(menu, ModuleArea.Sales));
+        Assert.Equal(["/shop/Quotes"], Hrefs(menu, ModuleArea.Operations));
+    }
+
     [Fact]
     public async Task A_parent_without_a_visible_child_is_left_out()
     {
@@ -321,6 +330,14 @@ public sealed class MenuTests
         public Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct) => new FixedMenuAreas().AreasAsync(ct);
 
         public Task<IReadOnlyList<string>> FirstAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(["not.There", "shop.Menu.Orders"]);
+    }
+
+    private sealed class QuotesInOperations : IMenuAreas
+    {
+        public Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct) => new FixedMenuAreas().AreasAsync(ct);
+
+        public Task<IReadOnlyDictionary<string, ModuleArea>> MovedAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, ModuleArea>>(new Dictionary<string, ModuleArea> { ["shop.Menu.Quotes"] = ModuleArea.Operations });
     }
 
     private sealed class Pages(params string[] pages) : IMenuPages

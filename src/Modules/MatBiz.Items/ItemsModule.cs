@@ -110,6 +110,7 @@ public sealed class ItemsModule : BizModule
             [
                 new SettingOption(TaxRateClasses.Standard, "items.RateClass.standard"),
                 new SettingOption(TaxRateClasses.Reduced, "items.RateClass.reduced"),
+                new SettingOption(TaxRateClasses.RestaurantFood, "items.RateClass.restaurant-food"),
                 new SettingOption(TaxRateClasses.Zero, "items.RateClass.zero"),
             ],
             Group = "items.Setting.Group.Prices",

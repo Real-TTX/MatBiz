@@ -35,7 +35,6 @@ using MatBiz.Tests.Architecture;
 using MatBiz.Tests.Support;
 using MatBiz.Web.Demo;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace MatBiz.Tests.Editions;
 
@@ -44,7 +43,7 @@ namespace MatBiz.Tests.Editions;
 /// The pattern for the industries after it: change <see cref="Id"/>, the menus and the words.
 /// </summary>
 [Collection(AppCollection.Name)]
-public sealed partial class EditionDienstleistungTests(BizFactory app)
+public sealed partial class EditionDienstleistungTests(BizFactory app) : EditionTestBase(app)
 {
     private const string Id = DienstleistungDemo.Edition;
 
@@ -57,13 +56,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         (ModuleArea.Finance, ["payments.Menu.OpenItems", "payments.Menu.Payments", "payments.Menu.Dunning", "tax.Module.Name", "reports.Module.Name"]),
     ];
 
-    private IModules Modules => app.Services.GetRequiredService<IModules>();
-
-    private static EditionFile File()
-    {
-        var (name, json) = EditionCatalog.Embedded(development: false).Select(s => (s.Name, s.Json)).Single(s => s.Name == Id + ".json");
-        return EditionFile.Read(name, json);
-    }
+    private static EditionFile File() => FileOf(Id);
 
     // ------------------------------------------------------------------------------------------------------------- the file
 
@@ -76,7 +69,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.All(file.Modules.On.Concat(file.Modules.Recommended).Concat(file.MenuWithout.Keys), id => Assert.True(Modules.Find(id) is not null, id));
 
         // what is not there is "not available" in the preview: nothing of this file is
-        var company = await app.CreateCompanyAsync("Datei " + Tag());
+        var company = await App.CreateCompanyAsync("Datei " + Tag());
         var preview = await EditionsAsync(TestActors.Admin(company.Id), e => e.PreviewAsync(Id));
         Assert.All(preview.Sections, s => Assert.True(s.IsApplied, s.Section));
         Assert.Empty(preview.Changes.Where(c => c.Kind == EditionChangeKind.Unavailable).Select(c => c.Section + ": " + c.Key));
@@ -119,7 +112,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task Applying_to_an_empty_company_leaves_stock_off_and_shows_the_service_menu()
     {
-        var company = await app.CreateCompanyAsync("Leer " + Tag(), Id);
+        var company = await App.CreateCompanyAsync("Leer " + Tag(), Id);
         var admin = TestActors.Admin(company.Id);
 
         Assert.Equal(File().Modules.On.Order(StringComparer.Ordinal), Modules.On(company.Id).Select(m => m.Id).Order(StringComparer.Ordinal));
@@ -134,18 +127,18 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.Equal(["Verkauf", "Betrieb", "Leistungen & Einkauf", "Finanzen"], menu.Groups.Select(g => g.Title));
 
         // only the menu: the page stays, for whoever has its address
-        await app.ClientAs(admin).AssertPageAsync("/purchasing/Receive");
+        await App.ClientAs(admin).AssertPageAsync("/purchasing/Receive");
 
         // with the stock on its entries are there, and the two that were left out
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(ModuleIds.Stock, withRequirements: true));
+        await App.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(ModuleIds.Stock, withRequirements: true));
         var keys = (await MenuAsync(admin)).AllItems.Select(i => i.Key).ToList();
         Assert.Contains("sales.Menu.Deliveries", keys);
         Assert.Contains("purchasing.Menu.Receive", keys);
         Assert.Contains(keys, k => k.StartsWith("stock.", StringComparison.Ordinal));
 
         // another company without an industry has them without the stock (W-02, W-03)
-        var other = await app.CreateCompanyAsync("Andere " + Tag());
-        await app.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Stock);
+        var other = await App.CreateCompanyAsync("Andere " + Tag());
+        await App.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Stock);
         Assert.Contains((await MenuAsync(TestActors.Admin(other.Id))).AllItems, i => i.Key == "sales.Menu.Deliveries");
 
         // suppliers stand with the purchasing while that is on, else with the customers
@@ -156,7 +149,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task A_company_that_already_uses_stock_keeps_it_after_applying()
     {
-        var company = await app.CreateCompanyAsync("Lager " + Tag());
+        var company = await App.CreateCompanyAsync("Lager " + Tag());
         var admin = TestActors.Admin(company.Id);
         Assert.True(Modules.IsOn(ModuleIds.Stock, company.Id));
 
@@ -173,17 +166,17 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task Applying_twice_changes_nothing()
     {
-        var company = await app.CreateCompanyAsync("Zweimal " + Tag(), Id);
+        var company = await App.CreateCompanyAsync("Zweimal " + Tag(), Id);
         var admin = TestActors.Admin(company.Id);
 
         var again = await EditionsAsync(admin, e => e.PreviewAsync(Id));
         Assert.True(again.IsCurrent);
         Assert.Empty(again.Changes.Where(c => c.Kind is EditionChangeKind.SwitchOn or EditionChangeKind.Create or EditionChangeKind.Set).Select(c => c.Section + ": " + c.Key));
-        var before = await RowsAsync(app, company.Id);
+        var before = await RowsAsync(App, company.Id);
         var second = await EditionsAsync(admin, e => e.ApplyAsync(Id));
         Assert.True(second.Succeeded);
         Assert.Empty(second.Changes);
-        Assert.Equal(before.Where(NoLog), (await RowsAsync(app, company.Id)).Where(NoLog));
+        Assert.Equal(before.Where(NoLog), (await RowsAsync(App, company.Id)).Where(NoLog));
 
         static bool NoLog(KeyValuePair<string, long> table) => !table.Key.Contains("Audit", StringComparison.OrdinalIgnoreCase) && !table.Key.Contains("Event", StringComparison.OrdinalIgnoreCase);
     }
@@ -191,8 +184,8 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task The_lists_the_fields_and_the_settings_are_there()
     {
-        var company = await app.CreateCompanyAsync("Werte " + Tag(), Id);
-        await app.AsAsync(TestActors.Admin(company.Id), async sp =>
+        var company = await App.CreateCompanyAsync("Werte " + Tag(), Id);
+        await App.AsAsync(TestActors.Admin(company.Id), async sp =>
         {
             var lookups = sp.GetRequiredService<LookupService>();
             async Task<List<string>> Labels(string list) => [.. (await lookups.ValuesAsync(list)).Select(v => v.Label)];
@@ -228,24 +221,24 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task The_terms_say_Leistungen_in_german_and_Services_in_english()
     {
-        var company = await app.CreateCompanyAsync("Worte " + Tag(), Id);
+        var company = await App.CreateCompanyAsync("Worte " + Tag(), Id);
         foreach (var (language, title, created) in new[] { ("de", "Leistungen", "Neue Leistung"), ("en", "Services", "New service") })
         {
             var admin = TestActors.Admin(company.Id) with { Language = language };
             Assert.Equal(title, (await MenuAsync(admin)).AllItems.Single(i => i.Key == "items.Menu.Items").Title);
-            Assert.Equal(created, (await app.AsAsync(admin, sp => sp.GetRequiredService<MenuService>().CreateEntriesAsync())).Single(e => e.ModuleId == ModuleIds.Items).Title);
+            Assert.Equal(created, (await App.AsAsync(admin, sp => sp.GetRequiredService<MenuService>().CreateEntriesAsync())).Single(e => e.ModuleId == ModuleIds.Items).Title);
             await Client(admin).AssertPageAsync("/items", title);
         }
 
         // the company beside it keeps the general words
-        var other = await app.CreateCompanyAsync("Worte daneben " + Tag());
+        var other = await App.CreateCompanyAsync("Worte daneben " + Tag());
         await Client(TestActors.Admin(other.Id)).AssertPageAsync("/items", "Artikel");
     }
 
     [DatabaseFact]
     public async Task No_page_of_the_daily_work_speaks_of_goods_or_the_stock()
     {
-        var company = await app.CreateCompanyAsync("Spuren " + Tag(), Id);
+        var company = await App.CreateCompanyAsync("Spuren " + Tag(), Id);
         var client = Client(TestActors.Admin(company.Id));
         var found = new List<string>();
         foreach (var page in new[]
@@ -266,7 +259,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task The_home_page_starts_with_revenue_receivables_open_hours_and_recurring_revenue()
     {
-        var company = await app.CreateCompanyAsync("Heute " + Tag(), Id);
+        var company = await App.CreateCompanyAsync("Heute " + Tag(), Id);
         var html = await Client(TestActors.Admin(company.Id)).AssertPageAsync("/");
         var tiles = Tile().Matches(html).Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(["reports.revenue", "invoicing.receivables", "projects.hours", "subscriptions.revenue"], tiles.Take(4));
@@ -280,10 +273,10 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
     [DatabaseFact]
     public async Task Hours_and_a_subscription_become_invoices()
     {
-        var person = await app.CreateAccountAsync();
-        var company = await app.CreateCompanyAsync("Arbeit " + Tag(), Id, person.PersonId);
+        var person = await App.CreateAccountAsync();
+        var company = await App.CreateCompanyAsync("Arbeit " + Tag(), Id, person.PersonId);
         var admin = TestActors.Admin(company.Id);
-        var today = DateOnly.FromDateTime(app.Clock.GetUtcNow().Date);
+        var today = DateOnly.FromDateTime(App.Clock.GetUtcNow().Date);
 
         // the form of a new service starts as one, with the number of a service
         var form = await Client(admin).AssertPageAsync("/items/Edit", "Neue Leistung");
@@ -292,7 +285,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.Matches("<input[^>]*name=\"Unit\"[^>]*value=\"stunde\"", form);
 
         // what an invoice has to say about the company
-        await app.AsAsync(admin, async sp =>
+        await App.AsAsync(admin, async sp =>
         {
             var companies = sp.GetRequiredService<CompanyService>();
             var master = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
@@ -303,7 +296,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
             await companies.SaveBankAccountAsync(new BankAccountInput(null, "Hausbank", "Commerzbank", "DE89 3704 0044 0532 0130 00", "COBADEFFXXX", null, true), null);
         });
 
-        var (customer, service, care) = await app.AsAsync(admin, async sp =>
+        var (customer, service, care) = await App.AsAsync(admin, async sp =>
         {
             var items = sp.GetRequiredService<ItemService>();
             return (
@@ -315,7 +308,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.False(service.TracksStock);
 
         // hours on a project, one line per person, due in 14 days
-        var bill = await app.AsAsync(admin, async sp =>
+        var bill = await App.AsAsync(admin, async sp =>
         {
             var project = await sp.GetRequiredService<ProjectService>().SaveAsync(new ProjectInput { Name = "Projekt", ContactId = customer.Id, HourlyRate = 120m, ItemId = service.Id });
             Assert.Equal("P-00001", project.Number);
@@ -336,7 +329,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         Assert.Equal(today.AddDays(14), bill.DueDate);
 
         // a subscription issues its invoices by itself and sends none: the defaults of the industry
-        var made = await app.AsAsync(admin, sp => sp.GetRequiredService<SubscriptionService>().SaveAsync(
+        var made = await App.AsAsync(admin, sp => sp.GetRequiredService<SubscriptionService>().SaveAsync(
             new SubscriptionInput
             {
                 Name = "Betreuung", ContactId = customer.Id, StartDate = today, Start = true,
@@ -344,12 +337,12 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
             },
             null));
         Assert.Equal((true, false), (made.AutoIssue, made.AutoSend));
-        Assert.Equal(1, await app.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<SubscriptionRunner>().RunDueAsync()));
-        var second = (await InvoicesAsync(app, company.Id)).Single(i => i.Number == "RE-2026-0002");
+        Assert.Equal(1, await App.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<SubscriptionRunner>().RunDueAsync()));
+        var second = (await InvoicesAsync(App, company.Id)).Single(i => i.Number == "RE-2026-0002");
         Assert.Equal((DocumentPhase.Issued, 450m, today.AddDays(14)), (second.Phase, second.Totals.Net, second.DueDate));
 
         // both are in the revenue, and nothing of it went near the stock
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ReportService>().RebuildAsync());
+        await App.AsAsync(admin, sp => sp.GetRequiredService<ReportService>().RebuildAsync());
         var home = Visible(await Client(admin).AssertPageAsync("/"));
         Assert.Contains("870,00", home, StringComparison.Ordinal);
         Assert.False(Modules.IsOn(ModuleIds.Stock, company.Id));
@@ -444,87 +437,6 @@ public sealed partial class EditionDienstleistungTests(BizFactory app)
         }
     }
 
-    // ------------------------------------------------------------------------------------------------------------- helpers
-
-    private static string Tag() => Guid.NewGuid().ToString("N")[..6];
-
-    private HttpClient Client(BizActor actor)
-    {
-        var client = app.ClientAs(actor);
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(actor.Language);
-        return client;
-    }
-
-    private Task<MenuDto> MenuAsync(BizActor actor) => app.AsAsync(actor, sp => sp.GetRequiredService<MenuService>().BuildAsync());
-
-    private Task<T> EditionsAsync<T>(BizActor actor, Func<EditionService, Task<T>> action) => app.AsAsync(actor, sp => action(sp.GetRequiredService<EditionService>()));
-
-    /// <summary>A company nobody chose an industry for: no module is on.</summary>
-    private Task<TestCompany> BareCompanyAsync() => app.AsAsync(TestActors.System(null), async sp =>
-    {
-        var companies = sp.GetRequiredService<CompanyService>();
-        var made = await companies.CreateAsync(new CompanyInput { Name = "Nackt " + Tag() });
-        return new TestCompany((await companies.IdOfAsync(made.Id))!.Value, made.Id, made.Slug);
-    });
-
-    private static Task<List<DocumentDto>> InvoicesAsync(BizFactory factory, long company) => factory.AsAsync(TestActors.System(company), async sp =>
-    {
-        var documents = sp.GetRequiredService<IDocuments>();
-        var result = new List<DocumentDto>();
-        foreach (var item in (await documents.ListAsync(new DocumentQuery(InvoicingDocuments.Invoice))).Items)
-        {
-            result.Add((await documents.GetAsync(item.Id))!);
-        }
-
-        return result;
-    });
-
-    /// <summary>How many rows every table has for <paramref name="company"/>.</summary>
-    private static async Task<SortedDictionary<string, long>> RowsAsync(BizFactory factory, long company)
-    {
-        await using var connection = new NpgsqlConnection(factory.Database.ConnectionString);
-        await connection.OpenAsync();
-        var tables = new List<string>();
-        await using (var command = new NpgsqlCommand(
-            "select quote_ident(c.table_schema) || '.' || quote_ident(c.table_name) from information_schema.columns c join information_schema.tables t using (table_schema, table_name) "
-            + "where c.column_name = 'CompanyId' and t.table_type = 'BASE TABLE'", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-            {
-                tables.Add(reader.GetString(0));
-            }
-        }
-
-        Assert.True(tables.Count > 20, "the tables of the modules are found");
-        var rows = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        foreach (var table in tables)
-        {
-#pragma warning disable CA2100 // the names come from the catalogue of the database, quoted by it
-            await using var command = new NpgsqlCommand($"select count(*) from {table} where \"CompanyId\" = @company", connection);
-#pragma warning restore CA2100
-            command.Parameters.AddWithValue("company", company);
-            rows[table] = (long)(await command.ExecuteScalarAsync())!;
-        }
-
-        return rows;
-    }
-
-    /// <summary>What a person reads on a page: no scripts, no tags.</summary>
-    private static string Visible(string html) => Tags().Replace(Scripts().Replace(html, " "), " ");
-
-    [GeneratedRegex(@"\{\d+\}")]
-    private static partial Regex Placeholder();
-
     [GeneratedRegex(@"\b(Artikel\w*|Waren?|Lager\w*|Lieferscheine?|Wareneing\w+)\b")]
     private static partial Regex GoodsWords();
-
-    [GeneratedRegex("data-tile=\"([^\"]+)\"")]
-    private static partial Regex Tile();
-
-    [GeneratedRegex("<(script|style|svg|template)\\b.*?</\\1>", RegexOptions.Singleline)]
-    private static partial Regex Scripts();
-
-    [GeneratedRegex("<[^>]*>")]
-    private static partial Regex Tags();
 }

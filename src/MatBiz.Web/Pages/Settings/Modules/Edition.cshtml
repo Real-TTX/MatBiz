@@ -43,6 +43,14 @@
         </div>
     }
 
+    @if (Model.TillIsPractice)
+    {
+        <div class="mat-alert mat-alert--warning" role="note" id="edition-till-practice">
+            @UiHtml.Icon("alert")
+            <div class="mat-alert__body">@L["pos.Practice"]</div>
+        </div>
+    }
+
     @foreach (var part in preview.Sections)
     {
         // something this MatBiz does not know yet and that has no name says nothing to a person: its line is left out

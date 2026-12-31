@@ -66,6 +66,7 @@ public sealed class MenuService
         var on = _modules.On(actor.CompanyId);
         var features = on.Any(m => m.Of<MenuEntry>().Any(e => e.Feature is not null)) ? await _modules.FeaturesAsync(actor.CompanyId, ct) : [];
         var leftOut = await _areas.LeftOutAsync([.. on.Select(m => m.Id)], ct);
+        var moved = await _areas.MovedAsync(ct);
         var byArea = on
             .SelectMany(m => m.Of<MenuEntry>().Select((entry, index) =>
             {
@@ -75,7 +76,7 @@ public sealed class MenuService
             }))
             .Where(x => x.Entry.Feature is not { } feature || features.Contains(feature))
             .Where(x => !leftOut.Contains(x.Entry.TitleKey))
-            .GroupBy(x => x.Area)
+            .GroupBy(x => moved.TryGetValue(x.Entry.TitleKey, out var area) ? area : x.Area)
             .ToDictionary(g => g.Key, g => g.ToList());
         var first = (await _areas.FirstAsync(ct)).Select((key, place) => (key, place)).ToDictionary(x => x.key, x => x.place, StringComparer.Ordinal);
         var groups = new List<MenuGroupDto>();

@@ -7,6 +7,7 @@ using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Shell;
 using MatBiz.Kernel.Texts;
+using MatBiz.Pos.Business;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Pages.Settings;
@@ -17,7 +18,7 @@ namespace MatBiz.Web.Pages.Settings;
 /// is locked and says why; one that needs others that are off asks first (<c>?ask=id</c>). "Vorschau des Menüs" shows the menu of
 /// <see cref="MenuService"/> in a dialog. Every member of the company reads it; switching needs <see cref="KernelRights.ModulesManage"/>.
 /// </summary>
-public sealed class ModulesModel(IBizHost host, EditionService editions, ModuleCatalogService modules, MenuService menus) : SettingsPageModel(host)
+public sealed class ModulesModel(IBizHost host, EditionService editions, ModuleCatalogService modules, MenuService menus, SaleService sales) : SettingsPageModel(host)
 {
     /// <summary>The filter of the extensions: everything, the recommended ones or those that are on.</summary>
     public static IReadOnlyList<string> Filters { get; } = ["all", "recommended", "on"];
@@ -37,6 +38,9 @@ public sealed class ModulesModel(IBizHost host, EditionService editions, ModuleC
     public IReadOnlyList<ModuleCardDto> Modules { get; private set; } = [];
 
     public MenuDto Menu { get; private set; } = new([], [], []);
+
+    /// <summary>Whether the till is only for practice in the country of the company (E-10: nobody signs its receipts yet).</summary>
+    public bool TillIsPractice { get; private set; }
 
     /// <summary>Whether the actor may switch and apply.</summary>
     public bool CanManage => Host.Actor.Has(KernelRights.ModulesManage);
@@ -71,6 +75,7 @@ public sealed class ModulesModel(IBizHost host, EditionService editions, ModuleC
         Current = await editions.CurrentAsync(ct);
         Modules = await modules.ListAsync(ct);
         Menu = await menus.BuildAsync(ct);
+        TillIsPractice = await sales.IsPracticeAsync(ct);
         return Page();
     }
 

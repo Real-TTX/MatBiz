@@ -24,6 +24,7 @@
   "editions.Section.menu": "Order of the menu",
   "editions.Menu.Areas": "Areas",
   "editions.Menu.First": "First in their area",
+  "editions.Menu.Move": "In the area \"{0}\"",
   "editions.Menu.Without": "Hidden without {0}",
   "editions.Kind.SwitchOn": "is switched on",
   "editions.Kind.Create": "is created",
@@ -40,6 +41,12 @@
   "editions.dienstleistung.Text": "Projects, time, subscriptions",
   "editions.handwerk.Name": "Trades",
   "editions.handwerk.Text": "Site measurement, building sites, reverse charge",
+  "editions.produktion.Name": "Manufacturing",
+  "editions.produktion.Text": "Bills of material, production",
+  "editions.gastronomie.Name": "Hospitality",
+  "editions.gastronomie.Text": "Till, batches, best before",
+  "editions.grosshandel.Name": "Wholesale",
+  "editions.grosshandel.Text": "Price lists, bin locations",
   "editions.muster.Name": "Sample industry",
   "editions.muster.Text": "Development only: terms, menu, values and fields to try out"
 }

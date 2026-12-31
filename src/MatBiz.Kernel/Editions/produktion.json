@@ -1,0 +1,72 @@
+{
+  "id": "produktion",
+  "version": 1,
+  "icon": "wrench",
+  "order": 4,
+  "sample": "regalwerk",
+  "modules": {
+    "on": ["contacts", "items", "invoicing", "payments", "tax", "stock", "purchasing", "reports", "sales", "production", "tracking"],
+    "recommended": ["staff", "bank", "pricelists"]
+  },
+  "terms": {
+    "de": {
+      "kernel.Area.Operations": "Fertigung"
+    },
+    "en": {
+      "kernel.Area.Operations": "Production"
+    }
+  },
+  "menu": {
+    "areaOrder": ["sales", "operations", "goods", "finance"],
+    "move": { "operations": ["production.Menu.Orders", "production.Menu.Boms"] }
+  },
+  "lookups": {
+    "items.unit": {
+      "values": [
+        { "key": "g", "label": { "de": "g", "en": "g" } },
+        { "key": "satz", "label": { "de": "Satz", "en": "Set" } },
+        { "key": "karton", "label": { "de": "Karton", "en": "Carton" } }
+      ]
+    },
+    "custom.werkstoff": {
+      "label": { "de": "Werkstoff", "en": "Material" },
+      "values": [
+        { "key": "stahl", "label": { "de": "Stahl", "en": "Steel" } },
+        { "key": "edelstahl", "label": { "de": "Edelstahl", "en": "Stainless steel" } },
+        { "key": "aluminium", "label": { "de": "Aluminium", "en": "Aluminium" } },
+        { "key": "kunststoff", "label": { "de": "Kunststoff", "en": "Plastic" } },
+        { "key": "holz", "label": { "de": "Holz", "en": "Wood" } }
+      ]
+    }
+  },
+  "fields": [
+    { "record": "items.item", "key": "zeichnungsnummer", "type": "Text", "label": { "de": "Zeichnungsnummer", "en": "Drawing number" }, "section": { "de": "Technik", "en": "Engineering" } },
+    { "record": "items.item", "key": "aenderungsstand", "type": "Text", "label": { "de": "Änderungsstand", "en": "Revision" }, "section": { "de": "Technik", "en": "Engineering" } },
+    { "record": "items.item", "key": "werkstoff", "type": "Select", "lookup": "custom.werkstoff", "label": { "de": "Werkstoff", "en": "Material" }, "section": { "de": "Technik", "en": "Engineering" } }
+  ],
+  "settings": {
+    "items.priceMode": "Net",
+    "production.bookStock": true,
+    "production.requireComponents": true,
+    "tracking.suggestEarliest": true
+  },
+  "numbers": {
+    "sales.quote": "AN-{YYYY}-{NNNN}",
+    "sales.order": "AU-{YYYY}-{NNNN}",
+    "invoicing.invoice": "RE-{YYYY}-{NNNN}",
+    "invoicing.creditNote": "GS-{YYYY}-{NNNN}",
+    "purchasing.order": "B-{YYYY}-{NNNN}",
+    "items.goods": "A-{NNNNN}",
+    "items.service": "L-{NNNNN}",
+    "contacts.contact": "K-{NNNNN}",
+    "production.order": "FA-{NNNNN}"
+  },
+  "home": [
+    "production.open",
+    "stock.value",
+    "reports.revenue",
+    "invoicing.receivables",
+    "kernel.todos",
+    "reports.revenueByMonth"
+  ]
+}

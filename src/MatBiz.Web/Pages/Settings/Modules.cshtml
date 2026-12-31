@@ -1,5 +1,6 @@
 @page
 @model MatBiz.Web.Pages.Settings.ModulesModel
+@using MatBiz.Contracts.Modules
 @using MatBiz.Web.Pages.Settings
 @{
     Layout = "_BizLayout";
@@ -155,6 +156,10 @@
                                     <partial name="_ModuleSwitch" model="Model.SwitchOf(module)" />
                                 </div>
                                 <span class="mat-tile__meta">@module.Description</span>
+                                @if (module.Id == ModuleIds.Pos && Model.TillIsPractice)
+                                {
+                                    <span class="mat-tile__meta" data-till-practice>@L["pos.Practice"]</span>
+                                }
                                 @if (module.Requires.Count > 0)
                                 {
                                     <span class="mat-tile__meta" data-requires>@L["modules.Requires", string.Join(", ", module.Requires)]</span>
