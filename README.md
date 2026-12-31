@@ -30,7 +30,7 @@ Ansprechpartner, Notizen und Belege. Artikel und Leistungen bringen Preis, Einhe
 
 ![Liste der Kunden](docs/images/kontakte.png)
 ![Seite eines Kontakts](docs/images/kontakt.png)
-![Liste der Artikel](docs/images/artikel.png)
+![Seite eines Artikels](docs/images/artikel.png)
 
 ### Angebot und Auftrag
 

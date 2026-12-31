@@ -52,7 +52,8 @@ public sealed class DemoDataTests(KlangwerkFixture demo) : IClassFixture<Klangwe
     [DatabaseFact]
     public async Task Every_issued_demo_invoice_has_pdf_and_xml()
     {
-        var (app, _) = await demo.SeededAsync();
+        var (app, context) = await demo.SeededAsync();
+        var businesses = 0;
         var invoices = await demo.InvoicesAsync();
         var issued = invoices.Where(i => i.Phase != DocumentPhase.Draft).ToList();
         Assert.True(issued.Count >= 27, "issued: " + issued.Count);
@@ -61,13 +62,19 @@ public sealed class DemoDataTests(KlangwerkFixture demo) : IClassFixture<Klangwe
             var output = sp.GetRequiredService<IDocumentOutput>();
             foreach (var invoice in issued)
             {
+                // a private person gets the PDF alone (V-09)
+                var document = (await sp.GetRequiredService<IDocuments>().GetAsync(invoice.Id))!;
+                Assert.Equal(document.Contact!.IsBusiness, document.EInvoiceFormat != EInvoiceFormat.None);
+                businesses += document.Contact.IsBusiness ? 1 : 0;
                 var kinds = (await output.ArtifactsAsync(invoice.Id)).Select(a => a.Kind).ToList();
-                Assert.True(kinds.Contains(DocumentArtifactKind.Pdf) && kinds.Contains(DocumentArtifactKind.Xml), $"{invoice.Number}: {string.Join(", ", kinds)}");
+                Assert.True(kinds.Contains(DocumentArtifactKind.Pdf) && kinds.Contains(DocumentArtifactKind.Xml) == document.Contact.IsBusiness, $"{invoice.Number}: {string.Join(", ", kinds)}");
             }
 
-            // stored under this name is not enough: one of them is read
-            Assert.Equal("%PDF-", Encoding.ASCII.GetString((await output.PdfAsync(issued[0].Id)).Content, 0, 5));
-            Assert.Contains(issued[0].Number!, Encoding.UTF8.GetString((await output.XmlAsync(issued[0].Id)).Content), StringComparison.Ordinal);
+            // stored under this name is not enough: that of the mockup is read
+            Assert.True(businesses >= 15, "businesses: " + businesses);
+            var mockup = context.GetAppId("invoicing.invoice.mockup");
+            Assert.Equal("%PDF-", Encoding.ASCII.GetString((await output.PdfAsync(mockup)).Content, 0, 5));
+            Assert.Contains("RE-2026-0431", Encoding.UTF8.GetString((await output.XmlAsync(mockup)).Content), StringComparison.Ordinal);
         });
     }
 

@@ -15,6 +15,7 @@ using MatBiz.Contracts.Sales;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Data;
+using MatBiz.Payments.Data;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Documents;
 using MatBiz.Tests.Payments;
@@ -35,6 +36,9 @@ namespace MatBiz.Tests.Integration;
 public sealed class SalesChainTests(PaymentsFactory app)
 {
     private const string LeitwegId = "04011000-12345-03";
+
+    /// <summary>How far the clock goes before and after the events go out.</summary>
+    private TimeSpan _step;
 
     [DatabaseFact]
     public async Task The_whole_chain_runs_over_the_api()
@@ -114,10 +118,17 @@ public sealed class SalesChainTests(PaymentsFactory app)
     [DatabaseFact]
     public async Task The_events_of_the_chain_arrive_in_order()
     {
-        using var chain = await StartAsync();
-        await RunAsync(chain);
-        var events = await app.AsAsync(TestActors.Admin(chain.CompanyId), async sp =>
-            await sp.GetRequiredService<KernelDbContext>().OutboxMessage.AsNoTracking().Where(m => m.CompanyId == chain.CompanyId).OrderBy(m => m.Id).Select(m => m.Type).ToListAsync());
+        // every module keeps an outbox of its own (documents that of the kernel): the time puts them in one row, so the clock of an app of its own goes on
+        await using var own = new PaymentsFactory();
+        var run = new SalesChainTests(own) { _step = TimeSpan.FromSeconds(1) };
+        using var chain = await run.StartAsync();
+        await run.RunAsync(chain);
+        var events = await own.AsAsync(TestActors.Admin(chain.CompanyId), async sp =>
+        {
+            var documents = sp.GetRequiredService<KernelDbContext>().OutboxMessage.AsNoTracking().Where(m => m.CompanyId == chain.CompanyId);
+            var payments = sp.GetRequiredService<PaymentsDbContext>().OutboxMessage.AsNoTracking().Where(m => m.CompanyId == chain.CompanyId);
+            return (await documents.ToListAsync()).Concat(await payments.ToListAsync()).OrderBy(m => m.OccurredDate).Select(m => m.Type).ToList();
+        });
         string[] expected =
         [
             SalesEvents.OrderConfirmed, InvoicingEvents.InvoiceIssued, PaymentsEvents.PaymentRecorded, InvoicingEvents.InvoicePaid, PaymentsEvents.DunningSent,
@@ -154,6 +165,14 @@ public sealed class SalesChainTests(PaymentsFactory app)
     }
 
     // ------------------------------------------------------------------------------------------------------------- the chain
+
+    /// <summary>Hands out the events, as the running app does by itself.</summary>
+    private async Task DispatchAsync()
+    {
+        app.Clock.Advance(_step);
+        await app.DispatchAsync();
+        app.Clock.Advance(_step);
+    }
 
     /// <summary>A company of its own, and the device of one of its managers.</summary>
     private async Task<Chain> StartAsync()
@@ -198,7 +217,7 @@ public sealed class SalesChainTests(PaymentsFactory app)
         var order = await CreateAsync<DocumentDto>(chain, $"{ClientKit.Api}{quotes}/{quote.Id}/order", new QuoteToOrderInput(null, Guid.CreateVersion7()));
         chain.Order = await ActAsync(chain, orders, order, OrderActions.Confirm);
         chain.Add("order", order.Id);
-        await app.DispatchAsync();
+        await DispatchAsync();
 
         // a part, then the rest; more than is open is refused
         var open = await chain.Client.GetJsonAsync<List<DocumentOpenQuantity>>($"{ClientKit.Api}{orders}/{order.Id}/open-quantities?target={InvoicingDocuments.Invoice}");
@@ -214,12 +233,12 @@ public sealed class SalesChainTests(PaymentsFactory app)
 
         chain.Rest = await ActAsync(chain, invoices, await CreateAsync<DocumentDto>(chain, $"{Api}invoices/from", From(6m, 0m, 6m)), InvoiceActions.Issue);
         chain.Add("rest invoice", chain.Rest.Id);
-        await app.DispatchAsync();
+        await DispatchAsync();
 
         // paid in parts: a booking taken back, booked anew, then the rest with the cash discount
         var part = await PayAsync(chain, chain.Part.Id, 300m);
         await PostAsync<PaymentDto>(chain, $"{PaymentsFactory.PaymentsApi}payments/{part.Id}/reverse", new ReverseInput("Falsche Rechnung"));
-        await app.DispatchAsync();
+        await DispatchAsync();
         Assert.Equal(816.24m, (await chain.Client.GetJsonAsync<InvoiceBalanceDto>($"{Api}invoices/{chain.Part.Id}/balance")).Open);
         await PayAsync(chain, chain.Part.Id, 300m);
         Assert.Equal(InvoiceStates.PartiallyPaid, (await chain.Client.GetJsonAsync<DocumentDto>($"{Api}invoices/{chain.Part.Id}")).State);
@@ -227,7 +246,7 @@ public sealed class SalesChainTests(PaymentsFactory app)
 
         // an invoice taken back
         await ActAsync(chain, invoices, await chain.Client.GetJsonAsync<DocumentDto>($"{Api}invoices/{chain.Rest.Id}"), InvoiceActions.Cancel, "Doppelt berechnet");
-        await app.DispatchAsync();
+        await DispatchAsync();
         var counter = Assert.Single((await chain.Client.GetJsonAsync<DocumentChainDto>($"{Api}invoices/{chain.Rest.Id}/chain")).Counters);
         chain.CreditNote = await chain.Client.GetJsonAsync<DocumentDto>($"{Api}credit-notes/{chain.Add("credit note", counter.Id)}");
 
@@ -235,7 +254,7 @@ public sealed class SalesChainTests(PaymentsFactory app)
         var old = InvoiceInput(await PrepareAsync(chain, invoices, chain.Customer), "Wartung", 200m) with { DocumentDate = Today.AddDays(-40) };
         chain.Overdue = await ActAsync(chain, invoices, await CreateAsync<DocumentDto>(chain, Api + "invoices", old), InvoiceActions.Issue);
         chain.Add("overdue invoice", chain.Overdue.Id);
-        await app.DispatchAsync();
+        await DispatchAsync();
         var candidate = Assert.Single((await chain.Client.GetJsonAsync<DunningProposalDto>(PaymentsFactory.PaymentsApi + "dunning/proposal")).Contacts);
         var due = Assert.Single(candidate.Items);
         Assert.Equal(chain.Overdue.Id, due.DocumentAppId);
@@ -252,7 +271,7 @@ public sealed class SalesChainTests(PaymentsFactory app)
         var standard = InvoiceInput(await PrepareAsync(chain, invoices, office), "Beschallung Lesesaal", 500m) with { EInvoiceFormat = EInvoiceFormat.XRechnung };
         chain.XRechnung = await ActAsync(chain, invoices, await CreateAsync<DocumentDto>(chain, Api + "invoices", standard), InvoiceActions.Issue);
         chain.Add("XRechnung", chain.XRechnung.Id);
-        await app.DispatchAsync();
+        await DispatchAsync();
     }
 
     private static DocumentInput InvoiceInput(DocumentInput prepared, string name, decimal net) =>
@@ -273,7 +292,7 @@ public sealed class SalesChainTests(PaymentsFactory app)
             Id = Guid.CreateVersion7(), Date = Today, Amount = proposal.Amount, Allocations = proposal.ToAllocations(),
         });
         chain.Add("payment", made.Id);
-        await app.DispatchAsync();
+        await DispatchAsync();
         return made;
     }
 

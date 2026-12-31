@@ -29,7 +29,7 @@ export const shots = [
   { name: 'heute-dunkel', path: '/', width: 1360, dark: true },
   { name: 'kontakte', path: '/contacts?role=customer', width: 1360 },
   { name: 'kontakt', path: row('/contacts?q=Hafenblick', 'Hotel Hafenblick'), width: 1360 },
-  { name: 'artikel', path: '/items', width: 1360 },
+  { name: 'artikel', path: row('/items?q=A-00142', 'A-00142'), width: 1360 },
   { name: 'angebot-bearbeiten', path: async context => (await row('/sales/Quotes', 'Entwurf')(context)).replace('/Details', '/Edit'), width: 1360 },
   { name: 'auftrag', path: row('/sales/Orders', 'Best\u00e4tigt'), width: 1360 },
   { name: 'rechnungen', path: '/invoicing/Invoices', width: 1360 },
@@ -48,7 +48,7 @@ export const shots = [
 const invoices = '/invoicing/Invoices';
 
 /** Words a heading of the English pages would only have in German. */
-const german = /[\u00e4\u00f6\u00fc\u00df]|\b(Rechnung\w*|Kunde\w*|Datum|Betrag|Summe\w*|Verlauf|Position\b|Positionen|Zahlung\w*|Offen|Angebot\w*|Auftrag\w*|Beleg\w*|Menge|Preis|Steuer|Vorschau|N\w*chste\w*|und|oder|von)\b/;
+const german = /[\u00e4\u00f6\u00fc\u00df]|\b(Rechnung\w*|Kunde\w*|Datum|Betrag|Summe\w*|Verlauf|Positionen|Zahlung\w*|Offen|Angebot\w*|Auftrag\w*|Beleg\w*|Menge|Preis|Steuer|Vorschau|N\w*chste\w*|und|oder|von)\b/;
 
 let server;
 
