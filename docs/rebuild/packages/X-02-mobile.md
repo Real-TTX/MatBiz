@@ -6,7 +6,7 @@ lane: mobile
 repo: MatBizMobile
 size: L
 depends: [K-16]
-status: offen
+status: fertig
 ---
 
 # X-02 · MatBizMobile
