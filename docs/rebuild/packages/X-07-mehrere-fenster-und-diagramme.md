@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-06]
-status: offen
+status: fertig
 ---
 
 # X-07 · Client: mehrere Fenster und Diagramme
