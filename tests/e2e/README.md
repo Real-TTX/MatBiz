@@ -9,6 +9,7 @@ cd tests/e2e && npm install                               # einmal; fehlt die Sh
 node tests/e2e/serve.mjs                                  # alles: App starten, Demodaten, alle Flows, aufräumen (braucht MATBIZ_TEST_DB)
 node tests/e2e/serve.mjs --shots docs/images              # dazu die Bilder aller Flows
 MATBIZ_E2E_ONLY=94-sales-chain node tests/e2e/serve.mjs --shots docs/images   # nur dieser Flow und nur seine Bilder: die des README
+MATBIZ_E2E_VIEW=phone node tests/e2e/serve.mjs            # nur eine Ansicht: desktop oder phone (die CI läuft beide nebeneinander)
 node tests/e2e/run.mjs http://localhost:2501              # nur die Flows gegen eine laufende App
 node tests/e2e/shots.mjs http://localhost:2501 docs/images
 ```

@@ -19,11 +19,14 @@ export const account = {
   password: process.env.MATBIZ_E2E_PASSWORD || 'Start12345',
 };
 
-/** The two views every flow runs in: a desktop in light, a phone in dark. */
+/** The two views every flow runs in: a desktop in light, a phone in dark. MATBIZ_E2E_VIEW=phone takes one of them (the CI runs them beside each other). */
 export const views = [
   { name: 'desktop', width: 1360, height: 900, colorScheme: 'light', isMobile: false },
   { name: 'phone', width: 390, height: 844, colorScheme: 'dark', isMobile: true },
-];
+].filter(view => !process.env.MATBIZ_E2E_VIEW || view.name === process.env.MATBIZ_E2E_VIEW);
+if (!views.length) {
+  throw new Error(`MATBIZ_E2E_VIEW names no view: ${process.env.MATBIZ_E2E_VIEW}`);
+}
 
 /** The headless shell is not installed. */
 export class MissingShell extends Error {}
