@@ -65,7 +65,8 @@ public sealed class PeriodService
 
     /// <summary>Closes the books of a month for good. What the other modules have of it is booked first; nothing of it may be left unbooked.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>not_set_up</c>, <c>not_found</c>, <c>period_running</c>, <c>period_order</c>, <c>period_not_locked</c>, <c>shift_open</c>, <c>unposted_open</c>.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_set_up</c>, <c>not_found</c>, <c>period_running</c>, <c>period_order</c>, <c>period_not_locked</c>, <c>shift_open</c>, <c>unposted_open</c>;
+    /// <c>conflict</c> when somebody switched the automatic booking meanwhile.
     /// </exception>
     public async Task<PeriodDto> CloseAsync(int year, int month, CancellationToken ct = default)
     {
@@ -99,13 +100,13 @@ public sealed class PeriodService
             // one of the two does something: books that are kept by hand get a list of what they miss
             await _booker.CatchUpAsync(from, last, ct);
             await _booker.ListMissingAsync(from, last, ct);
-            await CloseAsync(from, last, ct);
+            await CloseAsync(from, last, books.AutoPost, ct);
         }
 
         return (await ListAsync(year, ct)).First(p => p.Month == month);
     }
 
-    private async Task CloseAsync(DateOnly from, DateOnly last, CancellationToken ct)
+    private async Task CloseAsync(DateOnly from, DateOnly last, bool autoPost, CancellationToken ct)
     {
         var db = _scope.Db;
         db.ChangeTracker.Clear();
@@ -124,6 +125,12 @@ public sealed class PeriodService
         if (from != (until?.AddDays(1) ?? new DateOnly(books.BookFrom.Year, books.BookFrom.Month, 1)))
         {
             throw new BizException("period_order", "accounting.Error.PeriodOrder");
+        }
+
+        if (books.AutoPost != autoPost)
+        {
+            // switched between the two looks, neither of them may have seen the records of the month
+            throw new BizConflictException(books.Revision);
         }
 
         if (await db.Unposted.CountAsync(u => u.State == UnpostedState.Open && u.Date <= last, ct) is > 0 and var open)

@@ -421,7 +421,8 @@ internal sealed class LedgerSources(AccountingScope scope)
             yield return Part(ShiftKey(shift.Id, month.LastSale), month, month.LastSale, booked);
         }
 
-        var source = Part(ShiftKey(shift.Id), last, day, null);
+        // by hand it is one entry for all of it: it waits in the first month it sold in, so that none is closed without it
+        var source = Part(ShiftKey(shift.Id), last, report.IsTraining && closed.Months.Count > 0 ? closed.Months.Min(m => m.LastSale) : day, null);
         yield return source;
 
         // where cash came from and went, and why some is missing, no till knows

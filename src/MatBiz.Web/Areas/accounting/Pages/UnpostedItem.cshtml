@@ -50,10 +50,10 @@
             <dd class="mat-nowrap">@AccountingView.Day(u.Date)</dd>
             <dt>@L["accounting.Column.Amount"]</dt>
             <dd class="mat-nowrap">@(u.Amount == 0m ? "\u2013" : AccountingView.Money(u.Amount, u.Currency))</dd>
-            @if (AccountingView.Reference(u.ReferenceType, u.ReferenceId) is { } href)
+            @if (u.ReferenceLabel is not null)
             {
                 <dt>@L["accounting.Column.Reference"]</dt>
-                <dd><a href="@href">@u.ReferenceLabel</a></dd>
+                <dd>@if (Model.Reference(u.ReferenceType, u.ReferenceId) is { } href) { <a href="@href">@u.ReferenceLabel</a> } else { @u.ReferenceLabel }</dd>
             }
             @if (u.Note is { } note)
             {

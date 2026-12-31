@@ -2,6 +2,8 @@ using MatBiz.Accounting.Business;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Accounting;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Documents;
 using MatUi.Razor;
@@ -12,6 +14,8 @@ namespace MatBiz.Web.Areas.Accounting;
 /// <summary>What the pages of the module share: who acts, how the books are kept, and what a refusal of a service becomes.</summary>
 public abstract class AccountingPageModel(IBizHost host, BooksService books) : UiPageModel
 {
+    private HashSet<string>? _readable;
+
     /// <summary>The id of the record a form makes: sent twice, it makes one.</summary>
     [BindProperty]
     public Guid Key { get; set; }
@@ -30,6 +34,14 @@ public abstract class AccountingPageModel(IBizHost host, BooksService books) : U
 
     /// <summary>Whether the one who acts has <paramref name="right"/>.</summary>
     public bool Has(string right) => host.Actor.Has(right);
+
+    /// <summary>The page of the record an entry was made of; null for one without, and when the one who looks may not read records of its kind.</summary>
+    public string? Reference(string? type, Guid? id)
+    {
+        _readable ??= HttpContext.RequestServices.GetRequiredService<IModules>().Contributions<RecordTypeDefinition>(host.Actor.CompanyId).Where(d => d.Right is not { } right || Has(right)).Select(d => d.Type)
+            .ToHashSet(StringComparer.Ordinal);
+        return type is not null && _readable.Contains(type) ? AccountingView.Reference(type, id) : null;
+    }
 
     /// <summary>Reads how the books are kept. Before they are set up every page leads to the one that does it.</summary>
     protected async Task<bool> ReadyAsync(CancellationToken ct)

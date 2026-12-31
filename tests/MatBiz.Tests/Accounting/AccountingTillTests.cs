@@ -100,6 +100,21 @@ public sealed class AccountingTillTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_shift_with_a_practice_receipt_waits_in_the_first_month_it_sold_in()
+    {
+        var (admin, till, cable) = await TillAsync();
+        var shift = await ShiftsAsync(admin, s => s.OpenAsync(till.Id, new PosOpenInput(0m)));
+        await SoldAsync(admin, await SellAsync(admin, till, new PosTenderInput(TenderKind.Cash, 11.90m), cable), "2026-05-30 10:00:00+00");
+        await SellAsync(admin, till, new PosTenderInput(TenderKind.Cash, 11.90m), cable);
+        await OpenedAsync(admin, shift, "2026-05-30 08:00:00+00");
+        await ShiftsAsync(admin, s => s.CloseAsync(shift.Id, new PosCloseInput(23.80m)));
+        Assert.Equal(1, await app.ExecuteAsync(admin, $"UPDATE pos.\"Shift\" SET \"ClosingData\" = \"ClosingData\" || jsonb_build_object('isTraining', true) WHERE \"CompanyId\" = {admin.CompanyId} AND \"AppId\" = '{shift.Id}'"));
+        await app.DispatchAsync();
+        var item = Assert.Single(await app.OpenAsync(admin));
+        Assert.Equal((LedgerGapCode.Practice, InMay(30), 23.80m), (item.Code, item.Date, item.Amount));
+    }
+
+    [DatabaseFact]
     public async Task The_part_of_an_earlier_month_is_found_again_when_everything_is_tried_once_more()
     {
         var (admin, till, cable) = await TillAsync();

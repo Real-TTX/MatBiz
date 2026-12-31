@@ -218,6 +218,19 @@ public sealed class BooksService
         return role is { } of ? new LedgerTax(of, taxCase, percent ?? (profile.Case(taxCase)?.RateRule == TaxRateRule.None ? 0m : null)) : null;
     }
 
+    /// <summary>
+    /// What an amount booked on <paramref name="account"/> by hand means for the VAT. Once <paramref name="places"/> lead there with another case or rate than the account names, it says nothing any more. An
+    /// account no place names with a case has what a person chose.
+    /// </summary>
+    internal static LedgerTax? TaxOf(Account account, IReadOnlyList<DatevSlot> places, TaxProfile profile)
+    {
+        var tax = account.Tax;
+        var named = places.Where(p => p.Purpose is DatevPurpose.Revenue or DatevPurpose.DiscountGranted or DatevPurpose.Expense or DatevPurpose.DiscountReceived).ToList();
+        return tax is not { Role: LedgerTaxRole.SaleBase or LedgerTaxRole.PurchaseBase } || !named.Exists(p => p.CaseKey is not null) ? tax
+            : TaxOf(named, profile) is { } said && said.Role == tax.Role && said.TaxCase == tax.TaxCase && (said.Percent ?? 0m) == (tax.Percent ?? 0m) ? tax
+            : null;
+    }
+
     private static LedgerAccountType TypeOf(DatevPurpose purpose) => purpose switch
     {
         DatevPurpose.Money or DatevPurpose.DebtorCollective => LedgerAccountType.Asset,

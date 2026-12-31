@@ -192,6 +192,9 @@ public static class ReportLists
     /// <summary>The number of the account (<c>account</c>).</summary>
     public const string Account = "account";
 
+    /// <summary>The last day of so many months from <paramref name="from"/> on; the last day there is when they would end after it.</summary>
+    public static DateOnly EndOf(DateOnly from, int months) => from > DateOnly.MaxValue.AddMonths(-months) ? DateOnly.MaxValue : from.AddMonths(months).AddDays(-1);
+
     /// <summary>What an address may name.</summary>
     internal static ListDefinitionDto Definition(string id, string title) => new(
         id, title, false, [.. new[] { From, To, Account }.Select(f => new FilterDefinitionDto(f, f, []) { AnyValue = true })], [], string.Empty, false, [], 1);

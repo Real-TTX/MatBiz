@@ -15,7 +15,7 @@
         [
             BizTable.Column<JournalEntryDto>("text", @<text><a href="@AccountingView.Entry(item.Id)">@item.Text</a> <span class="mat-small mat-text-muted mat-nowrap">@item.Number</span>@if (item.ReversedById is not null) { <span class="mat-pill">@L["accounting.Reversed"]</span> }</text>),
             BizTable.Column<JournalEntryDto>("date", @<span class="mat-nowrap">@AccountingView.Day(item.EntryDate)</span>),
-            BizTable.Column<JournalEntryDto>("reference", @<text>@if (AccountingView.Reference(item.ReferenceType, item.ReferenceId) is { } href) { <a href="@href">@item.ReferenceLabel</a> }</text>),
+            BizTable.Column<JournalEntryDto>("reference", @<text>@if (Model.Reference(item.ReferenceType, item.ReferenceId) is { } href) { <a href="@href">@item.ReferenceLabel</a> } else { @item.ReferenceLabel }</text>),
             BizTable.Column<JournalEntryDto>("source", @<text>@L["accounting.Source." + item.Source]</text>),
             BizTable.Column<JournalEntryDto>("total", @<span class="mat-nowrap" data-total="@AccountingView.Plain(item.Total)">@AccountingView.Money(item.Total, Model.Currency)</span>),
         ],

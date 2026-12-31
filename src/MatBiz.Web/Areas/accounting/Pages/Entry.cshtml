@@ -38,10 +38,10 @@
                         <dt>@L["accounting.Column.TaxDay"]</dt>
                         <dd class="mat-nowrap">@AccountingView.Day(e.TaxDay)</dd>
                     }
-                    @if (AccountingView.Reference(e.ReferenceType, e.ReferenceId) is { } href)
+                    @if (e.ReferenceLabel is not null)
                     {
                         <dt>@L["accounting.Column.Reference"]</dt>
-                        <dd><a href="@href" data-entry-reference>@e.ReferenceLabel</a></dd>
+                        <dd>@if (Model.Reference(e.ReferenceType, e.ReferenceId) is { } href) { <a href="@href" data-entry-reference>@e.ReferenceLabel</a> } else { @e.ReferenceLabel }</dd>
                     }
                     @if (e.ReversesId is { } undoes)
                     {

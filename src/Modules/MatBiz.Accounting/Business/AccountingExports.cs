@@ -37,7 +37,7 @@ internal abstract class LedgerFile(AccountingScope scope, string type, string la
     protected async Task<(DateOnly From, DateOnly To)> TimeAsync(LedgerReportService reports, ListRequest? query, CancellationToken ct)
     {
         var from = ReportLists.DayOf(query, ReportLists.From) ?? await reports.YearStartAsync(await scope.TodayAsync(ct), ct);
-        return (from, ReportLists.DayOf(query, ReportLists.To) is { } to && to >= from ? to : from.AddYears(1).AddDays(-1));
+        return (from, ReportLists.DayOf(query, ReportLists.To) is { } to && to >= from ? to : ReportLists.EndOf(from, 12));
     }
 
     protected static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

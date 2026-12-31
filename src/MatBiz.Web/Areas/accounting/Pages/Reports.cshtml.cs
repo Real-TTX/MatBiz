@@ -76,7 +76,7 @@ public sealed class ReportsModel(LedgerReportService reports, AccountService acc
             // the VAT is about a month, the rest about the year
             var usual = Spans[Name == "Vat" ? 0 : 2];
             var from = From ?? usual.From;
-            var to = To ?? (From is null ? usual.To : from.AddMonths(1).AddDays(-1));
+            var to = To ?? (From is null ? usual.To : ReportLists.EndOf(from, 1));
             (From, To) = (from, to);
             if (!ModelState.IsValid)
             {

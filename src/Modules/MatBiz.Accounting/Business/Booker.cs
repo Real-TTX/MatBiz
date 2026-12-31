@@ -271,6 +271,12 @@ internal sealed class Booker(AccountingScope scope, LedgerSources sources, Entry
             if (gap is not null)
             {
                 waiting[record.Key] = Wait(row, record, gap, told, toldOf);
+                if (record.HasMargin && row is null)
+                {
+                    // booked by hand from here on, nobody would name its tax; once is enough, or every run would open a reminder again that is settled
+                    Remind(waiting, record, Ledger.OpenDay(record.Date, closed));
+                }
+
                 continue;
             }
 

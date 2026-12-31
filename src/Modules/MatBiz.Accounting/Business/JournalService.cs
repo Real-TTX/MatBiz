@@ -162,13 +162,16 @@ public sealed class JournalService
 
         var numbers = input.Lines.Select(l => l.Account?.Trim()).OfType<string>().Distinct().ToList();
         var accounts = await Db.Account.Where(a => numbers.Contains(a.Number)).ToDictionaryAsync(a => a.Number, StringComparer.Ordinal, ct);
+        var set = await _scope.Datev.SetAsync(ct);
+        var profile = await _scope.ProfileAsync(ct);
         List<NewLine> lines = [];
         for (var i = 0; i < input.Lines.Count; i++)
         {
             var account = Usable(accounts.GetValueOrDefault(input.Lines[i].Account?.Trim() ?? string.Empty), input.Lines[i].Account, $"{nameof(input.Lines)}[{i}]");
 
-            // what an amount means for the VAT says its account
-            lines.Add(new NewLine(account, new LedgerSides(input.Lines[i].Debit, input.Lines[i].Credit), account.Tax));
+            // what an amount means for the VAT says its account, as long as only one case and rate goes there
+            var tax = BooksService.TaxOf(account, set?.Plan.PlacesOf(account.Number, books.AccountLength) ?? [], profile);
+            lines.Add(new NewLine(account, new LedgerSides(input.Lines[i].Debit, input.Lines[i].Credit), tax));
         }
 
         Unposted? settles = null;

@@ -164,6 +164,34 @@ public sealed class AccountingVatTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_sale_with_margin_tax_that_is_booked_by_hand_names_its_month_too()
+    {
+        var admin = TestActors.Admin(await app.UsedCompanyAsync(requireVoucher: false));
+        await app.SwitchAsync(admin, ModuleIds.Accounting, true);
+        await app.SetUpAsync(admin, auto: false);
+        var piece = await app.SinglePieceAsync(admin, "Thorens TD 160", 500m, i => i with { IsUnique = true, PurchasePrice = 249m });
+        await app.IssueAsync(admin, await app.SaleDraftAsync(admin, InvoicingDocuments.Invoice, [piece], d => d with { DocumentDate = InMay(28), SupplyDate = InMay(28), SupplyDateTo = null }));
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        for (var month = 1; month <= 4; month++)
+        {
+            await app.PeriodsAsync(admin, p => p.CloseAsync(2026, month));
+        }
+
+        Assert.Equal("unposted_open", await CodeAsync(() => CloseMayAsync()));
+        var open = await app.OpenAsync(admin);
+        Assert.Equal([(LedgerGapCode.AutoPostOff, InMay(28)), (LedgerGapCode.MarginTax, InMay(31))], open.Select(o => (o.Code, o.Date)));
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(500m, InMay(28), "Verkauf", debit: "1200", credit: "8200") with { UnpostedId = open[0].Id }));
+        Assert.Equal("unposted_open", await CodeAsync(() => CloseMayAsync()));
+
+        // settled once, it does not come back
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(40.08m, InMay(31), "Differenzsteuer", debit: "8200", credit: "1776") with { UnpostedId = open[1].Id }));
+        Assert.Equal(BooksPeriodState.Closed, (await CloseMayAsync()).State);
+
+        Task<PeriodDto> CloseMayAsync() => app.PeriodsAsync(admin, p => p.CloseAsync(2026, 5));
+    }
+
+    [DatabaseFact]
     public async Task What_is_not_booked_is_named_in_the_month_whose_tax_it_misses()
     {
         var admin = await app.BooksAsync();
@@ -201,6 +229,23 @@ public sealed class AccountingVatTests(AccountingFactory app)
         // an account of one place alone still says what it is
         var sales = (await app.AccountsAsync(admin, a => a.ByNumberAsync("8410")))!;
         Assert.Equal((LedgerTaxRole.SaleBase, TaxCaseKeys.Taxable, 19m), (sales.TaxRole, sales.TaxCase, sales.TaxPercent));
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(7m, InMay(21), "Barverkauf", debit: "1000", credit: "8410")));
+        Assert.Equal(17m, await BaseAsync());
+
+        // a second rate leads there from now on: what is booked by hand may be of either
+        await app.DatevAsync(admin, "Revenue~taxable~7~~", "8410");
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(5m, InMay(22), "Barverkauf", debit: "1000", credit: "8410")));
+        Assert.Equal(17m, await BaseAsync());
+
+        // what a person said of an account no place names stays
+        var own = await app.AccountsAsync(admin, a => a.SaveAsync(new LedgerAccountInput
+        {
+            Number = "8499", Name = "Verkauf am Stand", Type = LedgerAccountType.Revenue, TaxRole = LedgerTaxRole.SaleBase, TaxCase = TaxCaseKeys.Taxable, TaxPercent = 19m,
+        }));
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(3m, InMay(23), "Barverkauf", debit: "1000", credit: own.Number)));
+        Assert.Equal(20m, await BaseAsync());
+
+        async Task<decimal?> BaseAsync() => (await app.ReportsAsync(admin, r => r.VatAsync(InMay(1), Today))).Lines.Single(l => l.Role == LedgerTaxRole.SaleTax && l.Percent == 19m).Base;
     }
 
     [DatabaseTheory]
@@ -272,6 +317,29 @@ public sealed class AccountingVatTests(AccountingFactory app)
         await app.DispatchAsync();
         await app.SweepAsync(admin);
         Assert.Equal(6, (await app.EntriesAsync(admin)).Count);
+    }
+
+    [DatabaseFact]
+    public async Task A_cent_that_rounded_credit_notes_leave_says_where_its_account_is_entered()
+    {
+        var admin = await app.BooksAsync(from: InMay(1));
+        var invoice = await app.SellAsync(admin, InMay(28), null, null, Line("Kabel", 3m, 5.01m));
+        Assert.Equal(17.89m, invoice.Totals.Payable);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 2m));
+        await app.DispatchAsync();
+        var item = Assert.Single(await app.OpenAsync(admin));
+        Assert.Equal((LedgerGapCode.AccountMissing, "Rounding~~~~", 0.01m), (item.Code, item.Key, Math.Abs(item.Amount)));
+        Assert.Contains("Trag es ein", item.Reason, StringComparison.Ordinal);
+
+        // the button leads to the form of this account
+        using var client = app.ClientAs(admin);
+        var address = "/tax/Datev/Account?key=" + Uri.EscapeDataString(item.Key!);
+        Assert.Contains("href=\"" + address, await client.AssertPageAsync("/accounting/UnpostedItem?id=" + item.Id), StringComparison.Ordinal);
+        Assert.Contains("name=\"Account\"", await client.AssertPageAsync(address), StringComparison.Ordinal);
+        await app.DatevAsync(admin, item.Key!, "4840");
+        Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAsync(item.Id)));
+        Assert.Equal(0m, await app.BalanceOfAsync(admin, "10000"));
     }
 
     [DatabaseFact]

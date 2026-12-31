@@ -348,6 +348,11 @@ public sealed class AccountingApiTests(AccountingFactory app)
         Assert.Contains("data-report-export", page, StringComparison.Ordinal);
         Assert.DoesNotContain("field is required", page, StringComparison.Ordinal);
         Assert.Contains("data-balances", await client.AssertPageAsync("/accounting/Reports?report=nonsense"), StringComparison.Ordinal);
+        Assert.Contains("data-balances", await client.AssertPageAsync("/accounting/Reports?from=9999-12-31"), StringComparison.Ordinal);
+        using (var file = await client.GetAsync(new Uri("/api/apps/v1/transfer/exports/accounting.balances?from=9999-12-31", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        }
 
         page = await client.AssertPageAsync("/accounting/Reports?report=vat");
         Assert.Contains("data-payable=\"19", page, StringComparison.Ordinal);
@@ -389,6 +394,35 @@ public sealed class AccountingApiTests(AccountingFactory app)
         }
 
         Assert.Contains("data-period-ask", await books.AssertPageAsync("/accounting/Periods?year=2026"), StringComparison.Ordinal);
+
+        // who reads the taxes sees the page of the locks, but no button to lock there
+        using var reader = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, [.. AccountingRightsAll(), "tax.read"]));
+        var months = await reader.AssertPageAsync("/accounting/Periods?year=2026");
+        Assert.Contains("data-period-ask", months, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-period-lock", months, StringComparison.Ordinal);
+        Assert.Contains("href=\"/tax/", await reader.AssertPageAsync("/accounting/Rules"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_record_somebody_may_not_open_is_named_without_a_link()
+    {
+        var admin = await app.BooksAsync();
+        var booked = await app.SellAsync(admin, 100m);
+        await app.DispatchAsync();
+        await app.DatevAsync(admin, "Revenue~taxable~19~~", null);
+        var waiting = await app.SellAsync(admin, 200m);
+        await app.DispatchAsync();
+        var entry = Assert.Single(await app.EntriesAsync(admin));
+        var item = Assert.Single(await app.OpenAsync(admin));
+        using var all = app.ClientAs(admin);
+        using var books = app.ClientAs(TestActors.Person(admin.CompanyId!.Value, AccountingRightsAll()));
+        foreach (var (page, number) in new[] { ("/accounting/Journal", booked.Number), ("/accounting/Entry?id=" + entry.Id, booked.Number), ("/accounting/UnpostedItem?id=" + item.Id, waiting.Number) })
+        {
+            Assert.Contains("href=\"/Open/", await all.AssertPageAsync(page), StringComparison.Ordinal);
+            var seen = await books.AssertPageAsync(page);
+            Assert.DoesNotContain("href=\"/Open/", seen, StringComparison.Ordinal);
+            Assert.Contains(number!, seen, StringComparison.Ordinal);
+        }
     }
 
     [DatabaseFact]

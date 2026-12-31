@@ -35,6 +35,9 @@ public static class AccountingView
     /// <summary>The right the pages of the taxes ask for; nobody is led to one that refuses them.</summary>
     public const string ReadTaxes = "tax.read";
 
+    /// <summary>The right to lock the documents of a month: without it that page has no button for it.</summary>
+    public const string LockTaxes = "tax.lock";
+
     /// <summary>The accounts for DATEV (S-02).</summary>
     public const string DatevAccountsPage = "/tax/Datev/Accounts";
 

@@ -9,6 +9,9 @@
     ViewData["Title"] = L["accounting.Unposted.Title"].Value;
     ViewData["ActiveHref"] = AccountingModule.JournalPage;
     var list = Model.List;
+
+    // books that are kept by hand never know that everything is booked
+    var empty = Model.Books.AutoPost ? "accounting.Empty.Unposted" : "accounting.Empty.Unposted.ByHand";
     var table = BizTable.Of(
         list,
         [
@@ -20,7 +23,7 @@
         u => [new RowAction("eye", L["accounting.Action.Show"].Value, AccountingView.Unposted(u.Id))]);
 }
 @section TopActions {
-    @if (Model.Has(AccountingRights.Book) && Model.Books.Unposted > 0)
+    @if (Model.CanRetryAll)
     {
         <form method="post" asp-page-handler="Retry">
             <button type="submit" class="mat-btn mat-btn--primary" data-retry-all>@UiHtml.Icon("refresh")<span>@L["accounting.Action.RetryAll"]</span></button>
@@ -32,7 +35,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@(Model.AllBooked ? new EmptyStateModel("check", L["accounting.Empty.Unposted.Title"].Value, L["accounting.Empty.Unposted.Text"].Value, true) : list.Empty("check", L["accounting.Empty.Unposted.Title"].Value, L["accounting.Empty.Unposted.Text"].Value))" />
+        <partial name="_MatEmpty" model="@(Model.AllBooked ? new EmptyStateModel("check", L[empty + ".Title"].Value, L[empty + ".Text"].Value, true) : list.Empty("check", L[empty + ".Title"].Value, L[empty + ".Text"].Value))" />
     }
     else
     {

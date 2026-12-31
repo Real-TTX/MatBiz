@@ -151,6 +151,59 @@ public sealed class AccountingPeriodTests(AccountingFactory app)
     }
 
     [DatabaseFact]
+    public async Task Trying_all_books_nothing_twice_that_was_booked_by_hand()
+    {
+        var admin = await app.BooksAsync(from: InMay(1), auto: false);
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        using var client = app.ClientAs(admin);
+        var page = await client.AssertPageAsync("/accounting/Unposted");
+        Assert.DoesNotContain("Alles gebucht", page, StringComparison.Ordinal);
+        Assert.Contains("Nichts offen", page, StringComparison.Ordinal);
+
+        // by hand, without a word that it is this invoice
+        await app.JournalAsync(admin, j => j.PostAsync(Rent(119m, InMay(10), "Rechnung", debit: "1200", credit: "8400")));
+        await app.LockAsync(admin, 5);
+        Assert.Equal("unposted_open", await CodeAsync(() => CloseAsync(admin, 5)));
+        Assert.DoesNotContain("data-retry-all", await client.AssertPageAsync("/accounting/Unposted"), StringComparison.Ordinal);
+        Assert.Equal(new RetryResultDto(0, 1), await app.UnpostedAsync(admin, u => u.RetryAllAsync()));
+        Assert.Equal((-119m, 0m), (await app.BalanceOfAsync(admin, "8400"), await app.BalanceOfAsync(admin, "10000")));
+
+        // one alone is a decision
+        var item = Assert.Single(await app.OpenAsync(admin));
+        Assert.Equal((LedgerGapCode.AutoPostOff, true, "Zu diesem Vorgang geh\u00f6rt noch keine Buchung."), (item.Code, item.CanRetry, item.Reason));
+        Assert.Equal(new RetryResultDto(1, 0), await app.UnpostedAsync(admin, u => u.RetryAsync(item.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task Automatic_booking_switched_while_a_month_is_closing_closes_nothing()
+    {
+        var admin = await app.BooksAsync(from: InMay(1), auto: false);
+        await app.SellAsync(admin, 100m, InMay(10));
+        await app.DispatchAsync();
+        await app.LockAsync(admin, 5);
+        Assert.Equal("unposted_open", await CodeAsync(() => CloseAsync(admin, 5)));
+        var item = Assert.Single(await app.OpenAsync(admin));
+        await app.UnpostedAsync(admin, u => u.DismissAsync(item.Id, new DismissInput("Schon gebucht", item.Revision)));
+        var code = await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<AccountingDbContext>();
+            await using var held = await db.Database.BeginTransactionAsync();
+            await db.LockAllAsync<JournalEntry>();
+
+            // it has looked for what is missing and waits for the journal
+            var closing = CodeAsync(() => CloseAsync(admin, 5));
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            await db.Books.ExecuteUpdateAsync(b => b.SetProperty(x => x.AutoPost, true));
+            await held.CommitAsync();
+            return await closing;
+        });
+        Assert.Equal("conflict", code);
+        Assert.Equal(0, await app.CountAsync(admin, "accounting.\"Period\""));
+        Assert.Equal(BooksPeriodState.Closed, (await CloseAsync(admin, 5)).State);
+    }
+
+    [DatabaseFact]
     public async Task The_first_day_of_the_books_moved_while_a_month_is_closing_counts()
     {
         var admin = await app.BooksAsync(from: InMay(1));

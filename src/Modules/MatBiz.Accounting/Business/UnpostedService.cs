@@ -103,12 +103,30 @@ public sealed class UnpostedService
         return await LeftAsync([row.Id], ct);
     }
 
-    /// <summary>Tries all of them once more that MatBiz can book. What somebody undid is left alone: that takes a decision for each.</summary>
+    /// <summary>
+    /// What a try of all of them takes: not what somebody undid, that takes a decision for each. Nor, in books kept by hand, what is only listed because it has no entry of its own: an entry by hand does not
+    /// name its record, so all of it may be in the journal already.
+    /// </summary>
+    private async Task<IQueryable<Unposted>> TriedTogetherAsync(CancellationToken ct)
+    {
+        var rows = Open().Where(u => u.Reason != LedgerGapCode.Reversed && !ByHand.Contains(u.Reason));
+        return await _scope.BooksAsync(ct) is { AutoPost: false } ? rows.Where(u => u.Reason != LedgerGapCode.AutoPostOff) : rows;
+    }
+
+    /// <summary>Whether <see cref="RetryAllAsync"/> has anything to try.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public async Task<bool> CanRetryAllAsync(CancellationToken ct = default)
+    {
+        _scope.Demand(AccountingRights.Read);
+        return await (await TriedTogetherAsync(ct)).AnyAsync(ct);
+    }
+
+    /// <summary>Tries all of them once more that MatBiz can book. What somebody undid is left alone, and so is what books kept by hand only list: that takes a decision for each.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<RetryResultDto> RetryAllAsync(CancellationToken ct = default)
     {
         _scope.Demand(AccountingRights.Read, AccountingRights.Book);
-        var rows = await Open().Where(u => u.Reason != LedgerGapCode.Reversed && !ByHand.Contains(u.Reason)).Select(u => new { u.Id, u.SourceKey, u.Date }).ToListAsync(ct);
+        var rows = await (await TriedTogetherAsync(ct)).Select(u => new { u.Id, u.SourceKey, u.Date }).ToListAsync(ct);
         foreach (var month in rows.GroupBy(r => (r.Date.Year, r.Date.Month)).OrderBy(g => g.Key))
         {
             var keys = month.Select(r => r.SourceKey).ToHashSet(StringComparer.Ordinal);
