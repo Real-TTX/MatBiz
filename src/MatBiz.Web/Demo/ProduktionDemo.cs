@@ -16,7 +16,7 @@ using MatBiz.Sales.Business;
 namespace MatBiz.Web.Demo;
 
 /// <summary>
-/// The sample company of the industry "Produktion" (B-04): „Regalwerk Süd GmbH" in Augsburg makes a heavy duty shelf from three parts. Ten shelves were finished today; eight more are
+/// The sample company of the industry "Produktion" (B-04): „Regalwerk Süd GmbH" in Augsburg makes a heavy duty shelf from three parts. A customer waits for twenty: ten were finished today, two lay there, eight more are
 /// overdue, because the screw sets have run low and their delivery is a day late.
 /// </summary>
 public sealed class ProduktionDemo(CompanyService companies, CompanyCreationService creation, IServiceScopeFactory scopes) : IDemoData
@@ -121,10 +121,10 @@ public sealed class ProduktionDemo(CompanyService companies, CompanyCreationServ
             await demo.ConditionAsync(fixings, screws.Id, "M8-24T", 2.40m, 4);
         }
 
-        // the eight shelves somebody waits for, and the screw sets they need
+        // twenty shelves are ordered: twelve lie there, the eight overdue ones are missing, and the screw sets they need
         if (await demo.HasNoneAsync(SalesDocuments.Order))
         {
-            var order = await demo.WriteAsync(SalesDocuments.Order, services.GetRequiredService<SalesDefaults>().For(SalesDocuments.Order), market, today.AddDays(-10), "Regale f\u00fcr den Verkauf", [(shelf.Id, 8m)]);
+            var order = await demo.WriteAsync(SalesDocuments.Order, services.GetRequiredService<SalesDefaults>().For(SalesDocuments.Order), market, today.AddDays(-10), "Regale f\u00fcr den Verkauf", [(shelf.Id, 20m)]);
             await services.GetRequiredService<IDocuments>().TransitionAsync(order.Id, OrderActions.Confirm, order.Revision, ct: ct);
         }
 

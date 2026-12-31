@@ -146,7 +146,7 @@ DTOs in `src/MatBiz.Contracts/Home/`.
   `kernel.settings.manage`, ersetzt alle Zeilen; leere Liste = Reihenfolge der Kacheln). Kacheln mit Zeile zuerst nach `SortOrder`, dann die
   übrigen nach `Order`, Modulreihenfolge, Deklaration.
 - **Branche:** `HomeEditionStep` (Abschnitt `home`: Liste von Kachel-Ids) setzt die Anordnung 10, 20, … nur, wenn die Firma keine eigene hat
-  (sonst `Skip`); eine Kachel, die kein installiertes Modul meldet, ist `Unavailable`. Die Testbranche `probe` hat dafür `shop.tile` und
+  (sonst `Skip`; seit B-04 weicht die unveränderte Anordnung der bisherigen Branche, eine eigene bleibt als `Keep`); eine Kachel, die kein installiertes Modul meldet, ist `Unavailable`. Die Testbranche `probe` hat dafür `shop.tile` und
   `nothere.tile` und für „wird noch nicht angewendet" jetzt den Abschnitt `tax`.
 - **Seite:** `src/MatBiz.Web/Pages/Index.cshtml` (die Seite des Hosts und die Texte `host.Index.*` sind weg), eigener Kopf (`OwnHead`),
   Umschalter `mat-seg` als Links, `mat-grid mat-grid--4`, Partials `Pages/Shared/Home/_TileKpi|_TileChart|_TileList|_TileMeter|_TileTodos`

@@ -62,13 +62,13 @@ public sealed class ContactsDemo(ContactService contacts, ContactLinkService lin
         Company(firstCustomer, "Am Kaiserkai 12", "20457", "Hamburg", "DE", customer: true, group: "a", industry: "gastronomie") with { VatId = "DE287113290", Email = "einkauf@hafenblick.example", PaymentTermDays = 14 },
         Company("Nordlicht Audio GmbH", "Hafenstra\u00dfe 4", "28217", "Bremen", "DE", customer: true, supplier: true, group: "haendler", industry: "handel") with
         {
-            VatId = "DE811569869", Iban = "DE89 3704 0044 0532 0130 00", Email = "info@nordlicht-audio.example", PaymentTermDays = 30,
+            VatId = "DE811569863", Iban = "DE89 3704 0044 0532 0130 00", Email = "info@nordlicht-audio.example", PaymentTermDays = 30,
         },
         Company("Elektro Petersen OHG", "Holtenauer Stra\u00dfe 88", "24105", "Kiel", "DE", supplier: true, industry: "handwerk") with { Email = "service@petersen.example" },
         Person("Jonas", "Weber", "Am Sande 5", "21335", "L\u00fcneburg", customer: true, group: "endkunde") with { Salutation = "herr", Email = "jonas.weber@mail.example" },
         Company("Studio Lumi\u00e8re SARL", "12 Rue Oberkampf", "75011", "Paris", "FR", customer: true, group: "b", industry: "dienstleistung") with
         {
-            VatId = "FR40303265045", Language = "en", TaxCase = "intra-eu-supply", Email = "contact@studio-lumiere.example",
+            VatId = "FR41303265045", Language = "en", TaxCase = "intra-eu-supply", Email = "contact@studio-lumiere.example",
         },
         Company("Bergklang AG", "Bahnhofstrasse 21", "8001", "Z\u00fcrich", "CH", customer: true, group: "b", industry: "handel") with { TaxCase = "export", Email = "info@bergklang.example" },
         Company(CafeElbblick, "Elbchaussee 211", "22605", "Hamburg", "DE", customer: true, group: "gastronomie", industry: "gastronomie") with

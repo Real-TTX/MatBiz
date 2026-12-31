@@ -52,10 +52,20 @@ public sealed class EditionGastronomieTests(BizFactory app) : EditionTestBase(ap
         Assert.Contains(ModuleIds.Sales, file.Modules.Recommended);
 
         // no page of the café speaks of customers beside its guests: a key that says "Kunde" has a term
-        var words = new[] { "contacts.", "pos.", "payments.", "invoicing.", "reports.", "tracking." };
+        var words = new[] { "contacts.", "pos.", "payments.", "invoicing.", "reports.", "tracking.", "sales.", "bank." };
         var forgotten = TextCatalog.Keys.Where(k => words.Any(w => k.StartsWith(w, StringComparison.Ordinal)) && !k.Contains(".Demo.", StringComparison.Ordinal) && !file.Terms["de"].ContainsKey(k)
             && TextCatalog.FindInCatalog(k, "de")!.Split(' ', '.', ',', ':').Any(w => w is "Kunde" or "Kunden"));
         Assert.Empty(forgotten);
+
+        // in English a "customer number" and a "business customer" stay, as "Kundennummer" does
+        string[] stay =
+        [
+            "contacts.Field.IsBusiness", "contacts.Group.A", "contacts.Group.B", "contacts.Group.C", "contacts.Group.EndCustomer", "contacts.Source.Existing", "payments.Column.ContactNumber",
+            "payments.Letter.Customer", "tracking.Recipients.ContactNumber",
+        ];
+        var english = TextCatalog.Keys.Where(k => words.Any(w => k.StartsWith(w, StringComparison.Ordinal)) && !k.Contains(".Demo.", StringComparison.Ordinal) && !stay.Contains(k) && !file.Terms["en"].ContainsKey(k)
+            && TextCatalog.FindInCatalog(k, "en")!.Split(' ', '.', ',', ':').Any(w => w.ToUpperInvariant() is "CUSTOMER" or "CUSTOMERS"));
+        Assert.Empty(english);
     }
 
     [DatabaseFact]
@@ -161,6 +171,17 @@ public sealed class EditionGastronomieTests(BizFactory app) : EditionTestBase(ap
         var client = Client(TestActors.Admin(company.Id));
         Assert.Contains(Practice, await client.AssertPageAsync("/Settings/Modules/Edition?id=" + Id), StringComparison.Ordinal);
         Assert.DoesNotContain(Practice, await client.AssertPageAsync("/Settings/Modules/Edition?id=" + GrosshandelDemo.Edition), StringComparison.Ordinal);
+
+        // a new company hears it before it exists: only beside this industry, and not in a country without the duty
+        const string Hint = "data-edition-practice";
+        var create = await client.AssertPageAsync("/Settings/Companies/Edit");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(create, Hint));
+        Assert.Matches("(?s)data-edition-preview=\"gastronomie\"[^<]*<strong " + Hint + ">" + Practice, create);
+        using (var austria = await client.PostFormAsync("/Settings/Companies/Edit", new Dictionary<string, string> { ["Name"] = string.Empty, ["Country"] = "AT", ["Edition"] = Id }))
+        {
+            Assert.DoesNotContain(Hint, await austria.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
         var modules = await client.AssertPageAsync("/Settings/Modules");
         Assert.Contains(Practice, modules, StringComparison.Ordinal);
 

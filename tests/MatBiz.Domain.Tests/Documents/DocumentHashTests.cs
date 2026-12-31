@@ -45,6 +45,7 @@ public sealed class DocumentHashTests
         Contact = """{"name":"Hafenkneipe","country":"DE","isBusiness":true}""",
         BillingAddress = """{"street":"Kai 1","city":"Hamburg"}""",
         ShippingAddress = """{"street":"Kai 2","city":"Hamburg"}""",
+        // part of the frozen hashes below, which older code worked out: this number stays, unlike the one of the sample company (B-04)
         Seller = """{"name":"Klangwerk HiFi GmbH","vatId":"DE318204667"}""",
         Currency = "EUR",
         PriceMode = PriceMode.Net,

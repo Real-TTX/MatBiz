@@ -45,10 +45,10 @@ public sealed class VatIdTests
     }
 
     [Theory]
-    [InlineData("DE318204667", true)]
-    [InlineData("de 318.204.667", true)]
+    [InlineData("DE318204663", true)]
+    [InlineData("de 318.204.663", true)]
     [InlineData("DE31820466", false)]
-    [InlineData("DE3182046677", false)]
+    [InlineData("DE3182046637", false)]
     [InlineData("DE31820466A", false)]
     [InlineData("ATU12345678", true)]
     [InlineData("FR12345678901", true)]
@@ -85,7 +85,7 @@ public sealed class VatIdTests
     [InlineData("che-123.456.789 tva", "CHE-123.456.789 TVA")]
     [InlineData("CHE123456789", "CHE-123.456.789")]
     [InlineData("ATU12345678", "ATU12345678")]
-    [InlineData(" DE318204667 ", "DE318204667")]
+    [InlineData(" DE318204663 ", "DE318204663")]
     [InlineData("CHE12345678", "CHE12345678")]
     [InlineData(null, "")]
     public void A_number_is_printed_in_its_official_form(string? input, string expected)
@@ -97,7 +97,7 @@ public sealed class VatIdTests
     [InlineData("CHE-123.456.789", true, "CHE-123.456.789 MWST")]
     [InlineData("CHE-123.456.789", false, "CHE-123.456.789")]
     [InlineData("CHE-123.456.789 TVA", true, "CHE-123.456.789 TVA")]
-    [InlineData("DE318204667", true, "DE318204667")]
+    [InlineData("DE318204663", true, "DE318204663")]
     public void A_company_that_charges_mwst_prints_its_number_with_the_suffix(string input, bool registered, string expected)
     {
         Assert.Equal(expected, VatId.Format(input, registered));
@@ -110,8 +110,8 @@ public sealed class VatIdTests
     [InlineData("CHE-123.456.789 MWST", "CHE-123.456.780 MWST", false)]
     [InlineData("EL123456789", "GR 123456789", true)]
     [InlineData("EL123456789", "DE123456789", false)]
-    [InlineData("DE 318204667", "de318204667", true)]
-    [InlineData("DE318204667", "DE318204668", false)]
+    [InlineData("DE 318204663", "de318204663", true)]
+    [InlineData("DE318204663", "DE318204668", false)]
     [InlineData("", null, false)]
     public void One_number_can_be_written_in_two_ways(string? a, string? b, bool same)
     {

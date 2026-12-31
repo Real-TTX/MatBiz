@@ -17,7 +17,7 @@ namespace MatBiz.Web.Pages.Settings.Companies;
 /// core modules); when that is not applied in full, the page "Module" says what is missing. The industry of an existing company changes on
 /// <c>/Settings/Modules</c>. The rest of its master data is edited under <c>/Company</c> while working in it.
 /// </summary>
-public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCreationService creation) : UiPageModel
+public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCreationService creation, TillPractice till) : UiPageModel
 {
     /// <summary>Where a new company goes whose industry was not applied in full.</summary>
     public const string ModulesPath = "/Settings/Modules";
@@ -61,7 +61,7 @@ public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCr
     public IReadOnlyList<EditionChoiceDto> Choices { get; private set; } = [];
 
     /// <summary>The choice as the partial <c>_EditionChoice</c> draws it.</summary>
-    public EditionChoiceView EditionChoice => new(Choices, Edition);
+    public EditionChoiceView EditionChoice => new(Choices, Edition) { Practice = till.EditionsIn(Country) };
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {

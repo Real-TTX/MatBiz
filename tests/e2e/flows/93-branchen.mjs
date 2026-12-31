@@ -56,6 +56,7 @@ export default async function branchen({ page, base, view, check, shot, noOverfl
     check((await card.textContent())?.includes(short) === true, `${edition} is a card with its short text`);
     await card.click();
     check((await text('#edition-preview')).includes(`${name} schaltet`), `the sentence is the one of ${name}`);
+    check(await main.locator('[data-edition-practice]:visible').count() === (edition === 'gastronomie' ? 1 : 0), `${edition}: only a till says that it is for practice`);
     const company = `${name} ${view.name} ${crypto.randomBytes(3).toString('hex')}`;
     await main.locator('input[name="Name"]').fill(company);
     await picture(`${edition}-new`);

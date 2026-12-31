@@ -56,7 +56,10 @@ public sealed class SaleService
     /// Whether receipts of the company are only practice: the law of its country asks for a signature and nobody signs (X-05). Germany for now; Austria comes with X-04.
     /// </summary>
     public async Task<bool> IsPracticeAsync(CancellationToken ct = default) =>
-        _scope.Actor.CompanyId is not null && NeedsSignature((await _scope.CompanyAsync(ct)).Country) && !_scope.Service<IReceiptSigner>().Available;
+        _scope.Actor.CompanyId is not null && IsPracticeIn((await _scope.CompanyAsync(ct)).Country);
+
+    /// <summary>Whether receipts of a company in <paramref name="country"/> would be only practice (null: Germany); asks for no company, so a new one can be told.</summary>
+    public bool IsPracticeIn(string? country) => NeedsSignature(country) && !_scope.Service<IReceiptSigner>().Available;
 
     /// <summary>Whether the settings name a customer for sales without one that cannot be used.</summary>
     public async Task<bool> IsDefaultContactLostAsync(CancellationToken ct = default) =>

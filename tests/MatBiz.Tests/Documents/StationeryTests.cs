@@ -95,21 +95,21 @@ public sealed class StationeryTests(DocumentsFactory app)
     public async Task An_own_footer_keeps_the_tax_id()
     {
         var company = await app.CompanyAsync("Briefpapier");
-        await MasterAsync(company, c => c with { VatId = "DE318204667", TaxNumber = "12/345/67890", Street = "Kai 5" });
+        await MasterAsync(company, c => c with { VatId = "DE318204663", TaxNumber = "12/345/67890", Street = "Kai 5" });
 
         // the numbers left out: the VAT id comes back under the last column
         var saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}\n{Street}"] }, 0));
         var footer = await FooterAsync();
-        Assert.Equal("USt-IdNr. DE318204667", footer[^1]);
+        Assert.Equal("USt-IdNr. DE318204663", footer[^1]);
         Assert.Equal("Kai 5", footer[^2]);
 
         // typed by hand, with spaces: it stays as it was typed, once
-        saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 667"] }, saved.Revision));
-        Assert.Single(await FooterAsync(), l => l.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DE318204667", StringComparison.Ordinal));
+        saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 663"] }, saved.Revision));
+        Assert.Single(await FooterAsync(), l => l.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DE318204663", StringComparison.Ordinal));
 
         // on a sale at home the tax number is enough
         saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "Steuernr. {TaxNumber}"] }, saved.Revision));
-        Assert.DoesNotContain(await FooterAsync(), l => l.Contains("DE318204667", StringComparison.Ordinal));
+        Assert.DoesNotContain(await FooterAsync(), l => l.Contains("DE318204663", StringComparison.Ordinal));
 
         // a company without a VAT id: its tax number; without both: nothing
         await MasterAsync(company, c => c with { VatId = null });
@@ -126,7 +126,7 @@ public sealed class StationeryTests(DocumentsFactory app)
     public async Task An_intra_eu_invoice_names_the_vat_id_of_the_seller_beside_its_tax_number()
     {
         var company = await app.CompanyAsync("Briefpapier");
-        await MasterAsync(company, c => c with { VatId = "DE318204667", TaxNumber = "12/345/67890" });
+        await MasterAsync(company, c => c with { VatId = "DE318204663", TaxNumber = "12/345/67890" });
         var saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "Steuernr. {TaxNumber}"] }, 0));
         var goods = DocumentsFactory.Input((1m, 100m)) with
         {
@@ -136,7 +136,7 @@ public sealed class StationeryTests(DocumentsFactory app)
         };
 
         // § 14a UStG wants the VAT ids of both sides: the tax number is no substitute here
-        string[] both = ["Steuernr. 12/345/67890", "USt-IdNr. DE318204667"];
+        string[] both = ["Steuernr. 12/345/67890", "USt-IdNr. DE318204663"];
         Assert.Equal(both, (await IssuedFooterAsync(TestDocumentsModule.Bill, goods)).TakeLast(2));
         Assert.Equal(both, (await IssuedFooterAsync(TestDocumentsModule.Bill, goods with { TaxCase = "eu-service" })).TakeLast(2));
 
@@ -149,8 +149,8 @@ public sealed class StationeryTests(DocumentsFactory app)
         Assert.Equal("Steuernr. 12/345/67890", (await IssuedFooterAsync(TestDocumentsModule.Bill, DocumentsFactory.Input((1m, 100m))))[^1]);
 
         // a footer that has the VAT id already gets no second one
-        await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 667\nSteuernr. {TaxNumber}"] }, saved.Revision));
-        Assert.Equal(["USt-ID DE 318 204 667", "Steuernr. 12/345/67890"], (await IssuedFooterAsync(TestDocumentsModule.Bill, goods)).TakeLast(2));
+        await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 663\nSteuernr. {TaxNumber}"] }, saved.Revision));
+        Assert.Equal(["USt-ID DE 318 204 663", "Steuernr. 12/345/67890"], (await IssuedFooterAsync(TestDocumentsModule.Bill, goods)).TakeLast(2));
 
         async Task<List<string>> IssuedFooterAsync(string type, DocumentInput input) =>
             await PrintedFooterAsync(company, (await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(type, input)))).Id);

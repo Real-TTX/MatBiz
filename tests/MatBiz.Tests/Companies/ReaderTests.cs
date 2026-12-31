@@ -19,7 +19,7 @@ public sealed class ReaderTests(BizFactory app)
         await app.AsAsync(TestActors.Person(a.Id, KernelRights.CompanyManage), async sp =>
         {
             var companies = CompanyTests.Companies(sp);
-            await companies.SaveAsync(a.AppId, new CompanyInput { Name = $"Leser {tag} A", Street = "Weg 1", PostalCode = "20457", City = "Hamburg", VatId = "DE318204667" }, null);
+            await companies.SaveAsync(a.AppId, new CompanyInput { Name = $"Leser {tag} A", Street = "Weg 1", PostalCode = "20457", City = "Hamburg", VatId = "DE318204663" }, null);
             await companies.SaveBankAccountAsync(new(null, "A", null, "DE34200505501234567890", null, null), null);
             await companies.SetLogoAsync(CompanyTests.Png(64, 64));
         });
@@ -35,7 +35,7 @@ public sealed class ReaderTests(BizFactory app)
         Assert.Equal(a.AppId, seenA.Id);
         Assert.Equal(["A"], seenA.BankAccounts.Select(x => x.Label));
         Assert.Equal("A", seenA.DefaultBankAccount?.Label);
-        Assert.Equal(("DE318204667", true), (seenA.VatId, seenA.HasLogo));
+        Assert.Equal(("DE318204663", true), (seenA.VatId, seenA.HasLogo));
         Assert.Equal($"Leser {tag} A \u00b7 Weg 1 \u00b7 20457 Hamburg", seenA.SenderLine);
         Assert.Equal(("image/png", 64), (logoA?.ContentType, logoA?.Width));
 

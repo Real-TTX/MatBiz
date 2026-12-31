@@ -11,7 +11,7 @@ namespace MatBiz.Kernel.Numbers;
 
 /// <summary>
 /// The step of an edition for its section <c>numbers</c>, an object range → pattern (<c>{ "invoicing.invoice": "RE-{YYYY}-{NNNN}" }</c>), in the
-/// company of <c>IBizHost.Actor</c>. A pattern is set only where the company has none of its own yet (<c>Skip</c> otherwise) and only when
+/// company of <c>IBizHost.Actor</c>. A pattern is set only where the company has none yet (another one stays, <c>Keep</c>, and the change says it) and only when
 /// <c>NumberPattern.Problem</c> takes it; a range no installed module declares, or a pattern that cannot be used, is <c>Unavailable</c> and
 /// left out. Applying twice changes nothing. K-06 runs it.
 /// </summary>
@@ -69,7 +69,7 @@ internal sealed class NumberEditionStep : IEditionStep
 
         var language = _host.Actor.Language;
         var ranges = _modules.AllContributions<NumberRangeDefinition>();
-        var own = (await _db.Set<NumberRange>().AsNoTracking().Select(r => r.RangeKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var own = await _db.Set<NumberRange>().AsNoTracking().ToDictionaryAsync(r => r.RangeKey, r => r.Pattern, StringComparer.Ordinal, ct);
         foreach (var entry in section.EnumerateObject())
         {
             var pattern = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString()?.Trim() : null;
@@ -82,8 +82,9 @@ internal sealed class NumberEditionStep : IEditionStep
             }
             else
             {
-                // Add says whether the key was new: a key named twice is set once
-                kind = own.Add(definition.Key) ? EditionChangeKind.Set : EditionChangeKind.Skip;
+                // a key named twice is set once
+                kind = own.TryAdd(definition.Key, pattern!) ? EditionChangeKind.Set : own[definition.Key] == pattern ? EditionChangeKind.Skip : EditionChangeKind.Keep;
+                pattern = own[definition.Key];
             }
 
             plan.Add(new EditionChangeDto(SectionName, kind, entry.Name, label, pattern));

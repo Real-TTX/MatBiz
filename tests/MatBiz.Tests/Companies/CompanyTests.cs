@@ -40,7 +40,7 @@ public sealed class CompanyTests(BizFactory app)
             ContactPhone = "+49 40 555 0121",
             ContactEmail = "jana@klangwerk.example",
             TaxNumber = "48/123/45678",
-            VatId = "de 318 204 667",
+            VatId = "de 318 204 663",
             Register = "Amtsgericht Hamburg, HRB 148221",
             SmallBusiness = true,
             Currency = "eur",
@@ -57,7 +57,7 @@ public sealed class CompanyTests(BizFactory app)
         Assert.Equal(input.Name, read.Name);
         Assert.Equal(("Studio Nord", "Speicherstra\u00dfe 12", "20457", "Hamburg", "DE"), (read.NameLine2, read.Street, read.PostalCode, read.City, read.Country));
         Assert.Equal(("Jana Albers", "+49 40 555 0121", "jana@klangwerk.example"), (read.ContactName, read.ContactPhone, read.ContactEmail));
-        Assert.Equal(("48/123/45678", "DE318204667", "Amtsgericht Hamburg, HRB 148221", true), (read.TaxNumber, read.VatId, read.Register, read.SmallBusiness));
+        Assert.Equal(("48/123/45678", "DE318204663", "Amtsgericht Hamburg, HRB 148221", true), (read.TaxNumber, read.VatId, read.Register, read.SmallBusiness));
         Assert.Equal(("EUR", "en", "Europe/Vienna"), (read.Currency, read.Language, read.TimeZone));
         Assert.Equal(company.Slug, read.Slug);
         Assert.Equal($"{input.Name} \u00b7 Speicherstra\u00dfe 12 \u00b7 20457 Hamburg", read.SenderLine);

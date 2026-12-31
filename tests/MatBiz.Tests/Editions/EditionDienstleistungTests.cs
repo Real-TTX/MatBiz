@@ -142,7 +142,7 @@ public sealed partial class EditionDienstleistungTests(BizFactory app) : Edition
         Assert.Contains((await MenuAsync(TestActors.Admin(other.Id))).AllItems, i => i.Key == "sales.Menu.Deliveries");
 
         // suppliers stand with the purchasing while that is on, else with the customers
-        await app.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Purchasing);
+        await App.SwitchOffAsync(TestActors.Admin(other.Id), ModuleIds.Purchasing);
         Assert.Equal(ModuleArea.Sales, (await MenuAsync(TestActors.Admin(other.Id))).Groups.Single(g => g.Items.Any(i => i.Key == "contacts.Menu.Suppliers")).Area);
     }
 

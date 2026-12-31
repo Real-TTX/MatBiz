@@ -12,7 +12,7 @@ public enum EditionChangeKind
     /// <summary>A value is set.</summary>
     Set = 2,
 
-    /// <summary>Left as it is: the company already has its own.</summary>
+    /// <summary>There already, as the edition wants it.</summary>
     Skip = 3,
 
     /// <summary>The edition names something that does not exist (yet): applying leaves it out.</summary>
@@ -20,6 +20,9 @@ public enum EditionChangeKind
 
     /// <summary>Exists, but the edition does not need it.</summary>
     Unused = 5,
+
+    /// <summary>The company has another value of its own: it stays, and <see cref="EditionChangeDto.Value"/> is the one of the company.</summary>
+    Keep = 6,
 }
 
 /// <summary>One change of a step of an edition (<c>IEditionStep.PreviewAsync</c>); the type is laid out by K-05, used by K-06 and the steps.</summary>
@@ -27,5 +30,5 @@ public enum EditionChangeKind
 /// <param name="Kind">What happens.</param>
 /// <param name="Key">The entry (<c>invoicing.invoice</c>).</param>
 /// <param name="Label">The entry in words, in the language of the reader; null to show <paramref name="Key"/>.</param>
-/// <param name="Value">The new value, when there is one.</param>
+/// <param name="Value">The value after applying, when there is one.</param>
 public sealed record EditionChangeDto(string Section, EditionChangeKind Kind, string Key, string? Label = null, string? Value = null);

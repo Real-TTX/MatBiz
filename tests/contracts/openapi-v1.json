@@ -29482,7 +29482,7 @@
               "null",
               "string"
             ],
-            "description": "The VAT id in any form (\u0060de 318 204 667\u0060); stored normalized."
+            "description": "The VAT id in any form (\u0060de 318 204 663\u0060); stored normalized."
           },
           "register": {
             "type": [

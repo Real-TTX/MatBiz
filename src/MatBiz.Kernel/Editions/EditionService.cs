@@ -15,7 +15,7 @@ namespace MatBiz.Kernel.Editions;
 
 /// <summary>
 /// The industries of the actor's company (K-06, ARCHITECTURE 4.5). Applying one is a proposal: it switches on and creates, it never switches
-/// off and never deletes; what the company set itself stays. The sections run in the order of <see cref="EditionRules.Sections"/>, each by its
+/// off and never deletes; what the company set itself stays, what the industry before set and nobody changed gives way. The sections run in the order of <see cref="EditionRules.Sections"/>, each by its
 /// <see cref="IEditionStep"/>; a section without a step is "not applied yet". A step that fails leaves the ones before it done and is named
 /// in the result. Then the row <c>kernel.CompanyEdition</c> names the industry (its terms and its order of the areas hold from then on) and the
 /// audit log gets <c>edition.applied</c>. Applying twice changes nothing.
@@ -103,7 +103,7 @@ public sealed class EditionService
     public async Task<EditionPreviewDto> PreviewAsync(string? id, CancellationToken ct = default)
     {
         var company = RequireCompany();
-        await PrepareRunAsync(company, ct);
+        await PrepareRunAsync(company, id, ct);
         var language = _host.Actor.Language;
         if (string.IsNullOrEmpty(id))
         {
@@ -147,7 +147,7 @@ public sealed class EditionService
         var problems = new List<EditionProblemDto>();
         using (Elevate())
         {
-            await PrepareRunAsync(company, ct);
+            await PrepareRunAsync(company, id, ct);
             foreach (var (name, section) in Ordered(edition))
             {
                 if (Step(name) is not { } step)
@@ -188,7 +188,7 @@ public sealed class EditionService
         var problems = new List<EditionProblemDto>();
         using (Elevate())
         {
-            await PrepareRunAsync(company, ct);
+            await PrepareRunAsync(company, null, ct);
             foreach (var change in OwnChoicePlan(company).Where(c => c.Kind == EditionChangeKind.SwitchOn))
             {
                 try
@@ -256,8 +256,9 @@ public sealed class EditionService
 
     private IEditionStep? Step(string section) => _steps.LastOrDefault(s => s.Section == section);
 
-    private async Task PrepareRunAsync(long company, CancellationToken ct)
+    private async Task PrepareRunAsync(long company, string? target, CancellationToken ct)
     {
+        _run.Target = _catalog.Find(target);
         _run.Language = await EditionRun.LanguageOfAsync(_db, company, ct);
         _run.Current = await _state.EditionOfAsync(company, ct);
         _run.WillBeOn.Clear();

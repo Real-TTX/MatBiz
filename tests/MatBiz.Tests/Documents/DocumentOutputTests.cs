@@ -141,7 +141,7 @@ public sealed class DocumentOutputTests(DocumentsFactory app)
     public async Task An_intra_eu_invoice_prints_the_vat_id_of_the_buyer()
     {
         var company = await app.CompanyAsync("Papier");
-        await MasterAsync(company, c => c with { VatId = "DE318204667" });
+        await MasterAsync(company, c => c with { VatId = "DE318204663" });
         var input = DocumentsFactory.Input((1m, 100m)) with
         {
             Contact = new DocumentPartyDto { Name = "Bistro Lyon", Country = "FR", IsBusiness = true, VatId = "FR40303265045" },
@@ -159,9 +159,9 @@ public sealed class DocumentOutputTests(DocumentsFactory app)
         // a sale at home does not
         var home = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Bill, DocumentsFactory.Input((1m, 100m)) with
         {
-            Contact = new DocumentPartyDto { Name = "Hafenkneipe", Country = "DE", IsBusiness = true, VatId = "DE318204667" },
+            Contact = new DocumentPartyDto { Name = "Hafenkneipe", Country = "DE", IsBusiness = true, VatId = "DE318204663" },
         })));
-        Assert.DoesNotContain((await PrintAsync(company, home.Id)).Document.Facts, f => f.Value == "DE318204667");
+        Assert.DoesNotContain((await PrintAsync(company, home.Id)).Document.Facts, f => f.Value == "DE318204663");
     }
 
     [DatabaseFact]

@@ -89,7 +89,7 @@ Eigene Felder (`fields`):
 | Gastronomie | `items.item` | `lagerung` | Select (`custom.lagerung`) | Lagerung / Storage |
 | Gastronomie | `items.item` | `pfand` | Bool | Pfandartikel / Deposit item |
 | Großhandel | `contacts.contact` | `lieferbedingung` | Select (`custom.lieferbedingung`) | Lieferbedingung / Delivery terms |
-| Großhandel | `contacts.contact` | `mindestbestellwert` | Number | Mindestbestellwert netto / Minimum order value |
+| Großhandel | `contacts.contact` | `mindestbestellwert` | Number | Mindestbestellwert netto / Minimum order value (net) |
 | Großhandel | `contacts.contact` | `aussendienst` | Text | Betreuung im Außendienst / Sales representative |
 
 Beispieldaten (alles erfunden, Domain nur `.example`, Beträge relativ zu `Today`):
@@ -146,16 +146,24 @@ Beispieldaten (alles erfunden, Domain nur `.example`, Beträge relativ zu `Today
 
 `src/MatBiz.Kernel/Editions/produktion.json`, `gastronomie.json`, `grosshandel.json`; Beispielfirmen `src/MatBiz.Web/Demo/ProduktionDemo.cs`,
 `GastronomieDemo.cs`, `GrosshandelDemo.cs` mit dem gemeinsamen Teil `IndustryDemo.cs`; Tests `tests/MatBiz.Tests/Editions/EditionProduktionTests.cs`,
-`EditionGastronomieTests.cs`, `EditionGrosshandelTests.cs`; Ablauf `tests/e2e/flows/93-branchen.mjs`. MatBiz.Contracts und MatBiz.Domain unverändert.
+`EditionGastronomieTests.cs`, `EditionGrosshandelTests.cs`; Ablauf `tests/e2e/flows/93-branchen.mjs`. MatBiz.Domain unverändert, in
+MatBiz.Contracts kommt nur `EditionChangeKind.Keep` dazu.
 
 ### Allgemeine Erweiterungen
 
+- **Branche wechseln:** Was die bisherige Branche gesetzt und seither niemand geändert hat, weicht der neuen (`Set`): Einstellungen, wenn der
+  gespeicherte Wert der ihrer Datei ist, und die Startseite, wenn sie noch genau deren Kacheln in deren Reihenfolge zeigt. Alles andere ist
+  Eigenes der Firma und bleibt; die Vorschau zeigt dann ihren Wert mit „bleibt“ (`Keep`), „schon da“ heißt nur noch „gleich“. Nummernmuster
+  ändern sich nie von selbst, sagen aber ebenso „bleibt“. Vorhandene Artikel behalten Satzklasse und Preisart. Produktion und Großhandel nennen
+  `items.defaultRateClass` darum selbst.
+- **Vorschau des Menüs** spricht mit den Wörtern der gezeigten Branche und nennt auch Einträge, die in ihren alten Bereich zurückgehen.
 - **`menu.move`** (Bereich → Einträge): Einträge, die in einem anderen Bereich stehen als ihr Modul. Das Modul `production` gehört zum Bereich
   „Ware“; ohne `move` bliebe „Fertigung“ leer. Gilt wie `areaOrder` und `first`, solange die Branche die der Firma ist.
 - **`items.defaultRateClass`** bietet auch „Speisen in der Gastronomie“ an. Die Satzklasse gab es, die Einstellung kannte sie nicht. Ein Land
   ohne diese Klasse nimmt wie bisher den Normalsatz.
 - **Hinweis zur Kasse:** Die Vorschau einer Branche mit Kasse und die Kachel „Kasse“ auf der Seite „Module“ sagen „Nur zum Üben …“, solange
-  niemand signiert (`SaleService.IsPracticeAsync`). Mit X-05 verschwindet der Satz von selbst.
+  niemand signiert (`SaleService.IsPracticeAsync`); die Auswahl der Branche einer neuen Firma sagt es auch
+  (`TillPractice`). Mit X-05 verschwindet der Satz von selbst.
 - **`EditionTestBase`**: die Helfer, die B-02 und B-03 je für sich hatten, stehen einmal; alle fünf Testklassen erben davon.
 
 ### Abweichungen vom Umfang
@@ -183,18 +191,22 @@ am 30.12.2026: englisch gegen legislation.gov.uk (Anhang II), deutsch gegen die 
 
 ### Beispielfirmen
 
-- **Regalwerk Süd GmbH:** zehn Regale heute fertig (`FA-00001`), acht überfällig (`FA-00002`): Von den Schraubensets sind vier da, der
+- **Regalwerk Süd GmbH:** zehn Regale heute fertig (`FA-00001`), acht überfällig (`FA-00002`); Baumarkt Lindner wartet auf zwanzig, zwölf
+  liegen da. Von den Schraubensets sind vier da, der
   Meldebestand ist zehn, die Lieferung ist seit gestern fällig und steht unter „Zu erledigen“.
 - **Café Elbblick GmbH:** Käsekuchen `KK-118` läuft in zwei Tagen ab, der nächste kommt heute. Fünf Bons, alle als Übungsbons ohne Signatur wie bei
   Klangwerk (E-10). Die Schicht bleibt offen.
 - **Audiovertrieb Süd GmbH:** Listen „Fachhandel“ (10 %) und „Großkunde“ (18 %) nach Preisgruppe, Klangwerk im Limit, Hörraum Isar darüber und im
-  Verzug, Wien als innergemeinschaftliche Lieferung. Die USt-IdNrn. haben die richtige Form und eine falsche Prüfziffer.
+  Verzug, Wien als innergemeinschaftliche Lieferung.
+- **USt-IdNrn. aller Beispieldaten** haben die richtige Form und eine falsche Prüfziffer (`SampleVatIdTests`), auch die von Klangwerk.
 - „Zu erledigen“ füllt sich 20 Sekunden nach dem Start der App und dann stündlich (K-17). Werden Beispieldaten daneben angelegt, steht dort bis dahin
   nichts, obwohl die Kacheln schon Überfälliges zählen.
 - Der Bestand ist jeweils nach der letzten Rechnung gezählt: Eine Rechnung ohne Lieferschein bucht kein Lager.
 
 ### Offen, nicht Teil dieses Pakets
 
+- Nennt die neue Branche eine Einstellung nicht, bleibt der Wert der alten: `items.defaultKind` (Dienstleistung), `tracking.warnDays`,
+  `tracking.blockExpired` und `pos.askCustomer` (Gastronomie). Nach „Eigene Auswahl“ gilt jeder Wert als eigener der Firma.
 - „Zu erledigen“ kennt keine Punkte für überfällige Fertigungsaufträge, Artikel unter Meldebestand, bald ablaufende Chargen und Kunden über dem
   Kreditlimit; nur die Kacheln zeigen sie.
 - Bons im Umsatz (`reports`) und in der Umsatzsteuer (`tax`).

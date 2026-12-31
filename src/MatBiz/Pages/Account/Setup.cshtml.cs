@@ -19,7 +19,7 @@ namespace MatBiz.Host.Pages.Account;
 /// </summary>
 [AllowAnonymous]
 [EnableRateLimiting(AccountServices.SignInLimit)]
-internal sealed class SetupModel(SetupService setup, SignInService signIn, CompanyCreationService creation, IBizHost host) : AccountPageModel
+internal sealed class SetupModel(SetupService setup, SignInService signIn, CompanyCreationService creation, IBizHost host, TillPractice till) : AccountPageModel
 {
     /// <summary>Where a setup goes whose industry was not applied in full.</summary>
     public const string ModulesPath = "/Settings/Modules";
@@ -47,7 +47,7 @@ internal sealed class SetupModel(SetupService setup, SignInService signIn, Compa
     public IReadOnlyList<EditionChoiceDto> Choices { get; private set; } = [];
 
     /// <summary>The choice as the partial <c>_EditionChoice</c> draws it.</summary>
-    public EditionChoiceView EditionChoice => new(Choices, Edition);
+    public EditionChoiceView EditionChoice => new(Choices, Edition) { Practice = till.EditionsIn(null) };
 
     public async Task<IActionResult> OnGetAsync()
     {

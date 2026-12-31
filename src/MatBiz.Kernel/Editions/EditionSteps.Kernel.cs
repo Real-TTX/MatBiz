@@ -31,6 +31,9 @@ internal sealed class EditionRun
     /// <summary>The company's industry before this run; null for none, empty for own choice.</summary>
     public string? Current { get; set; }
 
+    /// <summary>The industry that is previewed or applied; null for own choice.</summary>
+    public EditionFile? Target { get; set; }
+
     /// <summary>The language of <paramref name="companyId"/>.</summary>
     public static async Task<string> LanguageOfAsync(KernelDbContext db, long companyId, CancellationToken ct) =>
         BizLanguages.Normalize(await db.Set<Company>().AsNoTracking().Where(c => c.Id == companyId).Select(c => c.Language).FirstOrDefaultAsync(ct));
@@ -162,6 +165,10 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
 {
     public string Section => EditionRules.Menu;
 
+    /// <summary>A text as the menu says it once the industry is applied: its own term, else the one of the catalogue, never the term of the industry the company has now.</summary>
+    private string Word(string key) =>
+        run.Target is { } target ? target.Term(key, host.Actor.Language) ?? TextCatalog.FindInCatalog(key, host.Actor.Language) ?? key : Text.In(host.Actor.Language, key);
+
     public Task<IReadOnlyList<EditionChangeDto>> PreviewAsync(JsonElement section, CancellationToken ct)
     {
         var plan = new List<EditionChangeDto>();
@@ -169,7 +176,7 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
         {
             var areas = order.EnumerateArray().Select(e => EditionRules.TryArea(e.GetString(), out var a) ? a : (ModuleArea?)null).OfType<ModuleArea>().ToList();
             var same = catalog.Find(run.Current)?.AreaOrder is { } current && current.SequenceEqual(areas);
-            var words = string.Join(", ", areas.Select(a => Text.In(host.Actor.Language, "kernel.Area." + a)));
+            var words = string.Join(", ", areas.Select(a => Word("kernel.Area." + a)));
             plan.Add(new EditionChangeDto(Section, same ? EditionChangeKind.Skip : EditionChangeKind.Set, EditionRules.AreaOrder, Text.In(host.Actor.Language, "editions.Menu.Areas"), words));
         }
 
@@ -182,7 +189,7 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
                 same ? EditionChangeKind.Skip : EditionChangeKind.Set,
                 EditionRules.First,
                 Text.In(host.Actor.Language, "editions.Menu.First"),
-                string.Join(", ", entries.Select(e => Text.In(host.Actor.Language, e)))));
+                string.Join(", ", entries.Select(Word))));
         }
 
         if (section.Get(EditionRules.Move) is { ValueKind: JsonValueKind.Object } move)
@@ -196,9 +203,24 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
                     Section,
                     same ? EditionChangeKind.Skip : EditionChangeKind.Set,
                     EditionRules.Move + ":" + target.Name,
-                    Text.In(host.Actor.Language, "editions.Menu.Move", Text.In(host.Actor.Language, "kernel.Area." + area)),
-                    string.Join(", ", entries.Select(e => Text.In(host.Actor.Language, e)))));
+                    Text.In(host.Actor.Language, "editions.Menu.Move", Word("kernel.Area." + area)),
+                    string.Join(", ", entries.Select(Word))));
             }
+        }
+
+        // what the industry before moved and this one does not goes back to the area of its module
+        if (run.Target is { } next && catalog.Find(run.Current)?.MenuMoved is { Count: > 0 } before)
+        {
+            var back = before.Keys.Where(e => !next.MenuMoved.ContainsKey(e))
+                .Select(e => (Entry: e, Module: modules.All.FirstOrDefault(m => run.WillBeOn.Contains(m.Id) && m.Of<MenuEntry>().Any(x => x.TitleKey == e))))
+                .Where(x => x.Module is not null)
+                .GroupBy(x => x.Module!.Module.Area);
+            plan.AddRange(back.Select(g => new EditionChangeDto(
+                Section,
+                EditionChangeKind.Set,
+                EditionRules.Move + ":" + g.Key.ToString().ToLowerInvariant(),
+                Text.In(host.Actor.Language, "editions.Menu.Move", Word("kernel.Area." + g.Key)),
+                string.Join(", ", g.Select(x => Word(x.Entry))))));
         }
 
         if (section.Get(EditionRules.Without) is { ValueKind: JsonValueKind.Object } without)
@@ -213,7 +235,7 @@ internal sealed class MenuEditionStep(IBizHost host, IModules modules, EditionCa
                     same ? EditionChangeKind.Skip : EditionChangeKind.Set,
                     EditionRules.Without + ":" + module.Name,
                     Text.In(host.Actor.Language, "editions.Menu.Without", name),
-                    string.Join(", ", entries.Select(e => Text.In(host.Actor.Language, e)))));
+                    string.Join(", ", entries.Select(Word))));
             }
         }
 
@@ -380,11 +402,11 @@ internal sealed class FieldsEditionStep(IModules modules, CustomFieldService fie
 
 /// <summary>
 /// The section <c>settings</c>: <c>&lt;module&gt;.&lt;key&gt;</c> → value on the level of the company, through
-/// <see cref="SettingsService.SaveAsync"/>, only where the company has no value of its own (<c>Skip</c>). A setting no module declares on the
-/// level of a company, of a module that is (and stays) off, or a value its rules refuse is <c>Unavailable</c>. A change says its value in words
+/// <see cref="SettingsService.SaveAsync"/>, where the company has no value, or still the one its industry before set. Any other value is the
+/// company's own: it stays, and the change says it (<c>Keep</c>). A setting no module declares on the level of a company, of a module that is (and stays) off, or a value its rules refuse is <c>Unavailable</c>. A change says its value in words
 /// ("Tabelle", "Ja"), as the page of the settings does; what is saved is the value of the file.
 /// </summary>
-internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, SettingsService settings, EditionRun run) : IEditionStep
+internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, SettingsService settings, EditionCatalog catalog, EditionRun run) : IEditionStep
 {
     public string Section => EditionRules.Settings;
 
@@ -416,6 +438,7 @@ internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, Se
             return plan;
         }
 
+        var before = catalog.Find(run.Current)?.Section(Section);
         foreach (var setting in section.EnumerateObject())
         {
             var dot = setting.Name.IndexOf('.', StringComparison.Ordinal);
@@ -436,8 +459,13 @@ internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, Se
             }
 
             var own = await store.LevelAsync(company, moduleId, ct);
-            var hasOwn = !string.IsNullOrEmpty(store.Plain(own.Values.GetValueOrDefault(setting.Name)));
-            plan.Add((moduleId, new EditionChangeDto(Section, hasOwn ? EditionChangeKind.Skip : EditionChangeKind.Set, setting.Name, label, word), value));
+            var now = SettingRules.Normalize(definition!, store.Plain(own.Values.GetValueOrDefault(setting.Name)));
+            var given = before?.Get(setting.Name) is { } old ? SettingRules.Normalize(definition!, EditionJson.Scalar(old)) : null;
+            var kind = string.IsNullOrEmpty(now) ? EditionChangeKind.Set
+                : now == value ? EditionChangeKind.Skip
+                : now == given ? EditionChangeKind.Set
+                : EditionChangeKind.Keep;
+            plan.Add((moduleId, new EditionChangeDto(Section, kind, setting.Name, label, kind == EditionChangeKind.Keep ? WordOf(definition, now) : word), value));
         }
 
         return plan;

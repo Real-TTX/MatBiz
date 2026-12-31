@@ -30,13 +30,14 @@ public sealed class NumberEditionStepTests(NumbersFactory app)
         var preview = await StepAsync(actor, step => step.PreviewAsync(section, CancellationToken.None));
         Assert.Equal(
             [
-                (EditionChangeKind.Skip, "tally.slip"),
+                (EditionChangeKind.Keep, "tally.slip"),
                 (EditionChangeKind.Set, "tally.plain"),
                 (EditionChangeKind.Unavailable, "tally.monthly"),
                 (EditionChangeKind.Unavailable, "invoicing.unknown"),
             ],
             preview.Select(c => (c.Kind, c.Key)));
         Assert.All(preview, c => Assert.Equal("numbers", c.Section));
+        Assert.Equal("OWN-{NNNN}", preview[0].Value);
         Assert.Equal(("Muster", "PL-{NNNNNN}"), (preview[1].Label, preview[1].Value));
 
         await StepAsync(actor, async step =>

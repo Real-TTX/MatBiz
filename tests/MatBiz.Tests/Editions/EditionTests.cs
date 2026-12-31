@@ -93,7 +93,9 @@ public sealed class EditionTests(EditionsFactory app)
         var preview = await app.EditionsAsync(admin, e => e.PreviewAsync("probe"));
         Assert.Equal(EditionChangeKind.Skip, preview.Changes.Single(c => c.Key == "shop.group:retail").Kind);
         Assert.Equal(EditionChangeKind.Create, preview.Changes.Single(c => c.Key == "shop.group:online").Kind);
-        Assert.Equal(EditionChangeKind.Skip, preview.Changes.Single(c => c.Key == "shop.mode").Kind);
+        var mode = preview.Changes.Single(c => c.Key == "shop.mode");
+        Assert.Equal(EditionChangeKind.Keep, mode.Kind);
+        Assert.NotEqual("Tabelle", mode.Value);
         Assert.Equal((EditionChangeKind.Set, "30"), (preview.Changes.Single(c => c.Key == "shop.days").Kind, preview.Changes.Single(c => c.Key == "shop.days").Value));
 
         await app.EditionsAsync(admin, e => e.ApplyAsync("probe"));

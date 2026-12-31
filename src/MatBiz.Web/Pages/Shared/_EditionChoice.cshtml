@@ -27,7 +27,7 @@
     <p class="mat-hint" id="edition-preview" aria-live="polite">
         @foreach (var choice in Model.Choices)
         {
-            <span data-edition-preview="@choice.Id" hidden="@(!Model.IsSelected(choice))">@EditionChoiceView.Sentence(choice)</span>
+            <span data-edition-preview="@choice.Id" hidden="@(!Model.IsSelected(choice))">@EditionChoiceView.Sentence(choice)@if (Model.Practice.Contains(choice.Id)) {<text> </text><strong data-edition-practice>@L["pos.Practice"]</strong>}</span>
         }
     </p>
 </fieldset>

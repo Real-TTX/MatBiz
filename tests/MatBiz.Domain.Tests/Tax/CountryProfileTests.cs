@@ -94,7 +94,7 @@ public sealed class CountryProfileTests
         var situation = new TaxSituation(TaxDirection.Output, false, "ATU12345678", false, "DE", true, "ATU87654321", SupplyKind.Goods);
 
         Assert.Equal([TaxProblems.BuyerVatIdDomestic], TaxEngine.Check(At, TaxCaseKeys.IntraEuSupply, situation, null).Select(p => p.Code));
-        Assert.Empty(TaxEngine.Check(At, TaxCaseKeys.IntraEuSupply, situation with { PartnerVatId = "DE318204667" }, null));
+        Assert.Empty(TaxEngine.Check(At, TaxCaseKeys.IntraEuSupply, situation with { PartnerVatId = "DE318204663" }, null));
 
         // Germany keeps its result for a German VAT ID with the country DE (the country is refused, nothing more)
         var german = new TaxSituation(TaxDirection.Output, false, "DE123456789", false, "DE", true, "DE987654321", SupplyKind.Goods);

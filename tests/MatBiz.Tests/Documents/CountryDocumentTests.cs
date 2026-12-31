@@ -59,7 +59,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         Assert.All(print.Totals.TaxLines, t => Assert.Null(t.Label));
 
         // a business in Munich with a VAT ID: the engine suggests the intra-Community supply, with the Austrian note
-        var munich = await ContactAsync(company, new ContactInput { Name = "Studio M\u00fcnchen GmbH", IsCustomer = true, IsBusiness = true, Street = "Ring 1", PostalCode = "80331", City = "M\u00fcnchen", Country = "DE", VatId = "DE318204667" });
+        var munich = await ContactAsync(company, new ContactInput { Name = "Studio M\u00fcnchen GmbH", IsCustomer = true, IsBusiness = true, Street = "Ring 1", PostalCode = "80331", City = "M\u00fcnchen", Country = "DE", VatId = "DE318204663" });
         var supply = await BillAsync(company, munich, ("Verst\u00e4rker", 1m, 900m, TaxRateClasses.Standard));
         Assert.Equal(TaxCaseKeys.IntraEuSupply, supply.TaxCase);
 
@@ -135,7 +135,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         Assert.Equal("30", root.Descendants().Single(e => e.Name.LocalName == "SpecifiedTradeSettlementPaymentMeans").Elements().Single(e => e.Name.LocalName == "TypeCode").Value);
 
         // a customer in Germany: an export, with the Swiss note; no EU case exists in Switzerland
-        var berlin = await ContactAsync(company, new ContactInput { Name = "Klangraum Berlin GmbH", IsCustomer = true, IsBusiness = true, Street = "Allee 1", PostalCode = "10115", City = "Berlin", Country = "DE", VatId = "DE318204667" });
+        var berlin = await ContactAsync(company, new ContactInput { Name = "Klangraum Berlin GmbH", IsCustomer = true, IsBusiness = true, Street = "Allee 1", PostalCode = "10115", City = "Berlin", Country = "DE", VatId = "DE318204663" });
         var export = await BillAsync(company, berlin, ("Lautsprecher", 1m, 1999.99m, TaxRateClasses.Standard));
         Assert.Equal(TaxCaseKeys.Export, export.TaxCase);
         Assert.Equal((0m, 1999.99m, 2000.00m), (export.Totals.Tax, export.Totals.Gross, export.Totals.Payable));
@@ -363,7 +363,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
     public async Task A_cancellation_goes_through_although_a_later_rule_judges_its_case()
     {
         // Germany: an intra-EU supply issued to a German VAT ID with the country AT, as next let it through
-        var hamburg = await CompanyAsync("Storno DE", new CompanyInput { Name = "Klangwerk Nord GmbH", Street = "Kai 1", PostalCode = "20457", City = "Hamburg", Country = "DE", VatId = "DE318204667" }, "DE89 3704 0044 0532 0130 00");
+        var hamburg = await CompanyAsync("Storno DE", new CompanyInput { Name = "Klangwerk Nord GmbH", Street = "Kai 1", PostalCode = "20457", City = "Hamburg", Country = "DE", VatId = "DE318204663" }, "DE89 3704 0044 0532 0130 00");
         var wien = await ContactAsync(hamburg, new ContactInput { Name = "Studio Wien", IsCustomer = true, IsBusiness = true, Street = "Ring 1", PostalCode = "1010", City = "Wien", Country = "AT", VatId = "ATU87654321" });
         var supply = await app.IssueAsync(hamburg, await BillAsync(hamburg, wien, ("Verst\u00e4rker", 1m, 900m, TaxRateClasses.Standard)));
         Assert.Equal(TaxCaseKeys.IntraEuSupply, supply.TaxCase);

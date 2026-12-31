@@ -61,6 +61,7 @@ public static class MatBizWeb
         services.AddOpenApi(ClientApiDocument.Name, ClientApiDocument.Configure);
 
         // B-02: the sample company of an industry needs the services of every module; only with --demo
+        services.TryAddScoped<Pages.Shared.TillPractice>();
         services.AddDemoData<Demo.DienstleistungDemo>();
         services.AddDemoData<Demo.HandwerkDemo>();
         services.AddDemoData<Demo.ProduktionDemo>();

@@ -102,7 +102,7 @@ Schema `kernel`, Entität `internal` als `IEntityTypeConfiguration` in `src/MatB
 
 - `EditionCatalog`: `All()`, `Find(id)`; `EditionRules.Problems(…)` als reine Prüfung.
 - `EditionService`: `ListAsync()` → `EditionDto` (mit `IsCurrent`), `CurrentAsync()`, `PreviewAsync(id)` → `EditionPreviewDto` (Änderungen
-  je Abschnitt mit Art `SwitchOn`, `Create`, `Set`, `Skip`, `Unavailable`, `Unused`), `ApplyAsync(id)` → `EditionResultDto`, `ClearAsync()`.
+  je Abschnitt mit Art `SwitchOn`, `Create`, `Set`, `Skip`, `Unavailable`, `Unused`, seit B-04 `Keep`: die Firma hat einen anderen eigenen Wert), `ApplyAsync(id)` → `EditionResultDto`, `ClearAsync()`.
 - `ModuleCatalogService`: `ListAsync()` → `ModuleCardDto` (Id, Name, Beschreibung, Symbol, `Tier`, `Area`, an, gesperrt durch, braucht,
   empfohlen, hat Einstellungen), `EnableAsync(id, withRequirements)`, `DisableAsync(id)`; beide rufen das Schalten aus K-05.
 - `IEditionTerms`: `Find(key, language)`. DTOs in `src/MatBiz.Contracts/Editions/`; die Firma kommt immer aus `IBizHost.Actor`.

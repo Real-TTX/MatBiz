@@ -40,11 +40,12 @@
   },
   "fields": [
     { "record": "contacts.contact", "key": "lieferbedingung", "type": "Select", "lookup": "custom.lieferbedingung", "label": { "de": "Lieferbedingung", "en": "Delivery terms" }, "section": { "de": "Großhandel", "en": "Wholesale" } },
-    { "record": "contacts.contact", "key": "mindestbestellwert", "type": "Number", "label": { "de": "Mindestbestellwert netto", "en": "Minimum order value" }, "section": { "de": "Großhandel", "en": "Wholesale" } },
+    { "record": "contacts.contact", "key": "mindestbestellwert", "type": "Number", "label": { "de": "Mindestbestellwert netto", "en": "Minimum order value (net)" }, "section": { "de": "Großhandel", "en": "Wholesale" } },
     { "record": "contacts.contact", "key": "aussendienst", "type": "Text", "label": { "de": "Betreuung im Außendienst", "en": "Sales representative" }, "section": { "de": "Großhandel", "en": "Wholesale" } }
   ],
   "settings": {
     "items.priceMode": "Net",
+    "items.defaultRateClass": "standard",
     "stock.issueOn": "delivery"
   },
   "numbers": {

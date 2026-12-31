@@ -105,11 +105,17 @@ public abstract partial class EditionTestBase(BizFactory app)
 
         var more = await app.CreateCompanyAsync("Mehr " + Tag(), other);
         var had = On(more.Id);
+        var promised = Values(await EditionsAsync(TestActors.Admin(more.Id), e => e.PreviewAsync(file.Id)));
         Assert.True((await EditionsAsync(TestActors.Admin(more.Id), e => e.ApplyAsync(file.Id))).Succeeded);
+        Assert.Equal(promised, Values(await EditionsAsync(TestActors.Admin(more.Id), e => e.PreviewAsync(file.Id))));
         Assert.Empty(had.Concat(file.Modules.On).Except(On(more.Id)));
 
         static bool NoLog(KeyValuePair<string, long> table) => !table.Key.Contains("Audit", StringComparison.OrdinalIgnoreCase) && !table.Key.Contains("Event", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The settings, number patterns and tiles a preview names, each with its value: what holds after applying.</summary>
+    protected static List<(string Section, string Key, string? Value)> Values(EditionPreviewDto preview) =>
+        [.. preview.Changes.Where(c => c.Kind != EditionChangeKind.Unavailable && c.Section is EditionRules.Settings or EditionRules.Numbers or EditionRules.Home).Select(c => (c.Section, c.Key, c.Value))];
 
     /// <summary>An app of its own on <paramref name="day"/> with only the sample company of <typeparamref name="TDemo"/> in it, and the key of that company.</summary>
     protected static async Task<(BizFactory Demo, long Company)> SeededAsync<TDemo>(DateTimeOffset day, string key)

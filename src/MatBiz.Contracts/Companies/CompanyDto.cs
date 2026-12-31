@@ -48,7 +48,7 @@ public sealed record CompanyDto
     /// <summary>The tax number ("Steuernummer").</summary>
     public string? TaxNumber { get; init; }
 
-    /// <summary>The VAT id, normalized (<c>DE318204667</c>).</summary>
+    /// <summary>The VAT id, normalized (<c>DE318204663</c>).</summary>
     public string? VatId { get; init; }
 
     /// <summary>Court of registration and number (<c>Amtsgericht Hamburg, HRB 148221</c>).</summary>
@@ -152,7 +152,7 @@ public sealed record CompanyInput
 
     public string? TaxNumber { get; init; }
 
-    /// <summary>The VAT id in any form (<c>de 318 204 667</c>); stored normalized.</summary>
+    /// <summary>The VAT id in any form (<c>de 318 204 663</c>); stored normalized.</summary>
     public string? VatId { get; init; }
 
     public string? Register { get; init; }

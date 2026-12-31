@@ -84,7 +84,7 @@ public sealed class GrosshandelDemo(CompanyService companies, CompanyCreationSer
         // the VAT IDs are made up: their form is right, their check digits are not
         var klangwerk = await demo.ContactAsync(Customer("grosskunde", "dap", 500m) with
         {
-            Name = KeyAccount, Street = "Speicherstra\u00dfe 12", PostalCode = "20457", City = "Hamburg", Email = "einkauf@klangwerk.example", VatId = "DE318204667",
+            Name = KeyAccount, Street = "Speicherstra\u00dfe 12", PostalCode = "20457", City = "Hamburg", Email = "einkauf@klangwerk.example", VatId = "DE318204663",
         });
         var isar = await demo.ContactAsync(Customer("fachhandel", "exw", 250m) with
         {
@@ -136,7 +136,7 @@ public sealed class GrosshandelDemo(CompanyService companies, CompanyCreationSer
 
         if (await demo.HasNoneAsync(InvoicingDocuments.Invoice))
         {
-            await demo.InvoiceAsync(klangwerk, 84, "Bestellung Fr\u00fchjahr", [(stock[Speaker], 20m), (stock[Amplifier], 6m), (stock[Cable], 10m)], paidDaysAgo: 58);
+            await demo.InvoiceAsync(klangwerk, 84, "Lagerbestellung", [(stock[Speaker], 20m), (stock[Amplifier], 6m), (stock[Cable], 10m)], paidDaysAgo: 58);
             await demo.InvoiceAsync(isar, 63, "Erstausstattung", [(stock[Speaker], 6m), (stock[Turntable], 2m)], paidDaysAgo: 34);
             await demo.InvoiceAsync(isar, 38, "Nachbestellung", [(stock[Amplifier], 4m), (stock[Turntable], 4m), (stock[Headphones], 10m)]);
             await demo.InvoiceAsync(vienna, 19, "Erstausstattung Wien", [(stock[Speaker], 10m), (stock[Amplifier], 5m), (stock[Cable], 5m)]);

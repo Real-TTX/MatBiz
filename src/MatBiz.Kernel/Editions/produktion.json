@@ -18,6 +18,7 @@
   },
   "menu": {
     "areaOrder": ["sales", "operations", "goods", "finance"],
+    "first": ["production.Menu.Orders", "production.Menu.Boms"],
     "move": { "operations": ["production.Menu.Orders", "production.Menu.Boms"] }
   },
   "lookups": {
@@ -46,6 +47,7 @@
   ],
   "settings": {
     "items.priceMode": "Net",
+    "items.defaultRateClass": "standard",
     "production.bookStock": true,
     "production.requireComponents": true,
     "tracking.suggestEarliest": true

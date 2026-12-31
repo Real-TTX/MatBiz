@@ -67,7 +67,7 @@ public sealed class EditionGrosshandelTests(BizFactory app) : EditionTestBase(ap
         var company = await App.CreateCompanyAsync(name, Id);
 
         // only a company with a VAT id supplies tax free to another country
-        await App.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<CompanyService>().SaveAsync(company.AppId, new CompanyInput { Name = name, VatId = "DE318204667" }, null));
+        await App.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<CompanyService>().SaveAsync(company.AppId, new CompanyInput { Name = name, VatId = "DE318204663" }, null));
         await App.AsAsync(TestActors.Admin(company.Id), async sp =>
         {
             var item = await sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = "Lautsprecher", Unit = "karton", SalesPrice = 100m, PackagingUnit = 4m, TracksStock = true });

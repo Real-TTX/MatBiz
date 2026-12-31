@@ -52,6 +52,12 @@ public sealed class EditionProduktionTests(BizFactory app) : EditionTestBase(app
         Assert.Equal((ModuleArea.Operations, "Fertigungsauftr\u00e4ge", "St\u00fccklisten"), (menu.Groups[1].Area, menu.Groups[1].Items[0].Title, menu.Groups[1].Items[1].Title));
         Assert.Equal(2, menu.Groups[1].Items.Count);
         Assert.DoesNotContain(menu.Groups[2].Items, i => i.Key.StartsWith("production.", StringComparison.Ordinal));
+
+        // the recommended module staff comes behind them
+        await App.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<Kernel.Modules.ModuleSwitchService>().EnableAsync(ModuleIds.Staff, withRequirements: true));
+        var more = (await MenuAsync(TestActors.Admin(company.Id))).Groups[1].Items;
+        Assert.True(more.Count > 2);
+        Assert.Equal(["production.Menu.Orders", "production.Menu.Boms"], more.Take(2).Select(i => i.Key));
         Assert.Equal("Production", (await MenuAsync(TestActors.Admin(company.Id) with { Language = "en" })).Groups[1].Title);
 
         // the preview says where they go

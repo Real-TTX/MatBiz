@@ -56,13 +56,13 @@ public sealed class CompanyPageTests(BizFactory app)
             Assert.Contains("Das ist keine USt-IdNr.", WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()), StringComparison.Ordinal);
         }
 
-        using (var tax = await client.PostFormAsync("/Company/Tax", new Dictionary<string, string> { ["VatId"] = "de 318 204 667", ["SmallBusiness"] = "true", ["Revision"] = "2" }))
+        using (var tax = await client.PostFormAsync("/Company/Tax", new Dictionary<string, string> { ["VatId"] = "de 318 204 663", ["SmallBusiness"] = "true", ["Revision"] = "2" }))
         {
             Assert.Equal(HttpStatusCode.Redirect, tax.StatusCode);
         }
 
         var taxPage = await client.TextAsync("/Company/Tax");
-        Assert.Contains("value=\"DE318204667\"", taxPage, StringComparison.Ordinal);
+        Assert.Contains("value=\"DE318204663\"", taxPage, StringComparison.Ordinal);
         Assert.DoesNotContain("Es fehlen Steuernummer", taxPage, StringComparison.Ordinal);
 
         // bank: empty, then one account, shown in groups of four and as the default

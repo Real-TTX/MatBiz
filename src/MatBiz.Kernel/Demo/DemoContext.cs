@@ -101,7 +101,7 @@ public sealed class KlangwerkData
     public string RegisterNumber => "HRB 148221";
 
     /// <summary>The VAT id.</summary>
-    public string VatId => "DE318204667";
+    public string VatId => "DE318204663";
 
     /// <summary>The IBAN as it is printed (groups of four).</summary>
     public string Iban => "DE34 2005 0550 1234 5678 90";

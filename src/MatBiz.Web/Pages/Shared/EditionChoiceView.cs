@@ -12,6 +12,9 @@ namespace MatBiz.Web.Pages.Shared;
 /// <param name="Name">The name of the form field.</param>
 public sealed record EditionChoiceView(IReadOnlyList<EditionChoiceDto> Choices, string? Selected, string Name = "Edition")
 {
+    /// <summary>The industries whose till is only for practice (<see cref="TillPractice"/>): their sentence says so.</summary>
+    public IReadOnlySet<string> Practice { get; init; } = new HashSet<string>();
+
     /// <summary>Whether <paramref name="choice"/> is the chosen one (an id the list does not have falls back to "own choice").</summary>
     public bool IsSelected(EditionChoiceDto choice)
     {

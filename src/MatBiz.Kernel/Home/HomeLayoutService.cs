@@ -19,13 +19,6 @@ internal sealed class HomeLayoutService(IBizHost host, KernelDbContext db) : IHo
             .ToListAsync(ct);
     }
 
-    /// <summary>Whether the company has a layout of its own (an industry sets one only where there is none).</summary>
-    public async Task<bool> HasLayoutAsync(CancellationToken ct = default)
-    {
-        _ = host.Actor.CompanyId ?? throw NoCompany();
-        return await db.Set<HomeTile>().AnyAsync(ct);
-    }
-
     public async Task SetAsync(IReadOnlyList<HomeTileSetting> tiles, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tiles);
