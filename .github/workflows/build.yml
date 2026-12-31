@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [documents, trade, goods, services, rest]   # scripts/ci-tests.sh
+        part: [documents, trade, goods, services, core, rest]   # scripts/ci-tests.sh
 
     # The tests of the server run the app against a real PostgreSQL ([DatabaseFact], MATBIZ_TEST_DB).
     services:

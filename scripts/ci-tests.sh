@@ -13,6 +13,7 @@ declare -A parts=(
   [trade]="Purchasing Invoicing Payments Accounting Sales Bank"
   [goods]="Connections Tracking Stock Rental Reports Site Used"
   [services]="Service Subscriptions Projects Production Pricelists Pos Assistant Archive Tasks Companies Personnel"
+  [core]="Accounts Client Backup Rules Identity Items Shell Contacts Mail"
 )
 
 filter() {

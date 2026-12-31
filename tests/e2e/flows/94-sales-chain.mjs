@@ -345,7 +345,13 @@ export default async function salesChain({ page, base, view, check, shot, noOver
   check(/GS-\d{4}-0001/.test(await text('[data-doc-chain]')), `the credit note has the first number (${await text('[data-doc-chain]')})`);
   await owes(rest, '0,00');
   await open('/payments/OpenItems');
-  const posted = await text('main');
+  let posted = await text('main');
+  for (let round = 0; round < 40 && posted.includes(second); round++) { // the open items hear of the cancellation by an event
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+    posted = await text('main');
+  }
+
   check(!posted.includes(second) && posted.includes(third), 'its open item is gone, the one of the overdue invoice is there');
 
   // ------------------------------------------------------------------------------------------------------------- an XRechnung
