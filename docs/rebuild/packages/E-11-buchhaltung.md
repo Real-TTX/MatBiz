@@ -144,7 +144,7 @@ Schema `accounting`, Standardspalten aus `BizDbContext`.
 
 ## Umsetzung
 
-Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`, API unter `/api/apps/v1/accounting` (`docs/API.md`, Abschnitt `accounting`), Ablauf `tests/e2e/flows/91-accounting.mjs`.
+Modul `accounting` (Contracts 0.85.0, Domain 0.50.0), Seiten unter `/accounting`, API unter `/api/apps/v1/accounting` (`docs/API.md`, Abschnitt `accounting`), Ablauf `tests/e2e/flows/91-accounting.mjs`.
 
 ### Wie gebucht wird
 
@@ -168,6 +168,7 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
   (§ 25a UStG), Einlagen, Entnahmen und Kassendifferenz, Gutscheine an der Kasse, Übungsschichten, Beträge, die nicht aufgehen.
 - **Automatisch buchen ist aus**: Dann bucht MatBiz nichts von selbst. Beim Abschließen eines Monats kommt jeder Beleg, der weder gebucht noch erledigt ist, mit eigenem Grund (`AutoPostOff`) hierher. Drei Wege führen hinaus:
   MatBiz bucht ihn auf Knopfdruck, eine Buchung von Hand erledigt ihn, oder jemand nennt den Grund, warum er nicht gebucht wird. So kann auch eine Firma, die von Hand bucht, ihre Monate abschließen.
+  „Alle erneut versuchen“ lässt diese Vorgänge aus: Eine Buchung von Hand nennt ihren Beleg nicht, darum kann alles schon im Journal stehen. Steht nichts offen, sagt die Seite dort „Nichts offen“ und nicht „Alles gebucht“.
 - Ist das Modul eines Belegs aus, sagt „Erneut versuchen“ genau das und nicht, der Beleg sei weg.
 - Wird eine automatische Buchung storniert, steht ihr Beleg wieder hier; er bucht sich nicht von selbst neu.
 
@@ -190,7 +191,11 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
   kommt unter „Nicht gebucht“.
 - **Skonto auf einen Verkauf mit Differenzsteuer** erinnert im Monat der Zahlung noch einmal an die Differenzsteuer; eine Ausbuchung davon wird nie ohne Steuer gebucht, sondern steht unter „Nicht gebucht“.
 - **Storno einer Lieferantenzahlung** geht auf das Konto, auf dem die Zahlung steht, auch wenn sich die Art der Personenkonten seitdem geändert hat.
-- Ein Konto, auf das mehrere Steuerfälle oder Sätze laufen, nennt keine Steuer. Eine Buchung von Hand darauf zählt darum nicht als Steuergrundlage.
+- **Buchung von Hand und Steuer**: Ein Konto, auf das mehrere Steuerfälle oder Sätze laufen, nennt keine Steuer; eine Buchung von Hand darauf zählt darum nicht als Steuergrundlage. Das gilt auch, wenn der zweite Satz erst später
+  auf das Konto gelegt wird: Entschieden wird beim Buchen nach den Konten bei DATEV, frühere Buchungen bleiben, wie sie sind. Nennt kein Steuerfall das Konto, gilt, was jemand am Konto gewählt hat.
+- **Umschalten während des Abschlusses**: Schaltet jemand „Automatisch buchen“ um, während ein Monat abgeschlossen wird, bleibt der Monat offen (`conflict`).
+- **Differenzsteuer**: Die Erinnerung eines Monats kommt auch, wenn der Verkauf unter „Nicht gebucht“ steht und von Hand gebucht wird.
+- **Schicht mit Übungsbons**: Sie wartet als Ganzes im ersten Monat, in dem sie verkauft hat, damit keiner ihrer Monate ohne sie abgeschlossen wird.
 - Alle Rechte beginnen bei der Leitung. Die Prüferrolle (S-03) bekommt `accounting.read`, sonst nichts.
 
 ### Abweichungen vom Paket
@@ -208,7 +213,14 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
 - Die Auswertung „Umsatzsteuer“ zeigt kein Netto für einen Steuersatz, wenn eine Buchung von Hand nur die Steuer nennt (etwa Miete an Vorsteuer): Worauf sie entfällt, steht dort nicht.
 - Lohn, Anlagen, Abgrenzungen und der Jahresabschluss sind Buchungen von Hand. Gewinnvortrag wird nicht gebucht; Bestandskonten laufen weiter, Erfolgskonten beginnen jedes Jahr bei null.
 - Der Rundungsrest aus Gutschriften steht nur im Journal, nicht im DATEV-Export: Dort gibt es keinen Beleg dazu.
+- **Ein Cent Rest bei SKR03 und SKR04**: Auch in Deutschland kann nach zwei Gutschriften ein Cent übrig bleiben (3 × 5,01 € netto, erst eine, dann zwei Stück zurück). `DatevCharts` nennt kein Rundungskonto, weil es dafür keine
+  eindeutige Quelle gibt (Prüfliste 9.42). Der Cent steht unter „Nicht gebucht“ und hält den Monat offen, bis das Konto einmal eingetragen ist; der Knopf dort führt hin.
+- Eine Zahlung über mehrere Rechnungen, die von Hand gebucht und wieder storniert wurde, zeigt Buchung und Storno danach nur im Reiter einer der Rechnungen. Die Summe stimmt überall, und die Zahlung steht bei beiden wieder als offen.
+- Eine Verrechnung mit einem Lieferanten zeigt der Reiter „Buchungen“ nur bei einem der beiden Belege.
+- Mehrere Zeilen unter „Nicht gebucht“ lassen sich nicht zusammen mit einem Grund erledigen, nur einzeln.
 - Eine früher als Ganzes gebuchte Schicht, deren Verkäufe der früheren Monate zusammen null ergeben, lässt sich nicht von einer aufgeteilten unterscheiden. Der frühere Teil wird dann nachgebucht (Summe null).
+- Hatte eine früher als Ganzes gebuchte Schicht alle Verkäufe im früheren Monat, wird dieser Teil nach Storno und neuem Versuch nicht nachgebucht. Solche Buchungen gibt es nur aus der Zeit vor der Aufteilung; heute könnte allein eine
+  geänderte Zeitzone der Firma dazu führen.
 - Bankumsätze bucht erst die Zuordnung (E-06) als Zahlung; ein Umsatz ohne Zuordnung kommt nicht ins Journal.
 
 ### Für den Steuerberater
@@ -216,4 +228,5 @@ Modul `accounting` (Contracts 0.82.0, Domain 0.47.0), Seiten unter `/accounting`
 - Alle Kontonummern aus `DatevCharts` samt den neuen Namen und Steuerkonten (`ToCheck`), vor allem § 13b, innergemeinschaftlicher Erwerb, Differenzbesteuerung, Skonto je Satz.
 - Darf ein Beleg eines abgeschlossenen Monats am ersten offenen Tag stehen, mit dem Belegtag im Text?
 - Reicht die Folge „Belege fest, dann Journal zu“ für die GoBD, und genügt das Verbot im Programm (nicht in der Datenbank)?
+- Auf welches Konto gehören Rundungsreste bei SKR03 und SKR04?
 - Mahngebühren ohne Umsatzsteuer auf dem Konto, das `DatevCharts` nennt.

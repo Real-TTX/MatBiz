@@ -893,7 +893,8 @@ Unter `/api/apps/v1/accounting` (Modul `accounting`; ist es aus, antwortet jeder
 - `entryDate` ist der Tag im Journal, `taxDay` der Tag, an dem die Steuer zählt. Liegt der Beleg in einem abgeschlossenen Monat, steht die Buchung am ersten offenen Tag, und ihr Text nennt den Belegtag.
 - Fehler der Bücher: `not_set_up`, `books_closed`, `before_start`, `date_future`, `account_unknown`, `account_closed`, `already_reversed`, `is_reversal`, `unposted_settled`, `by_hand`, `source_gone` (den Beleg gibt es nicht mehr), `source_off` (sein Modul ist aus), `period_running`, `period_order`, `period_not_locked`, `shift_open` (eine Kasse mit Verkäufen dieses Monats ist noch offen), `unposted_open`.
 - `reports/vat`: Zeilen mit `isOss` gehören zum One-Stop-Shop. Ihre Steuer steht in `ossTax` und zählt weder in `saleTax` noch in `payable`.
-- Bucht MatBiz nicht automatisch (`autoPost: false`), stellt der Abschluss eines Monats jeden Beleg, der weder gebucht noch erledigt ist, mit dem Grund `AutoPostOff` unter „Nicht gebucht“ und antwortet `unposted_open`. `retry` bucht ihn.
+- Bucht MatBiz nicht automatisch (`autoPost: false`), stellt der Abschluss eines Monats jeden Beleg, der weder gebucht noch erledigt ist, mit dem Grund `AutoPostOff` unter „Nicht gebucht“ und antwortet `unposted_open`. `unposted/{id}/retry` bucht ihn; `unposted/retry` lässt ihn aus, solange `autoPost` aus ist, denn er kann schon von Hand gebucht sein.
+- `periods/{year}/{month}/close` antwortet `409 conflict`, wenn jemand `autoPost` währenddessen umgeschaltet hat; der Monat bleibt offen.
 - Eine Kassenschicht über das Monatsende hat je Monat eine Buchung; `taxDay` ist der letzte Verkaufstag des Teils.
 - Ereignisse: `accounting.entry.posted` und `accounting.period.closed`, beide nur mit `accounting.read`. Neu im Einkauf: `purchasing.payment.recorded`, die Buchung an einer Eingangsrechnung.
 
